@@ -1,29 +1,28 @@
 {
-  "turn": 56,
+  "turn": 57,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "26e494b2da68363a5aa60811a4a3efb26d960783",
-  "item": "SEC-MDM-ENROLLMENT-INVENTORY-056",
-  "slice": "Close evidence-exhausted MDM direct-path thrash; repair stale state contracts; add read-only SOFTWARE\\Microsoft\\Enrollments presence/count inventory (no names/values emitted) with source-contract test and doc update.",
+  "head_at_start": "973cfd7e747755bc69a762a6c2c3753bb4b35b98",
+  "item": "TEST-ENROLLMENT-INVENTORY-GUARD-057",
+  "slice": "Harden T56 enrollment-inventory guard: add leaked-entry-name negative control in Python contract test and add enrollment-inventory marker/order+negative-control checks to Windows PS parse harness.",
   "acceptance_checks": [
-    "git branch/HEAD reconciled; stale INTENT branch/head corrected",
-    "SEC-MDM-AUTOENROLL-DIRECTPATH-004 marked blocked(evidence-exhausted) with three-class evidence record; no unsupported direct-path write added",
-    "Get-OfflineEnrollmentInventory added (read-only, metadata-only) and wired before SOFTWARE policy writes",
-    "docs/offline-inventory-coverage.md updated; stale blind-spot sentence removed",
-    "Source-contract test + negative control added",
+    "git branch/HEAD reconciled with HANDOFF (arena/05c30420-windows-11-x64-installation-ha @ 973cfd7)",
+    "Fast gate passes before edits",
+    "Python negative control proves contract rejects leaked SubKeyName/entry-name emission in enrollment inventory body",
+    "PS parse harness asserts enrollment inventory markers/order and rejects missing wiring (negative control)",
+    "Python test confirms harness markers/negative control present",
     "python3 tools/turn_check.py --fast passes",
     "python3 -m unittest discover -s tests -v passes",
-    "git diff --check clean"
+    "git diff --check clean",
+    "Push branch and observe CI on this branch"
   ],
-  "rollback": "Revert this commit; state archive and HANDOFF/STATE/GUARDS are regenerable from git history. No image/registry/production changes.",
+  "rollback": "Revert this commit; no product behavior or registry writes changed. State files regenerable from git history.",
   "progress": [
-    "Intake: confirmed branch arena/05c30420-windows-11-x64-installation-ha at 26e494b; no CI runs on this branch; fast gate + 10 existing tests passed; identified 15-turn no-progress thrash on direct-path question and stale state (INTENT branch/head mismatch, diary STATE, missing HANDOFF/GUARDS, 30 done items in QUEUE).",
-    "Resolved SEC-MDM-AUTOENROLL-DIRECTPATH-004 as blocked(evidence-exhausted): primary MS docs, 236-file official/operator-confirmed ADMX corpus, and bounded searches exhausted; GPO/Policies mapping remains only evidenced write.",
-    "Added Get-OfflineEnrollmentInventory (SOFTWARE Microsoft\\Enrollments, presence/count only; no entry names/values) and wired into SOFTWARE hive flow before policy writes.",
-    "Updated docs/offline-inventory-coverage.md; added 2 source-contract tests (positive + removed-wiring negative control).",
-    "Repaired state: archived 31 done queue items, rewrote STATE digest, created HANDOFF/GUARDS/TURNLOG, corrected INTENT.",
-    "CI: run 48667306550 (Windows PowerShell 5.1 parse) on 822452f completed success (portable-tests + parse + Windows fixture). Annotation: checkout@v4 Node 20 deprecation warning only."
+    "Intake: HANDOFF/STATE/QUEUE/INTENT reconciled; branch+HEAD match; CI 48667306550 (822452f) and 48667531402 (973cfd7) both green; fast gate PASS (12 tests).",
+    "Added Python negative control: contract rejects leaked SubKeyName emission inside Get-OfflineEnrollmentInventory body.",
+    "Added PS harness enrollment-inventory marker/order check + missing-wiring negative control (source-contract only).",
+    "Added Python test confirming harness markers and negative-control presence match product.",
+    "Local verification: turn_check --fast PASS, unittest PASS (14 tests), git diff --check clean."
   ],
-  "status": "done",
-  "head": "822452fca501bef75c2f567e727a0885da493f6e"
+  "status": "in_progress"
 }

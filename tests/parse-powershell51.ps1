@@ -54,6 +54,33 @@ if (Test-SourceContractOrder -SourceText $mutatedProductText) {
 }
 Write-Host 'Static source-contract checks and missing-backup negative control passed (not runtime safety verification).'
 
+# Source-contract only: enrollment inventory must be read-only metadata and wired
+# before policy writes. Does not execute the script or prove runtime behavior.
+$enrollmentWiringMarker = '$enrollmentInventory = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader {'
+$enrollmentContractMarkers = @(
+    'function Get-OfflineEnrollmentInventory {'
+    'SOURCED MS-MDM-ENROLLMENT-DIAGNOSTICS-024'
+    $enrollmentWiringMarker
+    'no enrollment state was changed or removed'
+)
+foreach ($contract in $enrollmentContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected enrollment inventory token not found: $contract"
+    }
+}
+$enrollmentWiringIndex = $productText.IndexOf($enrollmentWiringMarker, [System.StringComparison]::Ordinal)
+$policyWriteIndex = $productText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if ($enrollmentWiringIndex -lt 0 -or $policyWriteIndex -lt 0 -or $enrollmentWiringIndex -ge $policyWriteIndex) {
+    throw 'Static source-contract ordering check failed: enrollment inventory must be wired before policy writes.'
+}
+$mutatedEnrollmentText = $productText.Replace($enrollmentWiringMarker, '')
+$mutatedWiringIndex = $mutatedEnrollmentText.IndexOf($enrollmentWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedPolicyIndex = $mutatedEnrollmentText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if (-not ($mutatedWiringIndex -lt 0 -or $mutatedPolicyIndex -lt 0 -or $mutatedWiringIndex -ge $mutatedPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing enrollment wiring was accepted.'
+}
+Write-Host 'Static enrollment-inventory source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(

@@ -107,6 +107,40 @@ class PowerShellSourceContractTests(unittest.TestCase):
         self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
         self.assertFalse(enrollment_inventory_contract_is_valid(mutated))
 
+    def test_enrollment_inventory_contract_rejects_leaked_entry_name_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        # Simulate a regression that emits enrollment entry names (tenant/device identifiers).
+        start = product.find("function Get-OfflineEnrollmentInventory {")
+        end = product.find("function Get-OfflineAutoLogonInventory {")
+        self.assertGreater(start, -1)
+        self.assertGreater(end, start)
+        body = product[start:end]
+        mutated_body = body.replace(
+            "EntryCount = $readCount",
+            "EntryCount = $readCount; SubKeyName = $snapshot.SubKeyName",
+            1,
+        )
+        self.assertNotEqual(mutated_body, body, "negative control must mutate its fixture")
+        mutated = product[:start] + mutated_body + product[end:]
+        self.assertFalse(enrollment_inventory_contract_is_valid(mutated))
+
+    def test_harness_enrollment_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineEnrollmentInventory {",
+            "SOURCED MS-MDM-ENROLLMENT-DIAGNOSTICS-024",
+            "$enrollmentInventory = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader {",
+            "no enrollment state was changed or removed",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        # Harness must include its own negative control for the wiring guard.
+        self.assertIn("Static source-contract negative control failed: missing enrollment wiring was accepted.", harness)
+        self.assertIn("$mutatedEnrollmentText = $productText.Replace($enrollmentWiringMarker, '')", harness)
+
 
 if __name__ == "__main__":
     unittest.main()
