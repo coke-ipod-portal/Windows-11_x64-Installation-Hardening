@@ -1319,6 +1319,62 @@ function Get-OfflineWinlogonPersistenceInventory {
     return $results.ToArray()
 }
 
+function Get-OfflineLsaPersistenceInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader
+    )
+
+    if ($ControlSet -notmatch '^ControlSet(?!000)[0-9]{3}$') {
+        throw "Invalid selected control-set name '$ControlSet'."
+    }
+
+    # Read-only persistence surface (B3/G3): LSA SSP/AP package lists.
+    # Values are reported for operator review; this is not classification or cleanup.
+    $keyPath = "$ControlSet\Control\Lsa"
+    $valueNames = @('Authentication Packages', 'Notification Packages', 'Security Packages')
+    try {
+        $snapshots = @(& $KeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumValues 8192)
+    }
+    catch {
+        $snapshots = @([pscustomobject]@{ ValueName = ''; Kind = ''; Data = $null; Status = 'ReadError'; Error = $_.Exception.Message })
+    }
+
+    $globalStatus = ''
+    if ($snapshots.Count -eq 0) { $globalStatus = 'NoSnapshot' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'ReadError' }).Count -gt 0) { $globalStatus = 'ReadError' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'MissingOrInaccessible' }).Count -gt 0) { $globalStatus = 'MissingOrInaccessible' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'KeyEmpty' }).Count -gt 0) { $globalStatus = 'KeyEmpty' }
+
+    $limitReached = @($snapshots | Where-Object { $_.Status -eq 'LimitReached' }).Count -gt 0
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($valueName in $valueNames) {
+        $match = @($snapshots | Where-Object { $_.Status -eq 'Read' -and $_.ValueName -ieq $valueName } | Select-Object -First 1)
+        if ($match.Count -gt 0) {
+            $data = $null
+            if ($null -ne $match[0].PSObject.Properties['Data']) { $data = $match[0].Data }
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $keyPath; ValueName = $valueName
+                Kind = $match[0].Kind; Data = $data; Status = 'Present'; Error = ''
+            })
+        }
+        else {
+            $status = $globalStatus
+            if (-not $status) {
+                if ($limitReached) { $status = 'LimitReached' }
+                else { $status = 'Absent' }
+            }
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $keyPath; ValueName = $valueName
+                Kind = ''; Data = $null; Status = $status; Error = ''
+            })
+        }
+    }
+    return $results.ToArray()
+}
+
 function Get-OfflineRunKeyInventory {
     [CmdletBinding()]
     param(
@@ -2298,6 +2354,22 @@ try {
         }
         catch {
             Write-StatusLog "Service/driver inventory failed; no service configuration was changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only LSA SSP/AP persistence inventory before any SYSTEM writes ---
+        try {
+            $lsaInventory = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {
+                param($HiveName, $KeyPath, $MaximumValues)
+                Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+            })
+            $lsaReview = @($lsaInventory | Where-Object { $_.Status -notin @('Present', 'Absent', 'KeyEmpty') })
+            Write-StatusLog "Offline LSA persistence inventory: $($lsaInventory.Count) record(s); $($lsaReview.Count) need review. Read-only named-value probe (Authentication/Notification/Security Packages); no LSA configuration was changed or classified."
+            foreach ($lsaRecord in $lsaInventory) {
+                Write-StatusLog ("LSA persistence inventory record: " + ($lsaRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "LSA persistence inventory failed; no LSA configuration was changed: $($_.Exception.Message)" -Level Warning
         }
 
         # UNVERIFIED C-0012: community recipe, not a supported behavior contract.

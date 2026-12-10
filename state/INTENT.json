@@ -1,33 +1,32 @@
 {
-  "turn": 58,
+  "turn": 59,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "22d29125e95c209bb7ebcf3a70a372901c039025",
-  "item": "G3-WINLOGON-PERSISTENCE-INVENTORY-058",
-  "slice": "Add read-only Winlogon Shell/Userinit/Taskman persistence inventory (SOFTWARE hive) to WIM-Servicer-0.1.0.ps1, wired before policy writes; update doc; add Python+PS-harness contract tests with negative controls.",
+  "head_at_start": "797ba0c5ba5363301f95d392e01f9b30e68f9d2a",
+  "item": "G3-LSA-PERSISTENCE-INVENTORY-059",
+  "slice": "Add read-only LSA SSP/AP persistence inventory (SYSTEM ControlSet\\Control\\Lsa named package values) to WIM-Servicer-0.1.0.ps1, wired before WPBT write; update doc; add Python+PS-harness contract tests with negative controls.",
   "acceptance_checks": [
-    "git branch/HEAD reconciled (arena/05c30420-windows-11-x64-installation-ha @ 22d2912)",
+    "git branch/HEAD reconciled (arena/05c30420-windows-11-x64-installation-ha @ 797ba0c)",
     "Fast gate passes before edits",
-    "New function reads only named Winlogon persistence values (Shell,Userinit,Taskman) with bounded snapshot; no secrets; no writes",
-    "Wired in SOFTWARE hive section before policy writes and logged as read-only inventory",
+    "New function reads only named LSA persistence values (Authentication/Notification/Security Packages) with bounded snapshot; no writes/classification",
+    "Wired in SYSTEM hive section before WPBT write and logged as read-only inventory",
     "Doc updated to reflect new probe",
-    "Python contract test + negative control(s) added",
+    "Python contract test + negative controls added",
     "PS parse harness marker/order + negative control added",
     "python3 tools/turn_check.py --fast passes",
     "python3 -m unittest discover -s tests -v passes",
     "git diff --check clean",
+    "BOM preserved",
     "Push and observe CI on this branch"
   ],
   "rollback": "Revert commit; no registry writes added, no product behavior changed except read-only inventory/logging. State regenerable from git history.",
   "progress": [
-    "Intake: HANDOFF/STATE reconciled; branch+HEAD match (22d2912); CI green (48668413132); fast gate PASS (14 tests).",
-    "Product (PS1): added Get-OfflineWinlogonPersistenceInventory (read-only named values Shell/Userinit/Taskman, data reader, no writes/classification) and wired before policy writes in SOFTWARE hive pass.",
-    "Docs: added Winlogon persistence-values row to docs/offline-inventory-coverage.md.",
-    "Tests: added Python contract validator + positive test + removed-wiring negative control + metadata-reader negative control + harness-marker match; added PS harness marker/order+negative-control; added BOM guard test + negative control. 20 tests PASS.",
-    "BOM recurrence: edit_file stripped UTF-8 BOM from PS1 again (T56/T58); restored; added ledger TOOL-BOM-STRIP-001 (fp b69a800c19e7) and GUARDS G-BOM.",
-    "Local verification: turn_check --fast PASS, unittest PASS (20), git diff --check clean.",
-    "CI: run 48669601935 (Windows PowerShell 5.1 parse) on 28cf191 completed success (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only (non-failure)."
+    "Intake: HANDOFF/STATE reconciled; branch+HEAD match (797ba0c); CI green (48669797137); fast gate PASS (20 tests).",
+    "Product (PS1): added Get-OfflineLsaPersistenceInventory (read-only named LSA SSP/AP package values, SYSTEM hive, ControlSet validated) and wired before WPBT write.",
+    "Docs: added LSA SSP/AP packages row to docs/offline-inventory-coverage.md.",
+    "Tests: Python contract validator + positive + removed-wiring negative + metadata-reader negative + harness-marker match; PS harness marker/order + missing-wiring negative control. 24 tests PASS.",
+    "BOM restored after edit_file stripped it (known G-BOM).",
+    "Local verification: turn_check --fast PASS, unittest PASS (24), git diff --check clean, BOM present."
   ],
-  "status": "done",
-  "head": "28cf191eada519becb85f79ebd4bea256cd363c8"
+  "status": "in_progress"
 }

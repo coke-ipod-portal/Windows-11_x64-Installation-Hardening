@@ -70,7 +70,7 @@ def winlogon_persistence_contract_is_valid(source: str) -> bool:
     if not all(marker in source for marker in required):
         return False
     start = source.find("function Get-OfflineWinlogonPersistenceInventory {")
-    end = source.find("function Get-OfflineRunKeyInventory {")
+    end = source.find("function Get-OfflineLsaPersistenceInventory {")
     if start < 0 or end <= start:
         return False
     body = source[start:end]
@@ -84,6 +84,39 @@ def winlogon_persistence_contract_is_valid(source: str) -> bool:
     if not (wiring >= 0 and writes >= 0 and wiring < writes):
         return False
     wiring_block = source[wiring:writes]
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues" not in wiring_block:
+        return False
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in wiring_block:
+        return False
+    return True
+
+
+def lsa_persistence_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineLsaPersistenceInventory {",
+        "$valueNames = @('Authentication Packages', 'Notification Packages', 'Security Packages')",
+        "$keyPath = \"$ControlSet\\Control\\Lsa\"",
+        "$lsaInventory = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {",
+        "LSA persistence inventory record: ",
+        "no LSA configuration was changed or classified",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineLsaPersistenceInventory {")
+    end = source.find("function Get-OfflineRunKeyInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
+        return False
+    if "Data = $data" not in body and "Data = $null" not in body:
+        return False
+    # Wiring must be in SYSTEM section before WPBT write.
+    wiring = source.find("$lsaInventory = @(Get-OfflineLsaPersistenceInventory")
+    wpbt = source.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
+    if not (wiring >= 0 and wpbt >= 0 and wiring < wpbt):
+        return False
+    wiring_block = source[wiring:wpbt]
     if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues" not in wiring_block:
         return False
     if "Get-OfflineRegistryKeyMetadataSnapshot" in wiring_block:
@@ -232,6 +265,53 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing Winlogon persistence wiring was accepted.", harness)
         self.assertIn("$mutatedWinlogonPersistenceText = $productText.Replace($winlogonPersistenceWiringMarker, '')", harness)
+
+    def test_lsa_persistence_inventory_is_read_only_and_wired_before_wpbt_write(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(lsa_persistence_contract_is_valid(product))
+        doc = (ROOT / "docs/offline-inventory-coverage.md").read_text(encoding="utf-8")
+        self.assertIn("LSA SSP/AP packages", doc)
+        self.assertIn("Authentication Packages", doc)
+        self.assertIn("Security Packages", doc)
+
+    def test_lsa_persistence_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$lsaInventory = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(lsa_persistence_contract_is_valid(mutated))
+
+    def test_lsa_persistence_contract_rejects_metadata_only_reader_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        wiring = product.find("$lsaInventory = @(Get-OfflineLsaPersistenceInventory")
+        wpbt = product.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
+        self.assertGreater(wiring, -1)
+        self.assertGreater(wpbt, wiring)
+        wiring_block = product[wiring:wpbt]
+        mutated_block = wiring_block.replace(
+            "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues",
+            "Get-OfflineRegistryKeyMetadataSnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues",
+            1,
+        )
+        self.assertNotEqual(mutated_block, wiring_block, "negative control must mutate its fixture")
+        mutated = product[:wiring] + mutated_block + product[wpbt:]
+        self.assertFalse(lsa_persistence_contract_is_valid(mutated))
+
+    def test_harness_lsa_persistence_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineLsaPersistenceInventory {",
+            "LSA SSP/AP package lists",
+            "$lsaInventory = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {",
+            "no LSA configuration was changed or classified",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing LSA persistence wiring was accepted.", harness)
+        self.assertIn("$mutatedLsaText = $productText.Replace($lsaWiringMarker, '')", harness)
 
 
 if __name__ == "__main__":

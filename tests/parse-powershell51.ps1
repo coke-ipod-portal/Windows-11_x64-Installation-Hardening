@@ -108,6 +108,33 @@ if (-not ($mutatedWinlogonWiringIndex -lt 0 -or $mutatedWinlogonPolicyIndex -lt 
 }
 Write-Host 'Static Winlogon-persistence source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: LSA SSP/AP persistence inventory must be read-only and wired
+# before WPBT/SYSTEM writes. Does not execute the script or prove runtime behavior.
+$lsaWiringMarker = '$lsaInventory = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {'
+$lsaContractMarkers = @(
+    'function Get-OfflineLsaPersistenceInventory {'
+    'LSA SSP/AP package lists'
+    $lsaWiringMarker
+    'no LSA configuration was changed or classified'
+)
+foreach ($contract in $lsaContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected LSA persistence token not found: $contract"
+    }
+}
+$lsaWiringIndex = $productText.IndexOf($lsaWiringMarker, [System.StringComparison]::Ordinal)
+$wpbtPolicyIndex = $productText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if ($lsaWiringIndex -lt 0 -or $wpbtPolicyIndex -lt 0 -or $lsaWiringIndex -ge $wpbtPolicyIndex) {
+    throw 'Static source-contract ordering check failed: LSA persistence inventory must be wired before WPBT write.'
+}
+$mutatedLsaText = $productText.Replace($lsaWiringMarker, '')
+$mutatedLsaWiringIndex = $mutatedLsaText.IndexOf($lsaWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedWpbtPolicyIndex = $mutatedLsaText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if (-not ($mutatedLsaWiringIndex -lt 0 -or $mutatedWpbtPolicyIndex -lt 0 -or $mutatedLsaWiringIndex -ge $mutatedWpbtPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing LSA persistence wiring was accepted.'
+}
+Write-Host 'Static LSA-persistence source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(
