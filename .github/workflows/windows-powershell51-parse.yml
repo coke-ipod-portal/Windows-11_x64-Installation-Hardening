@@ -21,4 +21,12 @@ jobs:
         run: .\tests\parse-powershell51.ps1
       - name: Verify preview leaves synthetic fixture unchanged
         shell: powershell
-        run: .\tests\preview-powershell51.ps1
+        run: |
+          try {
+            .\tests\preview-powershell51.ps1
+          }
+          catch {
+            $diagnostic = $_ | Out-String
+            $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            throw
+          }

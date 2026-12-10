@@ -47,7 +47,9 @@
       "Turn 20 commit 45e20e0314c38a5f07b3d80d986656be3dd44b2c passed GitHub Actions run 48637285188. Windows job passed Parser.ParseFile, malformed syntax rejection, and a synthetic-WIM `-WhatIf -Backup` no-write behavior test: fixture WIM/source hashes unchanged and requested backup/log/mount/scratch paths absent. Ubuntu portable tests passed. This does not cover apply, discard, backup/hash creation, or rollback behavior.",
       "Turn 21 extends the Windows fixture harness with rejected `-Force` before DISM/backup and checks unchanged fixture hash plus absent requested output paths; includes assertion negative control. Local portable gates pass; actual Windows run pending.",
       "Turn 21 commit a6a425ce04aac6489239778da7f47835894920cf passed Actions run 48637517719 on the active branch. Windows job passed synthetic preview and unsupported -Force tests; the latter used a zero-byte temporary WIM and asserted nonzero exit, exact diagnostic, unchanged hash, and no backup/log/mount/scratch artifacts. Assertion helper rejected simulated success. Portable job passed. Discard/apply/rollback coverage remains outstanding.",
-      "Turn 22 adds synthetic-WIM failure injection to exercise actual backup hash verification and cleanup `-Discard`; no Windows result yet. Local portable gates and YAML checks pass. Item remains in_progress pending CI result."
+      "Turn 22 adds synthetic-WIM failure injection to exercise actual backup hash verification and cleanup `-Discard`; no Windows result yet. Local portable gates and YAML checks pass. Item remains in_progress pending CI result.",
+      "Turn 22 run 48637819007: portable job passed, Windows test step failed with process exit 1. Raw Actions log endpoint returned EOF on two retrieval attempts; exact cause unknown. No assertions weakened. Diagnostics follow-up recorded in ledger CI-TEST-DIAGNOSTICS-001; investigate via step summary before further test changes.",
+      "Added CI summary diagnostics for the failing Windows test step; this is diagnostic-only and retains all assertions. Local gates and YAML checks pass; next run will determine failure cause."
     ]
   },
   {
