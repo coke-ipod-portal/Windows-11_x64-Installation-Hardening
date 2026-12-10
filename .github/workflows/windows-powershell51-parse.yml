@@ -1,0 +1,34 @@
+name: Windows PowerShell 5.1 parse
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  portable-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run portable state and source-contract tests
+        run: python3 -m unittest discover -s tests -v
+
+  parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse product script and run malformed-syntax negative control
+        shell: powershell
+        run: .\tests\parse-powershell51.ps1
+      - name: Verify preview leaves synthetic fixture unchanged
+        shell: powershell
+        run: |
+          try {
+            .\tests\preview-powershell51.ps1
+          }
+          catch {
+            $diagnostic = $_ | Out-String
+            $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows preview/discard integration failure::$annotation"
+            exit 1
+          }

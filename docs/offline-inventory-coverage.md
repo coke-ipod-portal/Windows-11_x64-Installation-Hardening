@@ -1,0 +1,29 @@
+# Offline persistence inventory coverage
+
+**Review basis:** direct inspection of `WIM-Servicer-0.1.0.ps1` on 2026-12-10 (inventory functions and mounted-image orchestration). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
+
+## What the current pass inspects
+
+| Surface | Current enumeration | Important limit |
+|---|---|---|
+| Scheduled tasks | Walks `Windows\System32\Tasks`, parses bounded task XML, and records task URI, selected principal, action type, command, arguments, working directory, and trigger count. | Reparse points are skipped; files over 1 MiB and XML parse failures are reported, not inspected. Extracted command arguments may contain sensitive values; protect logs as system evidence. No task is classified or removed. |
+| Startup folders | Recursively inventories the common Startup folder and conventional per-profile `Users\*\AppData\Roaming\...\Startup` folders as file/directory metadata. | Reparse points skipped; capped at 512 profile folders, 10,000 inspected entries and depth 32. Shortcuts are not resolved or launched. It does not inspect all shell startup mechanisms. |
+| Default profile | Checks metadata for the conventional `Users\Default\NTUSER.DAT` candidate. | Candidate presence only; no hive load, byte read, profile enumeration guarantee, or user-hive inventory. |
+| Services/drivers | Reads raw values at each service child under the selected SYSTEM control set's `Services`, and reports immediate subkey presence; reads values under `Parameters` only. | Bounded service/subkey/value reads; does not recursively inspect arbitrary subkeys, classify drivers/services, or inspect every control set. |
+| Firewall rules | Reads raw values from selected-control-set `Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules`. | No parsing, semantic evaluation, containment claim, or rule modification. |
+| IFEO | Reads the IFEO root and immediate image-name child keys/values through the bounded path helper. | Does not recurse further or evaluate debugger/mitigation semantics. |
+| Shell folders | Reads machine SOFTWARE `Shell Folders` and `User Shell Folders` values. | Raw values only; not expanded or followed. User hives are excluded. The target layout is explicitly marked unverified in code. |
+| Certificate stores | Lists store names and certificate-entry subkey names under machine and machine-policy `SystemCertificates` roots. | Certificate blobs, subjects, issuers, EKUs, private keys and trust are not read/evaluated. This is not a focused MDM/SCEP/DEP enrollment-certificate detector. |
+| AppInit-related values | Reads values in the machine SOFTWARE `Windows NT\CurrentVersion\Windows` key. | Values are raw and not semantically classified; no DLL is followed or loaded. |
+| Run/RunOnce | Reads native machine Run/RunOnce paths and physical `Wow6432Node` probes. | Wow6432Node layout is noted in code as a reserved physical-view probe with target validation pending. This is machine SOFTWARE only; user Run keys are not inspected. |
+| Winlogon auto-logon | Reports presence/type metadata for selected Winlogon value names, omitting their data. | Does not validate credential state or inspect user hives. |
+
+## Explicit exclusions and interpretation
+
+This is a finite set of probes, not a recursive filesystem/registry scan. It does not cover all user `NTUSER.DAT`/`UsrClass.dat` hives, arbitrary `%ProgramData%` content, WMI event subscriptions, browser/app persistence, every service/task registry detail, certificates beyond the named machine stores, or tenant-side enrollment state. In particular, the Microsoft-documented stale MDM enrollment metadata under `HKLM\\Software\\Microsoft\\Enrollments` (claim `MS-MDM-ENROLLMENT-DIAGNOSTICS-024`) is not currently inventoried by this pass. Microsoft’s troubleshooting article describes manual removal for a specific endpoint troubleshooting condition; that does not authorize offline-image cleanup. This omission is a documented blind spot, not proof that such entries are absent from the image.
+
+Records are leads for human review, not malware verdicts. Missing, inaccessible, parse-error, limit-reached, and skipped-reparse-point statuses must not be interpreted as clean. The servicing pass makes no persistence cleanup; inventories are read-only. Logs contain some raw values and task command-line fields, so retain them with appropriate confidentiality and avoid sharing them indiscriminately.
+
+## Runtime evidence boundary
+
+This map establishes only what the current source code attempts to enumerate. It does not demonstrate that the Windows PowerShell 5.1 implementation runs correctly against a target WIM, that every record is returned, or that any persistence is detected. Target-runtime and fixture coverage require Windows CI; live device behavior remains separate.

@@ -1769,9 +1769,9 @@ function Get-PolicyCatalog {
     @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CloudContent'; Name = 'DisableCloudOptimizedContent'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 126 }
     @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CloudContent'; Name = 'DisableConsumerAccountStateContent'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 127 }
     @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CredUI'; Name = 'DisablePasswordReveal'; Type = 'REG_DWORD'; Data = 1; Category = 'Hardening'; OriginalLine = 129 }
-    # C-0014 SOURCED scope: domain-joined Group Policy autoenrollment; INFERRED DWORD mapping; see docs/antimdm-scope.md.
+    # C-0014: Microsoft Learn supports domain-joined GPO scope; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated); see docs/antimdm-scope.md.
     @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CurrentVersion\MDM'; Name = 'AutoEnrollMDM'; Type = 'REG_DWORD'; Data = 0; Category = 'AntiMDM'; OriginalLine = 132 }
-    # C-0015 SOURCED scope: domain-joined MDM enrollment restriction; INFERRED DWORD mapping; see docs/antimdm-scope.md.
+    # C-0015: Microsoft Learn supports Disable MDM Enrollment for domain-joined PCs; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated); see docs/antimdm-scope.md.
     @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CurrentVersion\MDM'; Name = 'DisableRegistration'; Type = 'REG_DWORD'; Data = 1; Category = 'AntiMDM'; OriginalLine = 133 }
     @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DataCollection'; Name = 'AllowTelemetry'; Type = 'REG_DWORD'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135 }  # v4: param-driven (v3 hardcoded 0; 0 only honored on Enterprise/Education/Server — see .NOTES)
     @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DataCollection'; Name = 'LimitDiagnosticLogCollection'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 136 }

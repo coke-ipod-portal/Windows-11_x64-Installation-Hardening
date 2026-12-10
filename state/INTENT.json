@@ -1,0 +1,22 @@
+{
+  "turn": 55,
+  "date": "2026-12-10",
+  "branch": "arena/5f76d922-windows-11-x64-installation-ha",
+  "head": "c9e140c",
+  "item": "SEC-MDM-ADMX-PROVENANCE-055",
+  "slice": "Apply the operator\u2019s explicit provenance decision: treat all 236 supplied Windows 11 Sep 2026 ADMX files as official and verified; update current documentation/state without overstating what the templates establish about direct path or target applicability.",
+  "acceptance_checks": [
+    "Fast gate and current branch/latest CI observed",
+    "Record operator confirmation as CONFIRMED in claims",
+    "Update current docs/mission wording, preserving historical claims",
+    "Keep direct path unresolved unless exact evidence exists",
+    "No product registry write",
+    "Strict gate and diff check pass"
+  ],
+  "rollback": "Documentation/state-only and reversible; restore prior wording if operator changes provenance direction. Preserve all unrelated modifications.",
+  "progress": [
+    "Prior status: supplied 236-file corpus was XML-parsed/searched and direct-path token not found. Operator now explicitly directs that supplied ADMX files be treated as official and verified.",
+    "Recorded operator confirmation that supplied 236 ADMX files are official and verified (CONFIRMED); updated docs/antimdm-scope.md and state/MISSION.md. This provenance change does not prove direct-path semantics/applicability."
+  ],
+  "status": "done"
+}

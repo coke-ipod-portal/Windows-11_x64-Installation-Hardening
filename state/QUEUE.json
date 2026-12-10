@@ -1,0 +1,623 @@
+[
+  {
+    "id": "SEC-MDM-REGPATHS-001",
+    "title": "Audit automatic MDM enrollment registry paths and applicable primary-source contract",
+    "goal": "G2",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Inspect current policy catalogue and README claims",
+      "Open a primary Microsoft source for the GPO-managed automatic MDM enrollment policy or explicitly record the evidence gap",
+      "Determine whether the direct non-Policies registry path is supported/applicable before proposing a write",
+      "Add or correct only evidence-supported behavior and provide focused negative/contract coverage",
+      "Do not add a write unless its path and semantics have primary-source evidence; record a precise blocker otherwise",
+      "Run available focused checks and close the queue item with supporting evidence"
+    ],
+    "evidence": [
+      "WIM-Servicer-0.1.0.ps1 contains a Policies\\...\\MDM AutoEnrollMDM=0 entry at approximately line 1773; no test or source catalogue files are present",
+      "Microsoft Learn opened: GPO policy is Enable automatic MDM enrollment using default Microsoft Entra credentials, but the article does not identify AutoEnrollMDM registry path/value or a disable-by-zero contract.",
+      "Microsoft Learn opened: separate Disable MDM Enrollment GPO maps to Policies\\...\\MDM\\DisableRegistration (REG_DWORD); no evidence for direct non-Policies AutoEnrollMDM path.",
+      "No script change made: current implementation uses only the Policies path; direct path semantics remain unverified."
+    ]
+  },
+  {
+    "id": "TEST-HARNESS-001",
+    "title": "Add a Windows PowerShell 5.1 focused test harness for servicing safety contracts",
+    "goal": "G6/G7",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Test preview performs no script-created writes",
+      "Test malformed and unsupported inputs are rejected",
+      "Cover discard/backup/error cleanup with safe fixtures or mocks",
+      "Run target-runtime parsing and tests in Windows CI"
+    ],
+    "evidence": [
+      "No tests, CI workflows, or test runner configuration found in this checkout",
+      "Added `.github/workflows/windows-powershell51-parse.yml` and `tests/parse-powershell51.ps1`; workflow uses Windows PowerShell shell and Parser.ParseFile with malformed-input negative control. This checkout has no branch run, so Windows parsing remains unverified. Preview/discard/backup/rollback contract tests remain outstanding.",
+      "Turn 11 validated the new workflow YAML with Node yaml installed under /tmp (no repository dependency files). `gh run list` showed no current-branch run; Windows PowerShell step remains unverified.",
+      "Extended the parse-only Windows workflow script with static source-contract/order assertions for ShouldProcess, unsupported -Force, WhatIf preview return, and backup ordering. Local Python mirror confirmed tokens/order and Node yaml confirmed workflow syntax, but PowerShell script itself and Windows workflow have not run. These static checks do not establish runtime preview or transaction behavior.",
+      "Turn 15 adds a static source-order predicate negative control: it removes the backup-call token from an in-memory source string and expects the predicate to reject it, without touching product source. Python mirror rejects this mutation; workflow YAML parses. Windows PowerShell harness remains unexecuted; this is only a text-level guard and does not complete runtime preview/discard/backup/rollback coverage.",
+      "Turn 16 added tests/test_powershell_source_contract.py as a portable supplemental guard. Two tests passed: source markers agree between the PS harness/product script, the preview-return < ShouldProcess < backup order holds, and an in-memory missing-backup negative control is rejected. Full suite now has 9 tests. This is text-level only; Windows PowerShell parsing and runtime preview/discard/backup/hash/rollback tests remain unverified/todo.",
+      "Turn 17 added an Ubuntu CI job running python3 -m unittest discover -s tests -v alongside the existing Windows PowerShell parse job. Local YAML parsing confirmed both jobs; equivalent 9-test command and strict/mutation gates passed. This workflow has no observed branch run; Windows PowerShell remains unexecuted.",
+      "Turn 17 added an Ubuntu CI job for Python tests; local validation passed. Branch-run verification remains pending.",
+      "Turn 19 staging identified LF/CRLF whitespace issues; added LF-only claims validation and negative control, and fixed the existing mutation fixture to preserve LF. Strict gate passes 10 tests, --mutate passes both controls, staged diff check passes. Proceeding to push the current branch only to obtain configured CI evidence.",
+      "Turn 19 pushed commit ea6fa241e3ea428cc8fba889905f08e1e933616f to the current branch. GitHub Actions run 48636870192 succeeded: Windows `parse` job passed Parser.ParseFile and malformed syntax rejection; Ubuntu `portable-tests` job passed Python unit discovery. Annotation notes checkout@v4 Node.js 20 deprecation/Node 24 migration, not job failure. Runtime preview/discard/backup/hash/rollback behavior still untested.",
+      "Turn 20 adds a Windows-only disposable WIM preview behavior test and wires it into CI. Local Python strict/mutation gates and YAML wiring check passed. Actual DISM capture/preview/side-effect assertions await Windows CI; item remains in_progress until result inspected.",
+      "Turn 20 commit 45e20e0314c38a5f07b3d80d986656be3dd44b2c passed GitHub Actions run 48637285188. Windows job passed Parser.ParseFile, malformed syntax rejection, and a synthetic-WIM `-WhatIf -Backup` no-write behavior test: fixture WIM/source hashes unchanged and requested backup/log/mount/scratch paths absent. Ubuntu portable tests passed. This does not cover apply, discard, backup/hash creation, or rollback behavior.",
+      "Turn 21 extends the Windows fixture harness with rejected `-Force` before DISM/backup and checks unchanged fixture hash plus absent requested output paths; includes assertion negative control. Local portable gates pass; actual Windows run pending.",
+      "Turn 21 commit a6a425ce04aac6489239778da7f47835894920cf passed Actions run 48637517719 on the active branch. Windows job passed synthetic preview and unsupported -Force tests; the latter used a zero-byte temporary WIM and asserted nonzero exit, exact diagnostic, unchanged hash, and no backup/log/mount/scratch artifacts. Assertion helper rejected simulated success. Portable job passed. Discard/apply/rollback coverage remains outstanding.",
+      "Turn 22 adds synthetic-WIM failure injection to exercise actual backup hash verification and cleanup `-Discard`; no Windows result yet. Local portable gates and YAML checks pass. Item remains in_progress pending CI result.",
+      "Turn 22 run 48637819007: portable job passed, Windows test step failed with process exit 1. Raw Actions log endpoint returned EOF on two retrieval attempts; exact cause unknown. No assertions weakened. Diagnostics follow-up recorded in ledger CI-TEST-DIAGNOSTICS-001; investigate via step summary before further test changes.",
+      "Added CI summary diagnostics for the failing Windows test step; this is diagnostic-only and retains all assertions. Local gates and YAML checks pass; next run will determine failure cause.",
+      "Diagnostic rerun 48638048067 failed; GitHub check metadata did not expose GITHUB_STEP_SUMMARY and raw logs again returned EOF. Failure remains undiagnosed. Successor ledger CI-TEST-DIAGNOSTICS-002 tracks emitting details as an error annotation; no test expectation changed.",
+      "The failure diagnostics follow-up now emits the exception as a GitHub workflow error annotation and retains GITHUB_STEP_SUMMARY. Local tests/YAML checks pass; retry pending to obtain exact failure.",
+      "Run 48638216452 failure diagnostics (annotation) pinpoint `tests/preview-powershell51.ps1:156`: NativeCommandError/RemoteException during child process capture. Recorded root cause and corrective guard in ledger PS51-CHILD-STDERR-001; expected failure was being promoted by parent ErrorActionPreference Stop before assertions.",
+      "Harness correction: Invoke-ServicerChild now temporarily sets EAP=Continue for all child PowerShell calls, captures native stderr and LASTEXITCODE, then restores previous preference. This resolves the annotation-localized NativeCommandError while preserving expected-failure assertions. Local gates pass; Windows rerun pending.",
+      "Run 48638450853 localized failure: `powershell.exe -File` passed `-Confirm:$false` as string, causing SwitchParameter conversion failure before DISM servicing. Updated discard-only invocation to `-Command` with quoted literal path arguments; rerun pending.",
+      "Run 48638586283 succeeded on 6d381ba: Windows parser/negative control and combined synthetic fixture suite passed; Ubuntu portable suite passed. Turn 22 discard cleanup and backup/hash slice verified only; retain remaining full apply/rollback work in active harness scope.",
+      "Turn 22 fixture slice complete: preview/no-write, unsupported Force, controlled missing-hive failure, backup/source SHA-256 equality, discard success, empty/unregistered mount all passed Windows CI run 48638586283; portable job passed. General apply/rollback remains outside proven behavior."
+    ]
+  },
+  {
+    "id": "SEC-MDM-AUTOENROLL-CONTRACT-002",
+    "title": "Verify AutoEnrollMDM value mapping and proposed direct registry path from authoritative template/source",
+    "goal": "G2",
+    "dependencies": [
+      "SEC-MDM-REGPATHS-001"
+    ],
+    "status": "done",
+    "done_when": [
+      "Inspect Microsoft-published MDM ADMX/policy definition or equivalent authoritative source to identify registry key, value name, type and enabled/disabled mapping",
+      "Determine whether a non-Policies AutoEnrollMDM registry location has a supported contract and applies to target Windows 11 edition/build",
+      "If no authoritative contract exists, document uncertainty and do not add a direct registry write",
+      "Add a contract test only after supported semantics are established"
+    ],
+    "evidence": [
+      "Opened Microsoft Learn pages document GPO name/scope and a separate DisableRegistration policy, but not AutoEnrollMDM path/value semantics or direct-key behavior.",
+      "Blocked: official 24H2 ADMX package was identified at Microsoft Download Center but its MSI could not be opened by fetch_page (HTTP 500); third-party mirror/search snippets are not accepted as authoritative contents. Direct non-Policies path remains unverified.",
+      "Fetched the official Microsoft Windows 11 24H2 Group Policy Settings Reference XLSX; its MDM row names AutoEnrollMDM and gives the GPO registry path and policy description, but not numeric DWORD mapping.",
+      "Added docs/antimdm-scope.md explaining documented GPO path, separate DisableRegistration policy, exact evidence boundaries, and user-confirmed but unverified direct path.",
+      "No product registry write changed; unresolved numeric mapping/direct path has a new targeted queue item."
+    ]
+  },
+  {
+    "id": "STATE-VALIDATOR-001",
+    "title": "Validate durable state file structure",
+    "goal": "G7",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Validate QUEUE and INTENT as JSON",
+      "Validate claims CSV fixed header and field count",
+      "Include a negative test for malformed row width"
+    ],
+    "evidence": [
+      "python3 tools/validate_state.py passed; python3 -m unittest discover -s tests -v passed 2 tests including seven-column negative control",
+      "Turn 7 selected to restore missing tools/turn_check.py command contract; it was required by project workflow but absent at intake.",
+      "Added tools/turn_check.py. --fast and --strict passed state validation plus 2 tests; --mutate confirmed malformed seven-field claims row rejected in a temporary fixture."
+    ]
+  },
+  {
+    "id": "SEC-MDM-AUTOENROLL-DIRECTPATH-004",
+    "title": "Resolve direct non-Policies AutoEnrollMDM registry contract and numeric policy encoding",
+    "goal": "G2",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-CONTRACT-002"
+    ],
+    "status": "todo",
+    "done_when": [
+      "Inspect the user-identified Sep 2026 ADMX corpus at the observed remote commit",
+      "Extract MDM AutoEnrollMDM GPO key/value and enabled/disabled mapping",
+      "Search every ADMX text file in the corpus for the direct non-Policies MDM path and state bounded absence precisely",
+      "Record operator-confirmed upstream provenance separately from local integrity/source content",
+      "Do not implement direct path without exact mapping/applicability evidence",
+      "Run strict state validation and diff check"
+    ],
+    "evidence": [
+      "Official Microsoft 24H2 settings workbook confirms GPO AutoEnrollMDM value name and Policies path, but not numeric encodings or a direct non-Policies path. Official MSI fetch returned HTTP 500 in prior attempt.",
+      "Additional Microsoft Learn searches this turn did not identify a primary source for direct non-Policies AutoEnrollMDM or numeric disabled data; this is not proof the contract does not exist.",
+      "Bounded Microsoft-owned GitHub code search via authenticated `gh api search/code` returned three unrelated Sysmon files and no MDM.admx; this does not prove absence. Exact registry contract remains unverified.",
+      "Opened Microsoft Download Center package page (2024-09-30, 24H2 ADMX v1.0, 14.1 MB). Page confirms package availability and generic role of ADMX, but does not expose MDM.admx contents; exact registry contract remains unresolved.",
+      "Turn 13 Microsoft-owned GitHub repository discovery queries for Windows ADMX/templates and Windows policy templates returned zero repositories. Recorded as bounded search only (`GH-MDM-REPO-SEARCH-008`); it does not establish absence or resolve direct-path support.",
+      "Turn 17 opened current Microsoft Learn Intune automatic-enrollment and Windows GPO enrollment pages. They document enrollment scenarios and GPO/user-scope flow, but neither establishes the direct non-Policies AutoEnrollMDM path or direct DWORD mapping. Direct-path write remains blocked; no absence conclusion.",
+      "Selected in turn 23 after harness fixture slice passed. Existing primary-source research remains inconclusive on DWORD numeric mapping and direct non-Policies location; this turn is research-only unless primary evidence resolves the contract.",
+      "Turn 23 reopened Microsoft Learn GPO and Intune automatic enrollment pages and official Windows 11 24H2 ADMX package listing; claim MS-MDM-GPO-RECHECK-014 recorded. Pages confirm policy/flow context but not AutoEnrollMDM numeric DWORD mapping or direct non-Policies path. Binary template contents not inspected. No write added; research debt remains todo pending actual MDM.admx/authoritative mapping.",
+      "Turn 24 begins bounded public search for the actual Microsoft-published MDM.admx or equivalent numeric policy definition. Do not repeat prior failed binary fetch unchanged; no product write without explicit mapping/path evidence.",
+      "Turn 24 bounded GitHub search: Microsoft-owned repository search had 0 MDM.admx matches; code search returned 3 unrelated Sysmon files. Opened a third-party 2019 mirror showing only the Policies key with enabled 1/disabled 0; recorded as UNVERIFIED claim MS-MDM-ADMX-MIRROR-015, not sufficient for a product write or target applicability. Official MDM.admx still unavailable/uninspected; no implementation changes.",
+      "Turn 27 acceptance: source-body research only; preserve prior claims and product behavior. Require opened authoritative source for path plus numeric value before any write.",
+      "Turn 27: opened Microsoft GPO/Intune/MDM enrollment page bodies and searched bounded Microsoft Learn/GitHub results; still no authoritative direct non-Policies path or DWORD mapping. New dated unverified claim MS-MDM-DIRECT-RESEARCH-020. Next step: inspect Microsoft-hosted MDM.admx package contents or equivalent authoritative policy artifact; do not implement direct write meanwhile.",
+      "Turn 30 acceptance: pursue a new authoritative Microsoft policy-reference or protocol-specification artifact route; do not repeat unchanged failed binary download or generic Learn queries. No write without exact key and value evidence.",
+      "Turn 30 inspected Microsoft Learn ADMX processing plus MS-MDE2/MS-MDM Open Specifications. Generic ADMX mappings and protocol-defined implementation-specific enrollment storage do not establish the direct AutoEnrollMDM path or value mapping. Claim MS-MDM-PROTOCOL-ADMX-LIMIT-022 appended. Next evidence step remains inspect Microsoft-hosted MDM.admx package contents or exact equivalent.",
+      "Turn 31 acceptance: inspect Policy CSP ADMX mapping/reference material as a distinct official evidence route. No direct write without exact mapped key and numeric value.",
+      "Turn 31 inspected Policy CSP reference and bounded CSP/ADMX searches. Generic policy mapping docs did not expose AutoEnrollMDM; claim MS-MDM-POLICY-CSP-RESEARCH-023 added. Direct path remains unresolved; next action is inspect actual Microsoft-hosted MDM.admx or an exact official policy artifact.",
+      "Turn 33 opened Microsoft MDM enrollment diagnostics: documents the EnterpriseMgmt GPO auto-enrollment task and stale HKLM\\Software\\Microsoft\\Enrollments troubleshooting metadata; does not establish a direct AutoEnrollMDM path. Claim MS-MDM-ENROLLMENT-DIAGNOSTICS-024 added; read-only inventory boundary retained. Direct-path contract remains unresolved.",
+      "Turn 35: operator supplied staging_MDM.admx.txt for inspection. XML body parsed locally; file provenance/version is not yet authenticated. Exact extracted findings to be recorded after parse verification.",
+      "Turn 35 parsed supplied attachment staging_MDM.admx.txt (SHA-256 82c913f6f772f97e9fa2ca1bb9ba6189e944af99c2d691de4107e322bbc7983c). It declares Policies\\...\\MDM AutoEnrollMDM enabled=1/disabled=0 and DisableRegistration enabled=1/disabled=0; it contains no direct non-Policies AutoEnrollMDM definition. Provenance/version/applicability unauthenticated; claim LOCAL-MDM-ADMX-ATTACHMENT-025 is VERIFIED-LOCAL only. No direct write authorized.",
+      "Turn 36: searched current repo (max depth 5) and /tmp/arena-coding-uploads, /tmp, /home/user for the user-referenced `Administrative Templates (.admx) for Windows 11 Sep 2026 Update` directory and any MDM.admx/*.admx file. None found; only staging_MDM.admx.txt from prior turn exists under attachment uploads. Need the referenced package/archive attached or exact accessible workspace path before inspection. Direct-path write remains excluded.",
+      "Turn 37 supersedes the turn-36 local-only availability conclusion: user identified the Sep 2026 ADMX corpus; remote GitHub tree at commit 24d4e7ab154d80e6710c8ef3133c61462c559f34 contains 236 .admx.txt files. Archive scan found AutoEnrollMDM only in staging_MDM.admx.txt under Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM (enabled 1/disabled 0); no exact direct Software\\Microsoft\\Windows\\CurrentVersion\\MDM path anywhere in that corpus. Claims 026/027 added. User-confirmed origin not independently authenticated. Direct-path debt remains todo."
+    ]
+  },
+  {
+    "id": "STATE-QUEUE-SCHEMA-002",
+    "title": "Enforce queue item schema and active-work invariant",
+    "goal": "G7",
+    "dependencies": [
+      "STATE-VALIDATOR-001"
+    ],
+    "status": "done",
+    "done_when": [
+      "Validate queue array and required fields/status vocabulary",
+      "Reject duplicate IDs and more than one in-progress item",
+      "Add valid and malformed queue fixture tests, including negative controls",
+      "Run fast/strict/mutate gates and diff check"
+    ],
+    "evidence": [
+      "tools/validate_state.py now validates required queue fields, allowed status values, list fields, duplicate IDs, and at most one in_progress item.",
+      "Seven unittest cases pass, including duplicate-ID, missing-field, invalid-status, and multiple-active negative controls. `tools/turn_check.py --strict`, `--mutate`, and `git diff --check` pass."
+    ]
+  },
+  {
+    "id": "LIVE-LAB-PLAN-001",
+    "title": "Define a bounded human live-lab acceptance and recovery plan",
+    "goal": "G9/G8",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Document prerequisites and single preflight checklist",
+      "Provide ordered test matrix with expected observations, pass/fail, timeout, and abort criteria",
+      "Specify evidence retention and recovery steps without claiming firmware or tenant behavior",
+      "Cross-link known unverified WPBT/MDM boundaries",
+      "Run state gate and diff check"
+    ],
+    "evidence": [
+      "Added docs/live-lab-validation-plan.md with preconditions, 10-step test matrix, expected observations, pass/fail criteria, timeouts, abort conditions, evidence retention, recovery steps, and a single preflight checklist. Explicitly limits registry readback and lab observations; no firmware/tenant effectiveness claim."
+    ]
+  },
+  {
+    "id": "WPBT-DFCI-SCOPE-011",
+    "title": "Document Microsoft-supported DFCI WPBT control and its enrollment/hardware prerequisites",
+    "goal": "G8/G2/G9",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Open Microsoft Learn DFCI settings and profile prerequisite pages",
+      "Record supported WPBT control separately from undocumented DisableWpbtExecution registry value",
+      "Update live-lab plan with prerequisites and lockout/recovery warning, without product code changes",
+      "Append sourced claim and run strict/mutation/diff gates"
+    ],
+    "evidence": [
+      "Opened Microsoft Learn DFCI WPBT settings and DFCI profile prerequisites. Claim MS-WPBT-DFCI-010 records that Disabled prevents UEFI-layer WPBT executable programs, subject to supported hardware, OEM/CSP Autopilot registration, and lockout risks. Updated docs/live-lab-validation-plan.md to distinguish this tenant-managed firmware control from undocumented DisableWpbtExecution registry and WIM behavior. Strict/mutation/diff checks passed; no DFCI or firmware action performed."
+    ]
+  },
+  {
+    "id": "WPBT-OS-CONTRACT-012",
+    "title": "Refresh primary-source WPBT OS behavior boundaries for the live-lab plan",
+    "goal": "G8/G9",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Search and open Microsoft primary documentation for WPBT operation and OS behavior",
+      "Determine exactly what the source says about loading/execution and any registry control; do not infer the undocumented DisableWpbtExecution contract",
+      "Append sourced or unverified claim with URL, exact scope, date, and limits",
+      "Update live-lab documentation only if the primary source materially clarifies the existing boundary",
+      "Run relevant strict/mutation/diff checks; do not claim firmware behavior verified"
+    ],
+    "evidence": [
+      "Selected after turn-24 Microsoft ADMX-source search remained blocked; research-only scope, no product behavior changes planned.",
+      "Turn 25 opened Microsoft DFCI settings and Surface DFCI page body. Generic DFCI docs say Disabled prevents UEFI-layer WPBT executables; Surface docs explicitly list WPBT as not currently applicable to Surface devices. Added claim MS-WPBT-DFCI-SURFACE-017 and qualified live-lab language. No `DisableWpbtExecution` registry semantics established; no product change."
+    ]
+  },
+  {
+    "id": "MDM-AUTOPILOT-PATHS-001",
+    "title": "Document Autopilot V1 and device preparation enrollment boundaries",
+    "goal": "G2/G9",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Open primary Microsoft sources for classic Autopilot registration and device preparation prerequisites",
+      "Record each supported fact and its source/limits in CLAIMS.csv",
+      "Document what an offline WIM cannot change about enrollment pathways without overstating server-side or tenant behavior",
+      "Run strict/mutation/diff gates and inspect branch CI"
+    ],
+    "evidence": [
+      "Selected turn 26 after turn-25 WPBT documentation closed; research and docs only, no product behavior changes.",
+      "Opened three Microsoft Learn page bodies (registration overview, device-preparation comparison, requirements). Added MS-AUTOPILOT-REG-018 and MS-AUTOPILOT-PREP-019; documented distinct paths and offline-WIM limits in docs/antimdm-scope.md. Strict gate passed (10 tests), mutation checks passed, git diff --check passed. No product writes."
+    ]
+  },
+  {
+    "id": "G3-OFFLINE-INVENTORY-SCOPE-001",
+    "title": "Document exact scope and blind spots of offline persistence inventories",
+    "goal": "G3/G7/G9",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Review inventory functions and orchestration call sites in the current PowerShell source",
+      "Document exact categories and exclusions from direct source inspection, without claiming exhaustive persistence detection",
+      "Record a VERIFIED-LOCAL claim with file/sections and limits",
+      "Run strict/mutation/diff gates; keep the inventory read-only"
+    ],
+    "evidence": [
+      "Selected turn 28 after completing Autopilot path doc and recording unresolved MDM direct-path blocker; no code change planned.",
+      "Inspected source functions and orchestration, documented bounded coverage/exclusions and logging limits in docs/offline-inventory-coverage.md, appended LOCAL-G3-INVENTORY-SCOPE-021. No code changes or runtime claims."
+    ]
+  },
+  {
+    "id": "STATE-MISSION-DRIFT-001",
+    "title": "Reconcile mission classification and current verification gaps",
+    "goal": "G7/G9",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Inventory repository instructions, code, tests, CI, docs, and state confirms current classification",
+      "Update stale MISSION.md classification and unresolved-work summary without changing scope or historical evidence",
+      "Run strict state validation and diff check",
+      "Close intent and queue item with current evidence"
+    ],
+    "evidence": [
+      "Selected turn 29 because MISSION.md still states no tests/CI/docs and no branch CI despite current repository containing those assets and successful branch runs.",
+      "Current checkout inventory confirmed mature assets and no root AGENTS.md; MISSION.md now accurately summarizes current CI/test evidence, blockers, and safety boundaries. Strict validation and diff check passed."
+    ]
+  },
+  {
+    "id": "G3-MDM-REG-INVENTORY-025",
+    "title": "Document MDM enrollment metadata as an explicit offline inventory exclusion",
+    "goal": "G3/G2",
+    "dependencies": [
+      "G3-OFFLINE-INVENTORY-SCOPE-001"
+    ],
+    "status": "done",
+    "done_when": [
+      "Compare claim MS-MDM-ENROLLMENT-DIAGNOSTICS-024 with current source-inspected inventory coverage",
+      "State clearly whether HKLM\\Software\\Microsoft\\Enrollments is currently inspected",
+      "Keep persistence inventory read-only and avoid implementing cleanup or an unsupported registry probe",
+      "Run strict state validation and diff check"
+    ],
+    "evidence": [
+      "Compared MS-MDM-ENROLLMENT-DIAGNOSTICS-024 with docs/offline-inventory-coverage.md and grep of WIM-Servicer-0.1.0.ps1. The code has no Enrollments-path probe; added an explicit documented blind spot and stated Microsoft endpoint troubleshooting does not authorize offline cleanup. No PowerShell/product behavior change. Strict gate and diff check passed."
+    ]
+  },
+  {
+    "id": "G2-MDM-GPO-CLAIM-TRACE-038",
+    "title": "Align MDM registry catalogue comments with inspected ADMX evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Update C-0014/C-0015 evidence comments only; retain existing paths, names, types, and data",
+      "Qualify operator-identified ADMX provenance separately from parsed content",
+      "Run strict gate and diff check; inspect focused diff",
+      "Keep direct non-Policies path write excluded"
+    ],
+    "evidence": [
+      "Updated C-0014/C-0015 comments only to distinguish Microsoft Learn GPO scope from XML mapping in claims 026/027 and retain source provenance limits. No keys, values, types, catalog order, or runtime statements changed. Strict gate (10 tests) and diff check passed. Local PS5.1 parser was unavailable; no Windows parsing is claimed."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH1-039",
+    "title": "Inspect first attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames identified in the current attachment list",
+      "XML-parse each file and search for AutoEnrollMDM and exact direct non-Policies key path",
+      "Record bounded local results and provenance caveat as a claim",
+      "Keep the direct path unwritten absent authoritative exact contract and applicability",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 filenames in the current attachment list were present and XML-parsed successfully. Exact searches found no AutoEnrollMDM token or exact candidate direct path in this batch. Claim LOCAL-MDM-ADMX-BATCH1-039 records the bounded result; no product write made."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH2-040",
+    "title": "Inspect second attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames identified in this turn",
+      "XML-parse each file and search AutoEnrollMDM and exact direct non-Policies key path",
+      "Record bounded local result and provenance caveat as a claim",
+      "Keep the direct path unwritten absent authoritative exact contract and applicability",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 listed files were present and parsed as XML. Exact searches found no AutoEnrollMDM or candidate direct path. Claim LOCAL-MDM-ADMX-BATCH2-040 records bounded result and provenance limits; no product change."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH3-041",
+    "title": "Inspect third attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames identified in this turn",
+      "XML-parse and search for AutoEnrollMDM and exact candidate direct path",
+      "Record bounded result and provenance caveat as claim",
+      "Keep direct path unwritten",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 listed files parsed as XML; exact search found no AutoEnrollMDM/direct path. Claim LOCAL-MDM-ADMX-BATCH3-041 records bounded result and provenance limits. No product change."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH4-042",
+    "title": "Inspect fourth attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames identified this turn",
+      "XML-parse and search AutoEnrollMDM and exact candidate direct path",
+      "Record bounded result/provenance caveat",
+      "Keep direct path unwritten",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 listed files parsed as XML; exact searches found no AutoEnrollMDM/direct path. Claim LOCAL-MDM-ADMX-BATCH4-042 records bounded result and provenance limits; no product change."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH5-043",
+    "title": "Inspect fifth attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames identified in this turn",
+      "XML-parse and search AutoEnrollMDM and exact candidate direct path",
+      "Record bounded results/provenance caveat",
+      "Keep direct path unwritten",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 listed files parsed as XML; no AutoEnrollMDM/direct path in exact-string searches. Claim LOCAL-MDM-ADMX-BATCH5-043 records bounded findings and caveats; no product changes."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH6-044",
+    "title": "Inspect sixth attached ADMX batch including MDM template",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames attached this turn",
+      "XML-parse and search AutoEnrollMDM and exact direct path",
+      "Extract any matching definition and classify its scope precisely",
+      "Record result and provenance limits as claim",
+      "Do not infer direct path from a GPO mapping; no unsupported registry write",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 files XML-parsed. The current staging_MDM.admx.txt confirms only the Policies key mapping: AutoEnrollMDM 1/0 and DisableRegistration 1/0, with declared Windows 10 non-server supportedOn. Exact non-Policies candidate path absent in this file and remaining files. Claim LOCAL-MDM-ADMX-ATTACHMENT-044 appended. No direct-path write."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH7-045",
+    "title": "Inspect seventh attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames identified this turn",
+      "XML-parse and search AutoEnrollMDM and exact candidate direct path",
+      "Record bounded results and provenance caveats",
+      "Do not add unsupported direct-path write",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 listed attachments were XML-parsed; exact search found no AutoEnrollMDM/direct path. Claim LOCAL-MDM-ADMX-BATCH7-045 records bounded result and caveats; no product changes."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH8-046",
+    "title": "Inspect eighth attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly 20 filenames listed in current turn",
+      "XML-parse and search AutoEnrollMDM and exact candidate direct path",
+      "Record bounded result and caveats as claim",
+      "Keep direct path unwritten",
+      "Run strict state gate and diff check"
+    ],
+    "evidence": [
+      "Exactly 20 files processed; 19 parsed directly, the UTF-16LE Search template required in-memory declaration workaround because it says encoding=\"unicode\"; normalized body parsed. No AutoEnrollMDM/direct candidate path matches. Claim LOCAL-MDM-ADMX-BATCH8-046 records detail and limits. No product change."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH9-047",
+    "title": "Inspect ninth attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames attached this turn",
+      "Parse XML using byte-order-mark-aware handling where required",
+      "Search for AutoEnrollMDM and exact candidate direct key",
+      "Record bounded results and caveats",
+      "Do not add unsupported registry writes",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 listed files XML-parsed; exact searches found no AutoEnrollMDM or candidate direct path. Claim LOCAL-MDM-ADMX-BATCH9-047 records bounded result and caveats; no product change."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH10-048",
+    "title": "Inspect tenth attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames attached this turn",
+      "Parse XML and search AutoEnrollMDM and exact candidate direct path",
+      "Record bounded result/provenance caveat",
+      "Do not add unsupported direct-path write",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 files parsed as XML; exact searches found no AutoEnrollMDM or direct candidate path. Claim LOCAL-MDM-ADMX-BATCH10-048 records bounded result and provenance caveats. No product change."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH11-049",
+    "title": "Inspect eleventh attached batch of Windows ADMX templates for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 20 filenames attached this turn",
+      "Parse XML and search AutoEnrollMDM and exact candidate direct path",
+      "Record bounded finding and provenance caveat",
+      "No unsupported registry write",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 20 listed files XML-parsed; exact searches found no AutoEnrollMDM/direct path. Claim LOCAL-MDM-ADMX-BATCH11-049 records bounded results and limitations; no product changes."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-ATTACHMENT-BATCH12-050",
+    "title": "Inspect final uploaded ADMX batch for MDM direct-path evidence",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Process exactly the 16 listed attachments",
+      "Parse XML and exact-search AutoEnrollMDM and candidate direct path",
+      "Record bounded results and provenance caveat",
+      "Do not add unsupported registry write",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "All 16 listed files XML-parsed; exact searches found no AutoEnrollMDM/direct path. Claim LOCAL-MDM-ADMX-BATCH12-050 records scope and limitations; no product changes."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-CORPUS-COVERAGE-051",
+    "title": "Reconcile staged ADMX corpus coverage against recorded batches",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Compare claim-cited filenames with staged corpus count",
+      "Inspect XML and exact strings in any uncovered files",
+      "Record honest coverage and provenance limits",
+      "No product write",
+      "Strict gate and diff check pass"
+    ],
+    "evidence": [
+      "Staging directory contains 236 .admx.txt files. Claim references accounted for 217 unique basenames; the other 19 were parsed and searched now, all XML-valid and no exact strings found. Claim LOCAL-MDM-ADMX-COVERAGE-051 records reconciliation and limits."
+    ]
+  },
+  {
+    "id": "SEC-MDM-DIRECTPATH-PRIMARY-SOURCE-052",
+    "title": "Recheck primary Microsoft documentation for exact direct AutoEnrollMDM registry contract",
+    "goal": "G2",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Inspect current Microsoft Learn autoenrollment and enrollment source bodies",
+      "Record whether exact direct key/value and applicability are documented",
+      "Do not infer direct-path semantics from GPO metadata",
+      "Keep registry write excluded unless sufficient authoritative evidence appears",
+      "Run strict gate and diff check"
+    ],
+    "evidence": [
+      "Opened Microsoft Learn autoenrollment GPO documentation; it establishes GPO scenario/path in editor and requirements, but not the direct registry numeric mapping. Mobile device enrollment page documents a different DisableRegistration GPO value. Exact-path Learn searches returned no primary source establishing direct AutoEnrollMDM value/applicability. Claim MS-MDM-DIRECTPATH-PRIMARY-052 records URLs and limits; direct write remains excluded."
+    ]
+  },
+  {
+    "id": "SEC-MDM-DIRECTPATH-OFFICIAL-ARTIFACT-053",
+    "title": "Search official Microsoft artifacts for direct AutoEnrollMDM registry contract",
+    "goal": "G2",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Search relevant official Microsoft source/artifact leads",
+      "Distinguish official primary evidence from mirrors/snippets",
+      "Record if direct key/value/applicability established",
+      "No unsupported registry write",
+      "Strict gate and diff check pass"
+    ],
+    "evidence": [
+      "Exact-path searches on Microsoft Learn and official artifact leads found no authoritative direct-path contract. Third-party mirrors expose only GPO mapping and were excluded. Claim MDM-DIRECTPATH-OFFICIAL-ARTIFACT-053 records limits; no write."
+    ]
+  },
+  {
+    "id": "SEC-MDM-DIRECTPATH-ARTIFACT-SEARCH-054",
+    "title": "Continue bounded official-source search for direct AutoEnrollMDM mapping",
+    "goal": "G2",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Search official Microsoft primary-source/artifact leads for exact path/value",
+      "Label search snippets and third-party results appropriately",
+      "Record whether authoritative mapping/applicability established",
+      "No unsupported registry write",
+      "Strict gate and diff check pass"
+    ],
+    "evidence": [
+      "Searches returned no Microsoft-owned direct-path contract; snippets/mirrors were not treated as authoritative. Claim MDM-DIRECTPATH-SEARCH-054 records bounded result and limitations; no write."
+    ]
+  },
+  {
+    "id": "SEC-MDM-ADMX-PROVENANCE-055",
+    "title": "Record operator-confirmed official status of supplied ADMX corpus",
+    "goal": "G2/G7",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-DIRECTPATH-004"
+    ],
+    "status": "done",
+    "done_when": [
+      "Record operator confirmation using CONFIRMED evidence label",
+      "Update current MDM evidence documentation to match provenance decision",
+      "Preserve separate limits on what policy mappings/applicability are shown",
+      "No product write absent direct-path semantics",
+      "Strict gate and diff check pass"
+    ],
+    "evidence": [
+      "Operator instruction recorded as CONFIRMED in OPERATOR-ADMX-OFFICIAL-VERIFIED-055; docs now treat the 236 supplied templates as official/verified while retaining distinct limits on target applicability and the absent direct path. No product change."
+    ]
+  }
+]
