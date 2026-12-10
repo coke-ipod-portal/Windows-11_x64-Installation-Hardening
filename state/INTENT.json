@@ -26,7 +26,9 @@
     "Docs: added Print monitors row to docs/offline-inventory-coverage.md.",
     "Tests: Python contract validator + positive + removed-wiring negative + harness-marker match; PS harness marker/order + missing-wiring negative control. Fixed case bug in LSA/print monitor WPBT-order marker ($controlSet lowercase). 27 tests PASS.",
     "BOM restored after edit_file strips.",
-    "Local verification: turn_check --fast PASS, unittest PASS (27), git diff --check clean, BOM present."
+    "Local verification: turn_check --fast PASS, unittest PASS (27), git diff --check clean, BOM present.",
+    "CI: run 48671588870 (Windows PowerShell 5.1 parse) on 83a1047 completed success (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only (non-failure)."
   ],
-  "status": "in_progress"
+  "status": "done",
+  "head": "83a1047c1e467771fba8e7f4a543dd7d291359f1"
 }
