@@ -23,6 +23,41 @@ def source_contract_order_is_valid(source: str) -> bool:
     return all(position >= 0 for position in positions) and positions == sorted(positions)
 
 
+def enrollment_inventory_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineEnrollmentInventory {",
+        "$keyPath = 'Microsoft\\Enrollments'",
+        "& $SubKeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumSubKeys $MaximumEntries",
+        "EntryCount = $readCount",
+        "SOURCED MS-MDM-ENROLLMENT-DIAGNOSTICS-024",
+        "no enrollment state was changed or removed",
+        "$enrollmentInventory = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader {",
+        "Enrollment inventory record: ",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    # Must not emit raw enrollment entry names/values.
+    forbidden = (
+        "SubKeyName = $snapshot.SubKeyName",
+        "EntryName = $snapshot.SubKeyName",
+        "ValueName = $snapshot.ValueName",
+        "Data = $data",
+    )
+    # Scope the forbidden-name check to the function body only.
+    start = source.find("function Get-OfflineEnrollmentInventory {")
+    end = source.find("function Get-OfflineAutoLogonInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    if any(token in body for token in forbidden):
+        return False
+    # Wiring must appear before policy writes and must use the read-only subkey snapshot reader.
+    wiring = source.find("$enrollmentInventory = @(Get-OfflineEnrollmentInventory")
+    writes = source.find("foreach ($policy in $catalog) {")
+    subkey_reader = source.find("Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys", wiring)
+    return wiring >= 0 and writes >= 0 and subkey_reader >= 0 and wiring < subkey_reader < writes
+
+
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
         product = PRODUCT.read_text(encoding="utf-8")
@@ -55,6 +90,22 @@ class PowerShellSourceContractTests(unittest.TestCase):
         mutated = product.replace(backup_call, "", 1)
         self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
         self.assertFalse(source_contract_order_is_valid(mutated))
+
+    def test_enrollment_inventory_is_read_only_metadata_and_wired_before_writes(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(enrollment_inventory_contract_is_valid(product))
+        doc = (ROOT / "docs/offline-inventory-coverage.md").read_text(encoding="utf-8")
+        self.assertIn("MDM enrollment entries", doc)
+        self.assertIn("Microsoft\\Enrollments", doc)
+        self.assertIn("MS-MDM-ENROLLMENT-DIAGNOSTICS-024", doc)
+        self.assertNotIn("is not currently inventoried by this pass", doc)
+
+    def test_enrollment_inventory_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$enrollmentInventory = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(enrollment_inventory_contract_is_valid(mutated))
 
 
 if __name__ == "__main__":

@@ -1,22 +1,27 @@
 {
-  "turn": 55,
+  "turn": 56,
   "date": "2026-12-10",
-  "branch": "arena/5f76d922-windows-11-x64-installation-ha",
-  "head": "c9e140c",
-  "item": "SEC-MDM-ADMX-PROVENANCE-055",
-  "slice": "Apply the operator\u2019s explicit provenance decision: treat all 236 supplied Windows 11 Sep 2026 ADMX files as official and verified; update current documentation/state without overstating what the templates establish about direct path or target applicability.",
+  "branch": "arena/05c30420-windows-11-x64-installation-ha",
+  "head_at_start": "26e494b2da68363a5aa60811a4a3efb26d960783",
+  "item": "SEC-MDM-ENROLLMENT-INVENTORY-056",
+  "slice": "Close evidence-exhausted MDM direct-path thrash; repair stale state contracts; add read-only SOFTWARE\\Microsoft\\Enrollments presence/count inventory (no names/values emitted) with source-contract test and doc update.",
   "acceptance_checks": [
-    "Fast gate and current branch/latest CI observed",
-    "Record operator confirmation as CONFIRMED in claims",
-    "Update current docs/mission wording, preserving historical claims",
-    "Keep direct path unresolved unless exact evidence exists",
-    "No product registry write",
-    "Strict gate and diff check pass"
+    "git branch/HEAD reconciled; stale INTENT branch/head corrected",
+    "SEC-MDM-AUTOENROLL-DIRECTPATH-004 marked blocked(evidence-exhausted) with three-class evidence record; no unsupported direct-path write added",
+    "Get-OfflineEnrollmentInventory added (read-only, metadata-only) and wired before SOFTWARE policy writes",
+    "docs/offline-inventory-coverage.md updated; stale blind-spot sentence removed",
+    "Source-contract test + negative control added",
+    "python3 tools/turn_check.py --fast passes",
+    "python3 -m unittest discover -s tests -v passes",
+    "git diff --check clean"
   ],
-  "rollback": "Documentation/state-only and reversible; restore prior wording if operator changes provenance direction. Preserve all unrelated modifications.",
+  "rollback": "Revert this commit; state archive and HANDOFF/STATE/GUARDS are regenerable from git history. No image/registry/production changes.",
   "progress": [
-    "Prior status: supplied 236-file corpus was XML-parsed/searched and direct-path token not found. Operator now explicitly directs that supplied ADMX files be treated as official and verified.",
-    "Recorded operator confirmation that supplied 236 ADMX files are official and verified (CONFIRMED); updated docs/antimdm-scope.md and state/MISSION.md. This provenance change does not prove direct-path semantics/applicability."
+    "Intake: confirmed branch arena/05c30420-windows-11-x64-installation-ha at 26e494b; no CI runs on this branch; fast gate + 10 existing tests passed; identified 15-turn no-progress thrash on direct-path question and stale state (INTENT branch/head mismatch, diary STATE, missing HANDOFF/GUARDS, 30 done items in QUEUE).",
+    "Resolved SEC-MDM-AUTOENROLL-DIRECTPATH-004 as blocked(evidence-exhausted): primary MS docs, 236-file official/operator-confirmed ADMX corpus, and bounded searches exhausted; GPO/Policies mapping remains only evidenced write.",
+    "Added Get-OfflineEnrollmentInventory (SOFTWARE Microsoft\\Enrollments, presence/count only; no entry names/values) and wired into SOFTWARE hive flow before policy writes.",
+    "Updated docs/offline-inventory-coverage.md; added 2 source-contract tests (positive + removed-wiring negative control).",
+    "Repaired state: archived 31 done queue items, rewrote STATE digest, created HANDOFF/GUARDS/TURNLOG, corrected INTENT."
   ],
   "status": "done"
 }

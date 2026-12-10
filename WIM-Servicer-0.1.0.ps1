@@ -1153,6 +1153,72 @@ function Get-OfflineCertificateInventory {
     }
 }
 
+function Get-OfflineEnrollmentInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 256
+    )
+
+    # SOURCED MS-MDM-ENROLLMENT-DIAGNOSTICS-024: Microsoft documents stale MDM
+    # enrollment entries under HKLM\Software\Microsoft\Enrollments as a possible
+    # troubleshooting condition. Read-only presence/count metadata only: entry
+    # names and values can contain tenant/device/user identifiers and are not
+    # emitted. This is not cleanup and not proof that no enrollment state exists.
+    $keyPath = 'Microsoft\Enrollments'
+    try {
+        $snapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumSubKeys $MaximumEntries)
+    }
+    catch {
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $null
+            Status = 'ReadError'; Error = $_.Exception.Message
+        }
+    }
+
+    if ($snapshots.Count -eq 0) {
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $null
+            Status = 'NoSnapshot'; Error = 'Subkey reader returned no record.'
+        }
+    }
+
+    $readCount = @($snapshots | Where-Object { $_.Status -eq 'Read' }).Count
+    $limitRecord = @($snapshots | Where-Object { $_.Status -eq 'LimitReached' } | Select-Object -First 1)
+    $errorRecord = @($snapshots | Where-Object { $_.Status -notin @('Read', 'LimitReached') } | Select-Object -First 1)
+
+    if ($errorRecord.Count -gt 0 -and $readCount -eq 0) {
+        $status = [string]$errorRecord[0].Status
+        $count = $null
+        if ($status -eq 'KeyEmpty') { $count = 0 }
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $count
+            Status = $status; Error = [string]$errorRecord[0].Error
+        }
+    }
+
+    if ($limitRecord.Count -gt 0) {
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+            Status = 'LimitReached'; Error = [string]$limitRecord[0].Error
+        }
+    }
+
+    if ($errorRecord.Count -gt 0) {
+        # Mixed read + error: report what was counted but flag the error.
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+            Status = [string]$errorRecord[0].Status; Error = [string]$errorRecord[0].Error
+        }
+    }
+
+    return [pscustomobject]@{
+        HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+        Status = 'Read'; Error = ''
+    }
+}
+
 function Get-OfflineAutoLogonInventory {
     [CmdletBinding()]
     param(
@@ -2261,6 +2327,17 @@ try {
         Write-StatusLog "Offline certificate-store inventory: $($certificateInventory.Count) record(s); $($certificateReview.Count) need review. Entry names only; no certificate data read, trust assessed, or entries changed."
         foreach ($certificateRecord in $certificateInventory) {
             Write-StatusLog ("Certificate-store inventory record: " + ($certificateRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
+        # --- Read-only MDM enrollment metadata inventory before policy writes ---
+        $enrollmentInventory = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+        })
+        $enrollmentReview = @($enrollmentInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'MissingOrInaccessible') })
+        Write-StatusLog "Offline MDM enrollment inventory: $($enrollmentInventory.Count) record(s); $($enrollmentReview.Count) need review. Presence/count metadata only; enrollment entry names/values are not emitted, no enrollment state was changed or removed."
+        foreach ($enrollmentRecord in $enrollmentInventory) {
+            Write-StatusLog ("Enrollment inventory record: " + ($enrollmentRecord | ConvertTo-Json -Compress -Depth 5))
         }
 
         # --- Read-only AppInit-related value inventory before policy writes ---
