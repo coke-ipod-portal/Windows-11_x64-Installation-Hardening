@@ -11,4 +11,4 @@
 - Product (PS1): added read-only `Get-OfflineLsaPersistenceInventory` (SYSTEM ControlSet\Control\Lsa named values Authentication/Notification/Security Packages; data reader; no writes/classification) wired before WPBT write. Updated `docs/offline-inventory-coverage.md`.
 - Tests/harness: PS harness LSA marker/order + missing-wiring negative control; Python contract validator + positive + removed-wiring negative + metadata-reader negative + harness-marker match.
 - Local: `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (24). `git diff --check` clean. BOM restored after edit_file strip.
-- CI: pending push/observation.
+- CI: run 48670559040 on 0202f86 SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only.

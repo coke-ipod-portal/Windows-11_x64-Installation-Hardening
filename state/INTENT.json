@@ -26,7 +26,9 @@
     "Docs: added LSA SSP/AP packages row to docs/offline-inventory-coverage.md.",
     "Tests: Python contract validator + positive + removed-wiring negative + metadata-reader negative + harness-marker match; PS harness marker/order + missing-wiring negative control. 24 tests PASS.",
     "BOM restored after edit_file stripped it (known G-BOM).",
-    "Local verification: turn_check --fast PASS, unittest PASS (24), git diff --check clean, BOM present."
+    "Local verification: turn_check --fast PASS, unittest PASS (24), git diff --check clean, BOM present.",
+    "CI: run 48670559040 (Windows PowerShell 5.1 parse) on 0202f86 completed success (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only (non-failure)."
   ],
-  "status": "in_progress"
+  "status": "done",
+  "head": "0202f863a3731212b95556087a8a3a90c9b7c144"
 }
