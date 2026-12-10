@@ -28,5 +28,7 @@ jobs:
           catch {
             $diagnostic = $_ | Out-String
             $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
-            throw
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows preview/discard integration failure::$annotation"
+            exit 1
           }

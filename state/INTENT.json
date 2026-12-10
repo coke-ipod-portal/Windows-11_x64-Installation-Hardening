@@ -20,7 +20,9 @@
     "Product inspection shows backup is created and SHA-256-compared before mount; a valid synthetic WIM missing SYSTEM should fail after mount and trigger cleanup discard. Test is limited to disposable generated fixture and explicit -Discard, never commit.",
     "Extended the synthetic WIM workflow with a real `-Discard -Backup -Confirm:$false` run expected to fail after mount because SYSTEM hive is absent. Assertions require cleanup-discard success, original WIM hash unchanged, independent backup exists/matches, failure log exists, and mount directory is empty/unregistered. Hash helper negative control rejects mismatch. Local strict gate (10 tests), mutation suite, workflow YAML, and diff check pass; Windows run pending.",
     "Windows CI run 48637819007 failed the combined preview/Force/discard step; job metadata records only `Process completed with exit code 1.` Two attempts to retrieve raw logs ended with EOF. Exact test failure is unknown; do not weaken assertions. Added ledger `CI-TEST-DIAGNOSTICS-001`; next add a workflow summary diagnostic path and rerun.",
-    "Added workflow try/catch that appends the full terminating PowerShell error record to GITHUB_STEP_SUMMARY and rethrows. Local strict/mutation checks pass (10 tests), YAML parses, and no test expectation was weakened."
+    "Added workflow try/catch that appends the full terminating PowerShell error record to GITHUB_STEP_SUMMARY and rethrows. Local strict/mutation checks pass (10 tests), YAML parses, and no test expectation was weakened.",
+    "Diagnostic rerun 48638048067 failed the same Windows integration step. The new summary was not exposed via check-run output (summary/text null), while raw log retrieval again returned EOF. Annotation remains only `Process completed with exit code 1.` Added successor ledger entry CI-TEST-DIAGNOSTICS-002; next improve the failure annotation itself, without changing assertions.",
+    "Updated Windows step diagnostics to emit a GitHub `::error::` annotation containing the exception with escaped newlines, while retaining summary and exit code 1. Local strict/mutation gates and YAML parsing pass."
   ],
   "status": "in_progress"
 }
