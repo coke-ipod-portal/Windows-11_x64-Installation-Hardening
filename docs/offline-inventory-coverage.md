@@ -18,6 +18,7 @@
 | AppInit-related values | Reads values in the machine SOFTWARE `Windows NT\CurrentVersion\Windows` key. | Values are raw and not semantically classified; no DLL is followed or loaded. |
 | Run/RunOnce | Reads native machine Run/RunOnce paths and physical `Wow6432Node` probes. | Wow6432Node layout is noted in code as a reserved physical-view probe with target validation pending. This is machine SOFTWARE only; user Run keys are not inspected. |
 | Winlogon auto-logon | Reports presence/type metadata for selected Winlogon value names, omitting their data. | Does not validate credential state or inspect user hives. |
+| Winlogon persistence values | Reads named SOFTWARE Winlogon values (`Shell`, `Userinit`, `Taskman`) with raw data for operator review. | Read-only, bounded to these names only; no classification, no remediation, no user-hive coverage. Values are command/path strings (not credential metadata like DefaultPassword). |
 
 ## Explicit exclusions and interpretation
 

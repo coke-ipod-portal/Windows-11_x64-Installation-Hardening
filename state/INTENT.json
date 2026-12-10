@@ -1,30 +1,31 @@
 {
-  "turn": 57,
+  "turn": 58,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "973cfd7e747755bc69a762a6c2c3753bb4b35b98",
-  "item": "TEST-ENROLLMENT-INVENTORY-GUARD-057",
-  "slice": "Harden T56 enrollment-inventory guard: add leaked-entry-name negative control in Python contract test and add enrollment-inventory marker/order+negative-control checks to Windows PS parse harness.",
+  "head_at_start": "22d29125e95c209bb7ebcf3a70a372901c039025",
+  "item": "G3-WINLOGON-PERSISTENCE-INVENTORY-058",
+  "slice": "Add read-only Winlogon Shell/Userinit/Taskman persistence inventory (SOFTWARE hive) to WIM-Servicer-0.1.0.ps1, wired before policy writes; update doc; add Python+PS-harness contract tests with negative controls.",
   "acceptance_checks": [
-    "git branch/HEAD reconciled with HANDOFF (arena/05c30420-windows-11-x64-installation-ha @ 973cfd7)",
+    "git branch/HEAD reconciled (arena/05c30420-windows-11-x64-installation-ha @ 22d2912)",
     "Fast gate passes before edits",
-    "Python negative control proves contract rejects leaked SubKeyName/entry-name emission in enrollment inventory body",
-    "PS parse harness asserts enrollment inventory markers/order and rejects missing wiring (negative control)",
-    "Python test confirms harness markers/negative control present",
+    "New function reads only named Winlogon persistence values (Shell,Userinit,Taskman) with bounded snapshot; no secrets; no writes",
+    "Wired in SOFTWARE hive section before policy writes and logged as read-only inventory",
+    "Doc updated to reflect new probe",
+    "Python contract test + negative control(s) added",
+    "PS parse harness marker/order + negative control added",
     "python3 tools/turn_check.py --fast passes",
     "python3 -m unittest discover -s tests -v passes",
     "git diff --check clean",
-    "Push branch and observe CI on this branch"
+    "Push and observe CI on this branch"
   ],
-  "rollback": "Revert this commit; no product behavior or registry writes changed. State files regenerable from git history.",
+  "rollback": "Revert commit; no registry writes added, no product behavior changed except read-only inventory/logging. State regenerable from git history.",
   "progress": [
-    "Intake: HANDOFF/STATE/QUEUE/INTENT reconciled; branch+HEAD match; CI 48667306550 (822452f) and 48667531402 (973cfd7) both green; fast gate PASS (12 tests).",
-    "Added Python negative control: contract rejects leaked SubKeyName emission inside Get-OfflineEnrollmentInventory body.",
-    "Added PS harness enrollment-inventory marker/order check + missing-wiring negative control (source-contract only).",
-    "Added Python test confirming harness markers and negative-control presence match product.",
-    "Local verification: turn_check --fast PASS, unittest PASS (14 tests), git diff --check clean.",
-    "CI: run 48668212982 (Windows PowerShell 5.1 parse) on 88956bf completed success (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only (non-failure)."
+    "Intake: HANDOFF/STATE reconciled; branch+HEAD match (22d2912); CI green (48668413132); fast gate PASS (14 tests).",
+    "Product (PS1): added Get-OfflineWinlogonPersistenceInventory (read-only named values Shell/Userinit/Taskman, data reader, no writes/classification) and wired before policy writes in SOFTWARE hive pass.",
+    "Docs: added Winlogon persistence-values row to docs/offline-inventory-coverage.md.",
+    "Tests: added Python contract validator + positive test + removed-wiring negative control + metadata-reader negative control + harness-marker match; added PS harness marker/order+negative-control; added BOM guard test + negative control. 20 tests PASS.",
+    "BOM recurrence: edit_file stripped UTF-8 BOM from PS1 again (T56/T58); restored; added ledger TOOL-BOM-STRIP-001 (fp b69a800c19e7) and GUARDS G-BOM.",
+    "Local verification: turn_check --fast PASS, unittest PASS (20), git diff --check clean."
   ],
-  "status": "done",
-  "head": "88956bf5af9ec4d017ddfafa8a3829b491e5fb4f"
+  "status": "in_progress"
 }

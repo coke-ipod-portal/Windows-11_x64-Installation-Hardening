@@ -58,6 +58,39 @@ def enrollment_inventory_contract_is_valid(source: str) -> bool:
     return wiring >= 0 and writes >= 0 and subkey_reader >= 0 and wiring < subkey_reader < writes
 
 
+def winlogon_persistence_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineWinlogonPersistenceInventory {",
+        "$valueNames = @('Shell', 'Userinit', 'Taskman')",
+        "$keyPath = 'Microsoft\\Windows NT\\CurrentVersion\\Winlogon'",
+        "$winlogonPersistenceInventory = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader {",
+        "Winlogon persistence inventory record: ",
+        "no logon configuration was changed or classified",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineWinlogonPersistenceInventory {")
+    end = source.find("function Get-OfflineRunKeyInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    # Must read data (persistence values need operator review), not metadata-only.
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
+        return False
+    if "Data = $data" not in body and "Data = $null" not in body:
+        return False
+    wiring = source.find("$winlogonPersistenceInventory = @(Get-OfflineWinlogonPersistenceInventory")
+    writes = source.find("foreach ($policy in $catalog) {")
+    if not (wiring >= 0 and writes >= 0 and wiring < writes):
+        return False
+    wiring_block = source[wiring:writes]
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues" not in wiring_block:
+        return False
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in wiring_block:
+        return False
+    return True
+
+
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
         product = PRODUCT.read_text(encoding="utf-8")
@@ -90,6 +123,17 @@ class PowerShellSourceContractTests(unittest.TestCase):
         mutated = product.replace(backup_call, "", 1)
         self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
         self.assertFalse(source_contract_order_is_valid(mutated))
+
+    def test_product_ps1_preserves_utf8_bom(self):
+        raw = PRODUCT.read_bytes()
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "WIM-Servicer-0.1.0.ps1 must retain UTF-8 BOM (edit tools may strip it)")
+
+    def test_product_ps1_bom_guard_rejects_stripped_bom_negative_control(self):
+        raw = PRODUCT.read_bytes()
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+        mutated = raw.lstrip(b"\xef\xbb\xbf")
+        self.assertNotEqual(mutated, raw, "negative control must mutate its fixture")
+        self.assertFalse(mutated.startswith(b"\xef\xbb\xbf"))
 
     def test_enrollment_inventory_is_read_only_metadata_and_wired_before_writes(self):
         product = PRODUCT.read_text(encoding="utf-8")
@@ -140,6 +184,54 @@ class PowerShellSourceContractTests(unittest.TestCase):
         # Harness must include its own negative control for the wiring guard.
         self.assertIn("Static source-contract negative control failed: missing enrollment wiring was accepted.", harness)
         self.assertIn("$mutatedEnrollmentText = $productText.Replace($enrollmentWiringMarker, '')", harness)
+
+    def test_winlogon_persistence_inventory_is_read_only_and_wired_before_writes(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(winlogon_persistence_contract_is_valid(product))
+        doc = (ROOT / "docs/offline-inventory-coverage.md").read_text(encoding="utf-8")
+        self.assertIn("Winlogon persistence values", doc)
+        self.assertIn("Shell", doc)
+        self.assertIn("Userinit", doc)
+        self.assertIn("Taskman", doc)
+
+    def test_winlogon_persistence_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$winlogonPersistenceInventory = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(winlogon_persistence_contract_is_valid(mutated))
+
+    def test_winlogon_persistence_contract_rejects_metadata_only_reader_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        wiring = product.find("$winlogonPersistenceInventory = @(Get-OfflineWinlogonPersistenceInventory")
+        writes = product.find("foreach ($policy in $catalog) {")
+        self.assertGreater(wiring, -1)
+        self.assertGreater(writes, wiring)
+        wiring_block = product[wiring:writes]
+        mutated_block = wiring_block.replace(
+            "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues",
+            "Get-OfflineRegistryKeyMetadataSnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues",
+            1,
+        )
+        self.assertNotEqual(mutated_block, wiring_block, "negative control must mutate its fixture")
+        mutated = product[:wiring] + mutated_block + product[writes:]
+        self.assertFalse(winlogon_persistence_contract_is_valid(mutated))
+
+    def test_harness_winlogon_persistence_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineWinlogonPersistenceInventory {",
+            "Winlogon Shell/Userinit/Taskman",
+            "$winlogonPersistenceInventory = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader {",
+            "no logon configuration was changed or classified",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing Winlogon persistence wiring was accepted.", harness)
+        self.assertIn("$mutatedWinlogonPersistenceText = $productText.Replace($winlogonPersistenceWiringMarker, '')", harness)
 
 
 if __name__ == "__main__":

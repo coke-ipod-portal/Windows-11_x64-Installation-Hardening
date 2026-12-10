@@ -11,3 +11,4 @@
 - G-INVENTORY-PRIVACY [A0/B4]: Inventory is read-only. Never emit tenant/device/user IDs, secrets, enrollment entry names/values, or raw cert blobs in logs.
 - G-PREVIEW-NO-WRITE [contract]: `-WhatIf`/preview performs no log/backup/mount/dir/registry write; keep contract tests green.
 - G-SAFETY [contract]: No `-Force` overwrite; copy+hash before apply; discard/rollback path preserved; never delete assertions to reach green.
+- G-BOM [TOOL-BOM-STRIP-001,b69a800c19e7]: After editing `WIM-Servicer-0.1.0.ps1`, verify UTF-8 BOM is preserved (`python3 -c "assert open('WIM-Servicer-0.1.0.ps1','rb').read().startswith(b'\\xef\\xbb\\xbf')"`) ; portable test guards this.

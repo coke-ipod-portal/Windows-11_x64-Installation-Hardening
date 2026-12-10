@@ -81,6 +81,33 @@ if (-not ($mutatedWiringIndex -lt 0 -or $mutatedPolicyIndex -lt 0 -or $mutatedWi
 }
 Write-Host 'Static enrollment-inventory source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: Winlogon persistence inventory must be read-only and wired
+# before policy writes. Does not execute the script or prove runtime behavior.
+$winlogonPersistenceWiringMarker = '$winlogonPersistenceInventory = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader {'
+$winlogonPersistenceContractMarkers = @(
+    'function Get-OfflineWinlogonPersistenceInventory {'
+    'Winlogon Shell/Userinit/Taskman'
+    $winlogonPersistenceWiringMarker
+    'no logon configuration was changed or classified'
+)
+foreach ($contract in $winlogonPersistenceContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected Winlogon persistence token not found: $contract"
+    }
+}
+$winlogonPersistenceWiringIndex = $productText.IndexOf($winlogonPersistenceWiringMarker, [System.StringComparison]::Ordinal)
+$policyWriteIndex = $productText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if ($winlogonPersistenceWiringIndex -lt 0 -or $policyWriteIndex -lt 0 -or $winlogonPersistenceWiringIndex -ge $policyWriteIndex) {
+    throw 'Static source-contract ordering check failed: Winlogon persistence inventory must be wired before policy writes.'
+}
+$mutatedWinlogonPersistenceText = $productText.Replace($winlogonPersistenceWiringMarker, '')
+$mutatedWinlogonWiringIndex = $mutatedWinlogonPersistenceText.IndexOf($winlogonPersistenceWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedWinlogonPolicyIndex = $mutatedWinlogonPersistenceText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if (-not ($mutatedWinlogonWiringIndex -lt 0 -or $mutatedWinlogonPolicyIndex -lt 0 -or $mutatedWinlogonWiringIndex -ge $mutatedWinlogonPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing Winlogon persistence wiring was accepted.'
+}
+Write-Host 'Static Winlogon-persistence source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(

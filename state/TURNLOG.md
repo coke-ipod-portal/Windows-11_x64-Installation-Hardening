@@ -1,14 +1,15 @@
 # TURNLOG (recent; archive older entries)
 
-## T56 — 2026-12-10 (arena/05c30420-windows-11-x64-installation-ha @ 26e494b base)
-- Intake: stale INTENT (wrong branch/head) corrected; STATE diary replaced with digest; 31 done queue items archived; HANDOFF/GUARDS/TURNLOG created. No CI run on this branch.
-- Anti-thrash resolution: SEC-MDM-AUTOENROLL-DIRECTPATH-004 marked blocked(evidence-exhausted) after 3 source classes (MS Learn primary docs; 236 official/operator-confirmed Sep-2026 ADMX templates parsed/searched; bounded searches). No unsupported direct-path write.
-- Product: added read-only `Get-OfflineEnrollmentInventory` for SOFTWARE `Microsoft\Enrollments` (presence/count metadata only; no entry names/values emitted; no cleanup), wired before policy writes. Updated `docs/offline-inventory-coverage.md`.
-- Tests: added source-contract positive + removed-wiring negative control. `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (12). `git diff --check` clean.
-- CI: run 48667306550 on 822452f SUCCESS (portable-tests + parse + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning (non-failure). State-only 973cfd7 also green (48667531402).
-
 ## T57 — 2026-12-10 (arena/05c30420-windows-11-x64-installation-ha @ 973cfd7)
 - Intake: HANDOFF/STATE/INTENT/QUEUE reconciled; branch+HEAD match; CI green on prior commits; fast gate PASS (12 tests).
 - Guard hardening (G3/G6/G7): added Python negative control proving enrollment-inventory contract rejects leaked `SubKeyName` emission; added PS parse-harness enrollment marker/order check + missing-wiring negative control; added Python test confirming harness markers/negative control.
 - Local: `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (14). `git diff --check` clean.
 - CI: run 48668212982 on 88956bf SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only.
+
+## T58 — 2026-12-10 (arena/05c30420-windows-11-x64-installation-ha @ 22d2912)
+- Intake: HANDOFF/STATE reconciled; branch+HEAD match; CI green (48668413132); fast gate PASS (14 tests).
+- Product (PS1): added read-only `Get-OfflineWinlogonPersistenceInventory` (SOFTWARE Winlogon Shell/Userinit/Taskman; data reader; no writes/classification) wired before policy writes. Updated `docs/offline-inventory-coverage.md`.
+- Tests/harness: PS harness marker/order + missing-wiring negative control; Python contract validator + positive + removed-wiring negative + metadata-reader negative + harness-marker match; BOM-presence test + stripped-BOM negative control.
+- Learning: edit_file stripped UTF-8 BOM from PS1 again (recurrence of T56); restored; ledger TOOL-BOM-STRIP-001 (b69a800c19e7, recurrence_count=1) + GUARDS G-BOM + BOM test guard.
+- Local: `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (20). `git diff --check` clean.
+- CI: pending push/observation.

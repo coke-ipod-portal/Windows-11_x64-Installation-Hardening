@@ -1267,6 +1267,58 @@ function Get-OfflineAutoLogonInventory {
     return $results.ToArray()
 }
 
+function Get-OfflineWinlogonPersistenceInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader
+    )
+
+    # Read-only persistence surface (B3/G3): Winlogon Shell/Userinit/Taskman.
+    # Values are reported for operator review; this is not classification or cleanup.
+    # KeyReader must return snapshot records with Data (e.g. Get-OfflineRegistryKeySnapshot).
+    $keyPath = 'Microsoft\Windows NT\CurrentVersion\Winlogon'
+    $valueNames = @('Shell', 'Userinit', 'Taskman')
+    try {
+        $snapshots = @(& $KeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumValues 8192)
+    }
+    catch {
+        $snapshots = @([pscustomobject]@{ ValueName = ''; Kind = ''; Data = $null; Status = 'ReadError'; Error = $_.Exception.Message })
+    }
+
+    $globalStatus = ''
+    if ($snapshots.Count -eq 0) { $globalStatus = 'NoSnapshot' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'ReadError' }).Count -gt 0) { $globalStatus = 'ReadError' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'MissingOrInaccessible' }).Count -gt 0) { $globalStatus = 'MissingOrInaccessible' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'KeyEmpty' }).Count -gt 0) { $globalStatus = 'KeyEmpty' }
+
+    $limitReached = @($snapshots | Where-Object { $_.Status -eq 'LimitReached' }).Count -gt 0
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($valueName in $valueNames) {
+        $match = @($snapshots | Where-Object { $_.Status -eq 'Read' -and $_.ValueName -ieq $valueName } | Select-Object -First 1)
+        if ($match.Count -gt 0) {
+            $data = $null
+            if ($null -ne $match[0].PSObject.Properties['Data']) { $data = $match[0].Data }
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; ValueName = $valueName
+                Kind = $match[0].Kind; Data = $data; Status = 'Present'; Error = ''
+            })
+        }
+        else {
+            $status = $globalStatus
+            if (-not $status) {
+                if ($limitReached) { $status = 'LimitReached' }
+                else { $status = 'Absent' }
+            }
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; ValueName = $valueName
+                Kind = ''; Data = $null; Status = $status; Error = ''
+            })
+        }
+    }
+    return $results.ToArray()
+}
+
 function Get-OfflineRunKeyInventory {
     [CmdletBinding()]
     param(
@@ -2372,6 +2424,17 @@ try {
         Write-StatusLog "Offline Winlogon AutoAdminLogon inventory: $($autoLogonInventory.Count) metadata record(s); $($autoLogonReview.Count) need review. Value data is deliberately omitted; no logon configuration was changed."
         foreach ($autoLogonRecord in $autoLogonInventory) {
             Write-StatusLog ("Winlogon AutoAdminLogon metadata: " + ($autoLogonRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
+        # --- Read-only Winlogon persistence-value inventory before policy writes ---
+        $winlogonPersistenceInventory = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader {
+            param($HiveName, $KeyPath, $MaximumValues)
+            Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+        })
+        $winlogonPersistenceReview = @($winlogonPersistenceInventory | Where-Object { $_.Status -notin @('Present', 'Absent', 'KeyEmpty') })
+        Write-StatusLog "Offline Winlogon persistence inventory: $($winlogonPersistenceInventory.Count) record(s); $($winlogonPersistenceReview.Count) need review. Read-only named-value probe (Shell/Userinit/Taskman); no logon configuration was changed or classified."
+        foreach ($winlogonPersistenceRecord in $winlogonPersistenceInventory) {
+            Write-StatusLog ("Winlogon persistence inventory record: " + ($winlogonPersistenceRecord | ConvertTo-Json -Compress -Depth 5))
         }
 
         foreach ($policy in $catalog) {
