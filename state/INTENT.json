@@ -22,7 +22,9 @@
     "Added Python negative control: contract rejects leaked SubKeyName emission inside Get-OfflineEnrollmentInventory body.",
     "Added PS harness enrollment-inventory marker/order check + missing-wiring negative control (source-contract only).",
     "Added Python test confirming harness markers and negative-control presence match product.",
-    "Local verification: turn_check --fast PASS, unittest PASS (14 tests), git diff --check clean."
+    "Local verification: turn_check --fast PASS, unittest PASS (14 tests), git diff --check clean.",
+    "CI: run 48668212982 (Windows PowerShell 5.1 parse) on 88956bf completed success (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only (non-failure)."
   ],
-  "status": "in_progress"
+  "status": "done",
+  "head": "88956bf5af9ec4d017ddfafa8a3829b491e5fb4f"
 }

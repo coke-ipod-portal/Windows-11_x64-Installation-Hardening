@@ -11,4 +11,4 @@
 - Intake: HANDOFF/STATE/INTENT/QUEUE reconciled; branch+HEAD match; CI green on prior commits; fast gate PASS (12 tests).
 - Guard hardening (G3/G6/G7): added Python negative control proving enrollment-inventory contract rejects leaked `SubKeyName` emission; added PS parse-harness enrollment marker/order check + missing-wiring negative control; added Python test confirming harness markers/negative control.
 - Local: `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (14). `git diff --check` clean.
-- CI: pending push/observation.
+- CI: run 48668212982 on 88956bf SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only.
