@@ -17,3 +17,7 @@
 - Turn 20 in progress: added a synthetic-WIM `-WhatIf -Backup` no-write test (hash/source and absent backup/log/mount/scratch checks; negative control rejects a changed hash) to the Windows workflow. Local gates passed; run 48637285188 passed on SHA 45e20e0. CI observed the synthetic fixture preview test pass; transaction paths remain untested.
 
 - G6 preview evidence: current-branch Windows CI run `48637285188` passed the synthetic WIM `-WhatIf -Backup` test. It observed unchanged WIM/source hashes and no requested backup/log/mount/scratch outputs. This does not verify actual apply, discard, backup creation, or rollback.
+
+- Turn 21 G6: Windows Actions run `48637517719` passed synthetic preview and unsupported `-Force` rejection tests; the Force fixture stayed unchanged and no backup/log/mount/scratch outputs appeared. No apply/discard/rollback test yet.
+
+- Turn 22 G6: Windows Actions run `48638586283` passed synthetic WIM preview, unsupported `-Force` rejection, controlled missing-hive failure with `-Discard`, source WIM unchanged, backup matching source SHA-256, successful discard cleanup, empty mount directory, and no registered mount. Ubuntu portable tests passed. This fixture-specific evidence does not prove general apply or rollback behavior.
