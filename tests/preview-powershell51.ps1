@@ -167,11 +167,12 @@ try {
     # Windows registry hives, so the product must fail after mount and discard.
     $discardMountPath = Join-Path $workRoot 'discard mount'
     $discardLogPath = Join-Path $workRoot 'discard log.txt'
-    $discardArguments = @(
-        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Backup', '-Confirm:$false',
-        '-LogPath', $discardLogPath, '-MountDir', $discardMountPath
-    )
+    $quoteForPowerShell = { param([string] $Value) "'" + $Value.Replace("'", "''") + "'" }
+    $discardCommand = '& ' + (& $quoteForPowerShell $scriptPath) +
+        ' -ImageFile ' + (& $quoteForPowerShell $wimPath) +
+        ' -Index 1 -Discard -Backup -Confirm:$false -LogPath ' + (& $quoteForPowerShell $discardLogPath) +
+        ' -MountDir ' + (& $quoteForPowerShell $discardMountPath)
+    $discardArguments = @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $discardCommand)
     $discardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $discardArguments
     $discardOutput = $discardResult.Output
     if ($discardResult.ExitCode -eq 0) { throw "Synthetic image unexpectedly serviced successfully. Output: $discardOutput" }
