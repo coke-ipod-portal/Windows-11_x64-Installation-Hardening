@@ -25,7 +25,7 @@
     "title": "Add a Windows PowerShell 5.1 focused test harness for servicing safety contracts",
     "goal": "G6/G7",
     "dependencies": [],
-    "status": "in_progress",
+    "status": "done",
     "done_when": [
       "Test preview performs no script-created writes",
       "Test malformed and unsupported inputs are rejected",
@@ -55,7 +55,8 @@
       "Run 48638216452 failure diagnostics (annotation) pinpoint `tests/preview-powershell51.ps1:156`: NativeCommandError/RemoteException during child process capture. Recorded root cause and corrective guard in ledger PS51-CHILD-STDERR-001; expected failure was being promoted by parent ErrorActionPreference Stop before assertions.",
       "Harness correction: Invoke-ServicerChild now temporarily sets EAP=Continue for all child PowerShell calls, captures native stderr and LASTEXITCODE, then restores previous preference. This resolves the annotation-localized NativeCommandError while preserving expected-failure assertions. Local gates pass; Windows rerun pending.",
       "Run 48638450853 localized failure: `powershell.exe -File` passed `-Confirm:$false` as string, causing SwitchParameter conversion failure before DISM servicing. Updated discard-only invocation to `-Command` with quoted literal path arguments; rerun pending.",
-      "Run 48638586283 succeeded on 6d381ba: Windows parser/negative control and combined synthetic fixture suite passed; Ubuntu portable suite passed. Turn 22 discard cleanup and backup/hash slice verified only; retain remaining full apply/rollback work in active harness scope."
+      "Run 48638586283 succeeded on 6d381ba: Windows parser/negative control and combined synthetic fixture suite passed; Ubuntu portable suite passed. Turn 22 discard cleanup and backup/hash slice verified only; retain remaining full apply/rollback work in active harness scope.",
+      "Turn 22 fixture slice complete: preview/no-write, unsupported Force, controlled missing-hive failure, backup/source SHA-256 equality, discard success, empty/unregistered mount all passed Windows CI run 48638586283; portable job passed. General apply/rollback remains outside proven behavior."
     ]
   },
   {
@@ -117,7 +118,9 @@
       "Bounded Microsoft-owned GitHub code search via authenticated `gh api search/code` returned three unrelated Sysmon files and no MDM.admx; this does not prove absence. Exact registry contract remains unverified.",
       "Opened Microsoft Download Center package page (2024-09-30, 24H2 ADMX v1.0, 14.1 MB). Page confirms package availability and generic role of ADMX, but does not expose MDM.admx contents; exact registry contract remains unresolved.",
       "Turn 13 Microsoft-owned GitHub repository discovery queries for Windows ADMX/templates and Windows policy templates returned zero repositories. Recorded as bounded search only (`GH-MDM-REPO-SEARCH-008`); it does not establish absence or resolve direct-path support.",
-      "Turn 17 opened current Microsoft Learn Intune automatic-enrollment and Windows GPO enrollment pages. They document enrollment scenarios and GPO/user-scope flow, but neither establishes the direct non-Policies AutoEnrollMDM path or direct DWORD mapping. Direct-path write remains blocked; no absence conclusion."
+      "Turn 17 opened current Microsoft Learn Intune automatic-enrollment and Windows GPO enrollment pages. They document enrollment scenarios and GPO/user-scope flow, but neither establishes the direct non-Policies AutoEnrollMDM path or direct DWORD mapping. Direct-path write remains blocked; no absence conclusion.",
+      "Selected in turn 23 after harness fixture slice passed. Existing primary-source research remains inconclusive on DWORD numeric mapping and direct non-Policies location; this turn is research-only unless primary evidence resolves the contract.",
+      "Turn 23 reopened Microsoft Learn GPO and Intune automatic enrollment pages and official Windows 11 24H2 ADMX package listing; claim MS-MDM-GPO-RECHECK-014 recorded. Pages confirm policy/flow context but not AutoEnrollMDM numeric DWORD mapping or direct non-Policies path. Binary template contents not inspected. No write added; research debt remains todo pending actual MDM.admx/authoritative mapping."
     ]
   },
   {

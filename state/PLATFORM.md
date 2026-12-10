@@ -25,3 +25,9 @@
 - Python 3.11.2; `git`, `gh`, `node`, `npm`, `jq`, `curl` present; `/tmp` filesystem reported 20G available.
 - `gh run list --branch arena/5f76d922-windows-11-x64-installation-ha --limit 5`: no output; no current-branch run observed.
 - Workflow YAML parsed locally with previously installed `/tmp/arena-yaml` package; no Windows workflow execution observed.
+
+## 2026-12-10 (turn 23 intake/research)
+- Active branch `arena/5f76d922-windows-11-x64-installation-ha`, commit `e0438dd`; tree clean at intake. `python3 tools/turn_check.py --fast` passed all 10 tests.
+- `command -v pwsh powershell dotnet mono`: no executable paths; Windows PowerShell 5.1 unavailable locally. Python 3.11.2, git/gh/node/npm/jq/curl available; `/tmp` filesystem 20G free.
+- Active-branch Actions run `48638739474` succeeded after state closeout; prior behavioral Windows fixture run `48638586283` succeeded on code commit `6d381ba`.
+- Reopened Microsoft Learn GPO auto-enrollment and Intune automatic enrollment page bodies via fetch_page. Official Microsoft Download Center 24H2 ADMX package listing opened; the MSI contents were not fetched/inspected. Search results on the exact DWORD/direct path did not produce an authoritative mapping. Do not retry the prior failing binary fetch unchanged.

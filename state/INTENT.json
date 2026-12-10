@@ -1,33 +1,26 @@
 {
-  "turn": 22,
+  "turn": 23,
   "date": "2026-12-10",
   "branch": "arena/5f76d922-windows-11-x64-installation-ha",
-  "head": "a6a425ce04aac6489239778da7f47835894920cf",
-  "item": "TEST-HARNESS-001",
-  "slice": "Add safe fixture integration coverage for backup/hash preservation and the `-Discard` cleanup path after a controlled missing-hive failure, without applying to a Windows image or changing product code.",
+  "head": "e0438dd",
+  "item": "SEC-MDM-AUTOENROLL-DIRECTPATH-004",
+  "slice": "Re-examine authoritative Microsoft-published policy artifacts for AutoEnrollMDM numeric encoding and the proposed direct non-Policies registry path; do not change product behavior absent authoritative evidence.",
   "acceptance_checks": [
-    "Use only the existing DISM-generated disposable WIM lacking Windows registry hives",
-    "Invoke with `-Discard -Backup -Confirm:$false` and isolated log/mount paths",
-    "Expect the documented missing-SYSTEM-hive failure after mount, then verify cleanup reports successful discard",
-    "Assert WIM hash unchanged, backup exists and matches WIM hash, and mount directory is not mounted/populated",
-    "Add a negative control to ensure the assertion rejects a changed WIM hash or absent backup",
-    "Run local strict/mutation/diff gates and inspect current-branch Windows CI"
+    "Review current catalog/docs and existing scoped claims before research",
+    "Search/open only authoritative Microsoft policy/template sources or explicitly document access/search limitations",
+    "Record any newly supported facts in CLAIMS.csv before any implementation decision",
+    "Do not add the direct path without primary-source proof of path, type, numeric mapping, and target applicability",
+    "Run fast/strict/mutation gates and inspect the active-branch CI run",
+    "Close intent as done or abandoned with the evidence boundary and next concrete step"
   ],
-  "rollback": "Remove only the new fixture test if it exposes an environment limitation or an unsafe assumption; never weaken product cleanup/rollback behavior or operate on non-synthetic images.",
+  "rollback": "Research-only by default; if no authoritative contract is found, leave product/catalogue behavior unchanged and document the bounded evidence gap.",
   "progress": [
-    "Turn 21 Actions run 48637517719 passed the preview and Force-rejection fixture cases on Windows; queue remains open for discard/backup/hash/rollback behavior.",
-    "Re-read PowerShell skill Sections 5.2/5.3 and 6.3: explicit ShouldProcess decisions, postconditions, failure paths, rollback and safe fixtures are required.",
-    "Product inspection shows backup is created and SHA-256-compared before mount; a valid synthetic WIM missing SYSTEM should fail after mount and trigger cleanup discard. Test is limited to disposable generated fixture and explicit -Discard, never commit.",
-    "Extended the synthetic WIM workflow with a real `-Discard -Backup -Confirm:$false` run expected to fail after mount because SYSTEM hive is absent. Assertions require cleanup-discard success, original WIM hash unchanged, independent backup exists/matches, failure log exists, and mount directory is empty/unregistered. Hash helper negative control rejects mismatch. Local strict gate (10 tests), mutation suite, workflow YAML, and diff check pass; Windows run pending.",
-    "Windows CI run 48637819007 failed the combined preview/Force/discard step; job metadata records only `Process completed with exit code 1.` Two attempts to retrieve raw logs ended with EOF. Exact test failure is unknown; do not weaken assertions. Added ledger `CI-TEST-DIAGNOSTICS-001`; next add a workflow summary diagnostic path and rerun.",
-    "Added workflow try/catch that appends the full terminating PowerShell error record to GITHUB_STEP_SUMMARY and rethrows. Local strict/mutation checks pass (10 tests), YAML parses, and no test expectation was weakened.",
-    "Diagnostic rerun 48638048067 failed the same Windows integration step. The new summary was not exposed via check-run output (summary/text null), while raw log retrieval again returned EOF. Annotation remains only `Process completed with exit code 1.` Added successor ledger entry CI-TEST-DIAGNOSTICS-002; next improve the failure annotation itself, without changing assertions.",
-    "Updated Windows step diagnostics to emit a GitHub `::error::` annotation containing the exception with escaped newlines, while retaining summary and exit code 1. Local strict/mutation gates and YAML parsing pass.",
-    "Retrieved detailed GitHub check annotation via `gh api .../check-runs/149480285678/annotations`. It localizes failure to `tests/preview-powershell51.ps1:156`: `NativeCommandError` / `RemoteException` while the child PowerShell intentionally fails for missing SYSTEM hive. Root cause recorded as test harness EAP=Stop promoting child stderr before exit-code assertions; ledger PS51-CHILD-STDERR-001.",
-    "Fixed all three child-servicer invocations with `Invoke-ServicerChild`, temporarily setting `$ErrorActionPreference = Continue` to capture Windows PowerShell 5.1 native stderr and then restore the caller preference; actual exit code and combined output remain asserted. Local strict/mutation gates (10 tests) and workflow YAML pass. Windows rerun pending.",
-    "Run 48638450853 exposed the next fixture invocation defect: passing `-Confirm:$false` through `powershell.exe -File` gives product `Confirm` a System.String, not SwitchParameter, so it fails before servicing. Updated only the discard test invocation to use `-Command` with safely single-quoted literal paths and native `-Confirm:$false` syntax. CI still required.",
-    "Verified successful GitHub Actions run 48638586283 on exact pushed commit 6d381ba: Windows parser/negative control and preview/Force/discard fixture step passed; Ubuntu portable test job passed."
+    "Intake: active branch arena/5f76d922-windows-11-x64-installation-ha, clean at commit e0438dd. Fast state gate passed (10 tests); latest branch CI run 48638739474 succeeded. No local PowerShell runtime; skill guidance re-read.",
+    "TEST-HARNESS-001's turn-22 fixture slice passed Windows and portable CI; preview, unsupported Force, synthetic missing-hive discard and matching backup/source hashes are verified only within that fixture. General apply/rollback remains unverified.",
+    "Selected highest-priority unresolved source-contract item SEC-MDM-AUTOENROLL-DIRECTPATH-004; no product write planned without primary-source proof.",
+    "Opened the current Microsoft Learn GPO autoenrollment page and Intune automatic enrollment page bodies, plus Microsoft\u2019s 24H2 ADMX Download Center listing. Docs corroborate the GPO policy identity/flow and MDM user-scope enrollment scenarios, but do not expose AutoEnrollMDM numeric DWORD encoding or the direct non-Policies path. Added claim MS-MDM-GPO-RECHECK-014; no product write authorized.",
+    "Targeted Microsoft Learn searches for AutoEnrollMDM registry value/type/numeric mapping returned no relevant primary-source result. Official MSI page is accessible but package contents remain uninspected; prior binary-fetch issue remains. Research acceptance is complete as an explicit evidence-gap outcome; direct-path write remains excluded."
   ],
   "status": "done",
-  "outcome": "Added synthetic-WIM backup/hash preservation and -Discard cleanup coverage after controlled missing-hive failure. CI run 48638586283 passed on commit 6d381ba; Windows PowerShell 5.1 parse and combined fixture step passed, and portable tests passed. This verifies fixture-scoped failure cleanup and backup integrity only; full apply and rollback behavior remain unverified."
+  "outcome": "Reopened relevant Microsoft Learn pages and Microsoft 24H2 ADMX listing. No authoritative evidence for AutoEnrollMDM DWORD encoding or the proposed direct non-Policies path; no product behavior changed. The source-contract blocker remains documented, and the direct registry write remains out of scope pending actual Microsoft template contents or equivalent primary evidence."
 }
