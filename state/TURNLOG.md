@@ -105,3 +105,9 @@
 - Added LF-only validation and a CRLF negative-control test. The first `--mutate` then caught its own default-CRLF fixture (`STATE-MUTATION-LF-FIXTURE-001`); changed the mutation fixture writer to LF. Both ledger entries record observed failures and guards.
 - Strict gate passed all 10 tests; `--mutate` passed malformed-field and multiple-active controls; working and cached diff checks pass. Only intended deliverables are staged; Python bytecode caches are excluded.
 - Next push the current branch to trigger both portable and Windows jobs; inspect actual results before changing status.
+- Turn 19 closeout: commit `ea6fa241e3ea428cc8fba889905f08e1e933616f` pushed to the current branch; run `48636870192` completed success on the exact SHA. Both Windows `parse` and Ubuntu `portable-tests` jobs passed. `actions/checkout@v4` emitted a non-failing Node.js 20 deprecation annotation (runner forcing Node.js 24). Runtime behavior coverage remains open.
+
+## Turn 20 — 2026-12-10 (in progress)
+- Successful turn 19 CI established that Windows PowerShell 5.1 parser and malformed-syntax checks run on the current branch; selected the next G6 step: isolated preview/no-write behavior.
+- Added `tests/preview-powershell51.ps1`, using a synthetic WIM captured from a fixture directory and a child x64 Windows PowerShell 5.1 process. It requests `-WhatIf -Backup` and explicit log/mount/scratch paths, checks WIM and fixture hashes, and requires those output paths to remain absent. The assertion helper has a mutated-hash negative control.
+- Wired the behavior test into the Windows job. Local strict gate (10 tests), mutation suite, diff check, and YAML wiring passed. Windows execution is pending; do not mark test complete until inspecting CI.

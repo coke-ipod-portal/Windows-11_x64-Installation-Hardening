@@ -17,8 +17,8 @@
 - Turn 13 `gh api search/repositories` queries scoped to `org:microsoft` for Windows ADMX/templates and policy templates each returned `total_count=0`. Recorded as `GH-MDM-REPO-SEARCH-008`; search terms/indexing may miss relevant repositories, so no absence claim follows.
 - `fetch_page` opened the official Microsoft Download Center page https://www.microsoft.com/en-us/download/details.aspx?id=106254. It lists Windows 11 24H2 ADMX v1.0 (published 2024-09-30, 14.1 MB) and explains the generic template role; no policy XML content is exposed. Claim `MS-ADMX-PACKAGE-007` records the limits.
 - Turn 10 workflow validation probe: PyYAML unavailable (`ModuleNotFoundError: No module named 'yaml'`) and Ruby unavailable (`ruby: command not found`). In turn 11, installed npm package `yaml` temporarily under `/tmp/arena-yaml`; Node parsed `.github/workflows/windows-powershell51-parse.yml` successfully. The initial `npm exec` package-resolution attempt failed (`Cannot find module 'yaml'`); isolated prefix installation resolved it without repository changes.
-- Windows PowerShell is absent; newly added parser workflow has not run on Windows in this checkout. No branch CI run observed.
-- A Windows PowerShell 5.1 parse-only CI workflow was added in turn 10; its YAML parsed locally in turn 11. There is still no observed branch run, and no full Pester/servicing safety harness is implemented.
+- Windows PowerShell is absent locally. Turn 19 GitHub Actions run `48636870192` on branch `arena/5f76d922-windows-11-x64-installation-ha`, SHA `ea6fa241e3ea428cc8fba889905f08e1e933616f`, completed successfully: Windows PowerShell Parser.ParseFile/malformed-input job and Ubuntu portable tests both passed. This does not prove product runtime behavior.
+- Historical baseline: the Windows PowerShell 5.1 parse-only workflow was added in turn 10 and initially had no branch run. Superseded by the successful turn 19 run documented above; the full servicing safety harness remains incomplete.
 
 ## 2026-12-10 (turn 15 re-probe)
 - `command -v pwsh powershell dotnet mono`: no executable paths; PowerShell 5.1 target runtime/parser unavailable.
