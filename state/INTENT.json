@@ -1,34 +1,32 @@
 {
-  "turn": 59,
+  "turn": 60,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "797ba0c5ba5363301f95d392e01f9b30e68f9d2a",
-  "item": "G3-LSA-PERSISTENCE-INVENTORY-059",
-  "slice": "Add read-only LSA SSP/AP persistence inventory (SYSTEM ControlSet\\Control\\Lsa named package values) to WIM-Servicer-0.1.0.ps1, wired before WPBT write; update doc; add Python+PS-harness contract tests with negative controls.",
+  "head_at_start": "f17fb0eb24717c04f6953f97c2a15dea1fbdc1bd",
+  "item": "G3-PRINT-MONITOR-INVENTORY-060",
+  "slice": "Add read-only print monitor subkey inventory (SYSTEM ControlSet\\Control\\Print\\Monitors) to WIM-Servicer-0.1.0.ps1, wired before WPBT write; update doc; add Python+PS-harness contract tests with negative controls.",
   "acceptance_checks": [
-    "git branch/HEAD reconciled (arena/05c30420-windows-11-x64-installation-ha @ 797ba0c)",
+    "git branch/HEAD reconciled",
     "Fast gate passes before edits",
-    "New function reads only named LSA persistence values (Authentication/Notification/Security Packages) with bounded snapshot; no writes/classification",
-    "Wired in SYSTEM hive section before WPBT write and logged as read-only inventory",
-    "Doc updated to reflect new probe",
+    "New function enumerates monitor subkeys read-only (bounded); no writes/classification",
+    "Wired in SYSTEM hive section before WPBT write and logged",
+    "Doc updated",
     "Python contract test + negative controls added",
     "PS parse harness marker/order + negative control added",
-    "python3 tools/turn_check.py --fast passes",
-    "python3 -m unittest discover -s tests -v passes",
+    "turn_check --fast passes",
+    "unittest passes",
     "git diff --check clean",
     "BOM preserved",
-    "Push and observe CI on this branch"
+    "Push and observe CI"
   ],
-  "rollback": "Revert commit; no registry writes added, no product behavior changed except read-only inventory/logging. State regenerable from git history.",
+  "rollback": "Revert commit; read-only inventory only.",
   "progress": [
-    "Intake: HANDOFF/STATE reconciled; branch+HEAD match (797ba0c); CI green (48669797137); fast gate PASS (20 tests).",
-    "Product (PS1): added Get-OfflineLsaPersistenceInventory (read-only named LSA SSP/AP package values, SYSTEM hive, ControlSet validated) and wired before WPBT write.",
-    "Docs: added LSA SSP/AP packages row to docs/offline-inventory-coverage.md.",
-    "Tests: Python contract validator + positive + removed-wiring negative + metadata-reader negative + harness-marker match; PS harness marker/order + missing-wiring negative control. 24 tests PASS.",
-    "BOM restored after edit_file stripped it (known G-BOM).",
-    "Local verification: turn_check --fast PASS, unittest PASS (24), git diff --check clean, BOM present.",
-    "CI: run 48670559040 (Windows PowerShell 5.1 parse) on 0202f86 completed success (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only (non-failure)."
+    "Intake: T59 closed green (48670559040).",
+    "Product (PS1): added Get-OfflinePrintMonitorInventory (read-only SYSTEM ControlSet\\Control\\Print\\Monitors subkey+value enumeration; bounded; no writes/classification) wired before WPBT write.",
+    "Docs: added Print monitors row to docs/offline-inventory-coverage.md.",
+    "Tests: Python contract validator + positive + removed-wiring negative + harness-marker match; PS harness marker/order + missing-wiring negative control. Fixed case bug in LSA/print monitor WPBT-order marker ($controlSet lowercase). 27 tests PASS.",
+    "BOM restored after edit_file strips.",
+    "Local verification: turn_check --fast PASS, unittest PASS (27), git diff --check clean, BOM present."
   ],
-  "status": "done",
-  "head": "0202f863a3731212b95556087a8a3a90c9b7c144"
+  "status": "in_progress"
 }

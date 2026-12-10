@@ -1375,6 +1375,107 @@ function Get-OfflineLsaPersistenceInventory {
     return $results.ToArray()
 }
 
+function Get-OfflinePrintMonitorInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [ValidateRange(1, 256)][int] $MaximumMonitors = 64
+    )
+
+    if ($ControlSet -notmatch '^ControlSet(?!000)[0-9]{3}$') {
+        throw "Invalid selected control-set name '$ControlSet'."
+    }
+
+    # Read-only persistence surface (B3/G3): print monitors.
+    # Values are reported for operator review; this is not classification or cleanup.
+    $rootPath = "$ControlSet\Control\Print\Monitors"
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    try {
+        $monitorSnapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $rootPath -MaximumSubKeys $MaximumMonitors)
+    }
+    catch {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            MonitorName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = 'ReadError'; Error = $_.Exception.Message
+        })
+        return $results.ToArray()
+    }
+
+    if ($monitorSnapshots.Count -eq 0) {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            MonitorName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = 'NoSnapshot'; Error = 'Subkey reader returned no record.'
+        })
+        return $results.ToArray()
+    }
+
+    foreach ($snapshot in @($monitorSnapshots | Where-Object { $_.Status -ne 'Read' })) {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            MonitorName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = $snapshot.Status; Error = $snapshot.Error
+        })
+    }
+
+    $monitorNames = @($monitorSnapshots | Where-Object { $_.Status -eq 'Read' } | ForEach-Object { [string]$_.SubKeyName })
+    if ($monitorNames.Count -eq 0) {
+        if ($results.Count -eq 0) {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+                MonitorName = ''; ValueName = ''; Kind = ''; Data = $null
+                Status = 'NoSnapshot'; Error = 'No monitor names were returned.'
+            })
+        }
+        return $results.ToArray()
+    }
+
+    foreach ($monitorName in $monitorNames) {
+        if ([string]::IsNullOrEmpty($monitorName) -or $monitorName.Contains('\')) {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+                MonitorName = $monitorName; ValueName = ''; Kind = ''; Data = $null
+                Status = 'InvalidMonitorName'; Error = 'Empty monitor name or path separator was returned.'
+            })
+            continue
+        }
+
+        $monitorPath = "$rootPath\$monitorName"
+        try {
+            $valueSnapshots = @(& $KeyReader -HiveName $HiveName -KeyPath $monitorPath)
+            if ($valueSnapshots.Count -eq 0) {
+                $results.Add([pscustomobject]@{
+                    HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $monitorPath
+                    MonitorName = $monitorName; ValueName = ''; Kind = ''; Data = $null
+                    Status = 'NoSnapshot'; Error = 'Key reader returned no record.'
+                })
+            }
+            else {
+                foreach ($snapshot in $valueSnapshots) {
+                    $results.Add([pscustomobject]@{
+                        HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $monitorPath
+                        MonitorName = $monitorName; ValueName = $snapshot.ValueName
+                        Kind = $snapshot.Kind; Data = $snapshot.Data; Status = $snapshot.Status; Error = $snapshot.Error
+                    })
+                }
+            }
+        }
+        catch {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $monitorPath
+                MonitorName = $monitorName; ValueName = ''; Kind = ''; Data = $null
+                Status = 'ReadError'; Error = $_.Exception.Message
+            })
+        }
+    }
+
+    return $results.ToArray()
+}
+
 function Get-OfflineRunKeyInventory {
     [CmdletBinding()]
     param(
@@ -2370,6 +2471,25 @@ try {
         }
         catch {
             Write-StatusLog "LSA persistence inventory failed; no LSA configuration was changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only print monitor inventory before any SYSTEM writes ---
+        try {
+            $printMonitorInventory = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {
+                param($HiveName, $KeyPath, $MaximumSubKeys)
+                Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+            } -KeyReader {
+                param($HiveName, $KeyPath)
+                Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath
+            })
+            $printMonitorReview = @($printMonitorInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'SubKeyPresent') })
+            Write-StatusLog "Offline print-monitor inventory: $($printMonitorInventory.Count) record(s); $($printMonitorReview.Count) need review. Read-only monitor-name/value probe; no print configuration was changed or classified."
+            foreach ($printMonitorRecord in $printMonitorInventory) {
+                Write-StatusLog ("Print-monitor inventory record: " + ($printMonitorRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Print-monitor inventory failed; no print configuration was changed: $($_.Exception.Message)" -Level Warning
         }
 
         # UNVERIFIED C-0012: community recipe, not a supported behavior contract.

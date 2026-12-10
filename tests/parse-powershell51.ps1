@@ -135,6 +135,33 @@ if (-not ($mutatedLsaWiringIndex -lt 0 -or $mutatedWpbtPolicyIndex -lt 0 -or $mu
 }
 Write-Host 'Static LSA-persistence source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: print-monitor inventory must be read-only and wired
+# before WPBT/SYSTEM writes. Does not execute the script or prove runtime behavior.
+$printMonitorWiringMarker = '$printMonitorInventory = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {'
+$printMonitorContractMarkers = @(
+    'function Get-OfflinePrintMonitorInventory {'
+    'print monitors'
+    $printMonitorWiringMarker
+    'no print configuration was changed or classified'
+)
+foreach ($contract in $printMonitorContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected print-monitor token not found: $contract"
+    }
+}
+$printMonitorWiringIndex = $productText.IndexOf($printMonitorWiringMarker, [System.StringComparison]::Ordinal)
+$wpbtPolicyIndex = $productText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if ($printMonitorWiringIndex -lt 0 -or $wpbtPolicyIndex -lt 0 -or $printMonitorWiringIndex -ge $wpbtPolicyIndex) {
+    throw 'Static source-contract ordering check failed: print-monitor inventory must be wired before WPBT write.'
+}
+$mutatedPrintMonitorText = $productText.Replace($printMonitorWiringMarker, '')
+$mutatedPrintMonitorWiringIndex = $mutatedPrintMonitorText.IndexOf($printMonitorWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedWpbtPolicyIndex = $mutatedPrintMonitorText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if (-not ($mutatedPrintMonitorWiringIndex -lt 0 -or $mutatedWpbtPolicyIndex -lt 0 -or $mutatedPrintMonitorWiringIndex -ge $mutatedWpbtPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing print-monitor wiring was accepted.'
+}
+Write-Host 'Static print-monitor source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(

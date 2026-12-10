@@ -103,7 +103,7 @@ def lsa_persistence_contract_is_valid(source: str) -> bool:
     if not all(marker in source for marker in required):
         return False
     start = source.find("function Get-OfflineLsaPersistenceInventory {")
-    end = source.find("function Get-OfflineRunKeyInventory {")
+    end = source.find("function Get-OfflinePrintMonitorInventory {")
     if start < 0 or end <= start:
         return False
     body = source[start:end]
@@ -120,6 +120,35 @@ def lsa_persistence_contract_is_valid(source: str) -> bool:
     if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues" not in wiring_block:
         return False
     if "Get-OfflineRegistryKeyMetadataSnapshot" in wiring_block:
+        return False
+    return True
+
+
+def print_monitor_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflinePrintMonitorInventory {",
+        "$rootPath = \"$ControlSet\\Control\\Print\\Monitors\"",
+        "$printMonitorInventory = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {",
+        "Print-monitor inventory record: ",
+        "no print configuration was changed or classified",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflinePrintMonitorInventory {")
+    end = source.find("function Get-OfflineRunKeyInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
+        return False
+    wiring = source.find("$printMonitorInventory = @(Get-OfflinePrintMonitorInventory")
+    wpbt = source.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
+    if not (wiring >= 0 and wpbt >= 0 and wiring < wpbt):
+        return False
+    wiring_block = source[wiring:wpbt]
+    if "Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys" not in wiring_block:
+        return False
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath" not in wiring_block:
         return False
     return True
 
@@ -312,6 +341,36 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing LSA persistence wiring was accepted.", harness)
         self.assertIn("$mutatedLsaText = $productText.Replace($lsaWiringMarker, '')", harness)
+
+    def test_print_monitor_inventory_is_read_only_and_wired_before_wpbt_write(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(print_monitor_contract_is_valid(product))
+        doc = (ROOT / "docs/offline-inventory-coverage.md").read_text(encoding="utf-8")
+        self.assertIn("Print monitors", doc)
+        self.assertIn("ControlSet\\Control\\Print\\Monitors", doc)
+
+    def test_print_monitor_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$printMonitorInventory = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(print_monitor_contract_is_valid(mutated))
+
+    def test_harness_print_monitor_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflinePrintMonitorInventory {",
+            "print monitors",
+            "$printMonitorInventory = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {",
+            "no print configuration was changed or classified",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing print-monitor wiring was accepted.", harness)
+        self.assertIn("$mutatedPrintMonitorText = $productText.Replace($printMonitorWiringMarker, '')", harness)
 
 
 if __name__ == "__main__":
