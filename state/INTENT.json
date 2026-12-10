@@ -1,23 +1,23 @@
 {
-  "turn": 20,
+  "turn": 21,
   "date": "2026-12-10",
   "branch": "arena/5f76d922-windows-11-x64-installation-ha",
-  "head": "ea6fa241e3ea428cc8fba889905f08e1e933616f",
+  "head": "45e20e0314c38a5f07b3d80d986656be3dd44b2c",
   "item": "TEST-HARNESS-001",
-  "slice": "Extend Windows CI with a safe disposable fixture test for `-WhatIf` preview no-write behavior, including WIM hash, backup, log, mount, and scratch path observations.",
+  "slice": "Extend the Windows synthetic-fixture harness to verify unsupported `-Force` is rejected before any backup/log/mount/scratch output, with an in-memory negative control for its assertion helper.",
   "acceptance_checks": [
-    "Test guidance and product preview ordering already reviewed; keep test isolated to a temporary directory and synthesized WIM",
-    "Generate a minimal valid WIM with DISM capture from a tiny fixture directory",
-    "Run product script in Windows PowerShell 5.1 x64 with `-WhatIf -Backup` and explicit absent log/mount/scratch paths",
-    "Assert successful preview text, unchanged WIM hash and fixture contents, and absence of backup/log/mount/scratch outputs",
-    "Run existing portable gates; commit/push current branch only if the test is ready, then inspect the Windows CI run"
+    "Use empty disposable .wim file; product checks -Force before DISM image inspection or backup",
+    "Invoke script under same Windows PowerShell 5.1 x64 host and assert nonzero exit plus exact unsupported-Force diagnostic",
+    "Assert fixture hash unchanged and requested backup/log/mount/scratch paths absent",
+    "Include a deliberate simulated accepted-Force result that the assertion helper must reject",
+    "Run local strict/mutation/diff/YAML gates and inspect the Windows workflow result"
   ],
-  "rollback": "Remove only the new disposable-fixture test and workflow invocation if it fails for test-harness reasons; preserve product code and all safety assertions. Do not weaken expectations to accommodate unexpected writes.",
+  "rollback": "Remove only this unsupported-Force fixture test if it proves brittle; do not change the product's Force rejection contract or weaken assertions.",
   "progress": [
-    "Turn 19 commit ea6fa241e3ea428cc8fba889905f08e1e933616f was pushed to the current branch; workflow run 48636870192 passed on that SHA (PowerShell parser + malformed syntax control, and portable Python suite).",
-    "Re-read Windows_PowerShell_5.1_SKILL.md sections 5.2 and 6.1/6.3: preview must be tested for side effects, and parser validation does not prove behavior.",
-    "Inspected product: `-WhatIf` returns before ShouldProcess, backup, mount, hive, and registry paths; `Resolve-ImageIndex` calls DISM /Get-ImageInfo before preview, so a valid WIM fixture is required. No product code change planned.",
-    "Added `tests/preview-powershell51.ps1`: creates a unique synthetic minimal WIM via DISM capture, runs the product script in explicit x64 Windows PowerShell 5.1 with `-WhatIf -Backup`, and asserts WIM/source hashes and requested log/backup/mount/scratch outputs. Its assertion helper has a negative control that supplies a changed hash and requires rejection. Wired as a Windows workflow step. Local strict gate passed 10 tests, mutation passed, YAML parsed; this Windows runtime test awaits the next branch workflow run."
+    "Turn 20 Windows CI passed a generated-WIM WhatIf test on run 48637285188; source remained unchanged and no explicit output paths were created.",
+    "Re-read Windows_PowerShell_5.1_SKILL.md Sections 5.2 and 6.1/6.3. The product checks Force rejection before DISM index resolution and before any backup or mount activity, so a zero-byte existing .wim is a safe rejection fixture.",
+    "No product writes or security behavior changes planned; test operates only in GUID temp directory and cleans its own fixture.",
+    "Extended the Windows test harness with an empty .wim `-Force -Backup` rejection case, unchanged fixture hash/output-path checks, and a helper negative control requiring simulated exit code 0 to be rejected. Local strict gate passed 10 tests, mutation suite passed, workflow YAML parsed, and diff check passed. Windows run still pending."
   ],
   "status": "in_progress"
 }

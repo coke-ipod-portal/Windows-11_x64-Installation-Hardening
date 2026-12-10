@@ -111,3 +111,8 @@
 - Successful turn 19 CI established that Windows PowerShell 5.1 parser and malformed-syntax checks run on the current branch; selected the next G6 step: isolated preview/no-write behavior.
 - Added `tests/preview-powershell51.ps1`, using a synthetic WIM captured from a fixture directory and a child x64 Windows PowerShell 5.1 process. It requests `-WhatIf -Backup` and explicit log/mount/scratch paths, checks WIM and fixture hashes, and requires those output paths to remain absent. The assertion helper has a mutated-hash negative control.
 - Wired the behavior test into the Windows job. Local strict gate (10 tests), mutation suite, diff check, and YAML wiring passed. Windows execution is pending; do not mark test complete until inspecting CI.
+- Turn 20 closeout: GitHub Actions run `48637285188` succeeded on commit `45e20e0314c38a5f07b3d80d986656be3dd44b2c`; Windows job executed and passed the synthetic-WIM preview no-write test. Scope remains limited to fixture preview; apply/discard/backup creation/rollback remain open.
+
+## Turn 21 — 2026-12-10 (in progress)
+- Following the green turn 20 preview behavior test, added a zero-byte WIM fixture to prove unsupported `-Force` is rejected before DISM or backup work. It checks exact diagnostic, nonzero exit, unchanged fixture hash, and absent backup/log/mount/scratch outputs.
+- Added a negative control simulating exit code 0 to ensure the Force assertion rejects acceptance. Local strict gate (10 tests), mutation suite, YAML parse, and diff check passed. Windows CI run is pending.

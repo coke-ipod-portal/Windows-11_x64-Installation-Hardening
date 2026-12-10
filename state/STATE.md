@@ -14,4 +14,6 @@
 - Research blocker: the official 24H2 ADMX MSI fetch returned HTTP 500; this turn's Microsoft Learn searches did not identify numeric AutoEnrollMDM encoding or the direct non-Policies path. Search absence is not proof of nonexistence.
 - Next: obtain and inspect Microsoft-published `MDM.admx` or an equivalent authoritative artifact that exposes registry value data. Queue item `SEC-MDM-AUTOENROLL-DIRECTPATH-004` tracks this.
 
-- Turn 20 in progress: added a synthetic-WIM `-WhatIf -Backup` no-write test (hash/source and absent backup/log/mount/scratch checks; negative control rejects a changed hash) to the Windows workflow. Local gates passed; actual Windows execution is pending the new branch run.
+- Turn 20 in progress: added a synthetic-WIM `-WhatIf -Backup` no-write test (hash/source and absent backup/log/mount/scratch checks; negative control rejects a changed hash) to the Windows workflow. Local gates passed; run 48637285188 passed on SHA 45e20e0. CI observed the synthetic fixture preview test pass; transaction paths remain untested.
+
+- G6 preview evidence: current-branch Windows CI run `48637285188` passed the synthetic WIM `-WhatIf -Backup` test. It observed unchanged WIM/source hashes and no requested backup/log/mount/scratch outputs. This does not verify actual apply, discard, backup creation, or rollback.

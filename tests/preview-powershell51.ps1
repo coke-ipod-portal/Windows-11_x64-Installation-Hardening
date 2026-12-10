@@ -15,6 +15,22 @@ if (Test-Path -LiteralPath $workRoot) {
     throw "Refusing to reuse non-unique test fixture directory: $workRoot"
 }
 
+function Assert-ForceRejected {
+    param(
+        [int] $ExitCode,
+        [string] $Output,
+        [string[]] $UnexpectedPaths
+    )
+
+    if ($ExitCode -eq 0) { throw 'Force rejection assertion failed: invocation returned success.' }
+    if ($Output.IndexOf('-Force is no longer supported:', [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Force rejection diagnostic was absent. Output: $Output"
+    }
+    foreach ($path in $UnexpectedPaths) {
+        if (Test-Path -LiteralPath $path) { throw "Rejected Force invocation created unexpected output: $path" }
+    }
+}
+
 function Assert-PreviewNoWrites {
     param(
         [string] $BeforeWimHash,
@@ -50,6 +66,20 @@ catch {
 if (-not $negativeControlRejected) { throw 'Preview assertion negative control failed to reject a changed WIM hash.' }
 Write-Host 'Preview assertion negative control passed: changed WIM hash rejected.'
 
+# Negative control: a simulated successful Force invocation must be rejected.
+$forceNegativeControlRejected = $false
+try {
+    Assert-ForceRejected -ExitCode 0 -Output '' -UnexpectedPaths @()
+}
+catch {
+    if ($_.Exception.Message -eq 'Force rejection assertion failed: invocation returned success.') {
+        $forceNegativeControlRejected = $true
+    }
+    else { throw }
+}
+if (-not $forceNegativeControlRejected) { throw 'Force assertion negative control failed to reject a successful invocation.' }
+Write-Host 'Force assertion negative control passed: successful invocation rejected.'
+
 try {
     New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
     New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
@@ -64,6 +94,26 @@ try {
     $fixturePath = Join-Path $sourceRoot 'fixture.txt'
     $fixtureHashBefore = (Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256 -ErrorAction Stop).Hash
     $childPowerShell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+
+    $forceWimPath = Join-Path $workRoot 'force rejection.wim'
+    $forceLogPath = Join-Path $workRoot 'force rejection log.txt'
+    $forceMountPath = Join-Path $workRoot 'force rejection mount'
+    $forceScratchPath = Join-Path $workRoot 'force rejection scratch'
+    [System.IO.File]::WriteAllBytes($forceWimPath, [byte[]] @())
+    $forceHashBefore = (Get-FileHash -LiteralPath $forceWimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $forceArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $forceWimPath, '-Index', '1', '-Force', '-Backup',
+        '-LogPath', $forceLogPath, '-MountDir', $forceMountPath, '-ScratchDir', $forceScratchPath
+    )
+    $forceOutput = @(& $childPowerShell @forceArguments 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
+    $forceExitCode = $LASTEXITCODE
+    Assert-ForceRejected -ExitCode $forceExitCode -Output $forceOutput `
+        -UnexpectedPaths @("$forceWimPath.bak", $forceLogPath, $forceMountPath, $forceScratchPath)
+    $forceHashAfter = (Get-FileHash -LiteralPath $forceWimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    if ($forceHashBefore -cne $forceHashAfter) { throw 'Rejected Force invocation changed its disposable input file.' }
+    Write-Host 'Unsupported -Force was rejected before image inspection or output creation.'
+
     $scriptArguments = @(
         '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
         '-ImageFile', $wimPath, '-Index', '1', '-WhatIf', '-Backup',
