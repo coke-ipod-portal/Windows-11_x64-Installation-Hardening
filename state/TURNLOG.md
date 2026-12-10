@@ -12,4 +12,4 @@
 - Tests/harness: PS harness marker/order + missing-wiring negative control; Python contract validator + positive + removed-wiring negative + metadata-reader negative + harness-marker match; BOM-presence test + stripped-BOM negative control.
 - Learning: edit_file stripped UTF-8 BOM from PS1 again (recurrence of T56); restored; ledger TOOL-BOM-STRIP-001 (b69a800c19e7, recurrence_count=1) + GUARDS G-BOM + BOM test guard.
 - Local: `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (20). `git diff --check` clean.
-- CI: pending push/observation.
+- CI: run 48669601935 on 28cf191 SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only.

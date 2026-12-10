@@ -25,7 +25,9 @@
     "Docs: added Winlogon persistence-values row to docs/offline-inventory-coverage.md.",
     "Tests: added Python contract validator + positive test + removed-wiring negative control + metadata-reader negative control + harness-marker match; added PS harness marker/order+negative-control; added BOM guard test + negative control. 20 tests PASS.",
     "BOM recurrence: edit_file stripped UTF-8 BOM from PS1 again (T56/T58); restored; added ledger TOOL-BOM-STRIP-001 (fp b69a800c19e7) and GUARDS G-BOM.",
-    "Local verification: turn_check --fast PASS, unittest PASS (20), git diff --check clean."
+    "Local verification: turn_check --fast PASS, unittest PASS (20), git diff --check clean.",
+    "CI: run 48669601935 (Windows PowerShell 5.1 parse) on 28cf191 completed success (portable-tests + parse/malformed-negative-control + Windows fixture green). Annotation: checkout@v4 Node 20 deprecation warning only (non-failure)."
   ],
-  "status": "in_progress"
+  "status": "done",
+  "head": "28cf191eada519becb85f79ebd4bea256cd363c8"
 }
