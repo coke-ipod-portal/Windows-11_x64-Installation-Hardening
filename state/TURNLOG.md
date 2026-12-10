@@ -116,3 +116,8 @@
 ## Turn 21 — 2026-12-10 (in progress)
 - Following the green turn 20 preview behavior test, added a zero-byte WIM fixture to prove unsupported `-Force` is rejected before DISM or backup work. It checks exact diagnostic, nonzero exit, unchanged fixture hash, and absent backup/log/mount/scratch outputs.
 - Added a negative control simulating exit code 0 to ensure the Force assertion rejects acceptance. Local strict gate (10 tests), mutation suite, YAML parse, and diff check passed. Windows CI run is pending.
+- Turn 21 closeout: Actions run `48637517719` succeeded on `a6a425ce04aac6489239778da7f47835894920cf`; Windows job passed preview and unsupported-Force behavior tests, portable job passed. Discard/apply/rollback remain untested.
+
+## Turn 22 — 2026-12-10 (in progress)
+- Added synthetic-WIM missing-hive failure injection: invoke `-Discard -Backup -Confirm:$false`, require the expected post-mount missing-SYSTEM failure and successful cleanup discard, then verify source WIM unchanged, backup exists and hash matches, isolated failure log exists, and explicit mount directory is empty and no longer listed by DISM.
+- A deliberate hash mismatch negative control checks the hash assertion. No product code changed. Strict gate (10 tests), mutation suite, workflow YAML check, and diff check pass; Windows execution is pending.

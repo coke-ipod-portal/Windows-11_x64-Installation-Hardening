@@ -1,23 +1,24 @@
 {
-  "turn": 21,
+  "turn": 22,
   "date": "2026-12-10",
   "branch": "arena/5f76d922-windows-11-x64-installation-ha",
-  "head": "45e20e0314c38a5f07b3d80d986656be3dd44b2c",
+  "head": "a6a425ce04aac6489239778da7f47835894920cf",
   "item": "TEST-HARNESS-001",
-  "slice": "Extend the Windows synthetic-fixture harness to verify unsupported `-Force` is rejected before any backup/log/mount/scratch output, with an in-memory negative control for its assertion helper.",
+  "slice": "Add safe fixture integration coverage for backup/hash preservation and the `-Discard` cleanup path after a controlled missing-hive failure, without applying to a Windows image or changing product code.",
   "acceptance_checks": [
-    "Use empty disposable .wim file; product checks -Force before DISM image inspection or backup",
-    "Invoke script under same Windows PowerShell 5.1 x64 host and assert nonzero exit plus exact unsupported-Force diagnostic",
-    "Assert fixture hash unchanged and requested backup/log/mount/scratch paths absent",
-    "Include a deliberate simulated accepted-Force result that the assertion helper must reject",
-    "Run local strict/mutation/diff/YAML gates and inspect the Windows workflow result"
+    "Use only the existing DISM-generated disposable WIM lacking Windows registry hives",
+    "Invoke with `-Discard -Backup -Confirm:$false` and isolated log/mount paths",
+    "Expect the documented missing-SYSTEM-hive failure after mount, then verify cleanup reports successful discard",
+    "Assert WIM hash unchanged, backup exists and matches WIM hash, and mount directory is not mounted/populated",
+    "Add a negative control to ensure the assertion rejects a changed WIM hash or absent backup",
+    "Run local strict/mutation/diff gates and inspect current-branch Windows CI"
   ],
-  "rollback": "Remove only this unsupported-Force fixture test if it proves brittle; do not change the product's Force rejection contract or weaken assertions.",
+  "rollback": "Remove only the new fixture test if it exposes an environment limitation or an unsafe assumption; never weaken product cleanup/rollback behavior or operate on non-synthetic images.",
   "progress": [
-    "Turn 20 Windows CI passed a generated-WIM WhatIf test on run 48637285188; source remained unchanged and no explicit output paths were created.",
-    "Re-read Windows_PowerShell_5.1_SKILL.md Sections 5.2 and 6.1/6.3. The product checks Force rejection before DISM index resolution and before any backup or mount activity, so a zero-byte existing .wim is a safe rejection fixture.",
-    "No product writes or security behavior changes planned; test operates only in GUID temp directory and cleans its own fixture.",
-    "Extended the Windows test harness with an empty .wim `-Force -Backup` rejection case, unchanged fixture hash/output-path checks, and a helper negative control requiring simulated exit code 0 to be rejected. Local strict gate passed 10 tests, mutation suite passed, workflow YAML parsed, and diff check passed. Windows run still pending."
+    "Turn 21 Actions run 48637517719 passed the preview and Force-rejection fixture cases on Windows; queue remains open for discard/backup/hash/rollback behavior.",
+    "Re-read PowerShell skill Sections 5.2/5.3 and 6.3: explicit ShouldProcess decisions, postconditions, failure paths, rollback and safe fixtures are required.",
+    "Product inspection shows backup is created and SHA-256-compared before mount; a valid synthetic WIM missing SYSTEM should fail after mount and trigger cleanup discard. Test is limited to disposable generated fixture and explicit -Discard, never commit.",
+    "Extended the synthetic WIM workflow with a real `-Discard -Backup -Confirm:$false` run expected to fail after mount because SYSTEM hive is absent. Assertions require cleanup-discard success, original WIM hash unchanged, independent backup exists/matches, failure log exists, and mount directory is empty/unregistered. Hash helper negative control rejects mismatch. Local strict gate (10 tests), mutation suite, workflow YAML, and diff check pass; Windows run pending."
   ],
   "status": "in_progress"
 }

@@ -66,6 +66,19 @@ catch {
 if (-not $negativeControlRejected) { throw 'Preview assertion negative control failed to reject a changed WIM hash.' }
 Write-Host 'Preview assertion negative control passed: changed WIM hash rejected.'
 
+function Assert-EqualSha256 {
+    param([string] $Expected, [string] $Actual, [string] $Context)
+    if ($Expected -cne $Actual) { throw "$Context SHA-256 mismatch." }
+}
+$hashNegativeControlRejected = $false
+try { Assert-EqualSha256 -Expected 'before' -Actual 'changed' -Context 'Negative control' }
+catch {
+    if ($_.Exception.Message -eq 'Negative control SHA-256 mismatch.') { $hashNegativeControlRejected = $true }
+    else { throw }
+}
+if (-not $hashNegativeControlRejected) { throw 'Hash assertion negative control failed to reject different hashes.' }
+Write-Host 'Hash assertion negative control passed: mismatched hashes rejected.'
+
 # Negative control: a simulated successful Force invocation must be rejected.
 $forceNegativeControlRejected = $false
 try {
@@ -130,6 +143,40 @@ try {
         -BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashAfter `
         -PreviewOutput $output -UnexpectedPaths @($backupPath, $logPath, $mountPath, $scratchPath)
     Write-Host 'Preview no-write contract passed: WIM/source hashes unchanged; backup, log, mount, and scratch outputs absent.'
+
+    # Exercise the real discard cleanup using only the synthetic WIM. It has no
+    # Windows registry hives, so the product must fail after mount and discard.
+    $discardMountPath = Join-Path $workRoot 'discard mount'
+    $discardLogPath = Join-Path $workRoot 'discard log.txt'
+    $discardArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Backup', '-Confirm:$false',
+        '-LogPath', $discardLogPath, '-MountDir', $discardMountPath
+    )
+    $discardOutput = @(& $childPowerShell @discardArguments 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
+    $discardExitCode = $LASTEXITCODE
+    if ($discardExitCode -eq 0) { throw "Synthetic image unexpectedly serviced successfully. Output: $discardOutput" }
+    if ($discardOutput.IndexOf('Mounted image is missing', [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Synthetic image did not reach the expected missing-hive failure. Output: $discardOutput"
+    }
+    if ($discardOutput.IndexOf('Cleanup discard succeeded.', [System.StringComparison]::Ordinal) -lt 0) {
+        throw "DISM discard cleanup did not report success. Output: $discardOutput"
+    }
+    if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { throw 'Expected independent backup was not created.' }
+    if (-not (Test-Path -LiteralPath $discardLogPath -PathType Leaf)) { throw 'Expected isolated failure log was not created.' }
+    $wimHashAfterDiscard = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $backupHash = (Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual $wimHashAfterDiscard -Context 'Discarded WIM'
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual $backupHash -Context 'Independent backup'
+    if (-not (Test-Path -LiteralPath $discardMountPath -PathType Container)) { throw 'Expected explicit mount directory was not retained for inspection.' }
+    if (@(Get-ChildItem -LiteralPath $discardMountPath -Force -ErrorAction Stop).Count -ne 0) { throw 'Mount directory is not empty after discard cleanup.' }
+    $mountedInfo = @(& $dismExe '/Get-MountedImageInfo' 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
+    $mountedInfoExitCode = $LASTEXITCODE
+    if ($mountedInfoExitCode -ne 0) { throw "DISM /Get-MountedImageInfo failed: $mountedInfo" }
+    if ($mountedInfo.IndexOf($discardMountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        throw "Synthetic image mount remains registered after discard: $discardMountPath"
+    }
+    Write-Host 'Discard failure-cleanup contract passed: synthetic WIM unchanged, backup matches source hash, and mount is discarded.'
 }
 finally {
     if (Test-Path -LiteralPath $workRoot) {
