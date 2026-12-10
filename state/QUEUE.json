@@ -51,7 +51,9 @@
       "Turn 22 run 48637819007: portable job passed, Windows test step failed with process exit 1. Raw Actions log endpoint returned EOF on two retrieval attempts; exact cause unknown. No assertions weakened. Diagnostics follow-up recorded in ledger CI-TEST-DIAGNOSTICS-001; investigate via step summary before further test changes.",
       "Added CI summary diagnostics for the failing Windows test step; this is diagnostic-only and retains all assertions. Local gates and YAML checks pass; next run will determine failure cause.",
       "Diagnostic rerun 48638048067 failed; GitHub check metadata did not expose GITHUB_STEP_SUMMARY and raw logs again returned EOF. Failure remains undiagnosed. Successor ledger CI-TEST-DIAGNOSTICS-002 tracks emitting details as an error annotation; no test expectation changed.",
-      "The failure diagnostics follow-up now emits the exception as a GitHub workflow error annotation and retains GITHUB_STEP_SUMMARY. Local tests/YAML checks pass; retry pending to obtain exact failure."
+      "The failure diagnostics follow-up now emits the exception as a GitHub workflow error annotation and retains GITHUB_STEP_SUMMARY. Local tests/YAML checks pass; retry pending to obtain exact failure.",
+      "Run 48638216452 failure diagnostics (annotation) pinpoint `tests/preview-powershell51.ps1:156`: NativeCommandError/RemoteException during child process capture. Recorded root cause and corrective guard in ledger PS51-CHILD-STDERR-001; expected failure was being promoted by parent ErrorActionPreference Stop before assertions.",
+      "Harness correction: Invoke-ServicerChild now temporarily sets EAP=Continue for all child PowerShell calls, captures native stderr and LASTEXITCODE, then restores previous preference. This resolves the annotation-localized NativeCommandError while preserving expected-failure assertions. Local gates pass; Windows rerun pending."
     ]
   },
   {

@@ -15,6 +15,26 @@ if (Test-Path -LiteralPath $workRoot) {
     throw "Refusing to reuse non-unique test fixture directory: $workRoot"
 }
 
+function Invoke-ServicerChild {
+    param(
+        [Parameter(Mandatory = $true)] [string] $Executable,
+        [Parameter(Mandatory = $true)] [string[]] $Arguments
+    )
+
+    $savedPreference = $ErrorActionPreference
+    try {
+        # Windows PowerShell 5.1 converts native stderr into ErrorRecords;
+        # Continue lets expected nonzero child results reach our assertions.
+        $ErrorActionPreference = 'Continue'
+        $captured = @(& $Executable @Arguments 2>&1 | ForEach-Object { $_.ToString() })
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $savedPreference
+    }
+    return [pscustomobject]@{ ExitCode = $exitCode; Output = ($captured -join "`n") }
+}
+
 function Assert-ForceRejected {
     param(
         [int] $ExitCode,
@@ -119,9 +139,8 @@ try {
         '-ImageFile', $forceWimPath, '-Index', '1', '-Force', '-Backup',
         '-LogPath', $forceLogPath, '-MountDir', $forceMountPath, '-ScratchDir', $forceScratchPath
     )
-    $forceOutput = @(& $childPowerShell @forceArguments 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
-    $forceExitCode = $LASTEXITCODE
-    Assert-ForceRejected -ExitCode $forceExitCode -Output $forceOutput `
+    $forceResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $forceArguments
+    Assert-ForceRejected -ExitCode $forceResult.ExitCode -Output $forceResult.Output `
         -UnexpectedPaths @("$forceWimPath.bak", $forceLogPath, $forceMountPath, $forceScratchPath)
     $forceHashAfter = (Get-FileHash -LiteralPath $forceWimPath -Algorithm SHA256 -ErrorAction Stop).Hash
     if ($forceHashBefore -cne $forceHashAfter) { throw 'Rejected Force invocation changed its disposable input file.' }
@@ -132,10 +151,10 @@ try {
         '-ImageFile', $wimPath, '-Index', '1', '-WhatIf', '-Backup',
         '-LogPath', $logPath, '-MountDir', $mountPath, '-ScratchDir', $scratchPath
     )
-    $output = @(& $childPowerShell @scriptArguments 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
-    $scriptExitCode = $LASTEXITCODE
-    if ($scriptExitCode -ne 0) {
-        throw "Preview script exited $scriptExitCode. Output: $output"
+    $previewResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $scriptArguments
+    $output = $previewResult.Output
+    if ($previewResult.ExitCode -ne 0) {
+        throw "Preview script exited $($previewResult.ExitCode). Output: $output"
     }
     $wimHashAfter = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
     $fixtureHashAfter = (Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256 -ErrorAction Stop).Hash
@@ -153,9 +172,9 @@ try {
         '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Backup', '-Confirm:$false',
         '-LogPath', $discardLogPath, '-MountDir', $discardMountPath
     )
-    $discardOutput = @(& $childPowerShell @discardArguments 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
-    $discardExitCode = $LASTEXITCODE
-    if ($discardExitCode -eq 0) { throw "Synthetic image unexpectedly serviced successfully. Output: $discardOutput" }
+    $discardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $discardArguments
+    $discardOutput = $discardResult.Output
+    if ($discardResult.ExitCode -eq 0) { throw "Synthetic image unexpectedly serviced successfully. Output: $discardOutput" }
     if ($discardOutput.IndexOf('Mounted image is missing', [System.StringComparison]::Ordinal) -lt 0) {
         throw "Synthetic image did not reach the expected missing-hive failure. Output: $discardOutput"
     }
