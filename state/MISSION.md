@@ -1,21 +1,28 @@
 # Mission
 
-## Repository classification (2026-12-10)
-`partial`: checkout contains a substantial PowerShell 5.1 script and a skill document, but no tests, CI, docs directory, or prior state framework. Evidence: repository file listing; README describes offline Windows 11 x64 WIM hardening. The script declares one-index WIM servicing and supports preview/discard/backup/rollback-related behavior; inspect implementation before changing those contracts.
+## Repository classification (reconciled 2026-12-10)
+`mature`: this repository has the PowerShell 5.1 servicing script and skill, Python state/test tooling, portable tests, Windows PowerShell CI with fixture-based checks, durable state files, and operator/lab documentation. Evidence was observed in the current checkout (`WIM-Servicer-0.1.0.ps1`, `Windows_PowerShell_5.1_SKILL.md`, `tools/`, `tests/`, `.github/workflows/`, `docs/`, and `state/`). No root `AGENTS.md` is present; do not infer its existence. The branch has local uncommitted documentation/state changes that must be preserved.
 
 ## Objective
-Develop a defensible, evidence-backed offline servicing proof of concept for Windows installation WIMs. Preserve normal functionality where feasible, make no claims beyond evidence, and distinguish software verification from firmware, boot, and real tenant behavior.
+Develop a defensible, evidence-backed offline servicing proof of concept for Windows installation WIMs. Preserve ordinary functionality where feasible, make no claims beyond evidence, and distinguish software verification from firmware, boot, and real tenant behavior. Intended target: Windows 11 IoT Enterprise LTSC 2024 x64 image build 26100.1742; target-image applicability still requires validation.
 
-## Boundaries to confirm from implementation
-- Current script is scoped to `.wim`; it rejects `.esd` and non-WIM inputs.
-- Current scope is one index; verify exact index behavior before changing.
-- No firmware, installed endpoint, or tenant operations.
-- Preview, discard, backup, and failure cleanup are safety-critical; do not weaken them.
-- The script's WPBT registry value is experimental and registry readback is not proof of behavior.
-- Persistence discovery must remain read-only; no generic automatic cleanup or network blocking.
+## Operator-confirmed evidence
+The operator confirms that the supplied 236 ADMX text files are the official and verified Microsoft Administrative Templates for the Windows 11 September 2026 Update. Treat that provenance as `CONFIRMED` for this work (claim `OPERATOR-ADMX-OFFICIAL-VERIFIED-055`). This does not itself establish applicability to the target image or a direct registry path absent from the templates.
+
+## Binding scope and safety boundaries
+- Service one index of an installation `.wim`; `.esd`, `.vhd`, `.vhdx`, `.ffu`, split media, `boot.wim`, all-index servicing, direct `Registry.pol` editing, firmware, installed endpoints, and tenant operations remain out of scope unless explicitly changed by the operator.
+- Normal apply operates on a copy with independent backup/hash verification. Preserve preview, discard, rollback, failure cleanup, and `-Force` rejection contracts.
+- Keep persistence inventories read-only. No generic automatic cleanup or automatic network blocks.
+- `DisableWpbtExecution` remains undocumented/unverified as an OS behavior contract; registry readback demonstrates bytes only. DFCI is a distinct device/tenant-managed control.
+- Do not describe offline registry work as universal enrollment prevention, tenant-side deregistration, or remediation of firmware or below-OS persistence.
 
 ## Acceptance model
-Prioritize source-backed policy catalogue, safe offline hive selection and servicing, useful read-only inventories, tests for preview/no-write and transaction recovery, operator documentation, and an explicit live-lab plan. G1-G9 are coverage questions, not authorization to expand scope. Human hardware/firmware and tenant validation remain separate gates.
+Prioritize source-backed policy catalogue correctness, safe offline hive selection and servicing, bounded read-only inventories, preview/discard/backup/hash/failure-cleanup evidence, auditable results, accurate operator documentation, and a usable live-lab plan. G1–G9 are coverage questions, not authorization to invent behavior. Human hardware/firmware, boot, and actual tenant validation remain separate gates.
 
-## Unresolved
-A parse-only Windows PowerShell 5.1 GitHub Actions workflow and malformed-syntax negative control have been added, but no current-branch run exists and the local sandbox lacks Windows PowerShell 5.1. The broader safety harness remains incomplete: preview/no-write, discard, backup/hash, and failure-cleanup contract tests are still todo. Microsoft Learn pages opened on 2026-12-10 document the GPO auto-enrollment policy name/location, and separately document Disable MDM Enrollment via `Policies\\...\\MDM\\DisableRegistration`; they do not establish the `AutoEnrollMDM` registry value mapping or the proposed direct non-Policies path. No direct-path write was added. Retrieve and inspect the Microsoft-published MDM ADMX or equivalent authoritative definition before changing the catalogue. `docs/live-lab-validation-plan.md` lays out human validation gates; it does not mean any live test has run.
+## Current verification and residual work
+- Current branch at turn-29 intake: `arena/5f76d922-windows-11-x64-installation-ha`; HEAD `c9e140c`. `python3 tools/turn_check.py --fast` passed 10 tests. Latest observed branch CI run `48640788220` succeeded on `c9e140c`; no run after the current uncommitted documentation/state changes was observed.
+- Windows CI has previously exercised PowerShell 5.1 parsing and synthetic fixture cases for preview/no-write, unsupported `-Force`, and missing-hive discard/backup/hash cleanup. These are fixture-scoped proofs, not general apply/rollback proof. Local sandbox has no `pwsh`, `powershell`, `dotnet`, or `mono`; target runtime tests require Windows CI.
+- `SEC-MDM-AUTOENROLL-DIRECTPATH-004` remains open: no authoritative evidence for the proposed direct non-`Policies` `AutoEnrollMDM` path and exact numeric mapping; do not add its write. The GPO policy workbook evidence applies to policy metadata under `Policies`, not that direct path.
+- Offline `DisableWpbtExecution` behavior/applicability remains unverified; DFCI WPBT applicability varies by device, and Microsoft documents a Surface-specific limitation. Firmware, first-boot behavior, and effectiveness require authorized human lab validation.
+- G3 inventories are finite/bounded and not exhaustive; see `docs/offline-inventory-coverage.md`. Remaining G4 network semantic verification, G5 functionality-impact assessment, broader apply/rollback proof, and hardware/tenant gates must remain explicit until completed.
+- `docs/live-lab-validation-plan.md` specifies human validation gates; it does not mean live tests have run.

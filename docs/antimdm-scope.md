@@ -17,11 +17,23 @@ Microsoft separately documents **Disable MDM Enrollment** at the same MDM GPO lo
 
 ## Numeric mapping and non-GPO path limits
 
-The 24H2 reference workbook identifies registry value names and policy semantics, but its MDM rows do not state numeric enabled/disabled DWORD data. The script currently declares `AutoEnrollMDM = DWORD 0` and `DisableRegistration = DWORD 1`; until the actual Microsoft-published `MDM.admx` or another authoritative source is inspected, the numeric mappings remain **INFERRED**, not proven by the workbook alone. The existing script comments make the same qualification.
+The 24H2 reference workbook identifies registry value names and policy semantics, but its MDM rows do not state numeric enabled/disabled DWORD data. The operator has explicitly confirmed that all 236 supplied `.admx.txt` files are the official and verified Microsoft Administrative Templates for the Windows 11 September 2026 Update; this corpus provenance is recorded as `CONFIRMED` in claim `OPERATOR-ADMX-OFFICIAL-VERIFIED-055`. We inspected all 236 files. The `staging_MDM.admx.txt` definition declares the machine `AutoEnrollMDM` policy at `Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM`, enabled decimal `1` and disabled decimal `0`; `DisableRegistration` at that key is also enabled `1`/disabled `0`. The source file retains a 2016 Microsoft copyright header. The templates establish these GPO mappings; they do not establish the separate direct non-`Policies` path or target-image applicability. See `LOCAL-MDM-SEP2026-ADMX-SCAN-026` and `LOCAL-MDM-ADMX-COVERAGE-051`.
+
+The exact direct path `Software\\Microsoft\\Windows\\CurrentVersion\\MDM` does not appear in any of the 236 supplied, operator-confirmed official ADMX files. This is a bounded template-corpus finding, not proof that the direct path is unsupported or absent from other Windows components or sources. Do not add it to the servicing catalogue without authoritative exact path/value semantics and target applicability evidence.
 
 The project requirement also names `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MDM\AutoEnrollMDM = DWORD 0` as a separate direct path. That path is **operator-confirmed scope only**; the Microsoft references opened so far do not establish its supported status, behavior, or applicability. Do not add this path to the servicing catalogue based only on search snippets or third-party mirrors.
 
 The official 24H2 ADMX MSI was listed by Microsoft Download Center but could not be opened through the page-fetch tool (HTTP 500). The official workbook itself was fetched and inspected. See `state/CLAIMS.csv` for URLs and claim limits.
+
+## Enrollment diagnostics and stale enrollment metadata
+
+Microsoft's MDM enrollment troubleshooting guide says Group Policy auto-enrollment creates a scheduled task under `Microsoft > Windows > EnterpriseMgmt` and identifies stale entries under `HKLM\Software\Microsoft\Enrollments` as a possible reason the task does not start. It notes that enrollment entries are normally removed on unenrollment but may remain, and describes manual key removal as a troubleshooting action. This is endpoint troubleshooting guidance, not evidence for the separate `AutoEnrollMDM` direct path or a supported offline-WIM control. The servicing inventory must remain read-only; do not turn the troubleshooting procedure into automatic cleanup.
+
+## Windows Autopilot and device preparation boundary
+
+Microsoft documents classic Windows Autopilot as requiring service-side registration: a device hardware identity is uploaded and associated with the tenant, and registration creates a Microsoft Entra object used to identify the device before sign-in. Microsoft distinguishes Windows Autopilot device preparation: it does not require Windows Autopilot device registration, supports Microsoft Entra join (not hybrid join), and depends on tenant-side policy/configuration and internet-based services. Device preparation also permits tenant association before enrollment. These are distinct provisioning paths; absence of classic Autopilot registration alone does not establish that device preparation or other enrollment methods are unavailable.
+
+An offline WIM registry edit cannot be treated as deregistration, deletion of a tenant/device object, removal of a tenant association, or a universal enrollment block. The opened Microsoft sources do not identify an offline registry control that disables either service-side Autopilot registration or device preparation. Do not add such a write or claim those effects without a supported, authoritative contract. See `state/CLAIMS.csv` claims `MS-AUTOPILOT-REG-018` and `MS-AUTOPILOT-PREP-019` for source scope and limits.
 
 ## Operational boundary
 
@@ -29,6 +41,11 @@ Offline registry writes do not establish that every MDM enrollment route is bloc
 
 ## Sources
 
+- Microsoft, [Windows Autopilot registration overview](https://learn.microsoft.com/en-us/autopilot/registration-overview), opened 2026-12-10.
+- Microsoft, [Compare Windows Autopilot device preparation and Windows Autopilot](https://learn.microsoft.com/en-us/autopilot/device-preparation/compare) and [device preparation requirements](https://learn.microsoft.com/en-us/autopilot/device-preparation/requirements?tabs=software), opened 2026-12-10.
 - Microsoft, [Group Policy Settings Reference Spreadsheet for Windows 11 2024 Update (24H2)](https://www.microsoft.com/en-us/download/details.aspx?id=106255), official XLSX linked at the Microsoft Download Center page and opened this review.
 - Microsoft, [Mobile device enrollment](https://learn.microsoft.com/en-us/windows/client-management/mobile-device-enrollment), opened previously on 2026-12-10; documents the separate Disable MDM Enrollment GPO and `DisableRegistration` key.
 - Microsoft, [Enroll a Windows device automatically using Group Policy](https://learn.microsoft.com/en-us/windows/client-management/enroll-a-windows-10-device-automatically-using-group-policy), opened previously on 2026-12-10; documents GPO name/location, scope, requirements, and scheduled enrollment task.
+
+- Operator-confirmed official and verified Microsoft ADMX corpus: [Windows 11 Sep 2026 Update templates](https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/tree/24d4e7ab154d80e6710c8ef3133c61462c559f34/Administrative%20Templates%20%28.admx%29%20for%20Windows%2011%20Sep%202026%20Update), 236 files, inspected 2026-12-10. Provenance is `CONFIRMED` by the operator (claim `OPERATOR-ADMX-OFFICIAL-VERIFIED-055`); template contents remain distinct from target-build applicability and the separate direct non-Policies registry path.
+- Microsoft, [Diagnose MDM enrollment](https://learn.microsoft.com/en-us/windows/client-management/mdm-diagnose-enrollment), opened 2026-12-10; documents the EnterpriseMgmt auto-enrollment task and stale `HKLM\Software\Microsoft\Enrollments` troubleshooting context, not the direct `AutoEnrollMDM` path.
