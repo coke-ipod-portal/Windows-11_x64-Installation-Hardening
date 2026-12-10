@@ -137,3 +137,8 @@
 - Rechecked branch `arena/5f76d922-windows-11-x64-installation-ha`, HEAD `ac80a2e`; intake fast gate passed (10 tests), latest branch CI `48639772892` passed.
 - Searched GitHub for a Microsoft-owned MDM.admx repository; repository search returned zero and AutoEnrollMDM code search found only unrelated Sysmon files. Opened a third-party 2019 mirror showing `AutoEnrollMDM` under the Policies key with 1/0 values; source provenance/currentness not authoritative, no direct path. Added unverified claim `MS-MDM-ADMX-MIRROR-015`.
 - No official artifact was accessible; no product/catalogue changes. Direct-path write remains excluded pending Microsoft-hosted MDM.admx or equivalent primary policy data.
+
+## Turn 25 — 2026-12-10 (done)
+- Rechecked current branch `arena/5f76d922-windows-11-x64-installation-ha`, commit `011225c`; fast gate passed and CI run `48640431641` succeeded.
+- Opened Microsoft Learn DFCI settings and Surface DFCI guide. DFCI `Disabled` is documented to prevent UEFI-layer WPBT executable programs, but is a distinct tenant/firmware pathway. Surface-specific docs state WPBT DFCI does not currently apply to Surface devices, illustrating model dependence. Added `MS-WPBT-DFCI-SURFACE-017` and sharpened the live-lab caveat; no product behavior change.
+- No authoritative contract found for offline `DisableWpbtExecution`; registry semantics remain unverified and hardware testing remains human-gated.

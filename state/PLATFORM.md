@@ -37,3 +37,7 @@
 - Opened a third-party GitHub mirror of `MDM.admx`; page metadata identifies its latest commit as 2019-07-23 and content includes GPO key path/1/0 values, but this is not a Microsoft-hosted authoritative copy and does not establish current-version provenance or the requested direct path. Recorded as unverified lead only.
 - Initial `gh api search/...` calls returned HTTP 404 due endpoint path usage; corrected `gh api -X GET /search/...` worked. No repository files were changed by those API calls.
 - No local PowerShell/.NET runtime; no change to prior probe.
+
+## 2026-12-10 (turn 25)
+- Opened Microsoft Learn DFCI profile settings and Surface DFCI guide bodies. Generic page documents the DFCI WPBT `Disabled` behavior; Surface guide explicitly says WPBT is among DFCI settings that do not currently apply to Surface devices. These sources do not establish the separate offline DisableWpbtExecution registry value.
+- Latest observed branch CI before this docs change: run 48640431641 passed on commit 011225c. No local PowerShell runtime.

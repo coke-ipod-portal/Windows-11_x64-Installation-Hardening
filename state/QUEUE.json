@@ -176,5 +176,23 @@
     "evidence": [
       "Opened Microsoft Learn DFCI WPBT settings and DFCI profile prerequisites. Claim MS-WPBT-DFCI-010 records that Disabled prevents UEFI-layer WPBT executable programs, subject to supported hardware, OEM/CSP Autopilot registration, and lockout risks. Updated docs/live-lab-validation-plan.md to distinguish this tenant-managed firmware control from undocumented DisableWpbtExecution registry and WIM behavior. Strict/mutation/diff checks passed; no DFCI or firmware action performed."
     ]
+  },
+  {
+    "id": "WPBT-OS-CONTRACT-012",
+    "title": "Refresh primary-source WPBT OS behavior boundaries for the live-lab plan",
+    "goal": "G8/G9",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Search and open Microsoft primary documentation for WPBT operation and OS behavior",
+      "Determine exactly what the source says about loading/execution and any registry control; do not infer the undocumented DisableWpbtExecution contract",
+      "Append sourced or unverified claim with URL, exact scope, date, and limits",
+      "Update live-lab documentation only if the primary source materially clarifies the existing boundary",
+      "Run relevant strict/mutation/diff checks; do not claim firmware behavior verified"
+    ],
+    "evidence": [
+      "Selected after turn-24 Microsoft ADMX-source search remained blocked; research-only scope, no product behavior changes planned.",
+      "Turn 25 opened Microsoft DFCI settings and Surface DFCI page body. Generic DFCI docs say Disabled prevents UEFI-layer WPBT executables; Surface docs explicitly list WPBT as not currently applicable to Surface devices. Added claim MS-WPBT-DFCI-SURFACE-017 and qualified live-lab language. No `DisableWpbtExecution` registry semantics established; no product change."
+    ]
   }
 ]

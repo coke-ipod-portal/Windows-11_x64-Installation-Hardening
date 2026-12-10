@@ -8,5 +8,9 @@
 - Platform: Python 3.11.2, GitHub CLI, Node/npm present; PowerShell/`pwsh`/dotnet/mono unavailable locally; `/tmp` has 20G free. Windows parse/runtime evidence requires CI.
 - Open claim debt: `SEC-MDM-AUTOENROLL-DIRECTPATH-004`: official source for numeric `AutoEnrollMDM` mapping and proposed direct non-Policies key not established. Keep direct-path write out of scope pending evidence. The third-party mirror is not accepted as authority. WPBT registry semantics also remain undocumented/unverified; DFCI is a separate tenant-managed setting.
 - Turn 24 bounded search did not locate an accessible official Microsoft `MDM.admx` or equivalent numeric policy artifact. A third-party 2019 mirror is recorded as unverified (`MS-MDM-ADMX-MIRROR-015`) and does not authorize writes. Direct path remains excluded; hardware/tenant validation remains separate.
+- Turn 25 G8/G9: opened Microsoft DFCI and Surface DFCI pages; generic DFCI docs describe WPBT UEFI execution control, while Surface docs explicitly list WPBT as unsupported there. Claim `MS-WPBT-DFCI-SURFACE-017`; live-lab caveat updated. Still no primary contract for offline `DisableWpbtExecution`; no product changes.
+- Latest CI run `48640431641` succeeded on `011225c`; current changes are docs/state-only.
 
 - Turn 24 completed: bounded GitHub search and third-party mirrored file review did not yield an authoritative Microsoft `MDM.admx`; no implementation change. See claim `MS-MDM-ADMX-MIRROR-015` and queue evidence.
+
+- Turn 25 completed: no source for the offline WPBT registry behavior was found; DFCI remains a separate, model-dependent tenant/firmware control.
