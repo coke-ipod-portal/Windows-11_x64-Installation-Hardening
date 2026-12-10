@@ -1,0 +1,21 @@
+name: Windows PowerShell 5.1 parse
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  portable-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run portable state and source-contract tests
+        run: python3 -m unittest discover -s tests -v
+
+  parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse product script and run malformed-syntax negative control
+        shell: powershell
+        run: .\tests\parse-powershell51.ps1

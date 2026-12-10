@@ -1,0 +1,27 @@
+{
+  "turn": 19,
+  "date": "2026-12-10",
+  "branch": "arena/5f76d922-windows-11-x64-installation-ha",
+  "head": "414764e42926340b123df97757217bccad78ea4e",
+  "item": "TEST-HARNESS-001",
+  "slice": "Publish the accumulated intended deliverables to the current branch so the newly added push-triggered workflow can run; inspect job results and make only evidence-supported follow-up edits.",
+  "acceptance_checks": [
+    "Verify only session-created intended files are staged; exclude generated __pycache__ files",
+    "Run strict/mutation/diff checks before commit",
+    "Commit and push only to the active branch to trigger its configured workflow",
+    "Inspect current-branch workflow run and job results; do not claim Windows success if unavailable or failing",
+    "Update queue and state with observed CI result"
+  ],
+  "rollback": "If staged scope is wrong, unstage only staged files before commit. If a pushed change needs correction, make a corrective commit on this same branch; do not force-push or switch branches.",
+  "progress": [
+    "CI workflow is now configured for push/pull_request but has no run because the branch has not received a commit/push.",
+    "Working tree contains intended untracked deliverables plus generated Python __pycache__ artifacts. Stage only named source/docs/state/test files; exclude bytecode caches.",
+    "Commit/push is selected because current-branch CI evidence is an explicit acceptance gap and the workflow triggers on push.",
+    "Staging gate failed: `git diff --cached --check` identified CRLF endings in the two claims rows written this turn and trailing Markdown hard-break spaces. Exact excerpts: `state/CLAIMS.csv:15: trailing whitespace.` and `docs/antimdm-scope.md:3: trailing whitespace.` Appended ledger entry STATE-CSV-LINEENDINGS-001 before corrective work.",
+    "Added LF-only CLAIMS.csv validation and a CRLF negative-control unit test; switched test fixture writer to LF and replaced Markdown hard-break spaces with explicit br markup. The isolated negative-control test now passes.",
+    "Introduced durable LF-only CLAIMS.csv validation and a negative-control unit test. The first mutation run exposed that turn_check.py generated CRLF for its malformed-row fixture; ledger STATE-MUTATION-LF-FIXTURE-001 records the failure and fix.",
+    "After configuring the mutation fixture for LF, strict gate passed all 10 tests and --mutate passed both malformed-row and multiple-active controls. Working and cached diff checks pass after normalizing the new CSV rows and markdown metadata line.",
+    "Only intended source/docs/state files are staged; generated Python __pycache__ files remain unstaged."
+  ],
+  "status": "in_progress"
+}

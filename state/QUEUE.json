@@ -1,0 +1,161 @@
+[
+  {
+    "id": "SEC-MDM-REGPATHS-001",
+    "title": "Audit automatic MDM enrollment registry paths and applicable primary-source contract",
+    "goal": "G2",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Inspect current policy catalogue and README claims",
+      "Open a primary Microsoft source for the GPO-managed automatic MDM enrollment policy or explicitly record the evidence gap",
+      "Determine whether the direct non-Policies registry path is supported/applicable before proposing a write",
+      "Add or correct only evidence-supported behavior and provide focused negative/contract coverage",
+      "Do not add a write unless its path and semantics have primary-source evidence; record a precise blocker otherwise",
+      "Run available focused checks and close the queue item with supporting evidence"
+    ],
+    "evidence": [
+      "WIM-Servicer-0.1.0.ps1 contains a Policies\\...\\MDM AutoEnrollMDM=0 entry at approximately line 1773; no test or source catalogue files are present",
+      "Microsoft Learn opened: GPO policy is Enable automatic MDM enrollment using default Microsoft Entra credentials, but the article does not identify AutoEnrollMDM registry path/value or a disable-by-zero contract.",
+      "Microsoft Learn opened: separate Disable MDM Enrollment GPO maps to Policies\\...\\MDM\\DisableRegistration (REG_DWORD); no evidence for direct non-Policies AutoEnrollMDM path.",
+      "No script change made: current implementation uses only the Policies path; direct path semantics remain unverified."
+    ]
+  },
+  {
+    "id": "TEST-HARNESS-001",
+    "title": "Add a Windows PowerShell 5.1 focused test harness for servicing safety contracts",
+    "goal": "G6/G7",
+    "dependencies": [],
+    "status": "in_progress",
+    "done_when": [
+      "Test preview performs no script-created writes",
+      "Test malformed and unsupported inputs are rejected",
+      "Cover discard/backup/error cleanup with safe fixtures or mocks",
+      "Run target-runtime parsing and tests in Windows CI"
+    ],
+    "evidence": [
+      "No tests, CI workflows, or test runner configuration found in this checkout",
+      "Added `.github/workflows/windows-powershell51-parse.yml` and `tests/parse-powershell51.ps1`; workflow uses Windows PowerShell shell and Parser.ParseFile with malformed-input negative control. This checkout has no branch run, so Windows parsing remains unverified. Preview/discard/backup/rollback contract tests remain outstanding.",
+      "Turn 11 validated the new workflow YAML with Node yaml installed under /tmp (no repository dependency files). `gh run list` showed no current-branch run; Windows PowerShell step remains unverified.",
+      "Extended the parse-only Windows workflow script with static source-contract/order assertions for ShouldProcess, unsupported -Force, WhatIf preview return, and backup ordering. Local Python mirror confirmed tokens/order and Node yaml confirmed workflow syntax, but PowerShell script itself and Windows workflow have not run. These static checks do not establish runtime preview or transaction behavior.",
+      "Turn 15 adds a static source-order predicate negative control: it removes the backup-call token from an in-memory source string and expects the predicate to reject it, without touching product source. Python mirror rejects this mutation; workflow YAML parses. Windows PowerShell harness remains unexecuted; this is only a text-level guard and does not complete runtime preview/discard/backup/rollback coverage.",
+      "Turn 16 added tests/test_powershell_source_contract.py as a portable supplemental guard. Two tests passed: source markers agree between the PS harness/product script, the preview-return < ShouldProcess < backup order holds, and an in-memory missing-backup negative control is rejected. Full suite now has 9 tests. This is text-level only; Windows PowerShell parsing and runtime preview/discard/backup/hash/rollback tests remain unverified/todo.",
+      "Turn 17 added an Ubuntu CI job running python3 -m unittest discover -s tests -v alongside the existing Windows PowerShell parse job. Local YAML parsing confirmed both jobs; equivalent 9-test command and strict/mutation gates passed. This workflow has no observed branch run; Windows PowerShell remains unexecuted.",
+      "Turn 17 added an Ubuntu CI job for Python tests; local validation passed. Branch-run verification remains pending.",
+      "Turn 19 staging identified LF/CRLF whitespace issues; added LF-only claims validation and negative control, and fixed the existing mutation fixture to preserve LF. Strict gate passes 10 tests, --mutate passes both controls, staged diff check passes. Proceeding to push the current branch only to obtain configured CI evidence."
+    ]
+  },
+  {
+    "id": "SEC-MDM-AUTOENROLL-CONTRACT-002",
+    "title": "Verify AutoEnrollMDM value mapping and proposed direct registry path from authoritative template/source",
+    "goal": "G2",
+    "dependencies": [
+      "SEC-MDM-REGPATHS-001"
+    ],
+    "status": "done",
+    "done_when": [
+      "Inspect Microsoft-published MDM ADMX/policy definition or equivalent authoritative source to identify registry key, value name, type and enabled/disabled mapping",
+      "Determine whether a non-Policies AutoEnrollMDM registry location has a supported contract and applies to target Windows 11 edition/build",
+      "If no authoritative contract exists, document uncertainty and do not add a direct registry write",
+      "Add a contract test only after supported semantics are established"
+    ],
+    "evidence": [
+      "Opened Microsoft Learn pages document GPO name/scope and a separate DisableRegistration policy, but not AutoEnrollMDM path/value semantics or direct-key behavior.",
+      "Blocked: official 24H2 ADMX package was identified at Microsoft Download Center but its MSI could not be opened by fetch_page (HTTP 500); third-party mirror/search snippets are not accepted as authoritative contents. Direct non-Policies path remains unverified.",
+      "Fetched the official Microsoft Windows 11 24H2 Group Policy Settings Reference XLSX; its MDM row names AutoEnrollMDM and gives the GPO registry path and policy description, but not numeric DWORD mapping.",
+      "Added docs/antimdm-scope.md explaining documented GPO path, separate DisableRegistration policy, exact evidence boundaries, and user-confirmed but unverified direct path.",
+      "No product registry write changed; unresolved numeric mapping/direct path has a new targeted queue item."
+    ]
+  },
+  {
+    "id": "STATE-VALIDATOR-001",
+    "title": "Validate durable state file structure",
+    "goal": "G7",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Validate QUEUE and INTENT as JSON",
+      "Validate claims CSV fixed header and field count",
+      "Include a negative test for malformed row width"
+    ],
+    "evidence": [
+      "python3 tools/validate_state.py passed; python3 -m unittest discover -s tests -v passed 2 tests including seven-column negative control",
+      "Turn 7 selected to restore missing tools/turn_check.py command contract; it was required by project workflow but absent at intake.",
+      "Added tools/turn_check.py. --fast and --strict passed state validation plus 2 tests; --mutate confirmed malformed seven-field claims row rejected in a temporary fixture."
+    ]
+  },
+  {
+    "id": "SEC-MDM-AUTOENROLL-DIRECTPATH-004",
+    "title": "Resolve direct non-Policies AutoEnrollMDM registry contract and numeric policy encoding",
+    "goal": "G2",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-CONTRACT-002"
+    ],
+    "status": "todo",
+    "done_when": [
+      "Inspect actual Microsoft-published 24H2 MDM.admx or another authoritative Microsoft policy artifact for enabled/disabled DWORD encodings of AutoEnrollMDM and DisableRegistration",
+      "Determine whether HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MDM\\AutoEnrollMDM has an authoritative supported contract and applies to target image",
+      "If not established from a primary source, keep this path out of the catalogue and document the residual limit",
+      "Add focused catalogue contract coverage only for source-verified mappings"
+    ],
+    "evidence": [
+      "Official Microsoft 24H2 settings workbook confirms GPO AutoEnrollMDM value name and Policies path, but not numeric encodings or a direct non-Policies path. Official MSI fetch returned HTTP 500 in prior attempt.",
+      "Additional Microsoft Learn searches this turn did not identify a primary source for direct non-Policies AutoEnrollMDM or numeric disabled data; this is not proof the contract does not exist.",
+      "Bounded Microsoft-owned GitHub code search via authenticated `gh api search/code` returned three unrelated Sysmon files and no MDM.admx; this does not prove absence. Exact registry contract remains unverified.",
+      "Opened Microsoft Download Center package page (2024-09-30, 24H2 ADMX v1.0, 14.1 MB). Page confirms package availability and generic role of ADMX, but does not expose MDM.admx contents; exact registry contract remains unresolved.",
+      "Turn 13 Microsoft-owned GitHub repository discovery queries for Windows ADMX/templates and Windows policy templates returned zero repositories. Recorded as bounded search only (`GH-MDM-REPO-SEARCH-008`); it does not establish absence or resolve direct-path support.",
+      "Turn 17 opened current Microsoft Learn Intune automatic-enrollment and Windows GPO enrollment pages. They document enrollment scenarios and GPO/user-scope flow, but neither establishes the direct non-Policies AutoEnrollMDM path or direct DWORD mapping. Direct-path write remains blocked; no absence conclusion."
+    ]
+  },
+  {
+    "id": "STATE-QUEUE-SCHEMA-002",
+    "title": "Enforce queue item schema and active-work invariant",
+    "goal": "G7",
+    "dependencies": [
+      "STATE-VALIDATOR-001"
+    ],
+    "status": "done",
+    "done_when": [
+      "Validate queue array and required fields/status vocabulary",
+      "Reject duplicate IDs and more than one in-progress item",
+      "Add valid and malformed queue fixture tests, including negative controls",
+      "Run fast/strict/mutate gates and diff check"
+    ],
+    "evidence": [
+      "tools/validate_state.py now validates required queue fields, allowed status values, list fields, duplicate IDs, and at most one in_progress item.",
+      "Seven unittest cases pass, including duplicate-ID, missing-field, invalid-status, and multiple-active negative controls. `tools/turn_check.py --strict`, `--mutate`, and `git diff --check` pass."
+    ]
+  },
+  {
+    "id": "LIVE-LAB-PLAN-001",
+    "title": "Define a bounded human live-lab acceptance and recovery plan",
+    "goal": "G9/G8",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Document prerequisites and single preflight checklist",
+      "Provide ordered test matrix with expected observations, pass/fail, timeout, and abort criteria",
+      "Specify evidence retention and recovery steps without claiming firmware or tenant behavior",
+      "Cross-link known unverified WPBT/MDM boundaries",
+      "Run state gate and diff check"
+    ],
+    "evidence": [
+      "Added docs/live-lab-validation-plan.md with preconditions, 10-step test matrix, expected observations, pass/fail criteria, timeouts, abort conditions, evidence retention, recovery steps, and a single preflight checklist. Explicitly limits registry readback and lab observations; no firmware/tenant effectiveness claim."
+    ]
+  },
+  {
+    "id": "WPBT-DFCI-SCOPE-011",
+    "title": "Document Microsoft-supported DFCI WPBT control and its enrollment/hardware prerequisites",
+    "goal": "G8/G2/G9",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Open Microsoft Learn DFCI settings and profile prerequisite pages",
+      "Record supported WPBT control separately from undocumented DisableWpbtExecution registry value",
+      "Update live-lab plan with prerequisites and lockout/recovery warning, without product code changes",
+      "Append sourced claim and run strict/mutation/diff gates"
+    ],
+    "evidence": [
+      "Opened Microsoft Learn DFCI WPBT settings and DFCI profile prerequisites. Claim MS-WPBT-DFCI-010 records that Disabled prevents UEFI-layer WPBT executable programs, subject to supported hardware, OEM/CSP Autopilot registration, and lockout risks. Updated docs/live-lab-validation-plan.md to distinguish this tenant-managed firmware control from undocumented DisableWpbtExecution registry and WIM behavior. Strict/mutation/diff checks passed; no DFCI or firmware action performed."
+    ]
+  }
+]

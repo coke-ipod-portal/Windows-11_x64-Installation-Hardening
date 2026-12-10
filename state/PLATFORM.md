@@ -1,0 +1,27 @@
+# Platform observations
+
+## 2026-12-10
+
+- Repository checkout: `/home/user/Windows-11_x64-Installation-Hardening`; branch `arena/5f76d922-windows-11-x64-installation-ha`.
+- `python3 -V`: Python 3.11.2.
+- `command -v pwsh powershell dotnet mono`: no paths returned; target PowerShell runtime/parser unavailable.
+- `git`, `gh`, `node`, `npm`, `jq`, `curl` are available.
+- `df -h /tmp`: filesystem 21G total, 814M used, 20G available.
+- `python3 tools/turn_check.py --fast`: blocked because `tools/turn_check.py` is absent; Python reports it cannot open the file (exit 2).
+- `gh run list --branch arena/5f76d922-windows-11-x64-installation-ha --limit 5`: no output; no branch run observed. This does not establish CI success.
+- Research tools: searched and opened Microsoft Learn page bodies for automatic MDM enrollment using Group Policy and mobile device enrollment. Shell network not probed. Web search is a lead only; claims recorded from opened source bodies in `state/CLAIMS.csv`.
+- Opened official Microsoft Download Center listing for Windows 11 24H2 ADMX package and official Microsoft Learn ADMX overview. `fetch_page` on the listed official MSI binary returned HTTP 500; package contents unavailable through this tool in this turn. Do not retry same unchanged binary fetch.
+- The official 24H2 Group Policy Settings Reference XLSX was successfully fetched and parsed by `fetch_page`; the workbook's `mdm.admx` rows were inspected at chunk 344. This was sufficient to read documented policy metadata, not the package's raw ADMX numeric data.
+- On 2026-12-10, web searches scoped to Microsoft Learn for the exact non-Policies `AutoEnrollMDM` path and numeric mapping returned no relevant primary-source contract. This is a bounded search observation, not evidence that the path does not exist.
+- `gh search code AutoEnrollMDM --owner microsoft --limit 10` was not supported by this installed `gh` CLI (`unknown flag: --owner`; available search subcommands listed commits/issues/PRs/repos). Fallback `gh api -X GET search/code -f q='AutoEnrollMDM org:microsoft'` succeeded; GitHub API returned 3 hits, all unrelated Sysmon/Sysmon-Linux files. This bounded result does not prove absence from Microsoft artifacts.
+- Turn 13 `gh api search/repositories` queries scoped to `org:microsoft` for Windows ADMX/templates and policy templates each returned `total_count=0`. Recorded as `GH-MDM-REPO-SEARCH-008`; search terms/indexing may miss relevant repositories, so no absence claim follows.
+- `fetch_page` opened the official Microsoft Download Center page https://www.microsoft.com/en-us/download/details.aspx?id=106254. It lists Windows 11 24H2 ADMX v1.0 (published 2024-09-30, 14.1 MB) and explains the generic template role; no policy XML content is exposed. Claim `MS-ADMX-PACKAGE-007` records the limits.
+- Turn 10 workflow validation probe: PyYAML unavailable (`ModuleNotFoundError: No module named 'yaml'`) and Ruby unavailable (`ruby: command not found`). In turn 11, installed npm package `yaml` temporarily under `/tmp/arena-yaml`; Node parsed `.github/workflows/windows-powershell51-parse.yml` successfully. The initial `npm exec` package-resolution attempt failed (`Cannot find module 'yaml'`); isolated prefix installation resolved it without repository changes.
+- Windows PowerShell is absent; newly added parser workflow has not run on Windows in this checkout. No branch CI run observed.
+- A Windows PowerShell 5.1 parse-only CI workflow was added in turn 10; its YAML parsed locally in turn 11. There is still no observed branch run, and no full Pester/servicing safety harness is implemented.
+
+## 2026-12-10 (turn 15 re-probe)
+- `command -v pwsh powershell dotnet mono`: no executable paths; PowerShell 5.1 target runtime/parser unavailable.
+- Python 3.11.2; `git`, `gh`, `node`, `npm`, `jq`, `curl` present; `/tmp` filesystem reported 20G available.
+- `gh run list --branch arena/5f76d922-windows-11-x64-installation-ha --limit 5`: no output; no current-branch run observed.
+- Workflow YAML parsed locally with previously installed `/tmp/arena-yaml` package; no Windows workflow execution observed.
