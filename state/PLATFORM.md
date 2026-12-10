@@ -31,3 +31,9 @@
 - `command -v pwsh powershell dotnet mono`: no executable paths; Windows PowerShell 5.1 unavailable locally. Python 3.11.2, git/gh/node/npm/jq/curl available; `/tmp` filesystem 20G free.
 - Active-branch Actions run `48638739474` succeeded after state closeout; prior behavioral Windows fixture run `48638586283` succeeded on code commit `6d381ba`.
 - Reopened Microsoft Learn GPO auto-enrollment and Intune automatic enrollment page bodies via fetch_page. Official Microsoft Download Center 24H2 ADMX package listing opened; the MSI contents were not fetched/inspected. Search results on the exact DWORD/direct path did not produce an authoritative mapping. Do not retry the prior failing binary fetch unchanged.
+
+## 2026-12-10 (turn 24)
+- GitHub search/repositories for `MDM.admx org:microsoft` returned zero; GitHub code search `AutoEnrollMDM org:microsoft` returned three unrelated Sysmon results. These are bounded index results, not proof of absence.
+- Opened a third-party GitHub mirror of `MDM.admx`; page metadata identifies its latest commit as 2019-07-23 and content includes GPO key path/1/0 values, but this is not a Microsoft-hosted authoritative copy and does not establish current-version provenance or the requested direct path. Recorded as unverified lead only.
+- Initial `gh api search/...` calls returned HTTP 404 due endpoint path usage; corrected `gh api -X GET /search/...` worked. No repository files were changed by those API calls.
+- No local PowerShell/.NET runtime; no change to prior probe.
