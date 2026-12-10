@@ -21,7 +21,9 @@
     "Resolved SEC-MDM-AUTOENROLL-DIRECTPATH-004 as blocked(evidence-exhausted): primary MS docs, 236-file official/operator-confirmed ADMX corpus, and bounded searches exhausted; GPO/Policies mapping remains only evidenced write.",
     "Added Get-OfflineEnrollmentInventory (SOFTWARE Microsoft\\Enrollments, presence/count only; no entry names/values) and wired into SOFTWARE hive flow before policy writes.",
     "Updated docs/offline-inventory-coverage.md; added 2 source-contract tests (positive + removed-wiring negative control).",
-    "Repaired state: archived 31 done queue items, rewrote STATE digest, created HANDOFF/GUARDS/TURNLOG, corrected INTENT."
+    "Repaired state: archived 31 done queue items, rewrote STATE digest, created HANDOFF/GUARDS/TURNLOG, corrected INTENT.",
+    "CI: run 48667306550 (Windows PowerShell 5.1 parse) on 822452f completed success (portable-tests + parse + Windows fixture). Annotation: checkout@v4 Node 20 deprecation warning only."
   ],
-  "status": "done"
+  "status": "done",
+  "head": "822452fca501bef75c2f567e727a0885da493f6e"
 }
