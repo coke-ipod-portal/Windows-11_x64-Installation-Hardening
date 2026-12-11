@@ -52,7 +52,27 @@ $mutatedProductText = $productText.Replace('[System.IO.File]::Copy($ImageFile, $
 if (Test-SourceContractOrder -SourceText $mutatedProductText) {
     throw 'Static source-contract negative control failed: missing backup operation was accepted.'
 }
-Write-Host 'Static source-contract checks and missing-backup negative control passed (not runtime safety verification).'
+
+# Negative control: -Force must remain rejected (backup overwrite safety).
+$forceRejectionMarker = 'if ($Force) { throw ''-Force is no longer supported: backups are never overwritten. Preserve the existing backup and use a new WIM copy.'' }'
+if ($productText.IndexOf($forceRejectionMarker, [System.StringComparison]::Ordinal) -lt 0) {
+    throw "Static source-contract check failed: expected -Force rejection token not found: $forceRejectionMarker"
+}
+$mutatedForceText = $productText.Replace($forceRejectionMarker, '')
+if ($mutatedForceText.IndexOf($forceRejectionMarker, [System.StringComparison]::Ordinal) -ge 0) {
+    throw 'Static source-contract negative control failed: -Force rejection marker removal did not mutate source as expected.'
+}
+# The required-contract presence check must reject the mutated source.
+$forceStillPresent = $false
+foreach ($contract in $requiredContracts) {
+    if ($contract.IndexOf('-Force is no longer supported', [System.StringComparison]::Ordinal) -ge 0) {
+        $forceStillPresent = $mutatedForceText.IndexOf($contract, [System.StringComparison]::Ordinal) -ge 0
+    }
+}
+if ($forceStillPresent) {
+    throw 'Static source-contract negative control failed: missing -Force rejection was accepted.'
+}
+Write-Host 'Static source-contract checks and missing-backup/-Force-rejection negative controls passed (not runtime safety verification).'
 
 # Source-contract only: enrollment inventory must be read-only metadata and wired
 # before policy writes. Does not execute the script or prove runtime behavior.

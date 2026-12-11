@@ -537,6 +537,27 @@ def docommit_gate_contract_is_valid(source: str) -> bool:
     d = source.find(discard)
     return -1 not in (g, gi, c, d) and g < gi < c < d
 
+def force_and_preview_gate_contract_is_valid(source: str) -> bool:
+    # Safety contract (B4): -Force never overwrites backup; preview/WhatIf is
+    # no-write and returns before approval/backup/mount; ShouldProcess gates apply.
+    required = (
+        "[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]",
+        "if ($Force) { throw '-Force is no longer supported: backups are never overwritten. Preserve the existing backup and use a new WIM copy.' }",
+        "if ($WhatIfPreference) {",
+        "Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'",
+        "$PSCmdlet.ShouldProcess(",
+        "Write-StatusLog 'Operation declined; no script changes made. DISM may have written image-info diagnostic logs.' -Level Warning",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    force = source.find("if ($Force) { throw '-Force is no longer supported")
+    whatif = source.find("if ($WhatIfPreference) {")
+    preview_msg = source.find("Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'")
+    should = source.find("$PSCmdlet.ShouldProcess(")
+    declined = source.find("Write-StatusLog 'Operation declined; no script changes made. DISM may have written image-info diagnostic logs.' -Level Warning")
+    backup = source.find("[System.IO.File]::Copy($ImageFile, $backupPath, $false)")
+    return -1 not in (force, whatif, preview_msg, should, declined, backup) and force < whatif < preview_msg < should < declined < backup
+
 
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
@@ -1129,6 +1150,42 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing doCommit gate was accepted.", harness)
         self.assertIn("$mutatedDoCommitText = $productText.Replace($doCommitGateMarker, '')", harness)
+
+    def test_force_rejected_and_preview_shouldprocess_gate_contract(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(force_and_preview_gate_contract_is_valid(product))
+
+    def test_force_and_preview_gate_rejects_removed_force_rejection_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "if ($Force) { throw '-Force is no longer supported: backups are never overwritten. Preserve the existing backup and use a new WIM copy.' }"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(force_and_preview_gate_contract_is_valid(mutated))
+
+    def test_force_and_preview_gate_rejects_removed_shouldprocess_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$PSCmdlet.ShouldProcess("
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(force_and_preview_gate_contract_is_valid(mutated))
+
+    def test_harness_force_rejection_negative_control_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        # Force/CmdletBinding markers contain single quotes; harness stores them as PS-escaped literals.
+        self.assertIn("if ($Force) { throw '-Force is no longer supported: backups are never overwritten. Preserve the existing backup and use a new WIM copy.' }", product)
+        self.assertIn("[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]", product)
+        markers = (
+            "if ($WhatIfPreference) {",
+            "Preview only: no log, backup, directory, mount or registry writes.",
+            "$PSCmdlet.ShouldProcess(",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing -Force rejection was accepted.", harness)
+        self.assertIn("$mutatedForceText = $productText.Replace($forceRejectionMarker, '')", harness)
 
     def test_harness_markers_do_not_use_double_quoted_strings_with_dollar_vars(self):
         # Guard for fp b74bb9433611: PS double-quoted strings interpolate $vars,
