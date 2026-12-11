@@ -12,4 +12,4 @@
 - G9 operator runbook: added docs/operator-runbook.md tied to actual WIM-Servicer-0.1.0.ps1 behavior (prereqs, preflight, -WhatIf preview no-write, discard rehearsal, commit apply, backup+SHA256-before-mount, unload-before-commit/doCommit gate, abort/failure conditions, evidence capture, human-gate/not-proven items, rollback).
 - Explicit boundaries preserved in doc: WPBT UNVERIFIED/readback!=behavior; MDM direct-path excluded (evidence-exhausted); runtime/boot/firmware/tenant not proven.
 - Verification: python3 tools/turn_check.py --fast PASS; git diff --check clean. No product-script/test logic changed.
-- CI: pending (this turn).
+- CI: 48824248246 (Windows PowerShell 5.1 parse, head 8b8e865) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green).

@@ -19,7 +19,8 @@
     "Intake: clean tree @ 280f11d. CI 48821311107 (state closeout) SUCCESS. Queue: 1 blocked (MDM evidence-exhausted) + G9 doc slice selected.",
     "Read actual script flow (params, preview/ShouldProcess, backup+hash before mount, mount/verify, unload-before-commit, doCommit gate, discard, cleanup/failure handling, exit code).",
     "Wrote docs/operator-runbook.md tied to actual behavior (prereqs, preflight, preview, discard rehearsal, commit apply, abort/failure conditions, evidence capture, human-gate/not-proven items, rollback). Explicitly states WPBT UNVERIFIED/readback!=behavior and MDM direct-path exclusion.",
-    "Verification: python3 tools/turn_check.py --fast PASS; git diff --check clean. No product-script/test logic changed."
+    "Verification: python3 tools/turn_check.py --fast PASS; git diff --check clean. No product-script/test logic changed.",
+    "CI: 48824248246 (Windows PowerShell 5.1 parse, head 8b8e865) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green)."
   ],
   "commands_run": [
     "gh run view 48821311107 (state closeout SUCCESS)",
@@ -33,6 +34,6 @@
     "state/INTENT.json",
     "state/QUEUE.json"
   ],
-  "next_action": "Push T70 doc+state, observe CI green, then close out state. After that only the blocked MDM evidence-exhausted item remains (gate:human/authoritative-source) plus human-gate runtime validation; no further unattended product/CI-verifiable slice is queued.",
+  "next_action": "No further unattended CI-verifiable product slice queued. Remaining queue item is SEC-MDM-AUTOENROLL-DIRECTPATH-004 (blocked, evidence-exhausted; needs new authoritative artifact class / human gate). Runtime/boot/firmware/tenant validation also human-gated.",
   "timestamp": "2026-12-10T00:00:00Z"
 }
