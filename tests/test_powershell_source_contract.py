@@ -421,6 +421,57 @@ def service_inventory_contract_is_valid(source: str) -> bool:
         return False
     return True
 
+def default_hive_candidate_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineDefaultHiveCandidate {",
+        "Metadata only; no hive load, byte read or transaction-log replay.",
+        "SkippedReparsePoint",
+        "$defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath",
+        "Default-profile hive candidate (not loaded or validated): ",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineDefaultHiveCandidate {")
+    end = source.find("function Get-OfflineStartupFolderInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    # Must not load/read the hive.
+    forbidden = ("reg.exe load", "Registry::Load", "OpenSubKey", "Get-Content", "[System.IO.File]::Read")
+    if any(token in body for token in forbidden):
+        return False
+    wiring = source.find("$defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath")
+    wpbt = source.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
+    if not (wiring >= 0 and wpbt >= 0 and wiring < wpbt):
+        return False
+    return True
+
+
+def startup_folder_inventory_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineStartupFolderInventory {",
+        "SkippedReparsePoint",
+        "$startupInventory = @(Get-OfflineStartupFolderInventory -ImageRoot $script:MountDirPath)",
+        "Startup inventory record: ",
+        "no shortcut was resolved or launched, and no item was changed.",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineStartupFolderInventory {")
+    end = source.find("function Get-OfflineControlSet {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    # Metadata-only inventory; must not execute/resolve startup payloads.
+    forbidden = ("Start-Process", "Invoke-Item", ".lnk", "WScript.Shell")
+    if any(token.lower() in body.lower() for token in forbidden):
+        return False
+    wiring = source.find("$startupInventory = @(Get-OfflineStartupFolderInventory -ImageRoot $script:MountDirPath)")
+    wpbt = source.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
+    if not (wiring >= 0 and wpbt >= 0 and wiring < wpbt):
+        return False
+    return True
+
 
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
@@ -880,6 +931,58 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing service/driver wiring was accepted.", harness)
         self.assertIn("$mutatedServiceText = $productText.Replace($serviceWiringMarker, '')", harness)
+
+    def test_default_hive_candidate_is_metadata_only_and_wired_before_wpbt_write(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(default_hive_candidate_contract_is_valid(product))
+
+    def test_default_hive_candidate_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(default_hive_candidate_contract_is_valid(mutated))
+
+    def test_harness_default_hive_candidate_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineDefaultHiveCandidate {",
+            "$defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath",
+            "Default-profile hive candidate (not loaded or validated): ",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing default-hive-candidate wiring was accepted.", harness)
+        self.assertIn("$mutatedDefaultHiveText = $productText.Replace($defaultHiveWiringMarker, '')", harness)
+
+    def test_startup_folder_inventory_is_read_only_and_wired_before_wpbt_write(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(startup_folder_inventory_contract_is_valid(product))
+
+    def test_startup_folder_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$startupInventory = @(Get-OfflineStartupFolderInventory -ImageRoot $script:MountDirPath)"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(startup_folder_inventory_contract_is_valid(mutated))
+
+    def test_harness_startup_folder_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineStartupFolderInventory {",
+            "$startupInventory = @(Get-OfflineStartupFolderInventory -ImageRoot $script:MountDirPath)",
+            "no shortcut was resolved or launched, and no item was changed.",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing startup-folder wiring was accepted.", harness)
+        self.assertIn("$mutatedStartupText = $productText.Replace($startupWiringMarker, '')", harness)
 
 
 if __name__ == "__main__":

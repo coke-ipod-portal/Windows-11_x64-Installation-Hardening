@@ -396,6 +396,58 @@ if (-not ($mutatedServiceWiringIndex -lt 0 -or $mutatedServiceWpbtPolicyIndex -l
 }
 Write-Host 'Static service/driver source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: default-hive candidate must remain metadata-only and be
+# discovered before WPBT/SYSTEM writes. Does not execute the script.
+$defaultHiveWiringMarker = '$defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath'
+$defaultHiveContractMarkers = @(
+    'function Get-OfflineDefaultHiveCandidate {'
+    $defaultHiveWiringMarker
+    'Default-profile hive candidate (not loaded or validated): '
+)
+foreach ($contract in $defaultHiveContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected default-hive-candidate token not found: $contract"
+    }
+}
+$defaultHiveWiringIndex = $productText.IndexOf($defaultHiveWiringMarker, [System.StringComparison]::Ordinal)
+$wpbtPolicyIndexDefaultHive = $productText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if ($defaultHiveWiringIndex -lt 0 -or $wpbtPolicyIndexDefaultHive -lt 0 -or $defaultHiveWiringIndex -ge $wpbtPolicyIndexDefaultHive) {
+    throw 'Static source-contract ordering check failed: default-hive-candidate inventory must be wired before WPBT write.'
+}
+$mutatedDefaultHiveText = $productText.Replace($defaultHiveWiringMarker, '')
+$mutatedDefaultHiveWiringIndex = $mutatedDefaultHiveText.IndexOf($defaultHiveWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedDefaultHiveWpbtIndex = $mutatedDefaultHiveText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if (-not ($mutatedDefaultHiveWiringIndex -lt 0 -or $mutatedDefaultHiveWpbtIndex -lt 0 -or $mutatedDefaultHiveWiringIndex -ge $mutatedDefaultHiveWpbtIndex)) {
+    throw 'Static source-contract negative control failed: missing default-hive-candidate wiring was accepted.'
+}
+Write-Host 'Static default-hive-candidate source-contract checks and negative control passed (not runtime safety verification).'
+
+# Source-contract only: startup-folder inventory must remain read-only and wired
+# before WPBT/SYSTEM writes. Does not execute the script or prove runtime behavior.
+$startupWiringMarker = '$startupInventory = @(Get-OfflineStartupFolderInventory -ImageRoot $script:MountDirPath)'
+$startupContractMarkers = @(
+    'function Get-OfflineStartupFolderInventory {'
+    $startupWiringMarker
+    'no shortcut was resolved or launched, and no item was changed.'
+)
+foreach ($contract in $startupContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected startup-folder token not found: $contract"
+    }
+}
+$startupWiringIndex = $productText.IndexOf($startupWiringMarker, [System.StringComparison]::Ordinal)
+$wpbtPolicyIndexStartup = $productText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if ($startupWiringIndex -lt 0 -or $wpbtPolicyIndexStartup -lt 0 -or $startupWiringIndex -ge $wpbtPolicyIndexStartup) {
+    throw 'Static source-contract ordering check failed: startup-folder inventory must be wired before WPBT write.'
+}
+$mutatedStartupText = $productText.Replace($startupWiringMarker, '')
+$mutatedStartupWiringIndex = $mutatedStartupText.IndexOf($startupWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedStartupWpbtIndex = $mutatedStartupText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if (-not ($mutatedStartupWiringIndex -lt 0 -or $mutatedStartupWpbtIndex -lt 0 -or $mutatedStartupWiringIndex -ge $mutatedStartupWpbtIndex)) {
+    throw 'Static source-contract negative control failed: missing startup-folder wiring was accepted.'
+}
+Write-Host 'Static startup-folder source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(
