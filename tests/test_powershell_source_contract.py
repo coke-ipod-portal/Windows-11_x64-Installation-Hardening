@@ -472,6 +472,40 @@ def startup_folder_inventory_contract_is_valid(source: str) -> bool:
         return False
     return True
 
+def unload_before_commit_contract_is_valid(source: str) -> bool:
+    # Safety contract (B4): hives must be unloaded before DISM /Commit; a failed
+    # unload must throw so the image is not committed with a dirty/locked hive.
+    required = (
+        "function Dismount-OfflineHive {",
+        "throw \"$lastError Hive handles may still be open",
+        "Dismount-OfflineHive -HiveName $script:SystemHiveName",
+        "Dismount-OfflineHive -HiveName $script:SoftwareHiveName",
+        "$script:SoftwareHiveLoaded = $false",
+        "'/Commit', '/CheckIntegrity'",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    # Main-flow dismounts (first occurrences) must happen before DISM commit.
+    system_dismount = source.find("Dismount-OfflineHive -HiveName $script:SystemHiveName")
+    software_dismount = source.find("Dismount-OfflineHive -HiveName $script:SoftwareHiveName")
+    commit = source.find("'/Commit', '/CheckIntegrity'")
+    if not (system_dismount >= 0 and software_dismount >= 0 and commit >= 0):
+        return False
+    if not (system_dismount < commit and software_dismount < commit):
+        return False
+    # The normal (non-cleanup) SOFTWARE dismount must clear the loaded flag before commit.
+    software_flag_clear = source.find("$script:SoftwareHiveLoaded = $false", software_dismount)
+    if not (software_dismount < software_flag_clear < commit):
+        return False
+    # Cleanup path must still be best-effort (AllowMissing) and must not be the main-path guard.
+    cleanup_system = source.find("Dismount-OfflineHive -HiveName $script:SystemHiveName -AllowMissing")
+    cleanup_software = source.find("Dismount-OfflineHive -HiveName $script:SoftwareHiveName -AllowMissing")
+    if cleanup_system < 0 or cleanup_software < 0:
+        return False
+    if not (commit < cleanup_system and commit < cleanup_software):
+        return False
+    return True
+
 
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
@@ -983,6 +1017,34 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing startup-folder wiring was accepted.", harness)
         self.assertIn("$mutatedStartupText = $productText.Replace($startupWiringMarker, '')", harness)
+
+    def test_unload_hives_before_commit_and_failed_unload_rejects_commit(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(unload_before_commit_contract_is_valid(product))
+
+    def test_unload_before_commit_contract_rejects_removed_software_dismount_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        # Remove the main-flow SOFTWARE dismount (first occurrence); cleanup dismount
+        # remains after commit, so the contract must reject.
+        marker = "Dismount-OfflineHive -HiveName $script:SoftwareHiveName"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(unload_before_commit_contract_is_valid(mutated))
+
+    def test_harness_unload_before_commit_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Dismount-OfflineHive {",
+            "Dismount-OfflineHive -HiveName $script:SoftwareHiveName",
+            "'/Commit', '/CheckIntegrity'",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing main-flow SOFTWARE dismount was accepted.", harness)
+        self.assertIn("$mutatedUnloadText = $productText.Remove($softwareDismountIndex, $softwareDismountMarker.Length)", harness)
 
 
 if __name__ == "__main__":

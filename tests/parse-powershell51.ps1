@@ -448,6 +448,37 @@ if (-not ($mutatedStartupWiringIndex -lt 0 -or $mutatedStartupWpbtIndex -lt 0 -o
 }
 Write-Host 'Static startup-folder source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: offline hives must be unloaded before DISM /Commit and
+# a failed unload must reject commit. Does not execute the script.
+$softwareDismountMarker = 'Dismount-OfflineHive -HiveName $script:SoftwareHiveName'
+$systemDismountMarker = 'Dismount-OfflineHive -HiveName $script:SystemHiveName'
+$commitMarker = "'/Commit', '/CheckIntegrity'"
+$unloadContractMarkers = @(
+    'function Dismount-OfflineHive {'
+    $softwareDismountMarker
+    $systemDismountMarker
+    $commitMarker
+)
+foreach ($contract in $unloadContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected unload-before-commit token not found: $contract"
+    }
+}
+$systemDismountIndex = $productText.IndexOf($systemDismountMarker, [System.StringComparison]::Ordinal)
+$softwareDismountIndex = $productText.IndexOf($softwareDismountMarker, [System.StringComparison]::Ordinal)
+$commitIndex = $productText.IndexOf($commitMarker, [System.StringComparison]::Ordinal)
+if ($systemDismountIndex -lt 0 -or $softwareDismountIndex -lt 0 -or $commitIndex -lt 0 -or $systemDismountIndex -ge $commitIndex -or $softwareDismountIndex -ge $commitIndex) {
+    throw 'Static source-contract ordering check failed: SYSTEM and SOFTWARE hives must be unloaded before DISM commit.'
+}
+$mutatedUnloadText = $productText.Remove($softwareDismountIndex, $softwareDismountMarker.Length)
+$mutatedSystemDismountIndex = $mutatedUnloadText.IndexOf($systemDismountMarker, [System.StringComparison]::Ordinal)
+$mutatedSoftwareDismountIndex = $mutatedUnloadText.IndexOf($softwareDismountMarker, [System.StringComparison]::Ordinal)
+$mutatedCommitIndex = $mutatedUnloadText.IndexOf($commitMarker, [System.StringComparison]::Ordinal)
+if (-not ($mutatedSystemDismountIndex -lt 0 -or $mutatedSoftwareDismountIndex -lt 0 -or $mutatedCommitIndex -lt 0 -or $mutatedSystemDismountIndex -ge $mutatedCommitIndex -or $mutatedSoftwareDismountIndex -ge $mutatedCommitIndex)) {
+    throw 'Static source-contract negative control failed: missing main-flow SOFTWARE dismount was accepted.'
+}
+Write-Host 'Static unload-before-commit source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(
