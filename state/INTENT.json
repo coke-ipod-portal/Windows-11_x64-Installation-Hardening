@@ -1,16 +1,16 @@
 {
-  "turn": 67,
+  "turn": 68,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "118a0e397d2f2a963110bda1bd8bb341fef8a8b8",
-  "item": "G6-SAFETY-CONTRACT-DOCOMMIT-BACKUP-ORDER-067",
-  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + negative control) for doCommit gate (Discard/WhatIf prevents commit) and backup-copy-before-mount ordering.",
+  "head_at_start": "56aca63b9249843c0d44c0fa6507454185b3f299",
+  "item": "G6-SAFETY-CONTRACT-FORCE-WHATIF-SHOULDPROCESS-068",
+  "slice": "Add explicit negative-controlled Python+harness contract for -Force rejection and WhatIf/ShouldProcess preview-gate no-write boundary.",
   "acceptance_checks": [
-    "git status clean on active branch; CI green for 118a0e3",
+    "git status clean on active branch; CI green for 56aca63",
     "turn_check --fast passes before edits",
-    "Python contract validators + positive tests added for doCommit gate and backup-before-mount",
-    "Each has a negative-control test (removed marker/order mutation rejected)",
-    "PS harness has marker/order + negative control for both contracts",
+    "Python contract validator + positive tests added for Force rejection and preview/ShouldProcess gate",
+    "Negative-control tests mutate fixtures and are rejected",
+    "PS harness has explicit negative control for missing -Force rejection marker",
     "Harness-marker-match tests confirm markers exist in both product and harness",
     "python3 -m unittest discover -s tests -v passes",
     "python3 tools/turn_check.py --fast passes",
@@ -19,12 +19,11 @@
   ],
   "rollback": "Revert commit; tests/harness-only change, no product behavior change.",
   "progress": [
-    "Intake: clean tree @ 118a0e3. CI 48815594472 green. turn_check --fast PASS (63 tests).",
-    "Tests (Python): added backup-before-mount and doCommit-gate contract validators + positive + negative-control + harness-marker match tests (6 new tests).",
-    "Tests (PS harness): added backup-before-mount and doCommit-gate marker/order + negative controls.",
-    "CI failure: run 48818093912 (head 0d34db5) FAILED parse step (exit 1; logs EOF, annotation only). Root cause: double-quoted PS harness markers interpolated $ vars (model error, fp b74bb9433611). Fixed by using single-quoted PS literals + adjusted Python cross-check; added guard test (no double-quoted marker assignment with $ in RHS).",
-    "Verification: python3 -m unittest discover -s tests -v PASS (70); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
-    "Fix pushed e127ed2. CI 48818949864 (head e127ed2) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
+    "Intake: clean tree @ 56aca63. CI 48819230492 green. turn_check --fast PASS (70 tests).",
+    "Tests (Python): added force_and_preview_gate_contract_is_valid + positive + removed-Force negative + removed-ShouldProcess negative + harness-marker match (4 new tests).",
+    "Tests (PS harness): added explicit -Force rejection negative control (mutated source must fail required-contract presence check).",
+    "Verification: python3 -m unittest discover -s tests -v PASS (74); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
+    "Pushed 746cdd4. CI 48820328900 (Windows PowerShell 5.1 parse, head 746cdd4) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
   ],
   "status": "done"
 }
