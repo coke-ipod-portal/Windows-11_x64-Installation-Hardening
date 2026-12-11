@@ -506,6 +506,37 @@ def unload_before_commit_contract_is_valid(source: str) -> bool:
         return False
     return True
 
+def backup_before_mount_contract_is_valid(source: str) -> bool:
+    # Safety contract (B4): apply copies/hashes backup before any mount/write.
+    backup = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"
+    mount = "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'"
+    backup_hash = "(Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash"
+    backup_hash_dst = "(Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash"
+    markers = (backup, mount, backup_hash, backup_hash_dst)
+    if not all(marker in source for marker in markers):
+        return False
+    b = source.find(backup)
+    h1 = source.find(backup_hash)
+    h2 = source.find(backup_hash_dst)
+    m = source.find(mount)
+    return -1 not in (b, h1, h2, m) and b < h1 < h2 < m
+
+
+def docommit_gate_contract_is_valid(source: str) -> bool:
+    # Safety contract (B4/B6): Discard/WhatIf must not take the commit path.
+    gate = "$doCommit = (-not $Discard) -and (-not $WhatIfPreference)"
+    gate_if = "if ($doCommit) {"
+    commit = "'/Commit', '/CheckIntegrity'"
+    discard = "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', \"/MountDir:`\"$($script:MountDirPath)`\"\", '/Discard') -Description 'DISM /Unmount-Image /Discard'"
+    markers = (gate, gate_if, commit, discard)
+    if not all(marker in source for marker in markers):
+        return False
+    g = source.find(gate)
+    gi = source.find(gate_if)
+    c = source.find(commit)
+    d = source.find(discard)
+    return -1 not in (g, gi, c, d) and g < gi < c < d
+
 
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
@@ -1045,6 +1076,57 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing main-flow SOFTWARE dismount was accepted.", harness)
         self.assertIn("$mutatedUnloadText = $productText.Remove($softwareDismountIndex, $softwareDismountMarker.Length)", harness)
+
+    def test_backup_copy_happens_before_mount(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(backup_before_mount_contract_is_valid(product))
+
+    def test_backup_before_mount_contract_rejects_removed_backup_copy_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(backup_before_mount_contract_is_valid(mutated))
+
+    def test_harness_backup_before_mount_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "[System.IO.File]::Copy($ImageFile, $backupPath, $false)",
+            "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing backup copy before mount was accepted.", harness)
+        self.assertIn("$mutatedBackupMountText = $productText.Replace($backupCopyMarker, '')", harness)
+
+    def test_docommit_gate_prevents_commit_for_discard_or_whatif(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(docommit_gate_contract_is_valid(product))
+
+    def test_docommit_gate_contract_rejects_removed_gate_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$doCommit = (-not $Discard) -and (-not $WhatIfPreference)"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(docommit_gate_contract_is_valid(mutated))
+
+    def test_harness_docommit_gate_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "$doCommit = (-not $Discard) -and (-not $WhatIfPreference)",
+            "if ($doCommit) {",
+            "'/Commit', '/CheckIntegrity'",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing doCommit gate was accepted.", harness)
+        self.assertIn("$mutatedDoCommitText = $productText.Replace($doCommitGateMarker, '')", harness)
 
 
 if __name__ == "__main__":

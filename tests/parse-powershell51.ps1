@@ -479,6 +479,63 @@ if (-not ($mutatedSystemDismountIndex -lt 0 -or $mutatedSoftwareDismountIndex -l
 }
 Write-Host 'Static unload-before-commit source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: backup copy must be created and hashed before DISM mount.
+# Does not execute the script or prove runtime behavior.
+$backupCopyMarker = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"
+$mountMarker = "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'"
+$backupMountContractMarkers = @(
+    $backupCopyMarker
+    $mountMarker
+)
+foreach ($contract in $backupMountContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected backup-before-mount token not found: $contract"
+    }
+}
+$backupCopyIndex = $productText.IndexOf($backupCopyMarker, [System.StringComparison]::Ordinal)
+$mountIndex = $productText.IndexOf($mountMarker, [System.StringComparison]::Ordinal)
+if ($backupCopyIndex -lt 0 -or $mountIndex -lt 0 -or $backupCopyIndex -ge $mountIndex) {
+    throw 'Static source-contract ordering check failed: backup copy must occur before DISM mount.'
+}
+$mutatedBackupMountText = $productText.Replace($backupCopyMarker, '')
+$mutatedBackupCopyIndex = $mutatedBackupMountText.IndexOf($backupCopyMarker, [System.StringComparison]::Ordinal)
+$mutatedMountIndex = $mutatedBackupMountText.IndexOf($mountMarker, [System.StringComparison]::Ordinal)
+if (-not ($mutatedBackupCopyIndex -lt 0 -or $mutatedMountIndex -lt 0 -or $mutatedBackupCopyIndex -ge $mutatedMountIndex)) {
+    throw 'Static source-contract negative control failed: missing backup copy before mount was accepted.'
+}
+Write-Host 'Static backup-before-mount source-contract checks and negative control passed (not runtime safety verification).'
+
+# Source-contract only: Discard/WhatIf must not take the DISM commit path.
+# Does not execute the script or prove runtime behavior.
+$doCommitGateMarker = '$doCommit = (-not $Discard) -and (-not $WhatIfPreference)'
+$doCommitContractMarkers = @(
+    $doCommitGateMarker
+    'if ($doCommit) {'
+    "'/Commit', '/CheckIntegrity'"
+    "DISM /Unmount-Image /Discard'"
+)
+foreach ($contract in $doCommitContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected doCommit-gate token not found: $contract"
+    }
+}
+$doCommitGateIndex = $productText.IndexOf($doCommitGateMarker, [System.StringComparison]::Ordinal)
+$doCommitIfIndex = $productText.IndexOf('if ($doCommit) {', [System.StringComparison]::Ordinal)
+$commitIndexGate = $productText.IndexOf("'/Commit', '/CheckIntegrity'", [System.StringComparison]::Ordinal)
+$discardIndexGate = $productText.IndexOf("DISM /Unmount-Image /Discard'", [System.StringComparison]::Ordinal)
+if ($doCommitGateIndex -lt 0 -or $doCommitIfIndex -lt 0 -or $commitIndexGate -lt 0 -or $discardIndexGate -lt 0 -or -not ($doCommitGateIndex -lt $doCommitIfIndex -and $doCommitIfIndex -lt $commitIndexGate -and $commitIndexGate -lt $discardIndexGate)) {
+    throw 'Static source-contract ordering check failed: doCommit gate must guard commit before discard path.'
+}
+$mutatedDoCommitText = $productText.Replace($doCommitGateMarker, '')
+$mutatedDoCommitGateIndex = $mutatedDoCommitText.IndexOf($doCommitGateMarker, [System.StringComparison]::Ordinal)
+$mutatedDoCommitIfIndex = $mutatedDoCommitText.IndexOf('if ($doCommit) {', [System.StringComparison]::Ordinal)
+$mutatedCommitIndexGate = $mutatedDoCommitText.IndexOf("'/Commit', '/CheckIntegrity'", [System.StringComparison]::Ordinal)
+$mutatedDiscardIndexGate = $mutatedDoCommitText.IndexOf("DISM /Unmount-Image /Discard'", [System.StringComparison]::Ordinal)
+if (-not ($mutatedDoCommitGateIndex -lt 0 -or $mutatedDoCommitIfIndex -lt 0 -or $mutatedCommitIndexGate -lt 0 -or $mutatedDiscardIndexGate -lt 0 -or -not ($mutatedDoCommitGateIndex -lt $mutatedDoCommitIfIndex -and $mutatedDoCommitIfIndex -lt $mutatedCommitIndexGate -and $mutatedCommitIndexGate -lt $mutatedDiscardIndexGate))) {
+    throw 'Static source-contract negative control failed: missing doCommit gate was accepted.'
+}
+Write-Host 'Static doCommit-gate source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(
