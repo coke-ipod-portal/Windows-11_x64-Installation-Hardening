@@ -1153,6 +1153,72 @@ function Get-OfflineCertificateInventory {
     }
 }
 
+function Get-OfflineEnrollmentInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 256
+    )
+
+    # SOURCED MS-MDM-ENROLLMENT-DIAGNOSTICS-024: Microsoft documents stale MDM
+    # enrollment entries under HKLM\Software\Microsoft\Enrollments as a possible
+    # troubleshooting condition. Read-only presence/count metadata only: entry
+    # names and values can contain tenant/device/user identifiers and are not
+    # emitted. This is not cleanup and not proof that no enrollment state exists.
+    $keyPath = 'Microsoft\Enrollments'
+    try {
+        $snapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumSubKeys $MaximumEntries)
+    }
+    catch {
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $null
+            Status = 'ReadError'; Error = $_.Exception.Message
+        }
+    }
+
+    if ($snapshots.Count -eq 0) {
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $null
+            Status = 'NoSnapshot'; Error = 'Subkey reader returned no record.'
+        }
+    }
+
+    $readCount = @($snapshots | Where-Object { $_.Status -eq 'Read' }).Count
+    $limitRecord = @($snapshots | Where-Object { $_.Status -eq 'LimitReached' } | Select-Object -First 1)
+    $errorRecord = @($snapshots | Where-Object { $_.Status -notin @('Read', 'LimitReached') } | Select-Object -First 1)
+
+    if ($errorRecord.Count -gt 0 -and $readCount -eq 0) {
+        $status = [string]$errorRecord[0].Status
+        $count = $null
+        if ($status -eq 'KeyEmpty') { $count = 0 }
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $count
+            Status = $status; Error = [string]$errorRecord[0].Error
+        }
+    }
+
+    if ($limitRecord.Count -gt 0) {
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+            Status = 'LimitReached'; Error = [string]$limitRecord[0].Error
+        }
+    }
+
+    if ($errorRecord.Count -gt 0) {
+        # Mixed read + error: report what was counted but flag the error.
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+            Status = [string]$errorRecord[0].Status; Error = [string]$errorRecord[0].Error
+        }
+    }
+
+    return [pscustomobject]@{
+        HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+        Status = 'Read'; Error = ''
+    }
+}
+
 function Get-OfflineAutoLogonInventory {
     [CmdletBinding()]
     param(
@@ -1198,6 +1264,316 @@ function Get-OfflineAutoLogonInventory {
             })
         }
     }
+    return $results.ToArray()
+}
+
+function Get-OfflineWinlogonPersistenceInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader
+    )
+
+    # Read-only persistence surface (B3/G3): Winlogon Shell/Userinit/Taskman.
+    # Values are reported for operator review; this is not classification or cleanup.
+    # KeyReader must return snapshot records with Data (e.g. Get-OfflineRegistryKeySnapshot).
+    $keyPath = 'Microsoft\Windows NT\CurrentVersion\Winlogon'
+    $valueNames = @('Shell', 'Userinit', 'Taskman')
+    try {
+        $snapshots = @(& $KeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumValues 8192)
+    }
+    catch {
+        $snapshots = @([pscustomobject]@{ ValueName = ''; Kind = ''; Data = $null; Status = 'ReadError'; Error = $_.Exception.Message })
+    }
+
+    $globalStatus = ''
+    if ($snapshots.Count -eq 0) { $globalStatus = 'NoSnapshot' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'ReadError' }).Count -gt 0) { $globalStatus = 'ReadError' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'MissingOrInaccessible' }).Count -gt 0) { $globalStatus = 'MissingOrInaccessible' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'KeyEmpty' }).Count -gt 0) { $globalStatus = 'KeyEmpty' }
+
+    $limitReached = @($snapshots | Where-Object { $_.Status -eq 'LimitReached' }).Count -gt 0
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($valueName in $valueNames) {
+        $match = @($snapshots | Where-Object { $_.Status -eq 'Read' -and $_.ValueName -ieq $valueName } | Select-Object -First 1)
+        if ($match.Count -gt 0) {
+            $data = $null
+            if ($null -ne $match[0].PSObject.Properties['Data']) { $data = $match[0].Data }
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; ValueName = $valueName
+                Kind = $match[0].Kind; Data = $data; Status = 'Present'; Error = ''
+            })
+        }
+        else {
+            $status = $globalStatus
+            if (-not $status) {
+                if ($limitReached) { $status = 'LimitReached' }
+                else { $status = 'Absent' }
+            }
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; ValueName = $valueName
+                Kind = ''; Data = $null; Status = $status; Error = ''
+            })
+        }
+    }
+    return $results.ToArray()
+}
+
+function Get-OfflineLsaPersistenceInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader
+    )
+
+    if ($ControlSet -notmatch '^ControlSet(?!000)[0-9]{3}$') {
+        throw "Invalid selected control-set name '$ControlSet'."
+    }
+
+    # Read-only persistence surface (B3/G3): LSA SSP/AP package lists.
+    # Values are reported for operator review; this is not classification or cleanup.
+    $keyPath = "$ControlSet\Control\Lsa"
+    $valueNames = @('Authentication Packages', 'Notification Packages', 'Security Packages')
+    try {
+        $snapshots = @(& $KeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumValues 8192)
+    }
+    catch {
+        $snapshots = @([pscustomobject]@{ ValueName = ''; Kind = ''; Data = $null; Status = 'ReadError'; Error = $_.Exception.Message })
+    }
+
+    $globalStatus = ''
+    if ($snapshots.Count -eq 0) { $globalStatus = 'NoSnapshot' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'ReadError' }).Count -gt 0) { $globalStatus = 'ReadError' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'MissingOrInaccessible' }).Count -gt 0) { $globalStatus = 'MissingOrInaccessible' }
+    elseif (@($snapshots | Where-Object { $_.Status -eq 'KeyEmpty' }).Count -gt 0) { $globalStatus = 'KeyEmpty' }
+
+    $limitReached = @($snapshots | Where-Object { $_.Status -eq 'LimitReached' }).Count -gt 0
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($valueName in $valueNames) {
+        $match = @($snapshots | Where-Object { $_.Status -eq 'Read' -and $_.ValueName -ieq $valueName } | Select-Object -First 1)
+        if ($match.Count -gt 0) {
+            $data = $null
+            if ($null -ne $match[0].PSObject.Properties['Data']) { $data = $match[0].Data }
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $keyPath; ValueName = $valueName
+                Kind = $match[0].Kind; Data = $data; Status = 'Present'; Error = ''
+            })
+        }
+        else {
+            $status = $globalStatus
+            if (-not $status) {
+                if ($limitReached) { $status = 'LimitReached' }
+                else { $status = 'Absent' }
+            }
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $keyPath; ValueName = $valueName
+                Kind = ''; Data = $null; Status = $status; Error = ''
+            })
+        }
+    }
+    return $results.ToArray()
+}
+
+function Get-OfflinePrintMonitorInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [ValidateRange(1, 256)][int] $MaximumMonitors = 64
+    )
+
+    if ($ControlSet -notmatch '^ControlSet(?!000)[0-9]{3}$') {
+        throw "Invalid selected control-set name '$ControlSet'."
+    }
+
+    # Read-only persistence surface (B3/G3): print monitors.
+    # Values are reported for operator review; this is not classification or cleanup.
+    $rootPath = "$ControlSet\Control\Print\Monitors"
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    try {
+        $monitorSnapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $rootPath -MaximumSubKeys $MaximumMonitors)
+    }
+    catch {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            MonitorName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = 'ReadError'; Error = $_.Exception.Message
+        })
+        return $results.ToArray()
+    }
+
+    if ($monitorSnapshots.Count -eq 0) {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            MonitorName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = 'NoSnapshot'; Error = 'Subkey reader returned no record.'
+        })
+        return $results.ToArray()
+    }
+
+    foreach ($snapshot in @($monitorSnapshots | Where-Object { $_.Status -ne 'Read' })) {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            MonitorName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = $snapshot.Status; Error = $snapshot.Error
+        })
+    }
+
+    $monitorNames = @($monitorSnapshots | Where-Object { $_.Status -eq 'Read' } | ForEach-Object { [string]$_.SubKeyName })
+    if ($monitorNames.Count -eq 0) {
+        if ($results.Count -eq 0) {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+                MonitorName = ''; ValueName = ''; Kind = ''; Data = $null
+                Status = 'NoSnapshot'; Error = 'No monitor names were returned.'
+            })
+        }
+        return $results.ToArray()
+    }
+
+    foreach ($monitorName in $monitorNames) {
+        if ([string]::IsNullOrEmpty($monitorName) -or $monitorName.Contains('\')) {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+                MonitorName = $monitorName; ValueName = ''; Kind = ''; Data = $null
+                Status = 'InvalidMonitorName'; Error = 'Empty monitor name or path separator was returned.'
+            })
+            continue
+        }
+
+        $monitorPath = "$rootPath\$monitorName"
+        try {
+            $valueSnapshots = @(& $KeyReader -HiveName $HiveName -KeyPath $monitorPath)
+            if ($valueSnapshots.Count -eq 0) {
+                $results.Add([pscustomobject]@{
+                    HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $monitorPath
+                    MonitorName = $monitorName; ValueName = ''; Kind = ''; Data = $null
+                    Status = 'NoSnapshot'; Error = 'Key reader returned no record.'
+                })
+            }
+            else {
+                foreach ($snapshot in $valueSnapshots) {
+                    $results.Add([pscustomobject]@{
+                        HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $monitorPath
+                        MonitorName = $monitorName; ValueName = $snapshot.ValueName
+                        Kind = $snapshot.Kind; Data = $snapshot.Data; Status = $snapshot.Status; Error = $snapshot.Error
+                    })
+                }
+            }
+        }
+        catch {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $monitorPath
+                MonitorName = $monitorName; ValueName = ''; Kind = ''; Data = $null
+                Status = 'ReadError'; Error = $_.Exception.Message
+            })
+        }
+    }
+
+    return $results.ToArray()
+}
+
+function Get-OfflineTimeProviderInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [ValidateRange(1, 256)][int] $MaximumProviders = 64
+    )
+
+    if ($ControlSet -notmatch '^ControlSet(?!000)[0-9]{3}$') {
+        throw "Invalid selected control-set name '$ControlSet'."
+    }
+
+    # Read-only persistence surface (B3/G3): W32Time time providers.
+    # Values are reported for operator review; this is not classification or cleanup.
+    $rootPath = "$ControlSet\Services\W32Time\TimeProviders"
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    try {
+        $providerSnapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $rootPath -MaximumSubKeys $MaximumProviders)
+    }
+    catch {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            ProviderName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = 'ReadError'; Error = $_.Exception.Message
+        })
+        return $results.ToArray()
+    }
+
+    if ($providerSnapshots.Count -eq 0) {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            ProviderName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = 'NoSnapshot'; Error = 'Subkey reader returned no record.'
+        })
+        return $results.ToArray()
+    }
+
+    foreach ($snapshot in @($providerSnapshots | Where-Object { $_.Status -ne 'Read' })) {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            ProviderName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = $snapshot.Status; Error = $snapshot.Error
+        })
+    }
+
+    $providerNames = @($providerSnapshots | Where-Object { $_.Status -eq 'Read' } | ForEach-Object { [string]$_.SubKeyName })
+    if ($providerNames.Count -eq 0) {
+        if ($results.Count -eq 0) {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+                ProviderName = ''; ValueName = ''; Kind = ''; Data = $null
+                Status = 'NoSnapshot'; Error = 'No time-provider names were returned.'
+            })
+        }
+        return $results.ToArray()
+    }
+
+    foreach ($providerName in $providerNames) {
+        if ([string]::IsNullOrEmpty($providerName) -or $providerName.Contains('\')) {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+                ProviderName = $providerName; ValueName = ''; Kind = ''; Data = $null
+                Status = 'InvalidProviderName'; Error = 'Empty time-provider name or path separator was returned.'
+            })
+            continue
+        }
+
+        $providerPath = "$rootPath\$providerName"
+        try {
+            $valueSnapshots = @(& $KeyReader -HiveName $HiveName -KeyPath $providerPath)
+            if ($valueSnapshots.Count -eq 0) {
+                $results.Add([pscustomobject]@{
+                    HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $providerPath
+                    ProviderName = $providerName; ValueName = ''; Kind = ''; Data = $null
+                    Status = 'NoSnapshot'; Error = 'Key reader returned no record.'
+                })
+            }
+            else {
+                foreach ($snapshot in $valueSnapshots) {
+                    $results.Add([pscustomobject]@{
+                        HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $providerPath
+                        ProviderName = $providerName; ValueName = $snapshot.ValueName
+                        Kind = $snapshot.Kind; Data = $snapshot.Data; Status = $snapshot.Status; Error = $snapshot.Error
+                    })
+                }
+            }
+        }
+        catch {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $providerPath
+                ProviderName = $providerName; ValueName = ''; Kind = ''; Data = $null
+                Status = 'ReadError'; Error = $_.Exception.Message
+            })
+        }
+    }
+
     return $results.ToArray()
 }
 
@@ -2182,6 +2558,60 @@ try {
             Write-StatusLog "Service/driver inventory failed; no service configuration was changed: $($_.Exception.Message)" -Level Warning
         }
 
+        # --- Read-only LSA SSP/AP persistence inventory before any SYSTEM writes ---
+        try {
+            $lsaInventory = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {
+                param($HiveName, $KeyPath, $MaximumValues)
+                Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+            })
+            $lsaReview = @($lsaInventory | Where-Object { $_.Status -notin @('Present', 'Absent', 'KeyEmpty') })
+            Write-StatusLog "Offline LSA persistence inventory: $($lsaInventory.Count) record(s); $($lsaReview.Count) need review. Read-only named-value probe (Authentication/Notification/Security Packages); no LSA configuration was changed or classified."
+            foreach ($lsaRecord in $lsaInventory) {
+                Write-StatusLog ("LSA persistence inventory record: " + ($lsaRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "LSA persistence inventory failed; no LSA configuration was changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only print monitor inventory before any SYSTEM writes ---
+        try {
+            $printMonitorInventory = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {
+                param($HiveName, $KeyPath, $MaximumSubKeys)
+                Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+            } -KeyReader {
+                param($HiveName, $KeyPath)
+                Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath
+            })
+            $printMonitorReview = @($printMonitorInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'SubKeyPresent') })
+            Write-StatusLog "Offline print-monitor inventory: $($printMonitorInventory.Count) record(s); $($printMonitorReview.Count) need review. Read-only monitor-name/value probe; no print configuration was changed or classified."
+            foreach ($printMonitorRecord in $printMonitorInventory) {
+                Write-StatusLog ("Print-monitor inventory record: " + ($printMonitorRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Print-monitor inventory failed; no print configuration was changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only W32Time time-provider inventory before any SYSTEM writes ---
+        try {
+            $timeProviderInventory = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {
+                param($HiveName, $KeyPath, $MaximumSubKeys)
+                Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+            } -KeyReader {
+                param($HiveName, $KeyPath)
+                Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath
+            })
+            $timeProviderReview = @($timeProviderInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'SubKeyPresent') })
+            Write-StatusLog "Offline time-provider inventory: $($timeProviderInventory.Count) record(s); $($timeProviderReview.Count) need review. Read-only provider-name/value probe; no time-provider configuration was changed or classified."
+            foreach ($timeProviderRecord in $timeProviderInventory) {
+                Write-StatusLog ("Time-provider inventory record: " + ($timeProviderRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Time-provider inventory failed; no time-provider configuration was changed: $($_.Exception.Message)" -Level Warning
+        }
+
         # UNVERIFIED C-0012: community recipe, not a supported behavior contract.
         # See docs/wpbt-evidence.md. Readback proves bytes, not WPBT suppression;
         # this does not remediate firmware persistence or previously run payloads.
@@ -2192,11 +2622,11 @@ try {
             $check = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
             if ($check.Passed) {
                 $script:VerifyPassed++
-                Write-StatusLog 'Verified DisableWpbtExecution=1.' -Level Success
+                Write-StatusLog 'Registry readback confirmed DisableWpbtExecution=1 (value present only; WPBT suppression is UNVERIFIED/community-consistent, readback!=behavior).' -Level Success
             }
             else {
                 $script:VerifyFailed++
-                throw "Verification failed for DisableWpbtExecution (actual: $($check.Actual) [$($check.ActualKind)], expected: 1 [REG_DWORD]). Refusing to commit."
+                throw "Registry readback verification failed for DisableWpbtExecution (actual: $($check.Actual) [$($check.ActualKind)], expected: 1 [REG_DWORD]; value mismatch, not a behavior claim). Refusing to commit."
             }
         }
 
@@ -2263,6 +2693,17 @@ try {
             Write-StatusLog ("Certificate-store inventory record: " + ($certificateRecord | ConvertTo-Json -Compress -Depth 5))
         }
 
+        # --- Read-only MDM enrollment metadata inventory before policy writes ---
+        $enrollmentInventory = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+        })
+        $enrollmentReview = @($enrollmentInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'MissingOrInaccessible') })
+        Write-StatusLog "Offline MDM enrollment inventory: $($enrollmentInventory.Count) record(s); $($enrollmentReview.Count) need review. Presence/count metadata only; enrollment entry names/values are not emitted, no enrollment state was changed or removed."
+        foreach ($enrollmentRecord in $enrollmentInventory) {
+            Write-StatusLog ("Enrollment inventory record: " + ($enrollmentRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
         # --- Read-only AppInit-related value inventory before policy writes ---
         $appInitKeyPath = 'Microsoft\Windows NT\CurrentVersion\Windows'
         $appInitInventory = @(Get-OfflineRegistryValueInventory -HiveName $script:SoftwareHiveName -KeyPath $appInitKeyPath -KeyReader {
@@ -2297,6 +2738,17 @@ try {
             Write-StatusLog ("Winlogon AutoAdminLogon metadata: " + ($autoLogonRecord | ConvertTo-Json -Compress -Depth 5))
         }
 
+        # --- Read-only Winlogon persistence-value inventory before policy writes ---
+        $winlogonPersistenceInventory = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader {
+            param($HiveName, $KeyPath, $MaximumValues)
+            Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+        })
+        $winlogonPersistenceReview = @($winlogonPersistenceInventory | Where-Object { $_.Status -notin @('Present', 'Absent', 'KeyEmpty') })
+        Write-StatusLog "Offline Winlogon persistence inventory: $($winlogonPersistenceInventory.Count) record(s); $($winlogonPersistenceReview.Count) need review. Read-only named-value probe (Shell/Userinit/Taskman); no logon configuration was changed or classified."
+        foreach ($winlogonPersistenceRecord in $winlogonPersistenceInventory) {
+            Write-StatusLog ("Winlogon persistence inventory record: " + ($winlogonPersistenceRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
         foreach ($policy in $catalog) {
             Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
         }
@@ -2323,7 +2775,7 @@ try {
                 }
                 throw "Verification failed for $($verifyFailures.Count) value(s). Refusing to commit a partially-written image. Use -Discard to test, or investigate the failures above."
             }
-            Write-StatusLog "Verification passed for all $($catalog.Count) SOFTWARE values (+ WPBT)." -Level Success
+            Write-StatusLog "Registry readback passed for all $($catalog.Count) SOFTWARE values (+ DisableWpbtExecution value present; WPBT suppression UNVERIFIED/readback!=behavior)." -Level Success
         }
         elseif ($WhatIfPreference) {
             Write-StatusLog 'WhatIf: verification skipped (no writes performed).' -Level Warning

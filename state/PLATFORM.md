@@ -41,3 +41,10 @@
 ## 2026-12-10 (turn 25)
 - Opened Microsoft Learn DFCI profile settings and Surface DFCI guide bodies. Generic page documents the DFCI WPBT `Disabled` behavior; Surface guide explicitly says WPBT is among DFCI settings that do not currently apply to Surface devices. These sources do not establish the separate offline DisableWpbtExecution registry value.
 - Latest observed branch CI before this docs change: run 48640431641 passed on commit 011225c. No local PowerShell runtime.
+
+## 2026-12-10 (turn 56 intake, current)
+- Branch corrected: active branch is `arena/05c30420-windows-11-x64-installation-ha` (HEAD `26e494b2da68363a5aa60811a4a3efb26d960783` at intake). Prior PLATFORM entries referencing `arena/5f76d922-...` are historical for that branch.
+- `python3 -V`: Python 3.11.2. `git`/`gh`/`node`/`npm`/`jq`/`curl` present. `pwsh`/`powershell`/`dotnet`/`mono` absent (no local Windows PS 5.1). `df -h /tmp` 20G avail.
+- `python3 tools/turn_check.py --fast`: pass (10 tests at intake; 12 after T56 test additions).
+- `gh run list --branch arena/05c30420-windows-11-x64-installation-ha --limit 5`: no runs observed. Rung 6 unavailable for this branch at intake.
+- No network probes repeated; no binary ADMX MSI fetch retried.

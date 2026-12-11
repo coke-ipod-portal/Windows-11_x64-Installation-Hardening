@@ -1,22 +1,39 @@
 {
-  "turn": 55,
-  "date": "2026-12-10",
-  "branch": "arena/5f76d922-windows-11-x64-installation-ha",
-  "head": "c9e140c",
-  "item": "SEC-MDM-ADMX-PROVENANCE-055",
-  "slice": "Apply the operator\u2019s explicit provenance decision: treat all 236 supplied Windows 11 Sep 2026 ADMX files as official and verified; update current documentation/state without overstating what the templates establish about direct path or target applicability.",
-  "acceptance_checks": [
-    "Fast gate and current branch/latest CI observed",
-    "Record operator confirmation as CONFIRMED in claims",
-    "Update current docs/mission wording, preserving historical claims",
-    "Keep direct path unresolved unless exact evidence exists",
-    "No product registry write",
-    "Strict gate and diff check pass"
+  "turn_id": "T70",
+  "task_id": "G9-OPERATOR-RUNBOOK-070",
+  "status": "done",
+  "goal": "Add a small operator runbook/checklist (docs/operator-runbook.md) tied to actual WIM-Servicer-0.1.0.ps1 behavior: prerequisites, preview/apply/discard/rollback steps, evidence to capture, abort conditions, and human-gate items.",
+  "acceptance": [
+    "docs/operator-runbook.md exists and is tied to actual script parameters/behavior (no invented flags/behavior)",
+    "Runbook covers: prerequisites, preview (-WhatIf), apply/copy+backup+hash, discard, rollback, evidence to capture, abort/failure conditions, human-gate items",
+    "Explicitly states UNVERIFIED WPBT/readback!=behavior and MDM direct-path exclusion/evidence-exhausted boundary",
+    "No product-script behavior change",
+    "python3 tools/turn_check.py --fast PASS; git diff --check clean"
   ],
-  "rollback": "Documentation/state-only and reversible; restore prior wording if operator changes provenance direction. Preserve all unrelated modifications.",
+  "non_goals": [
+    "No script behavior change",
+    "No new claims beyond existing evidenced boundaries",
+    "No branch switch/merge/PR/force-push"
+  ],
   "progress": [
-    "Prior status: supplied 236-file corpus was XML-parsed/searched and direct-path token not found. Operator now explicitly directs that supplied ADMX files be treated as official and verified.",
-    "Recorded operator confirmation that supplied 236 ADMX files are official and verified (CONFIRMED); updated docs/antimdm-scope.md and state/MISSION.md. This provenance change does not prove direct-path semantics/applicability."
+    "Intake: clean tree @ 280f11d. CI 48821311107 (state closeout) SUCCESS. Queue: 1 blocked (MDM evidence-exhausted) + G9 doc slice selected.",
+    "Read actual script flow (params, preview/ShouldProcess, backup+hash before mount, mount/verify, unload-before-commit, doCommit gate, discard, cleanup/failure handling, exit code).",
+    "Wrote docs/operator-runbook.md tied to actual behavior (prereqs, preflight, preview, discard rehearsal, commit apply, abort/failure conditions, evidence capture, human-gate/not-proven items, rollback). Explicitly states WPBT UNVERIFIED/readback!=behavior and MDM direct-path exclusion.",
+    "Verification: python3 tools/turn_check.py --fast PASS; git diff --check clean. No product-script/test logic changed.",
+    "CI: 48824248246 (Windows PowerShell 5.1 parse, head 8b8e865) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green)."
   ],
-  "status": "done"
+  "commands_run": [
+    "gh run view 48821311107 (state closeout SUCCESS)",
+    "sed/grep reads of WIM-Servicer-0.1.0.ps1 (flow/markers/RestrictRemoteClients confirmation)",
+    "cat > docs/operator-runbook.md",
+    "python3 tools/turn_check.py --fast (PASS)",
+    "git diff --check (clean)"
+  ],
+  "artifacts_changed": [
+    "docs/operator-runbook.md",
+    "state/INTENT.json",
+    "state/QUEUE.json"
+  ],
+  "next_action": "No further unattended CI-verifiable product slice queued. Remaining queue item is SEC-MDM-AUTOENROLL-DIRECTPATH-004 (blocked, evidence-exhausted; needs new authoritative artifact class / human gate). Runtime/boot/firmware/tenant validation also human-gated.",
+  "timestamp": "2026-12-10T00:00:00Z"
 }
