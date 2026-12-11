@@ -293,6 +293,57 @@ if (-not ($mutatedAppInitWiringIndex -lt 0 -or $mutatedAppInitPolicyIndex -lt 0 
 }
 Write-Host 'Static AppInit source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: AutoLogon inventory must remain metadata-only and wired
+# before policy writes. Does not execute the script or prove runtime behavior.
+$autoLogonWiringMarker = '$autoLogonInventory = @(Get-OfflineAutoLogonInventory -HiveName $script:SoftwareHiveName -KeyReader {'
+$autoLogonContractMarkers = @(
+    'function Get-OfflineAutoLogonInventory {'
+    $autoLogonWiringMarker
+    'Value data is deliberately omitted; no logon configuration was changed.'
+)
+foreach ($contract in $autoLogonContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected AutoLogon token not found: $contract"
+    }
+}
+$autoLogonWiringIndex = $productText.IndexOf($autoLogonWiringMarker, [System.StringComparison]::Ordinal)
+$policyWriteIndexAutoLogon = $productText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if ($autoLogonWiringIndex -lt 0 -or $policyWriteIndexAutoLogon -lt 0 -or $autoLogonWiringIndex -ge $policyWriteIndexAutoLogon) {
+    throw 'Static source-contract ordering check failed: AutoLogon inventory must be wired before policy writes.'
+}
+$mutatedAutoLogonText = $productText.Replace($autoLogonWiringMarker, '')
+$mutatedAutoLogonWiringIndex = $mutatedAutoLogonText.IndexOf($autoLogonWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedAutoLogonPolicyIndex = $mutatedAutoLogonText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if (-not ($mutatedAutoLogonWiringIndex -lt 0 -or $mutatedAutoLogonPolicyIndex -lt 0 -or $mutatedAutoLogonWiringIndex -ge $mutatedAutoLogonPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing AutoLogon wiring was accepted.'
+}
+Write-Host 'Static AutoLogon source-contract checks and negative control passed (not runtime safety verification).'
+
+# Source-contract only: IFEO inventory must remain read-only and wired
+# before policy writes. Does not execute the script or prove runtime behavior.
+$ifeoWiringMarker = '$ifeoRows = @(Get-OfflineRegistryPathInventory -HiveName $script:SoftwareHiveName -RootPath $ifeoRoot -SubKeyReader {'
+$ifeoContractMarkers = @(
+    $ifeoWiringMarker
+    'no launch configuration was classified or changed.'
+)
+foreach ($contract in $ifeoContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected IFEO token not found: $contract"
+    }
+}
+$ifeoWiringIndex = $productText.IndexOf($ifeoWiringMarker, [System.StringComparison]::Ordinal)
+$policyWriteIndexIfeo = $productText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if ($ifeoWiringIndex -lt 0 -or $policyWriteIndexIfeo -lt 0 -or $ifeoWiringIndex -ge $policyWriteIndexIfeo) {
+    throw 'Static source-contract ordering check failed: IFEO inventory must be wired before policy writes.'
+}
+$mutatedIfeoText = $productText.Replace($ifeoWiringMarker, '')
+$mutatedIfeoWiringIndex = $mutatedIfeoText.IndexOf($ifeoWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedIfeoPolicyIndex = $mutatedIfeoText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if (-not ($mutatedIfeoWiringIndex -lt 0 -or $mutatedIfeoPolicyIndex -lt 0 -or $mutatedIfeoWiringIndex -ge $mutatedIfeoPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing IFEO wiring was accepted.'
+}
+Write-Host 'Static IFEO source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(

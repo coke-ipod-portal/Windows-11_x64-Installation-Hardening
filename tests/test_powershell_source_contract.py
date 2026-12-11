@@ -299,6 +299,67 @@ def appinit_inventory_contract_is_valid(source: str) -> bool:
         return False
     return True
 
+def autologon_inventory_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineAutoLogonInventory {",
+        "'AutoAdminLogon', 'DefaultUserName', 'DefaultPassword', 'DefaultDomainName'",
+        "Never return registry data.",
+        "$autoLogonInventory = @(Get-OfflineAutoLogonInventory -HiveName $script:SoftwareHiveName -KeyReader {",
+        "Winlogon AutoAdminLogon metadata: ",
+        "Value data is deliberately omitted; no logon configuration was changed.",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineAutoLogonInventory {")
+    end = source.find("function Get-OfflineWinlogonPersistenceInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    # AutoLogon inventory must stay metadata-only (no value data / no data reader).
+    if "Get-OfflineRegistryKeySnapshot" in body:
+        return False
+    if "Data = $data" in body:
+        return False
+    wiring = source.find("$autoLogonInventory = @(Get-OfflineAutoLogonInventory")
+    writes = source.find("foreach ($policy in $catalog) {")
+    log_after = source.find("Write-StatusLog", wiring)
+    if not (wiring >= 0 and writes >= 0 and log_after > wiring and wiring < writes):
+        return False
+    local_block = source[wiring:log_after]
+    if "Get-OfflineRegistryKeyMetadataSnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues" not in local_block:
+        return False
+    # Must not use the data-returning snapshot reader in the wiring.
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath" in local_block:
+        return False
+    return True
+
+
+def ifeo_inventory_contract_is_valid(source: str) -> bool:
+    # IFEO inventory is an inline RegistryPathInventory probe (no dedicated
+    # function). Contract asserts read-only path/value reader wiring and
+    # ordering before catalog writes.
+    required = (
+        "$ifeoRoots = @('Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options')",
+        "$ifeoRows = @(Get-OfflineRegistryPathInventory -HiveName $script:SoftwareHiveName -RootPath $ifeoRoot -SubKeyReader {",
+        "IFEO inventory record: ",
+        "no launch configuration was classified or changed.",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    wiring = source.find("$ifeoRows = @(Get-OfflineRegistryPathInventory -HiveName $script:SoftwareHiveName -RootPath $ifeoRoot -SubKeyReader {")
+    writes = source.find("foreach ($policy in $catalog) {")
+    log_after = source.find("Write-StatusLog", wiring)
+    if not (wiring >= 0 and writes >= 0 and log_after > wiring and wiring < writes):
+        return False
+    local_block = source[wiring:log_after]
+    if "Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys 256" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in local_block:
+        return False
+    return True
+
 
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
@@ -655,6 +716,57 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing AppInit wiring was accepted.", harness)
         self.assertIn("$mutatedAppInitText = $productText.Replace($appInitWiringMarker, '')", harness)
+
+    def test_autologon_inventory_is_metadata_only_and_wired_before_policy_writes(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(autologon_inventory_contract_is_valid(product))
+
+    def test_autologon_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$autoLogonInventory = @(Get-OfflineAutoLogonInventory -HiveName $script:SoftwareHiveName -KeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(autologon_inventory_contract_is_valid(mutated))
+
+    def test_harness_autologon_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineAutoLogonInventory {",
+            "$autoLogonInventory = @(Get-OfflineAutoLogonInventory -HiveName $script:SoftwareHiveName -KeyReader {",
+            "Value data is deliberately omitted; no logon configuration was changed.",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing AutoLogon wiring was accepted.", harness)
+        self.assertIn("$mutatedAutoLogonText = $productText.Replace($autoLogonWiringMarker, '')", harness)
+
+    def test_ifeo_inventory_is_read_only_and_wired_before_policy_writes(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(ifeo_inventory_contract_is_valid(product))
+
+    def test_ifeo_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$ifeoRows = @(Get-OfflineRegistryPathInventory -HiveName $script:SoftwareHiveName -RootPath $ifeoRoot -SubKeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(ifeo_inventory_contract_is_valid(mutated))
+
+    def test_harness_ifeo_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "$ifeoRows = @(Get-OfflineRegistryPathInventory -HiveName $script:SoftwareHiveName -RootPath $ifeoRoot -SubKeyReader {",
+            "no launch configuration was classified or changed.",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing IFEO wiring was accepted.", harness)
+        self.assertIn("$mutatedIfeoText = $productText.Replace($ifeoWiringMarker, '')", harness)
 
 
 if __name__ == "__main__":
