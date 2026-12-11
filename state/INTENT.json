@@ -1,17 +1,18 @@
 {
-  "turn": 65,
+  "turn": 66,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "e857b314631eff52ef52561d7eeb4073705b18ac",
-  "item": "G6-HARNESS-COVERAGE-STARTUP-DEFAULT-HIVE-065",
-  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + missing-wiring negative controls) for startup-folder and default-hive-candidate inventory surfaces lacking harness parity.",
+  "head_at_start": "bee20f7d70277a7924ce12dd44de15aecf394edb",
+  "item": "G6-SAFETY-CONTRACT-UNLOAD-BEFORE-COMMIT-066",
+  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + negative control) for the safety boundary: unload hives before DISM commit; failed unload throws (rejects commit path).",
   "acceptance_checks": [
-    "git status clean on active branch after reconciliation; CI green for e857b31",
+    "git status clean on active branch; CI green for bee20f7",
     "turn_check --fast passes before edits",
-    "Python contract validators + positive tests added for startup-folder and default-hive-candidate",
-    "Each validator has a removed-wiring negative-control test",
-    "PS harness has marker/order + missing-wiring negative control for each surface",
-    "Harness-marker-match tests confirm markers exist in both product and harness",
+    "Python contract validator + positive test added for unload-before-commit contract",
+    "Contract asserts SYSTEM and SOFTWARE dismounts occur before DISM commit and dismount function throws on failure",
+    "Negative-control test mutates fixture (removes main SOFTWARE dismount) and expects rejection",
+    "PS harness has marker/order + negative control for unload-before-commit contract",
+    "Harness-marker-match test confirms markers exist in both product and harness",
     "python3 -m unittest discover -s tests -v passes",
     "python3 tools/turn_check.py --fast passes",
     "git diff --check clean",
@@ -19,11 +20,11 @@
   ],
   "rollback": "Revert commit; tests/harness-only change, no product behavior change.",
   "progress": [
-    "Intake: reconciled git-pointer desync (reset to origin/e857b31; content matched). CI 48727784522 green. turn_check --fast PASS (54 tests).",
-    "Tests (Python): added contract validators + positive/removed-wiring-negative/harness-marker-match tests for DefaultHiveCandidate (metadata-only, no hive load/read) and StartupFolder (filesystem walk, reparse-point guard, no launch/resolve) — 6 new tests.",
-    "Tests (PS harness): added marker/order + missing-wiring negative controls for DefaultHiveCandidate and StartupFolder.",
-    "Verification: python3 -m unittest discover -s tests -v PASS (60); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
-    "Pushed 2c67fca. CI 48813984460 (Windows PowerShell 5.1 parse, head 2c67fca) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
+    "Intake: clean tree @ bee20f7. CI 48814217951 green. turn_check --fast PASS (60 tests).",
+    "Tests (Python): added unload-before-commit contract validator + positive test + removed-main-flow-SOFTWARE-dismount negative control + harness-marker match (3 new tests).",
+    "Tests (PS harness): added unload-before-commit marker/order check + negative control (removes first/main-flow SOFTWARE dismount marker) requiring ordering rejection.",
+    "Verification: python3 -m unittest discover -s tests -v PASS (63); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
+    "Pushed 5792102. CI 48815279806 (Windows PowerShell 5.1 parse, head 5792102) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
   ],
   "status": "done"
 }
