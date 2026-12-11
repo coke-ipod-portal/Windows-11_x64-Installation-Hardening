@@ -2622,11 +2622,11 @@ try {
             $check = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
             if ($check.Passed) {
                 $script:VerifyPassed++
-                Write-StatusLog 'Verified DisableWpbtExecution=1.' -Level Success
+                Write-StatusLog 'Registry readback confirmed DisableWpbtExecution=1 (value present only; WPBT suppression is UNVERIFIED/community-consistent, readback!=behavior).' -Level Success
             }
             else {
                 $script:VerifyFailed++
-                throw "Verification failed for DisableWpbtExecution (actual: $($check.Actual) [$($check.ActualKind)], expected: 1 [REG_DWORD]). Refusing to commit."
+                throw "Registry readback verification failed for DisableWpbtExecution (actual: $($check.Actual) [$($check.ActualKind)], expected: 1 [REG_DWORD]; value mismatch, not a behavior claim). Refusing to commit."
             }
         }
 
@@ -2775,7 +2775,7 @@ try {
                 }
                 throw "Verification failed for $($verifyFailures.Count) value(s). Refusing to commit a partially-written image. Use -Discard to test, or investigate the failures above."
             }
-            Write-StatusLog "Verification passed for all $($catalog.Count) SOFTWARE values (+ WPBT)." -Level Success
+            Write-StatusLog "Registry readback passed for all $($catalog.Count) SOFTWARE values (+ DisableWpbtExecution value present; WPBT suppression UNVERIFIED/readback!=behavior)." -Level Success
         }
         elseif ($WhatIfPreference) {
             Write-StatusLog 'WhatIf: verification skipped (no writes performed).' -Level Warning

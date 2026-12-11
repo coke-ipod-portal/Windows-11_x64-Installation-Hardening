@@ -1187,6 +1187,27 @@ class PowerShellSourceContractTests(unittest.TestCase):
         self.assertIn("Static source-contract negative control failed: missing -Force rejection was accepted.", harness)
         self.assertIn("$mutatedForceText = $productText.Replace($forceRejectionMarker, '')", harness)
 
+    def test_wpbt_readback_messages_state_value_only_not_behavior_verification(self):
+        # Domain rule: DisableWpbtExecution is UNVERIFIED (community-consistent);
+        # registry readback proves bytes, not WPBT suppression/behavior.
+        # This pins operator-visible wording so it cannot regress to a behavior claim.
+        text = PRODUCT.read_text(encoding="utf-8")
+        required = (
+            "Registry readback confirmed DisableWpbtExecution=1 (value present only; WPBT suppression is UNVERIFIED/community-consistent, readback!=behavior).",
+            "Registry readback verification failed for DisableWpbtExecution (actual: $($check.Actual) [$($check.ActualKind)], expected: 1 [REG_DWORD]; value mismatch, not a behavior claim). Refusing to commit.",
+            "Registry readback passed for all $($catalog.Count) SOFTWARE values (+ DisableWpbtExecution value present; WPBT suppression UNVERIFIED/readback!=behavior).",
+        )
+        for marker in required:
+            with self.subTest(marker=marker[:80]):
+                self.assertIn(marker, text)
+        forbidden_misleading = (
+            "Write-StatusLog 'Verified DisableWpbtExecution=1.' -Level Success",
+            'Write-StatusLog "Verification passed for all $($catalog.Count) SOFTWARE values (+ WPBT)." -Level Success',
+        )
+        for marker in forbidden_misleading:
+            with self.subTest(forbidden=marker[:80]):
+                self.assertNotIn(marker, text)
+
     def test_harness_markers_do_not_use_double_quoted_strings_with_dollar_vars(self):
         # Guard for fp b74bb9433611: PS double-quoted strings interpolate $vars,
         # mangling literal markers so the harness throws "token not found" on CI.
