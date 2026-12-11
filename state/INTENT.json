@@ -1,33 +1,29 @@
 {
-  "turn": 61,
+  "turn": 62,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "b732970e45a55d0de0e48c932bd56374e153b621",
-  "item": "G3-TIME-PROVIDER-INVENTORY-061",
-  "slice": "Add read-only time-provider inventory (SYSTEM ControlSet\\Services\\W32Time\\TimeProviders subkeys+values) to WIM-Servicer-0.1.0.ps1, wired before WPBT write; update doc; add Python+PS-harness contract tests with negative controls.",
+  "head_at_start": "7ec5944d714fe8ddcc85e6f83d3b4f0fdee43d99",
+  "item": "G6-HARNESS-COVERAGE-RUNKEY-SHELLFOLDER-CERT-APPINIT-062",
+  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + missing-wiring negative controls) for RunKey, ShellFolder, Certificate, and AppInit inventory surfaces that currently lack harness parity.",
   "acceptance_checks": [
-    "git branch/HEAD reconciled (local reset to origin tip b732970; clean tree)",
-    "Fast gate passes before edits",
-    "New function enumerates time-provider subkeys read-only (bounded); no writes/classification",
-    "Wired in SYSTEM hive section before WPBT write and logged",
-    "Doc updated",
-    "Python contract test + negative controls added",
-    "PS parse harness marker/order + negative control added",
-    "turn_check --fast passes",
-    "unittest passes",
+    "git status clean on active branch; CI green for 7ec5944",
+    "turn_check --fast passes before edits",
+    "Python contract validators + positive tests added for RunKey, ShellFolder, Certificate, AppInit",
+    "Each validator has a removed-wiring negative-control test (mutated fixture must be rejected)",
+    "PS harness has marker/order + missing-wiring negative control for each surface",
+    "Harness-marker-match tests confirm markers exist in both product and harness",
+    "python3 -m unittest discover -s tests -v passes",
+    "python3 tools/turn_check.py --fast passes",
     "git diff --check clean",
-    "BOM preserved",
-    "Push and observe CI"
+    "Push and observe CI green"
   ],
-  "rollback": "Revert commit; read-only inventory only.",
+  "rollback": "Revert commit; tests/harness-only change, no product behavior change.",
   "progress": [
-    "Intake: reconciled stale local checkout (reset to origin tip b732970); tree clean. CI 48671777561 green.",
-    "Product (PS1): added Get-OfflineTimeProviderInventory (read-only SYSTEM ControlSet\\Services\\W32Time\\TimeProviders subkey+value enumeration; bounded; no writes/classification) wired before WPBT write.",
-    "Docs: added Time providers row to docs/offline-inventory-coverage.md.",
-    "Tests: Python contract validator + positive + removed-wiring negative + harness-marker match; PS harness marker/order + missing-wiring negative control. Fixed print-monitor validator boundary. 30 tests PASS.",
-    "BOM restored after edit_file strips.",
-    "Local verification: turn_check --fast PASS, unittest PASS (30), git diff --check clean, BOM present.",
-    "Pushed 216a8d4 (code). CI 48700906140 (Windows PowerShell 5.1 parse, head 216a8d4) SUCCESS: portable-tests + parse/malformed-negative-control + Windows fixture green (checkout@v4 Node20 deprecation annotation only)."
+    "Intake: clean tree @ 7ec5944; CI 48701050312/48700906140 green; turn_check --fast PASS (30 tests).",
+    "Tests (Python): added contract validators + positive/removed-wiring-negative/harness-marker-match tests for RunKey, ShellFolder, Certificate, AppInit inventory surfaces (12 new tests).",
+    "Tests (PS harness): added marker/order + missing-wiring negative controls for RunKey, ShellFolder, Certificate, AppInit.",
+    "Verification: python3 -m unittest discover -s tests -v PASS (42); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
+    "Pushed a978793. CI 48702901620 (Windows PowerShell 5.1 parse, head a978793) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
   ],
   "status": "done"
 }
