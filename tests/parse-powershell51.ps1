@@ -162,6 +162,33 @@ if (-not ($mutatedPrintMonitorWiringIndex -lt 0 -or $mutatedWpbtPolicyIndex -lt 
 }
 Write-Host 'Static print-monitor source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: W32Time time-provider inventory must be read-only and wired
+# before WPBT/SYSTEM writes. Does not execute the script or prove runtime behavior.
+$timeProviderWiringMarker = '$timeProviderInventory = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {'
+$timeProviderContractMarkers = @(
+    'function Get-OfflineTimeProviderInventory {'
+    'W32Time time providers'
+    $timeProviderWiringMarker
+    'no time-provider configuration was changed or classified'
+)
+foreach ($contract in $timeProviderContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected time-provider token not found: $contract"
+    }
+}
+$timeProviderWiringIndex = $productText.IndexOf($timeProviderWiringMarker, [System.StringComparison]::Ordinal)
+$wpbtPolicyIndex = $productText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if ($timeProviderWiringIndex -lt 0 -or $wpbtPolicyIndex -lt 0 -or $timeProviderWiringIndex -ge $wpbtPolicyIndex) {
+    throw 'Static source-contract ordering check failed: time-provider inventory must be wired before WPBT write.'
+}
+$mutatedTimeProviderText = $productText.Replace($timeProviderWiringMarker, '')
+$mutatedTimeProviderWiringIndex = $mutatedTimeProviderText.IndexOf($timeProviderWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedWpbtPolicyIndex = $mutatedTimeProviderText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if (-not ($mutatedTimeProviderWiringIndex -lt 0 -or $mutatedWpbtPolicyIndex -lt 0 -or $mutatedTimeProviderWiringIndex -ge $mutatedWpbtPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing time-provider wiring was accepted.'
+}
+Write-Host 'Static time-provider source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(

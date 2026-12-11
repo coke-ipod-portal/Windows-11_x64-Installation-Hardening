@@ -135,13 +135,42 @@ def print_monitor_contract_is_valid(source: str) -> bool:
     if not all(marker in source for marker in required):
         return False
     start = source.find("function Get-OfflinePrintMonitorInventory {")
-    end = source.find("function Get-OfflineRunKeyInventory {")
+    end = source.find("function Get-OfflineTimeProviderInventory {")
     if start < 0 or end <= start:
         return False
     body = source[start:end]
     if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
         return False
     wiring = source.find("$printMonitorInventory = @(Get-OfflinePrintMonitorInventory")
+    wpbt = source.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
+    if not (wiring >= 0 and wpbt >= 0 and wiring < wpbt):
+        return False
+    wiring_block = source[wiring:wpbt]
+    if "Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys" not in wiring_block:
+        return False
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath" not in wiring_block:
+        return False
+    return True
+
+
+def time_provider_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineTimeProviderInventory {",
+        "$rootPath = \"$ControlSet\\Services\\W32Time\\TimeProviders\"",
+        "$timeProviderInventory = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {",
+        "Time-provider inventory record: ",
+        "no time-provider configuration was changed or classified",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineTimeProviderInventory {")
+    end = source.find("function Get-OfflineRunKeyInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
+        return False
+    wiring = source.find("$timeProviderInventory = @(Get-OfflineTimeProviderInventory")
     wpbt = source.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
     if not (wiring >= 0 and wpbt >= 0 and wiring < wpbt):
         return False
@@ -371,6 +400,36 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing print-monitor wiring was accepted.", harness)
         self.assertIn("$mutatedPrintMonitorText = $productText.Replace($printMonitorWiringMarker, '')", harness)
+
+    def test_time_provider_inventory_is_read_only_and_wired_before_wpbt_write(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(time_provider_contract_is_valid(product))
+        doc = (ROOT / "docs/offline-inventory-coverage.md").read_text(encoding="utf-8")
+        self.assertIn("Time providers", doc)
+        self.assertIn("W32Time\\TimeProviders", doc)
+
+    def test_time_provider_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$timeProviderInventory = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(time_provider_contract_is_valid(mutated))
+
+    def test_harness_time_provider_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineTimeProviderInventory {",
+            "W32Time time providers",
+            "$timeProviderInventory = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {",
+            "no time-provider configuration was changed or classified",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing time-provider wiring was accepted.", harness)
+        self.assertIn("$mutatedTimeProviderText = $productText.Replace($timeProviderWiringMarker, '')", harness)
 
 
 if __name__ == "__main__":

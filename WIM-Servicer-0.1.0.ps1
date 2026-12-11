@@ -1476,6 +1476,107 @@ function Get-OfflinePrintMonitorInventory {
     return $results.ToArray()
 }
 
+function Get-OfflineTimeProviderInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [ValidateRange(1, 256)][int] $MaximumProviders = 64
+    )
+
+    if ($ControlSet -notmatch '^ControlSet(?!000)[0-9]{3}$') {
+        throw "Invalid selected control-set name '$ControlSet'."
+    }
+
+    # Read-only persistence surface (B3/G3): W32Time time providers.
+    # Values are reported for operator review; this is not classification or cleanup.
+    $rootPath = "$ControlSet\Services\W32Time\TimeProviders"
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    try {
+        $providerSnapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $rootPath -MaximumSubKeys $MaximumProviders)
+    }
+    catch {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            ProviderName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = 'ReadError'; Error = $_.Exception.Message
+        })
+        return $results.ToArray()
+    }
+
+    if ($providerSnapshots.Count -eq 0) {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            ProviderName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = 'NoSnapshot'; Error = 'Subkey reader returned no record.'
+        })
+        return $results.ToArray()
+    }
+
+    foreach ($snapshot in @($providerSnapshots | Where-Object { $_.Status -ne 'Read' })) {
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+            ProviderName = ''; ValueName = ''; Kind = ''; Data = $null
+            Status = $snapshot.Status; Error = $snapshot.Error
+        })
+    }
+
+    $providerNames = @($providerSnapshots | Where-Object { $_.Status -eq 'Read' } | ForEach-Object { [string]$_.SubKeyName })
+    if ($providerNames.Count -eq 0) {
+        if ($results.Count -eq 0) {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+                ProviderName = ''; ValueName = ''; Kind = ''; Data = $null
+                Status = 'NoSnapshot'; Error = 'No time-provider names were returned.'
+            })
+        }
+        return $results.ToArray()
+    }
+
+    foreach ($providerName in $providerNames) {
+        if ([string]::IsNullOrEmpty($providerName) -or $providerName.Contains('\')) {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $rootPath
+                ProviderName = $providerName; ValueName = ''; Kind = ''; Data = $null
+                Status = 'InvalidProviderName'; Error = 'Empty time-provider name or path separator was returned.'
+            })
+            continue
+        }
+
+        $providerPath = "$rootPath\$providerName"
+        try {
+            $valueSnapshots = @(& $KeyReader -HiveName $HiveName -KeyPath $providerPath)
+            if ($valueSnapshots.Count -eq 0) {
+                $results.Add([pscustomobject]@{
+                    HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $providerPath
+                    ProviderName = $providerName; ValueName = ''; Kind = ''; Data = $null
+                    Status = 'NoSnapshot'; Error = 'Key reader returned no record.'
+                })
+            }
+            else {
+                foreach ($snapshot in $valueSnapshots) {
+                    $results.Add([pscustomobject]@{
+                        HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $providerPath
+                        ProviderName = $providerName; ValueName = $snapshot.ValueName
+                        Kind = $snapshot.Kind; Data = $snapshot.Data; Status = $snapshot.Status; Error = $snapshot.Error
+                    })
+                }
+            }
+        }
+        catch {
+            $results.Add([pscustomobject]@{
+                HiveName = $HiveName; ControlSet = $ControlSet; KeyPath = $providerPath
+                ProviderName = $providerName; ValueName = ''; Kind = ''; Data = $null
+                Status = 'ReadError'; Error = $_.Exception.Message
+            })
+        }
+    }
+
+    return $results.ToArray()
+}
+
 function Get-OfflineRunKeyInventory {
     [CmdletBinding()]
     param(
@@ -2490,6 +2591,25 @@ try {
         }
         catch {
             Write-StatusLog "Print-monitor inventory failed; no print configuration was changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only W32Time time-provider inventory before any SYSTEM writes ---
+        try {
+            $timeProviderInventory = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {
+                param($HiveName, $KeyPath, $MaximumSubKeys)
+                Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+            } -KeyReader {
+                param($HiveName, $KeyPath)
+                Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath
+            })
+            $timeProviderReview = @($timeProviderInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'SubKeyPresent') })
+            Write-StatusLog "Offline time-provider inventory: $($timeProviderInventory.Count) record(s); $($timeProviderReview.Count) need review. Read-only provider-name/value probe; no time-provider configuration was changed or classified."
+            foreach ($timeProviderRecord in $timeProviderInventory) {
+                Write-StatusLog ("Time-provider inventory record: " + ($timeProviderRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Time-provider inventory failed; no time-provider configuration was changed: $($_.Exception.Message)" -Level Warning
         }
 
         # UNVERIFIED C-0012: community recipe, not a supported behavior contract.
