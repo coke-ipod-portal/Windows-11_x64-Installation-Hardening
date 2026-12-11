@@ -1,11 +1,12 @@
 # HANDOFF (overwrite each turn, <=25 lines)
 
-- Branch: `arena/05c30420-windows-11-x64-installation-ha` @ 5792102 (T66 tests). CI 48815279806 SUCCESS.
-- Last verified (local, T66): `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (63). `git diff --check` clean.
-- T66 slice (tests/harness only, no product behavior change): added PS harness + Python contract validator for unload-before-commit safety boundary (SYSTEM+SOFTWARE dismount before DISM /Commit; Dismount-OfflineHive throws on failure; cleanup AllowMissing after commit) with removed-main-flow-SOFTWARE-dismount negative control.
-- Coverage parity: all 16 inventory surfaces in `WIM-Servicer-0.1.0.ps1` have PS-harness + Python contract validators with negative controls. Safety contract now also includes unload-before-commit.
+- Branch: `arena/05c30420-windows-11-x64-installation-ha` @ e127ed2 (T67 fix). CI 48818949864 SUCCESS.
+- Last verified (local, T67): `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (70). `git diff --check` clean.
+- T67 slice (tests/harness only): added backup-before-mount and doCommit-gate (Discard/WhatIf prevents DISM commit) source-contract validators + negative controls in Python and parse-powershell51.ps1.
+- T67 CI failure/fix: 48818093912 (0d34db5) parse FAILED (exit 1; log EOF) due to PS double-quoted harness markers interpolating $vars. Fixed with single-quoted literals + guard test (fp b74bb9433611, LEDGER PS-HARNESS-MARKER-QUOTE-001). Fix CI 48818949864 SUCCESS.
+- Safety contracts now guarded (static, negative-controlled): preview/order, unload-before-commit, backup-before-mount, doCommit gate. Inventory contract coverage: all 16 surfaces.
 - MDM blocker CLOSED (evidence-exhausted): `SEC-MDM-AUTOENROLL-DIRECTPATH-004` blocked (3 classes). Only evidenced writes: GPO/Policies `AutoEnrollMDM=0` + `DisableRegistration=1`.
 - WPBT remains UNVERIFIED (community-consistent) — do not gate destructive default on it; readback!=behavior.
-- Active guards: see `state/GUARDS.md` (G-BOM: verify BOM after PS1 edits).
-- State: QUEUE 1 blocked; 41 done archived.
-- Next concrete action (first): add a dedicated negative-controlled contract for Discard/WhatIf preventing commit (doCommit gate) or backup-before-mount ordering as an explicit Python contract pair; tests-only, push+observe CI.
+- Active guards: see `state/GUARDS.md` (incl. G-BOM, G-PS-HARNESS-QUOTE).
+- State: QUEUE 1 blocked; 42 done archived.
+- Next concrete action (first): add explicit negative-controlled contract for -Force rejection + ShouldProcess gate / WhatIf early-return no-write boundary as Python+harness pair (tests-only), push+observe CI.

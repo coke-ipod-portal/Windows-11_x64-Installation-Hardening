@@ -1,18 +1,17 @@
 {
-  "turn": 66,
+  "turn": 67,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "bee20f7d70277a7924ce12dd44de15aecf394edb",
-  "item": "G6-SAFETY-CONTRACT-UNLOAD-BEFORE-COMMIT-066",
-  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + negative control) for the safety boundary: unload hives before DISM commit; failed unload throws (rejects commit path).",
+  "head_at_start": "118a0e397d2f2a963110bda1bd8bb341fef8a8b8",
+  "item": "G6-SAFETY-CONTRACT-DOCOMMIT-BACKUP-ORDER-067",
+  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + negative control) for doCommit gate (Discard/WhatIf prevents commit) and backup-copy-before-mount ordering.",
   "acceptance_checks": [
-    "git status clean on active branch; CI green for bee20f7",
+    "git status clean on active branch; CI green for 118a0e3",
     "turn_check --fast passes before edits",
-    "Python contract validator + positive test added for unload-before-commit contract",
-    "Contract asserts SYSTEM and SOFTWARE dismounts occur before DISM commit and dismount function throws on failure",
-    "Negative-control test mutates fixture (removes main SOFTWARE dismount) and expects rejection",
-    "PS harness has marker/order + negative control for unload-before-commit contract",
-    "Harness-marker-match test confirms markers exist in both product and harness",
+    "Python contract validators + positive tests added for doCommit gate and backup-before-mount",
+    "Each has a negative-control test (removed marker/order mutation rejected)",
+    "PS harness has marker/order + negative control for both contracts",
+    "Harness-marker-match tests confirm markers exist in both product and harness",
     "python3 -m unittest discover -s tests -v passes",
     "python3 tools/turn_check.py --fast passes",
     "git diff --check clean",
@@ -20,11 +19,12 @@
   ],
   "rollback": "Revert commit; tests/harness-only change, no product behavior change.",
   "progress": [
-    "Intake: clean tree @ bee20f7. CI 48814217951 green. turn_check --fast PASS (60 tests).",
-    "Tests (Python): added unload-before-commit contract validator + positive test + removed-main-flow-SOFTWARE-dismount negative control + harness-marker match (3 new tests).",
-    "Tests (PS harness): added unload-before-commit marker/order check + negative control (removes first/main-flow SOFTWARE dismount marker) requiring ordering rejection.",
-    "Verification: python3 -m unittest discover -s tests -v PASS (63); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
-    "Pushed 5792102. CI 48815279806 (Windows PowerShell 5.1 parse, head 5792102) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
+    "Intake: clean tree @ 118a0e3. CI 48815594472 green. turn_check --fast PASS (63 tests).",
+    "Tests (Python): added backup-before-mount and doCommit-gate contract validators + positive + negative-control + harness-marker match tests (6 new tests).",
+    "Tests (PS harness): added backup-before-mount and doCommit-gate marker/order + negative controls.",
+    "CI failure: run 48818093912 (head 0d34db5) FAILED parse step (exit 1; logs EOF, annotation only). Root cause: double-quoted PS harness markers interpolated $ vars (model error, fp b74bb9433611). Fixed by using single-quoted PS literals + adjusted Python cross-check; added guard test (no double-quoted marker assignment with $ in RHS).",
+    "Verification: python3 -m unittest discover -s tests -v PASS (70); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
+    "Fix pushed e127ed2. CI 48818949864 (head e127ed2) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
   ],
   "status": "done"
 }
