@@ -1,14 +1,14 @@
 {
-  "turn": 64,
+  "turn": 65,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "0fe291688db45e046d145cce70cd9b49a2265d3e",
-  "item": "G6-HARNESS-COVERAGE-FIREWALL-SERVICE-064",
-  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + missing-wiring negative controls) for firewall-rule and service/driver inventory surfaces lacking harness parity.",
+  "head_at_start": "e857b314631eff52ef52561d7eeb4073705b18ac",
+  "item": "G6-HARNESS-COVERAGE-STARTUP-DEFAULT-HIVE-065",
+  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + missing-wiring negative controls) for startup-folder and default-hive-candidate inventory surfaces lacking harness parity.",
   "acceptance_checks": [
-    "git status clean on active branch after reconciliation; CI green for 0fe2916",
+    "git status clean on active branch after reconciliation; CI green for e857b31",
     "turn_check --fast passes before edits",
-    "Python contract validators + positive tests added for firewall and service inventories",
+    "Python contract validators + positive tests added for startup-folder and default-hive-candidate",
     "Each validator has a removed-wiring negative-control test",
     "PS harness has marker/order + missing-wiring negative control for each surface",
     "Harness-marker-match tests confirm markers exist in both product and harness",
@@ -19,11 +19,11 @@
   ],
   "rollback": "Revert commit; tests/harness-only change, no product behavior change.",
   "progress": [
-    "Intake: reconciled git-pointer desync (reset to origin/0fe2916; content matched). CI 48708281311 green. turn_check --fast PASS (48 tests).",
-    "Tests (Python): added contract validators + positive/removed-wiring-negative/harness-marker-match tests for FirewallRule (SYSTEM, before WPBT) and Service/driver (SYSTEM, before WPBT) — 6 new tests.",
-    "Tests (PS harness): added marker/order + missing-wiring negative controls for FirewallRules and Service/driver.",
-    "Verification: python3 -m unittest discover -s tests -v PASS (54); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
-    "Pushed 4705069. CI 48727634651 (Windows PowerShell 5.1 parse, head 4705069) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
+    "Intake: reconciled git-pointer desync (reset to origin/e857b31; content matched). CI 48727784522 green. turn_check --fast PASS (54 tests).",
+    "Tests (Python): added contract validators + positive/removed-wiring-negative/harness-marker-match tests for DefaultHiveCandidate (metadata-only, no hive load/read) and StartupFolder (filesystem walk, reparse-point guard, no launch/resolve) — 6 new tests.",
+    "Tests (PS harness): added marker/order + missing-wiring negative controls for DefaultHiveCandidate and StartupFolder.",
+    "Verification: python3 -m unittest discover -s tests -v PASS (60); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
+    "Pushed 2c67fca. CI 48813984460 (Windows PowerShell 5.1 parse, head 2c67fca) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
   ],
   "status": "done"
 }
