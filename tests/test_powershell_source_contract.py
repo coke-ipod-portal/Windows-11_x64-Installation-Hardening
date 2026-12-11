@@ -1091,9 +1091,11 @@ class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_backup_before_mount_contract_markers_match_product_source(self):
         product = PRODUCT.read_text(encoding="utf-8")
         harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        # mountMarker appears in the harness as a PS single-quoted string with
+        # doubled internal quotes; check it in product and cross-check the rest literally.
+        self.assertIn("Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'", product)
         markers = (
             "[System.IO.File]::Copy($ImageFile, $backupPath, $false)",
-            "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'",
         )
         for marker in markers:
             with self.subTest(marker=marker):
@@ -1127,6 +1129,20 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing doCommit gate was accepted.", harness)
         self.assertIn("$mutatedDoCommitText = $productText.Replace($doCommitGateMarker, '')", harness)
+
+    def test_harness_markers_do_not_use_double_quoted_strings_with_dollar_vars(self):
+        # Guard for fp b74bb9433611: PS double-quoted strings interpolate $vars,
+        # mangling literal markers so the harness throws "token not found" on CI.
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        bad = []
+        for i, line in enumerate(harness.splitlines(), 1):
+            stripped = line.strip()
+            if not stripped.startswith('$') or 'Marker' not in stripped.split('=')[0]:
+                continue
+            # assignment like $fooMarker = "..." containing $
+            if '= "' in stripped and '$' in stripped.split('= "', 1)[1]:
+                bad.append(f"line {i}: {stripped}")
+        self.assertEqual(bad, [], "Harness marker uses double-quoted PS string with $ (interpolation risk):\n" + "\n".join(bad))
 
 
 if __name__ == "__main__":

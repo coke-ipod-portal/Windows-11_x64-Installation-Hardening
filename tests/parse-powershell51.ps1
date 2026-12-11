@@ -481,8 +481,8 @@ Write-Host 'Static unload-before-commit source-contract checks and negative cont
 
 # Source-contract only: backup copy must be created and hashed before DISM mount.
 # Does not execute the script or prove runtime behavior.
-$backupCopyMarker = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"
-$mountMarker = "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'"
+$backupCopyMarker = '[System.IO.File]::Copy($ImageFile, $backupPath, $false)'
+$mountMarker = 'Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description ''DISM /Mount-Image'''
 $backupMountContractMarkers = @(
     $backupCopyMarker
     $mountMarker
