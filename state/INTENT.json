@@ -1,15 +1,16 @@
 {
-  "turn": 62,
+  "turn": 63,
   "date": "2026-12-10",
   "branch": "arena/05c30420-windows-11-x64-installation-ha",
-  "head_at_start": "7ec5944d714fe8ddcc85e6f83d3b4f0fdee43d99",
-  "item": "G6-HARNESS-COVERAGE-RUNKEY-SHELLFOLDER-CERT-APPINIT-062",
-  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + missing-wiring negative controls) for RunKey, ShellFolder, Certificate, and AppInit inventory surfaces that currently lack harness parity.",
+  "head_at_start": "2520817cb28b521d17728962047f26709fc7184c",
+  "item": "G6-HARNESS-COVERAGE-AUTOLOGON-IFEO-063",
+  "slice": "Add PS parse-harness + Python source-contract coverage (marker/order + missing-wiring negative controls) for AutoLogon (metadata-only) and IFEO inventory surfaces lacking harness parity.",
   "acceptance_checks": [
-    "git status clean on active branch; CI green for 7ec5944",
+    "git status clean on active branch after reconciliation; CI green for 2520817",
     "turn_check --fast passes before edits",
-    "Python contract validators + positive tests added for RunKey, ShellFolder, Certificate, AppInit",
-    "Each validator has a removed-wiring negative-control test (mutated fixture must be rejected)",
+    "Python contract validators + positive tests added for AutoLogon and IFEO",
+    "AutoLogon contract enforces metadata-only reader (no KeySnapshot/data leak) in local wiring",
+    "Each validator has a removed-wiring negative-control test",
     "PS harness has marker/order + missing-wiring negative control for each surface",
     "Harness-marker-match tests confirm markers exist in both product and harness",
     "python3 -m unittest discover -s tests -v passes",
@@ -19,11 +20,11 @@
   ],
   "rollback": "Revert commit; tests/harness-only change, no product behavior change.",
   "progress": [
-    "Intake: clean tree @ 7ec5944; CI 48701050312/48700906140 green; turn_check --fast PASS (30 tests).",
-    "Tests (Python): added contract validators + positive/removed-wiring-negative/harness-marker-match tests for RunKey, ShellFolder, Certificate, AppInit inventory surfaces (12 new tests).",
-    "Tests (PS harness): added marker/order + missing-wiring negative controls for RunKey, ShellFolder, Certificate, AppInit.",
-    "Verification: python3 -m unittest discover -s tests -v PASS (42); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
-    "Pushed a978793. CI 48702901620 (Windows PowerShell 5.1 parse, head a978793) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
+    "Intake: reconciled git pointer desync (HEAD was 26e494b, working tree content matched origin/2520817); reset to origin tip. CI 48703050112 green. turn_check --fast PASS (42 tests).",
+    "Tests (Python): added contract validators + positive/removed-wiring-negative/harness-marker-match tests for AutoLogon (metadata-only, no KeySnapshot/data leak) and IFEO (inline RegistryPathInventory) — 6 new tests.",
+    "Tests (PS harness): added marker/order + missing-wiring negative controls for AutoLogon and IFEO.",
+    "Verification: python3 -m unittest discover -s tests -v PASS (48); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
+    "Pushed 9cf579f. CI 48708136404 (Windows PowerShell 5.1 parse, head 9cf579f) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green; checkout@v4 Node20 deprecation annotation only)."
   ],
   "status": "done"
 }
