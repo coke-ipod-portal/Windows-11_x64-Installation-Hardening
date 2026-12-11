@@ -1,0 +1,104 @@
+# Operator Runbook — WIM-Servicer-0.1.0.ps1 (offline WIM servicing)
+
+**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-10. This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remain not run.
+
+## 1) Scope (binding, unless explicitly changed)
+
+- Target (reference only; confirm before relying): Windows 11 IoT Enterprise LTSC 2024, x64, build 26100.1742.
+- In scope: **one index of one installation `.wim`**. Script operates on the path you pass as `-ImageFile`; on commit it modifies that WIM.
+- Out of scope: `.esd` (script rejects; export to WIM first), `.vhd`/`.vhdx`, `.ffu`, split media, `boot.wim`, firmware, installed/running PCs, all-index servicing, direct `Registry.pol` editing.
+- Safety contracts (source-guarded in tests/CI): `-Force` is rejected (backups are never overwritten); `-WhatIf` previews with no log/backup/directory/mount/registry writes; backup copy + SHA-256 match happens before DISM mount when `-Backup` is used; offline hives are unloaded before DISM `/Commit`; a failed unload rejects commit; Discard/WhatIf do not take the commit path.
+
+## 2) What the script does / does not prove
+
+- Writes: the catalogued SOFTWARE-hive policy registry values selected by scope/skip flags, plus `DisableWpbtExecution=1` (`REG_DWORD`) under `HKLM\SYSTEM\<resolved ControlSet>\Control\Session Manager` (offline default control set resolved from hive `Select` data).
+- **WPBT (C-0012, UNVERIFIED / community-consistent):** the `DisableWpbtExecution` write is an offline registry value only. Registry readback confirms bytes/value presence, **not** WPBT suppression/behavior. It does not remediate firmware persistence or previously run payloads. Do not treat as proven hardening.
+- **MDM/enrollment boundary (G2):** only evidenced writes are GPO/Policies values `AutoEnrollMDM=0` and `DisableRegistration=1` (where the catalog applies them). The direct non-Policies `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MDM\AutoEnrollMDM` path is **not** written (evidence-exhausted; no authoritative contract). Offline registry work cannot make a device unenrollable by a determined tenant (Autopilot v1/v2, tenant policy, bulk provisioning, remnant/certificate paths remain outside this script's control).
+- Read-only inventories (no cleanup/removal): scheduled tasks, enrollment keys, Winlogon, LSA, print monitors, time providers, Run/RunOnce, shell folders, certificates, AppInit DLLs, IFEO, firewall rules, services/drivers, startup folders, default-hive candidates. Inventory is not an exhaustive malware/persistence verdict.
+- Policy registry writes are **not** GPOs and may be ignored or overridden by policy refresh. Readback verifies data, not feature effectiveness.
+
+## 3) Prerequisites (operator/human gate)
+
+- Windows host, elevated PowerShell ("Run as administrator"), **Windows PowerShell 5.1 Desktop x64** (script enforces). DISM available (`$env:SystemRoot\System32\dism.exe`) and must support the target image.
+- Work on a **disposable copy** of the WIM on local NTFS. Keep an independent backup outside the working path (the script's `-Backup` creates `<ImageFile>.bak` next to the image; it never overwrites an existing backup and fails if the destination exists).
+- Mount directory must be empty/local/normal directory (not a root, not a reparse point). If specifying `-ScratchDir`, use a separate empty local directory (DISM may delete scratch contents). The script creates/removes a temp mount dir only when it created it.
+- Sufficient free space (script warns if mount drive has < 10 GB free; Windows image mount typically needs 10-25 GB).
+- Confirm the selected image index matches the intended OS/version/architecture/edition/role before apply. The script does **not** validate target OS version/edition/role/policy applicability.
+- Hardening note: if `-SkipHardening` is not used, catalog may include `RestrictRemoteClients=2` (RPC hardening) — **do not apply to a domain controller**; validate role/RPC compatibility first.
+- Store auto-update note: unless `-SkipWindowsUpdate` or `-SkipStoreAutoUpdate` is set, the catalog plans Store `AutoDownload=2` (can disable automatic Store app updates, including security fixes); maintain an alternative patch plan or use `-SkipStoreAutoUpdate`.
+- No secrets, tenant IDs, device IDs, or private data in command lines/log paths you retain.
+
+## 4) Preflight checklist (complete before apply)
+
+- [ ] Independent backup of the source WIM exists (separate location) and its SHA-256 recorded.
+- [ ] Working WIM is a disposable copy; you accept that **commit modifies the source WIM path**.
+- [ ] Image index confirmed (`dism /Get-ImageInfo /ImageFile:<wim>` reviewed; script also lists/validates).
+- [ ] Target role confirmed (not a domain controller if hardening RPC restriction applies; not a scenario requiring Store auto-update unless planned).
+- [ ] Disk space adequate; mount/scratch paths are local empty directories.
+- [ ] Operator understands: `-WhatIf` = no writes; `-Discard` = real servicing but no commit; default (no `-Discard`, no `-WhatIf`) = commit to source WIM after confirmation.
+- [ ] Human gate items acknowledged (Section 8).
+
+## 5) Preview (no-write) — run first
+
+```powershell
+# Preview only: no log, backup, directory, mount, or registry writes.
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WhatIf
+```
+
+Expected: script validates host/admin/args, resolves index, prints plan (including omissions and planned paths), lists "Would set ..." entries, prints `Preview only: no log, backup, directory, mount or registry writes.` and exits without creating log/backup/mount/registry changes. If you pass `-LogPath` with `-WhatIf`, preview still performs no writes.
+
+## 6) Discard rehearsal (real servicing, no commit) — recommended before commit
+
+```powershell
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
+```
+
+Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerShell preference; script sets confirm behavior only after approval for cleanup safety), creates `<ImageFile>.bak` (fails if exists) and verifies SHA-256 match before mount, mounts image, performs read-only inventories, loads/unloads hives, applies registry writes to mounted offline hives, verifies readback (unless `-SkipVerification`), unloads hives before unmount, then DISM unmounts with `/Discard`. Source WIM content should remain unchanged; verify by comparing source hash before/after. Treat "DISM reported successful discard" as requiring your own hash/check before use.
+
+## 7) Apply (commit) — only after preview + discard rehearsal + backups verified
+
+```powershell
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -Backup -LogPath C:\logs\wim-servicer-apply.log
+```
+
+Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Commit /CheckIntegrity` (only when not `-Discard` and not `-WhatIf`). On success, log reports writes/verification counts and `committed: True`. A failed verification refuses commit (`throw` before commit path). A failed hive unload is treated as error and commit is not taken.
+
+**Do not use `-Force`.** The script rejects it: backups are never overwritten.
+
+## 8) Abort / failure conditions (stop and recover)
+
+Stop and do not retry blindly if you see:
+- `-Force` rejection, existing backup/log destination, mount dir not empty/not a normal dir, missing SYSTEM/SOFTWARE hive, image/index validation failure, backup hash mismatch.
+- `Verification failed for ... Refusing to commit.` (registry readback mismatch) — image should not be committed; inspect log and mounted-state messages.
+- `Cleanup: hive remains loaded; leaving image mounted for manual recovery.` — do **not** delete mount dir or run global DISM cleanup blindly.
+- `DISM commit failed or was interrupted; image state is uncertain...` — treat WIM as suspect; restore backup.
+- `DISM discard failed or was interrupted...` or `Mount failed or was interrupted...` — inspect `DISM /Get-MountedImageInfo` and follow DISM guidance for that specific mount; restore known-good WIM if needed.
+- Any uncertainty about which WIM was modified: compare SHA-256 against recorded pre-change hash.
+
+Manual recovery (conservative): close open handles; run `DISM /Get-MountedImageInfo`; follow Microsoft DISM guidance for the specific mount; only discard/remount when you understand the state. Prefer restoring the independent backup / known-good WIM copy over repairing an uncertain image.
+
+## 9) Evidence to capture per run (minimum)
+
+- Operator, date/time (UTC/local), machine name (if appropriate), script version/commit hash.
+- Exact command line (redact secrets; there should be none).
+- Source WIM path, size, SHA-256 (before), selected index, DISM image info output.
+- Backup path and SHA-256 (must match source when `-Backup` used).
+- Script log (`-LogPath`) and console transcript.
+- Whether run was `-WhatIf`, `-Discard`, or commit; verification on/off; skip flags used.
+- Script summary line (`writes/verification/committed`) and exit code.
+- Post-run WIM SHA-256 (and compare to pre-run for discard/no-commit expectations).
+- Any DISM errors and `C:\Windows\Logs\Dism\dism.log` excerpt if relevant.
+
+## 10) Human-gate / not-proven items (must remain explicit)
+
+- **No runtime proof in this sandbox:** no Windows PowerShell 5.1 Desktop execution against a real WIM, no DISM mount/commit, no boot/first-boot/OOBE, no firmware/TPM/Secure Boot behavior, no live tenant/enrollment test. CI covers parse/contract/fixture tests only.
+- **WPBT:** UNVERIFIED/community-consistent; readback != behavior; firmware payload/remediation out of scope.
+- **Enrollment:** offline writes cannot prove device is unenrollable; Autopilot v1/v2, tenant-side controls, bulk provisioning, and remnant surfaces require separate evidence/handling.
+- **Policy effect:** registry value present != policy honored != behavior enforced on target build/SKU/role.
+- **Rollback proof:** restoring a backup copy is the rollback mechanism; demonstrate on a disposable copy before trusting an operational image.
+
+## 11) Rollback
+
+- If commit was taken and result is unwanted/suspect: stop using the modified WIM; restore the independent backup (or the `.bak` created by `-Backup`, after verifying its hash matches the recorded pre-change source hash).
+- If no commit was taken (preview/discard or failed before commit): verify source WIM hash is unchanged before reuse.
+- Do not "fix forward" an uncertain partially serviced image for deployment.

@@ -1,43 +1,38 @@
 {
-  "turn_id": "T69",
-  "task_id": "G6-WPBT-READBACK-WORDING-ACCURACY-069",
+  "turn_id": "T70",
+  "task_id": "G9-OPERATOR-RUNBOOK-070",
   "status": "done",
-  "goal": "Make WPBT DisableWpbtExecution operator-visible readback messages explicit that registry readback confirms value presence only (UNVERIFIED/community-consistent; readback!=behavior), not WPBT suppression.",
+  "goal": "Add a small operator runbook/checklist (docs/operator-runbook.md) tied to actual WIM-Servicer-0.1.0.ps1 behavior: prerequisites, preview/apply/discard/rollback steps, evidence to capture, abort conditions, and human-gate items.",
   "acceptance": [
-    "Product script WPBT success/failure/summary log messages state value-present-only / UNVERIFIED / readback!=behavior (no behavior claim).",
-    "Python source-contract test pins clarified wording and forbids old misleading wording (negative control against regression).",
-    "No policy/write behavior change; no safety contract weakened; BOM preserved.",
-    "python3 -m unittest discover -s tests -v PASS; python3 tools/turn_check.py --fast PASS; git diff --check clean.",
-    "Push and observe CI green."
+    "docs/operator-runbook.md exists and is tied to actual script parameters/behavior (no invented flags/behavior)",
+    "Runbook covers: prerequisites, preview (-WhatIf), apply/copy+backup+hash, discard, rollback, evidence to capture, abort/failure conditions, human-gate items",
+    "Explicitly states UNVERIFIED WPBT/readback!=behavior and MDM direct-path exclusion/evidence-exhausted boundary",
+    "No product-script behavior change",
+    "python3 tools/turn_check.py --fast PASS; git diff --check clean"
   ],
   "non_goals": [
-    "No change to DisableWpbtExecution write behavior or claim status (remains UNVERIFIED C-0012).",
-    "No new direct MDM path write.",
-    "No change to safety contracts (-Force rejection, preview/ShouldProcess gate, backup-before-mount, unload-before-commit, doCommit gate).",
-    "No branch switch/merge/PR/force-push."
+    "No script behavior change",
+    "No new claims beyond existing evidenced boundaries",
+    "No branch switch/merge/PR/force-push"
   ],
   "progress": [
-    "Intake: clean tree @ 576fd0e. CI 48820574882 (state closeout) green.",
-    "Product script (WIM-Servicer-0.1.0.ps1): reworded WPBT readback success/failure/summary messages to state 'value present only; WPBT suppression is UNVERIFIED/community-consistent, readback!=behavior' (no write/logic change). BOM preserved (G-BOM).",
-    "Tests: added test_wpbt_readback_messages_state_value_only_not_behavior_verification (pins clarified wording; forbids old misleading strings as regression negative control). 75 tests total.",
-    "Verification: python3 -m unittest discover -s tests -v PASS (75); python3 tools/turn_check.py --fast PASS; git diff --check clean.",
-    "Pushed 52c9e3a. CI 48821045517 (Windows PowerShell 5.1 parse, head 52c9e3a) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green)."
+    "Intake: clean tree @ 280f11d. CI 48821311107 (state closeout) SUCCESS. Queue: 1 blocked (MDM evidence-exhausted) + G9 doc slice selected.",
+    "Read actual script flow (params, preview/ShouldProcess, backup+hash before mount, mount/verify, unload-before-commit, doCommit gate, discard, cleanup/failure handling, exit code).",
+    "Wrote docs/operator-runbook.md tied to actual behavior (prereqs, preflight, preview, discard rehearsal, commit apply, abort/failure conditions, evidence capture, human-gate/not-proven items, rollback). Explicitly states WPBT UNVERIFIED/readback!=behavior and MDM direct-path exclusion.",
+    "Verification: python3 tools/turn_check.py --fast PASS; git diff --check clean. No product-script/test logic changed."
   ],
   "commands_run": [
-    "git status / git log / gh run list+view (intake; state-closeout CI 48820574882 green)",
-    "sed/grep inspection of WIM-Servicer-0.1.0.ps1 WPBT block",
-    "edit_file WIM-Servicer-0.1.0.ps1 (2 edits) + BOM restore (python)",
-    "edit_file tests/test_powershell_source_contract.py (add wording contract test)",
-    "python3 -m unittest discover -s tests -v (PASS, 75)",
+    "gh run view 48821311107 (state closeout SUCCESS)",
+    "sed/grep reads of WIM-Servicer-0.1.0.ps1 (flow/markers/RestrictRemoteClients confirmation)",
+    "cat > docs/operator-runbook.md",
     "python3 tools/turn_check.py --fast (PASS)",
-    "git diff --check (clean)",
-    "git commit+push 52c9e3a; gh run watch 48821045517 (SUCCESS)"
+    "git diff --check (clean)"
   ],
   "artifacts_changed": [
-    "WIM-Servicer-0.1.0.ps1",
-    "tests/test_powershell_source_contract.py",
-    "state/INTENT.json"
+    "docs/operator-runbook.md",
+    "state/INTENT.json",
+    "state/QUEUE.json"
   ],
-  "next_action": "Close out T69 state after CI confirmation; then next concrete action is a small G9 operator runbook/checklist doc (docs/operator-runbook.md) tied to actual script behavior (prereqs, preview/apply/discard/rollback, evidence to capture, abort conditions, human-gate items) — load-bearing doc, no behavior change.",
+  "next_action": "Push T70 doc+state, observe CI green, then close out state. After that only the blocked MDM evidence-exhausted item remains (gate:human/authoritative-source) plus human-gate runtime validation; no further unattended product/CI-verifiable slice is queued.",
   "timestamp": "2026-12-10T00:00:00Z"
 }
