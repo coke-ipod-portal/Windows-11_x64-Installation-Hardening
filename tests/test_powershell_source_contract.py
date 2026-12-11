@@ -181,6 +181,124 @@ def time_provider_contract_is_valid(source: str) -> bool:
         return False
     return True
 
+def runkey_inventory_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineRunKeyInventory {",
+        "'Microsoft\\Windows\\CurrentVersion\\Run',",
+        "'Microsoft\\Windows\\CurrentVersion\\RunOnce',",
+        "$runKeyInventory = @(Get-OfflineRunKeyInventory -HiveName $script:SoftwareHiveName -KeyReader {",
+        "Run/RunOnce inventory record: ",
+        "no registry value was changed or classified",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineRunKeyInventory {")
+    end = source.find("function Get-OfflineFirewallRuleInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
+        return False
+    wiring = source.find("$runKeyInventory = @(Get-OfflineRunKeyInventory")
+    writes = source.find("foreach ($policy in $catalog) {")
+    log_after = source.find("Write-StatusLog", wiring)
+    if not (wiring >= 0 and writes >= 0 and log_after > wiring and wiring < writes):
+        return False
+    local_block = source[wiring:log_after]
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in local_block:
+        return False
+    return True
+
+
+def shell_folder_inventory_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineShellFolderInventory {",
+        "'Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders',",
+        "'Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders'",
+        "$shellFolderInventory = @(Get-OfflineShellFolderInventory -HiveName $script:SoftwareHiveName -KeyReader {",
+        "Shell-folder inventory record: ",
+        "paths not expanded or followed",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineShellFolderInventory {")
+    end = source.find("function Get-OfflineCertificateInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
+        return False
+    wiring = source.find("$shellFolderInventory = @(Get-OfflineShellFolderInventory")
+    writes = source.find("foreach ($policy in $catalog) {")
+    log_after = source.find("Write-StatusLog", wiring)
+    if not (wiring >= 0 and writes >= 0 and log_after > wiring and wiring < writes):
+        return False
+    local_block = source[wiring:log_after]
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in local_block:
+        return False
+    return True
+
+
+def certificate_inventory_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineCertificateInventory {",
+        "'Microsoft\\SystemCertificates'",
+        "'Policies\\Microsoft\\SystemCertificates'",
+        "$certificateInventory = @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader {",
+        "Certificate-store inventory record: ",
+        "no certificate data read, trust assessed, or entries changed",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineCertificateInventory {")
+    end = source.find("function Get-OfflineEnrollmentInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    # Certificate inventory is name-only: no value/blob reads.
+    if "Get-OfflineRegistryKeySnapshot" in body:
+        return False
+    wiring = source.find("$certificateInventory = @(Get-OfflineCertificateInventory")
+    writes = source.find("foreach ($policy in $catalog) {")
+    log_after = source.find("Write-StatusLog", wiring)
+    if not (wiring >= 0 and writes >= 0 and log_after > wiring and wiring < writes):
+        return False
+    local_block = source[wiring:log_after]
+    if "Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeySnapshot" in local_block:
+        return False
+    return True
+
+
+def appinit_inventory_contract_is_valid(source: str) -> bool:
+    # AppInit inventory is an inline RegistryValueInventory probe (no dedicated
+    # function) over the documented Windows key. Contract asserts read-only
+    # wiring, data-reader use, and ordering before catalog writes.
+    required = (
+        "$appInitKeyPath = 'Microsoft\\Windows NT\\CurrentVersion\\Windows'",
+        "$appInitInventory = @(Get-OfflineRegistryValueInventory -HiveName $script:SoftwareHiveName -KeyPath $appInitKeyPath -KeyReader {",
+        "AppInit-related inventory record: ",
+        "no DLL or load setting was classified or changed",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    wiring = source.find("$appInitInventory = @(Get-OfflineRegistryValueInventory -HiveName $script:SoftwareHiveName -KeyPath $appInitKeyPath -KeyReader {")
+    writes = source.find("foreach ($policy in $catalog) {")
+    log_after = source.find("Write-StatusLog", wiring)
+    if not (wiring >= 0 and writes >= 0 and log_after > wiring and wiring < writes):
+        return False
+    local_block = source[wiring:log_after]
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in local_block:
+        return False
+    return True
+
 
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
@@ -430,6 +548,113 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing time-provider wiring was accepted.", harness)
         self.assertIn("$mutatedTimeProviderText = $productText.Replace($timeProviderWiringMarker, '')", harness)
+
+    def test_runkey_inventory_is_read_only_and_wired_before_policy_writes(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(runkey_inventory_contract_is_valid(product))
+
+    def test_runkey_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$runKeyInventory = @(Get-OfflineRunKeyInventory -HiveName $script:SoftwareHiveName -KeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(runkey_inventory_contract_is_valid(mutated))
+
+    def test_harness_runkey_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineRunKeyInventory {",
+            "$runKeyInventory = @(Get-OfflineRunKeyInventory -HiveName $script:SoftwareHiveName -KeyReader {",
+            "no registry value was changed or classified",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing Run/RunOnce wiring was accepted.", harness)
+        self.assertIn("$mutatedRunKeyText = $productText.Replace($runKeyWiringMarker, '')", harness)
+
+    def test_shell_folder_inventory_is_read_only_and_wired_before_policy_writes(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(shell_folder_inventory_contract_is_valid(product))
+
+    def test_shell_folder_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$shellFolderInventory = @(Get-OfflineShellFolderInventory -HiveName $script:SoftwareHiveName -KeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(shell_folder_inventory_contract_is_valid(mutated))
+
+    def test_harness_shell_folder_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineShellFolderInventory {",
+            "$shellFolderInventory = @(Get-OfflineShellFolderInventory -HiveName $script:SoftwareHiveName -KeyReader {",
+            "paths not expanded or followed",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing shell-folder wiring was accepted.", harness)
+        self.assertIn("$mutatedShellFolderText = $productText.Replace($shellFolderWiringMarker, '')", harness)
+
+    def test_certificate_inventory_is_read_only_name_only_and_wired_before_policy_writes(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(certificate_inventory_contract_is_valid(product))
+
+    def test_certificate_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$certificateInventory = @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(certificate_inventory_contract_is_valid(mutated))
+
+    def test_harness_certificate_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineCertificateInventory {",
+            "$certificateInventory = @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader {",
+            "no certificate data read, trust assessed, or entries changed",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing certificate-inventory wiring was accepted.", harness)
+        self.assertIn("$mutatedCertificateText = $productText.Replace($certificateWiringMarker, '')", harness)
+
+    def test_appinit_inventory_is_read_only_and_wired_before_policy_writes(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(appinit_inventory_contract_is_valid(product))
+
+    def test_appinit_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$appInitInventory = @(Get-OfflineRegistryValueInventory -HiveName $script:SoftwareHiveName -KeyPath $appInitKeyPath -KeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(appinit_inventory_contract_is_valid(mutated))
+
+    def test_harness_appinit_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        # The key-path literal appears in the harness as a PS-escaped single-quoted
+        # string; check the product contract directly and cross-check the remaining
+        # markers/harness wiring literally.
+        self.assertIn("$appInitKeyPath = 'Microsoft\\Windows NT\\CurrentVersion\\Windows'", product)
+        markers = (
+            "$appInitInventory = @(Get-OfflineRegistryValueInventory -HiveName $script:SoftwareHiveName -KeyPath $appInitKeyPath -KeyReader {",
+            "no DLL or load setting was classified or changed",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing AppInit wiring was accepted.", harness)
+        self.assertIn("$mutatedAppInitText = $productText.Replace($appInitWiringMarker, '')", harness)
 
 
 if __name__ == "__main__":

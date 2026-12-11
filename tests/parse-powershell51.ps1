@@ -189,6 +189,110 @@ if (-not ($mutatedTimeProviderWiringIndex -lt 0 -or $mutatedWpbtPolicyIndex -lt 
 }
 Write-Host 'Static time-provider source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: Run/RunOnce inventory must remain read-only and wired
+# before policy writes. Does not execute the script or prove runtime behavior.
+$runKeyWiringMarker = '$runKeyInventory = @(Get-OfflineRunKeyInventory -HiveName $script:SoftwareHiveName -KeyReader {'
+$runKeyContractMarkers = @(
+    'function Get-OfflineRunKeyInventory {'
+    $runKeyWiringMarker
+    'no registry value was changed or classified'
+)
+foreach ($contract in $runKeyContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected Run/RunOnce token not found: $contract"
+    }
+}
+$runKeyWiringIndex = $productText.IndexOf($runKeyWiringMarker, [System.StringComparison]::Ordinal)
+$policyWriteIndexRunKey = $productText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if ($runKeyWiringIndex -lt 0 -or $policyWriteIndexRunKey -lt 0 -or $runKeyWiringIndex -ge $policyWriteIndexRunKey) {
+    throw 'Static source-contract ordering check failed: Run/RunOnce inventory must be wired before policy writes.'
+}
+$mutatedRunKeyText = $productText.Replace($runKeyWiringMarker, '')
+$mutatedRunKeyWiringIndex = $mutatedRunKeyText.IndexOf($runKeyWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedRunKeyPolicyIndex = $mutatedRunKeyText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if (-not ($mutatedRunKeyWiringIndex -lt 0 -or $mutatedRunKeyPolicyIndex -lt 0 -or $mutatedRunKeyWiringIndex -ge $mutatedRunKeyPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing Run/RunOnce wiring was accepted.'
+}
+Write-Host 'Static Run/RunOnce source-contract checks and negative control passed (not runtime safety verification).'
+
+# Source-contract only: shell-folder inventory must remain read-only and wired
+# before policy writes. Does not execute the script or prove runtime behavior.
+$shellFolderWiringMarker = '$shellFolderInventory = @(Get-OfflineShellFolderInventory -HiveName $script:SoftwareHiveName -KeyReader {'
+$shellFolderContractMarkers = @(
+    'function Get-OfflineShellFolderInventory {'
+    $shellFolderWiringMarker
+    'paths not expanded or followed'
+)
+foreach ($contract in $shellFolderContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected shell-folder token not found: $contract"
+    }
+}
+$shellFolderWiringIndex = $productText.IndexOf($shellFolderWiringMarker, [System.StringComparison]::Ordinal)
+$policyWriteIndexShellFolder = $productText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if ($shellFolderWiringIndex -lt 0 -or $policyWriteIndexShellFolder -lt 0 -or $shellFolderWiringIndex -ge $policyWriteIndexShellFolder) {
+    throw 'Static source-contract ordering check failed: shell-folder inventory must be wired before policy writes.'
+}
+$mutatedShellFolderText = $productText.Replace($shellFolderWiringMarker, '')
+$mutatedShellFolderWiringIndex = $mutatedShellFolderText.IndexOf($shellFolderWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedShellFolderPolicyIndex = $mutatedShellFolderText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if (-not ($mutatedShellFolderWiringIndex -lt 0 -or $mutatedShellFolderPolicyIndex -lt 0 -or $mutatedShellFolderWiringIndex -ge $mutatedShellFolderPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing shell-folder wiring was accepted.'
+}
+Write-Host 'Static shell-folder source-contract checks and negative control passed (not runtime safety verification).'
+
+# Source-contract only: certificate-store inventory must remain name-only/read-only
+# and wired before policy writes. Does not execute the script or prove runtime behavior.
+$certificateWiringMarker = '$certificateInventory = @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader {'
+$certificateContractMarkers = @(
+    'function Get-OfflineCertificateInventory {'
+    $certificateWiringMarker
+    'no certificate data read, trust assessed, or entries changed'
+)
+foreach ($contract in $certificateContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected certificate-inventory token not found: $contract"
+    }
+}
+$certificateWiringIndex = $productText.IndexOf($certificateWiringMarker, [System.StringComparison]::Ordinal)
+$policyWriteIndexCertificate = $productText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if ($certificateWiringIndex -lt 0 -or $policyWriteIndexCertificate -lt 0 -or $certificateWiringIndex -ge $policyWriteIndexCertificate) {
+    throw 'Static source-contract ordering check failed: certificate inventory must be wired before policy writes.'
+}
+$mutatedCertificateText = $productText.Replace($certificateWiringMarker, '')
+$mutatedCertificateWiringIndex = $mutatedCertificateText.IndexOf($certificateWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedCertificatePolicyIndex = $mutatedCertificateText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if (-not ($mutatedCertificateWiringIndex -lt 0 -or $mutatedCertificatePolicyIndex -lt 0 -or $mutatedCertificateWiringIndex -ge $mutatedCertificatePolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing certificate-inventory wiring was accepted.'
+}
+Write-Host 'Static certificate-inventory source-contract checks and negative control passed (not runtime safety verification).'
+
+# Source-contract only: AppInit-related inventory must remain read-only and wired
+# before policy writes. Does not execute the script or prove runtime behavior.
+$appInitWiringMarker = '$appInitInventory = @(Get-OfflineRegistryValueInventory -HiveName $script:SoftwareHiveName -KeyPath $appInitKeyPath -KeyReader {'
+$appInitContractMarkers = @(
+    '$appInitKeyPath = ''Microsoft\Windows NT\CurrentVersion\Windows'''
+    $appInitWiringMarker
+    'no DLL or load setting was classified or changed'
+)
+foreach ($contract in $appInitContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected AppInit token not found: $contract"
+    }
+}
+$appInitWiringIndex = $productText.IndexOf($appInitWiringMarker, [System.StringComparison]::Ordinal)
+$policyWriteIndexAppInit = $productText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if ($appInitWiringIndex -lt 0 -or $policyWriteIndexAppInit -lt 0 -or $appInitWiringIndex -ge $policyWriteIndexAppInit) {
+    throw 'Static source-contract ordering check failed: AppInit inventory must be wired before policy writes.'
+}
+$mutatedAppInitText = $productText.Replace($appInitWiringMarker, '')
+$mutatedAppInitWiringIndex = $mutatedAppInitText.IndexOf($appInitWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedAppInitPolicyIndex = $mutatedAppInitText.IndexOf('foreach ($policy in $catalog) {', [System.StringComparison]::Ordinal)
+if (-not ($mutatedAppInitWiringIndex -lt 0 -or $mutatedAppInitPolicyIndex -lt 0 -or $mutatedAppInitWiringIndex -ge $mutatedAppInitPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing AppInit wiring was accepted.'
+}
+Write-Host 'Static AppInit source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(
