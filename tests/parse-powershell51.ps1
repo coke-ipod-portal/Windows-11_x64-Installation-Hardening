@@ -344,6 +344,58 @@ if (-not ($mutatedIfeoWiringIndex -lt 0 -or $mutatedIfeoPolicyIndex -lt 0 -or $m
 }
 Write-Host 'Static IFEO source-contract checks and negative control passed (not runtime safety verification).'
 
+# Source-contract only: firewall-rule inventory must remain read-only and wired
+# before WPBT/SYSTEM writes. Does not execute the script or prove runtime behavior.
+$firewallWiringMarker = '$firewallInventory = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {'
+$firewallContractMarkers = @(
+    'function Get-OfflineFirewallRuleInventory {'
+    $firewallWiringMarker
+    'no rule was created, changed, or evaluated for containment.'
+)
+foreach ($contract in $firewallContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected FirewallRules token not found: $contract"
+    }
+}
+$firewallWiringIndex = $productText.IndexOf($firewallWiringMarker, [System.StringComparison]::Ordinal)
+$wpbtPolicyIndexFirewall = $productText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if ($firewallWiringIndex -lt 0 -or $wpbtPolicyIndexFirewall -lt 0 -or $firewallWiringIndex -ge $wpbtPolicyIndexFirewall) {
+    throw 'Static source-contract ordering check failed: FirewallRules inventory must be wired before WPBT write.'
+}
+$mutatedFirewallText = $productText.Replace($firewallWiringMarker, '')
+$mutatedFirewallWiringIndex = $mutatedFirewallText.IndexOf($firewallWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedFirewallWpbtPolicyIndex = $mutatedFirewallText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if (-not ($mutatedFirewallWiringIndex -lt 0 -or $mutatedFirewallWpbtPolicyIndex -lt 0 -or $mutatedFirewallWiringIndex -ge $mutatedFirewallWpbtPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing FirewallRules wiring was accepted.'
+}
+Write-Host 'Static FirewallRules source-contract checks and negative control passed (not runtime safety verification).'
+
+# Source-contract only: service/driver inventory must remain read-only and wired
+# before WPBT/SYSTEM writes. Does not execute the script or prove runtime behavior.
+$serviceWiringMarker = '$serviceInventory = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {'
+$serviceContractMarkers = @(
+    'function Get-OfflineServiceInventory {'
+    $serviceWiringMarker
+    'no service was classified, changed, or removed.'
+)
+foreach ($contract in $serviceContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected service/driver token not found: $contract"
+    }
+}
+$serviceWiringIndex = $productText.IndexOf($serviceWiringMarker, [System.StringComparison]::Ordinal)
+$wpbtPolicyIndexService = $productText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if ($serviceWiringIndex -lt 0 -or $wpbtPolicyIndexService -lt 0 -or $serviceWiringIndex -ge $wpbtPolicyIndexService) {
+    throw 'Static source-contract ordering check failed: service/driver inventory must be wired before WPBT write.'
+}
+$mutatedServiceText = $productText.Replace($serviceWiringMarker, '')
+$mutatedServiceWiringIndex = $mutatedServiceText.IndexOf($serviceWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedServiceWpbtPolicyIndex = $mutatedServiceText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if (-not ($mutatedServiceWiringIndex -lt 0 -or $mutatedServiceWpbtPolicyIndex -lt 0 -or $mutatedServiceWiringIndex -ge $mutatedServiceWpbtPolicyIndex)) {
+    throw 'Static source-contract negative control failed: missing service/driver wiring was accepted.'
+}
+Write-Host 'Static service/driver source-contract checks and negative control passed (not runtime safety verification).'
+
 $negativeTokens = $null
 $negativeErrors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseInput(

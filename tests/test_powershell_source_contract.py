@@ -360,6 +360,67 @@ def ifeo_inventory_contract_is_valid(source: str) -> bool:
         return False
     return True
 
+def firewall_inventory_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineFirewallRuleInventory {",
+        "$keyPath = \"$ControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules\"",
+        "$firewallInventory = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {",
+        "FirewallRules inventory record: ",
+        "no rule was created, changed, or evaluated for containment.",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineFirewallRuleInventory {")
+    end = source.find("function Get-OfflineDefaultHiveCandidate {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
+        return False
+    wiring = source.find("$firewallInventory = @(Get-OfflineFirewallRuleInventory")
+    wpbt = source.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
+    log_after = source.find("Write-StatusLog", wiring)
+    if not (wiring >= 0 and wpbt >= 0 and log_after > wiring and wiring < wpbt):
+        return False
+    local_block = source[wiring:log_after]
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in local_block:
+        return False
+    return True
+
+
+def service_inventory_contract_is_valid(source: str) -> bool:
+    required = (
+        "function Get-OfflineServiceInventory {",
+        "$serviceRoot = \"$ControlSet\\Services\"",
+        "$serviceInventory = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {",
+        "Service inventory record: ",
+        "no service was classified, changed, or removed.",
+    )
+    if not all(marker in source for marker in required):
+        return False
+    start = source.find("function Get-OfflineServiceInventory {")
+    end = source.find("function Get-OfflineRegistryPathInventory {")
+    if start < 0 or end <= start:
+        return False
+    body = source[start:end]
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in body:
+        return False
+    wiring = source.find("$serviceInventory = @(Get-OfflineServiceInventory")
+    wpbt = source.find("$wpbtPolicy = @{ Hive = 'SYSTEM'; Path = \"$controlSet\\Control\\Session Manager\"; Name = 'DisableWpbtExecution'")
+    log_after = source.find("Write-StatusLog", wiring)
+    if not (wiring >= 0 and wpbt >= 0 and log_after > wiring and wiring < wpbt):
+        return False
+    local_block = source[wiring:log_after]
+    if "Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $maximumSubKeys" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath" not in local_block:
+        return False
+    if "Get-OfflineRegistryKeyMetadataSnapshot" in local_block:
+        return False
+    return True
+
 
 class PowerShellSourceContractTests(unittest.TestCase):
     def test_harness_contract_markers_match_product_source(self):
@@ -767,6 +828,58 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing IFEO wiring was accepted.", harness)
         self.assertIn("$mutatedIfeoText = $productText.Replace($ifeoWiringMarker, '')", harness)
+
+    def test_firewall_inventory_is_read_only_and_wired_before_wpbt_write(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(firewall_inventory_contract_is_valid(product))
+
+    def test_firewall_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$firewallInventory = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(firewall_inventory_contract_is_valid(mutated))
+
+    def test_harness_firewall_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineFirewallRuleInventory {",
+            "$firewallInventory = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {",
+            "no rule was created, changed, or evaluated for containment.",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing FirewallRules wiring was accepted.", harness)
+        self.assertIn("$mutatedFirewallText = $productText.Replace($firewallWiringMarker, '')", harness)
+
+    def test_service_inventory_is_read_only_and_wired_before_wpbt_write(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        self.assertTrue(service_inventory_contract_is_valid(product))
+
+    def test_service_contract_rejects_removed_wiring_negative_control(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        marker = "$serviceInventory = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {"
+        mutated = product.replace(marker, "", 1)
+        self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
+        self.assertFalse(service_inventory_contract_is_valid(mutated))
+
+    def test_harness_service_contract_markers_match_product_source(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        markers = (
+            "function Get-OfflineServiceInventory {",
+            "$serviceInventory = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader {",
+            "no service was classified, changed, or removed.",
+        )
+        for marker in markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, product)
+                self.assertIn(marker, harness)
+        self.assertIn("Static source-contract negative control failed: missing service/driver wiring was accepted.", harness)
+        self.assertIn("$mutatedServiceText = $productText.Replace($serviceWiringMarker, '')", harness)
 
 
 if __name__ == "__main__":
