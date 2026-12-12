@@ -16,11 +16,15 @@
 #>
 $ErrorActionPreference = 'Stop'
 
-# Resolve the shared helper module path with GetFullPath (same pattern as the green
-# parse/preview harnesses); a Resolve-Path on a literal '..' path is not needed and is
-# not portable across PowerShell runtimes.
-$repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
-$resolvedModule = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'src\HardeningHelpers.psm1'))
+# Resolve the shared helper module relative to the invoking working directory.
+# Do NOT use $PSScriptRoot here: in the run context used by CI (Invoke-Pester from the
+# workspace root) $PSScriptRoot is unreliable/empty, which made the BeforeAll import
+# fail at the Describe level on windows-latest. The workspace root IS the CWD when
+# invoked as documented (Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1).
+$resolvedModule = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) 'src\HardeningHelpers.psm1'))
+if (-not (Test-Path -LiteralPath $resolvedModule -PathType Leaf)) {
+    throw "WS2 helper module not found at: $resolvedModule"
+}
 
 Describe 'WS2 HardeningHelpers pure helpers' {
     BeforeAll {

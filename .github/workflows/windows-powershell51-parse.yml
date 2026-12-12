@@ -22,28 +22,6 @@ jobs:
       - name: Parse WS2 scripts and run malformed-syntax negative control
         shell: powershell
         run: .\tests\parse-ws2-powershell51.ps1
-      - name: Diagnose WS2 helper module import (diagnostic)
-        shell: powershell
-        run: |
-          # Temporary diagnostic: verifies the WS2 shared module loads and its exported
-          # pure helpers run, WITHOUT Pester (Pester's plain-script errors are invisible
-          # in this environment). Never fails the job unless the import itself breaks.
-          $diag = @()
-          try {
-            $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
-            $modulePath = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'src\HardeningHelpers.psm1'))
-            $mod = Import-Module -Name $modulePath -Force -PassThru
-            $diag += ('import: name=' + $mod.Name + ' version=' + $mod.Version)
-            $diag += ('New-HardeningRunId: ' + (New-HardeningRunId))
-            $diag += ('Get-Sha256StringHex: ' + (Get-Sha256StringHex -Text 'hello'))
-            $diag += ('Get-Sha256FileHex: ' + (Get-Sha256FileHex -Path (Join-Path $repoRoot 'README.md')))
-            foreach ($ln in $diag) { $a = $ln.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A'); Write-Output "::warning title=Helper diagnostic::$a" }
-          } catch {
-            $diagnostic = $_ | Out-String
-            $annotation = $diagnostic.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
-            Write-Output "::error title=Helper diagnostic failure::$annotation"
-            exit 1
-          }
       - name: Run Pester tests for WS2 helpers (mocked, R4)
         shell: powershell
         run: |
