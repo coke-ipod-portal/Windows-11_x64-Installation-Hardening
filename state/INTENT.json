@@ -39,7 +39,7 @@
     "state/TURNLOG.md",
     "state/GUARDS.md"
   ],
-  "next_action": "Operator selects next queue item (WS2-RISKGATE-ENFORCE-076) or requests a specific extension. T75 (R5b) done + CI green (48932366838, head 3b39403).",
+  "next_action": "Operator selects next queue item (WS2-RISKGATE-ENFORCE-076) or requests a specific extension. T75 (R5b) done + CI green (48934020746, head a24c4f4).",
   "timestamp": "2026-12-12T08:00:00Z",
   "unverified_claims": [
     "R5b positive assertion runs only in CI (windows-latest), not locally; regipy 6.5.0 parses a real reg.exe-exported hive (VERIFIED-CI; VERIFIED-LOCAL unavailable in this sandbox)",
