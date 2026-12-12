@@ -84,8 +84,6 @@ jobs:
             Write-Output "::error title=Windows preview/discard integration failure::$annotation"
             exit 1
           }
-      - name: Post Run actions/checkout@v4
-      - name: Complete job
 
   r5b:
     runs-on: windows-latest
@@ -103,5 +101,3 @@ jobs:
             Write-Output "::error title=R5b independent hive verification failure::$annotation"
             exit 1
           }
-      - name: Post Run actions/checkout@v4
-      - name: Complete job
