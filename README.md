@@ -1,2 +1,177 @@
 # Windows-11_x64-Installation-Hardening
-Modify a Windows WIM image from a Windows 11 x64 install ISO to disable WPBT execution, block MDM/Workplace-Join enrollment, and apply privacy + hardening Group-Policy registry values before first boot.
+
+Defensive, research-backed hardening for Windows 11 x64, in two strictly separated
+workstreams:
+
+- **WS1 — OfflineImage** (`WIM-Servicer-0.1.0.ps1`): service one index of a Windows 11 x64
+  install image on a trusted host before first boot — WPBT execution control, MDM / Entra /
+  Workplace-Join enrollment controls, and a justified privacy/hardening catalogue. See
+  `docs/operator-runbook.md`.
+- **WS2 — LiveRemediation** (`Invoke-EnrollmentRemediation.ps1` + `src/HardeningHelpers.psm1`):
+  on an endpoint enrolled to attacker-controlled tenant infrastructure, inventory first, preserve
+  evidence, then remove only the local artifacts attributable to that enrollment. See
+  `docs/ws2-artifact-matrix.md` and `docs/human-validation-checklist.md`.
+
+> **IR WARNING (WS2):** This is **not** a complete APT response. Real incident response must run
+> under an authorized plan with forensic preservation (memory/disk acquisition) BEFORE cleanup,
+> out-of-band communications, and credential/secret rotation. The endpoint OS may be untrustworthy,
+> so local inventory can be incomplete or deceived. For suspected nation-state compromise, the
+> default recommendation is professional IR escalation and reimaging from trusted media (e.g. a
+> WS1-serviced image). WS2 **never** contacts, authenticates to, probes, or modifies tenant /
+> attacker infrastructure.
+
+## Repository layout
+
+```
+WIM-Servicer-0.1.0.ps1        WS1 offline image servicer (Windows PowerShell 5.1, Desktop x64)
+WIM-Servicer-Catalogue.json  WS1 static offline-policy catalogue (159 rows, data-driven; see below)
+Invoke-EnrollmentRemediation.ps1  WS2 live enrollment remediation (Windows PowerShell 5.1)
+src/HardeningHelpers.psm1     Shared pure helpers (logging, hashing, evidence manifest, catalogue loader)
+tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
+docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
+state/                       Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
+```
+
+## Prerequisites
+
+- Windows PowerShell 5.1, Desktop edition, **elevated** (Run as Administrator).
+- WS1: DISM present; a legitimate Windows 11 x64 ISO you are authorized to service.
+- WS2: a live Windows endpoint; do **not** point it at a mounted WIM.
+- Python 3 for the portable tests. Pester 5 (Windows) for the WS2 unit tests.
+
+## Quick start
+
+WS1 (servicing a copy, then discard to rehearse):
+```powershell
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -Backup -Discard
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WhatIf   # preview, no writes
+```
+
+WS2 (inventory first, always read-only):
+```powershell
+.\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -WhatIf
+.\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -OutputDirectory C:\evidence
+.\Invoke-EnrollmentRemediation.ps1 -Phase Plan    -OutputDirectory C:\evidence
+.\Invoke-EnrollmentRemediation.ps1 -Phase Apply   -PlanPath C:\evidence\plan.json -PlanHash <sha256> -Confirm
+```
+
+## Safety contracts (both workstreams)
+
+- `-WhatIf` performs **no** log, backup, mount, directory, or registry writes; only a plan to stdout.
+- `-Force` is **rejected** (backups are never overwritten).
+- Every destructive change is backed up first and is idempotent where feasible.
+- WS1 refuses to write the live `HKLM/HKCU`; it writes only under uniquely named offline mount points.
+- WS2 refuses WS1 parameters (`-ImageFile`, `-Index`, ...) and refuses mounted-image/image-file paths.
+- Apply is gated by an explicit plan **and** its SHA-256 (`-PlanHash`); only artifacts linked to a
+  selected enrollment are removed. `unknown` attribution is retained and reported.
+
+## Exit codes (WS2)
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success |
+| 10 | Parameter error |
+| 11 | Not elevated |
+| 12 | Phase gate (missing prior-phase artifact) |
+| 13 | Plan hash mismatch |
+| 14 | Inventory failure |
+| 15 | Apply failure |
+| 16 | Verify unresolved items |
+| 17 | Rollback failure |
+
+## Exit codes (WS1)
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success — commit or explicit discard completed cleanly (preview/declined paths return early and write nothing; see note below) |
+| 1 | Any failure — preflight, validation (bad image/index/role), backup-hash mismatch, mount, hive load/unload, verification failure (refuses commit), commit/discard failure, or a cleanup failure that cannot be fully recovered |
+
+WS1 deliberately collapses to a binary contract (0 = clean run, 1 = anything went wrong) so
+the caller cannot accidentally treat a degraded-but-exited run as clean; the failure class and
+the offending step are recorded in the console log (and `-LogPath`), not in the exit code.
+Failure paths exit with 1: the catch-all `$script:ExitCode = 1` (FAILED message + stack), and
+the finally block, which raises `$script:ExitCode = 1` if cleanup finds an orphaned hive, an
+unfinished mount (e.g. an interrupted mount), a commit or discard that was started and
+interrupted, or a failed cleanup-discard attempt. A mount directory that could not be removed
+logs a warning but does not itself flip the exit code. See the tail of `WIM-Servicer-0.1.0.ps1` for the exact paths.
+
+Two paths are special and do not take the commit path: `-WhatIf` preview and an operation
+declined at the `ShouldProcess` prompt. Both return early, perform no writes, and leave the
+process exit code to the natural script exit (the `exit $script:ExitCode` line is bypassed on
+those paths); neither commits nor modifies any image.
+
+## WS1 offline-policy catalogue (data-driven)
+
+`WIM-Servicer-Catalogue.json` holds the 159 static rows of the WS1 catalogue — the same
+hive/path/name/type/data/category/original_line values and order as the operator-authored
+inline catalogue. Each row carries a source label (`VERIFIED-LOCAL` / `SOURCED` /
+`UNVERIFIED`) and a `claims` array mapping to `state/CLAIMS.csv` ids. The four param-driven
+rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays,
+DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain in
+`Get-PolicyCatalog` because their data is parameter-driven. WPBT (`DisableWpbtExecution`,
+SYSTEM hive) is intentionally NOT in this file: it stays in main as the Core-category
+non-catalogue write, and is UNVERIFIED as OS behavior (see R7/human gate).
+
+Tests: `tests/test_ws1_catalogue_contract.py` proves equivalence with the committed
+pre-refactor snapshot (`tests/ws1-catalogue-golden.json`), validates the schema (ids,
+positions, types, categories, unique path+name, non-empty lists), requires every claim id
+to resolve in `state/CLAIMS.csv`, and runs negative controls (bad schema version, bad type,
+mismatched REG_DWORD/REG_SZ data, duplicate position, unknown claim, non-unique path+name,
+param-driven slot used by a static row).
+
+**Path-inconsistency finding (preserved verbatim):** the three WindowsAI rows
+(`DisableImageCreator`, `DisableCocreator`, `DisableGenerativeFill`) inherit a
+non-`Policies\...` path convention (`Microsoft\Windows\CurrentVersion\Policies\Paint`).
+These are intentionally NOT silently normalized — see claim `WS1-CATALOGUE-PAINT-001`. The
+operator must confirm the intended path before production use.
+
+## Tests and verification status
+
+Run locally (R0):
+```bash
+python3 -m unittest discover -s tests -v
+python3 tools/turn_check.py --fast
+```
+Run on Windows PowerShell 5.1 (R1/R6):
+```powershell
+.\tests\parse-powershell51.ps1
+.\tests\parse-ws2-powershell51.ps1
+Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows-latest); UNEXECUTED locally (no pwsh)
+.\tests\ps-analyzer-check.ps1                             # R2, see rung table below
+```
+
+| Rung | What it is | Status this session |
+|------|------------|---------------------|
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, state schema, catalogue schema/equivalence, workflow step structure | **RUN — 152 tests pass** |
+| R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — `tests/parse-powershell51.ps1` (WS1 product) + `tests/parse-ws2-powershell51.ps1` (WS2) run in CI; negative controls included |
+| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest, run 48934020746)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
+| R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
+| R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48934020746)**; UNEXECUTED locally (no pwsh) |
+| R5 | WhatIf/preview/failure-injection | **CI (windows-latest)** — `tests/preview-powershell51.ps1` runs the real script against a synthetic disposable image: `-Force` rejected pre-inspection, `-WhatIf` preview no-write contract, discard failure-cleanup (mount discarded, backup hash-matched, mount list clean) |
+| R5b | Byte-level hive verification | **RUN — CI (windows-latest, run 48934020746)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
+| R6 | CI green on this branch/commit | **RUN - green (run 48934020746, head a24c4f4)** — parse + portable-tests + R2 + Pester R4 + preview fixture + r5b job |
+| R7 | Real Windows host / VM / firmware / tenant | **HUMAN GATE** — see `docs/human-validation-checklist.md` |
+
+## Honest residual risk
+
+- **WPBT `DisableWpbtExecution` is UNVERIFIED** as OS behavior (community-consistent). Registry
+  readback proves bytes only; it does not prove WPBT suppression, and cannot remove firmware/ESP/SPI
+  payloads.
+- **MDM enrollment control is local and partial.** Only the documented GPO/Policies
+  `AutoEnrollMDM=0` + `DisableRegistration=1` path is SOURCED. The direct non-`Policies`
+  `AutoEnrollMDM` path is **blocked (evidence-exhausted)**. Offline/WS2 edits cannot guarantee a
+  device will not later enroll via tenant, user, provisioning package, domain GPO, firmware, or
+  online workflow.
+- **WS2 Apply is destructive and UNVERIFIED at runtime** (no Windows host in this sandbox). It is
+  gated, backed-up, and idempotent by design, but full validation is a human/Windows gate (R7).
+- **No automatic network blocks.** Per Part 13, attacker-tenant traffic may share Microsoft
+  endpoints; blocking them would break Windows Update / Entra / M365. Network containment is
+  deferred to an operator decision with tenant-owned infrastructure.
+
+## Deliverables index
+
+- `docs/research-and-coverage-matrix.md` — G1-G9 + WS2 coverage map with sources.
+- `docs/ws2-artifact-matrix.md` — WS2 artifact categories, linkage, actions, limits.
+- `docs/operator-runbook.md` — WS1 runbook.
+- `docs/human-validation-checklist.md` — consolidated human gate (Part 15).
+- `state/` — engineering ledger, claims, guards, queue, handoff.

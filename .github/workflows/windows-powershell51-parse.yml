@@ -19,6 +19,58 @@ jobs:
       - name: Parse product script and run malformed-syntax negative control
         shell: powershell
         run: .\tests\parse-powershell51.ps1
+      - name: Parse WS2 scripts and run malformed-syntax negative control
+        shell: powershell
+        run: .\tests\parse-ws2-powershell51.ps1
+      - name: PSScriptAnalyzer R2 gate (PS 5.1 compatibility)
+        shell: powershell
+        run: |
+          try {
+            # Pinned install; do not hide install failures.
+            $null = Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -SkipPublisherCheck
+            if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { throw 'PSScriptAnalyzer was not available after installation.' }
+            .\tests\ps-analyzer-check.ps1
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=PSScriptAnalyzer (R2) failure::$annotation"
+            exit 1
+          }
+      - name: Run Pester tests for WS2 helpers (mocked, R4)
+        shell: powershell
+        run: |
+          # Pinned install; do not hide install failures. Capture Pester output and
+          # surface the failure region as a check-run annotation (raw logs EOFe in
+          # this environment).
+          try {
+            $null = Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck
+            if (-not (Get-Module -ListAvailable Pester)) { throw 'Pester was not available after installation.' }
+            $result = Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -Output Detailed
+            $text = [string]$result
+            Write-Host $text
+            if ($text -match '\[-\]') {
+              $lines = $text -split "`n"
+              $detailLines = @()
+              $inFailure = $false
+              $count = 0
+              foreach ($ln in $lines) {
+                if ($ln -match '\[-\]') { $inFailure = $true }
+                if ($inFailure) {
+                  $detailLines += $ln
+                  $count++
+                  if ($count -ge 30) { break }
+                }
+              }
+              $annotation = ($detailLines -join ' | ').Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error title=Windows Pester (R4) failed::$annotation"
+              exit 1
+            }
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows Pester (R4) failure::$annotation"
+            exit 1
+          }
       - name: Verify preview leaves synthetic fixture unchanged
         shell: powershell
         run: |
@@ -30,5 +82,22 @@ jobs:
             $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
             $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Output "::error title=Windows preview/discard integration failure::$annotation"
+            exit 1
+          }
+
+  r5b:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: R5b independent hive verification (regipy parses a reg.exe-exported .hiv)
+        shell: powershell
+        run: |
+          try {
+            .\tests\r5b-hive-verify.ps1
+          }
+          catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=R5b independent hive verification failure::$annotation"
             exit 1
           }

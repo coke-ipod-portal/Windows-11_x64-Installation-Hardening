@@ -48,3 +48,22 @@
 - `python3 tools/turn_check.py --fast`: pass (10 tests at intake; 12 after T56 test additions).
 - `gh run list --branch arena/05c30420-windows-11-x64-installation-ha --limit 5`: no runs observed. Rung 6 unavailable for this branch at intake.
 - No network probes repeated; no binary ADMX MSI fetch retried.
+
+## 2026-12-11 (T71 WS2 bootstrap, current branch)
+
+- Branch corrected to `arena/4b9e12e8-windows-11-x64-installation-ha` @ `8d5e314` (prior state files referenced `arena/05c30420-...` and were reconciled under G-STATE-STALE).
+- `python3 -V`: Python 3.11.2. `git`/`gh`/`node`/`npm`/`jq`/`curl` present. `pwsh`/`powershell`/`dotnet`/`mono` absent (no local Windows PS 5.1; R1 parse runs only in CI on windows-latest). `df -h /tmp` ~20G avail.
+- WS2 workstream added: `Invoke-EnrollmentRemediation.ps1` + `src/HardeningHelpers.psm1`, plus `tests/parse-ws2-powershell51.ps1`, `tests/test_ws2_source_contract.py`, `tests/WS2.Remediation.Tests.ps1` (Pester, UNEXECUTED locally). WS2 parse step added to `.github/workflows/windows-powershell51-parse.yml`.
+- Local verification (R0): `python3 tools/turn_check.py --fast` PASS (96 tests). WS2 .ps1 files carry UTF-8 BOM (verified); crude brace/paren/bracket balance heuristic OK; `git diff --check` clean.
+- R2 (PSScriptAnalyzer) and R5b (regipy/hivex byte-level) not run this turn; R4 Pester written but UNEXECUTED locally (no pwsh). R6 pending first CI run on this branch.
+- Open: no Windows host/VM/firmware/tenant for R7; MDM direct non-Policies path still blocked(evidence-exhausted).
+
+## 2026-12-12 (T72 WS2 R4 red-gate fix, current branch arena/cc446218)
+
+- Branch reconciliation: actual branch `arena/cc446218-windows-11-x64-installation-ha` @ `5d863cc` (branched from 4dca711 of arena/4b9e12e8-windows-11-x64-installation-ha). Prior state files (HANDOFF/STATE/INTENT/PLATFORM/TURNLOG/CLAIMS) were stale (arena/4b9e12e8 @ 8d5e314) and were reconciled under G-STATE-STALE.
+- `python3 -V`: Python 3.11.2. `git`/`gh`/`node`/`npm`/`jq`/`curl` present. `pwsh`/`powershell`/`dotnet`/`mono` ABSENT (no local Windows PS 5.1; R1/R4 run only in windows-latest CI). `/tmp` filesystem ~20G avail.
+- Red gate: run 48909787423 (head 4dca711) failed the Pester R4 step with only a Describe-level annotation `[-] Describe WS2 HardeningHelpers pure helpers failed` (raw log downloads EOF in this sandbox: `gh run view --log-failed` and `gh api .../actions/jobs/<id>/logs` both EOF; do not retry unchanged).
+- Diagnosis: 6 CI iterations. Minimal probe (no script-scope state) GREEN (48918176515); BeforeAll-local resolution GREEN (48918304263, 48918421881). Root cause: script-scope state in tests/WS2.Remediation.Tests.ps1 (module path / $PSScriptRoot) is not reliably visible to Pester's BeforeAll/It blocks.
+- CI after fix: run 48918421881 GREEN on this branch (portable-tests [96 tests] + parse job: WS1 parse, WS2 parse, WS2 Pester R4, preview fixture). Annotations API reports parse -> success; portable-tests -> success.
+- pwsh install locally blocked (GitHub release assets redirect to release-assets.githubusercontent.com, outside the allowed hosts; PyPI has no PowerShell runtime; npm/Debian apt not reachable). Local R4 stays UNEXECUTED; CI is the R4/R6 rung here.
+- Workflow YAML validated with node yaml (via /tmp/arena-yaml, not repo); no repo files changed by YAML tooling.

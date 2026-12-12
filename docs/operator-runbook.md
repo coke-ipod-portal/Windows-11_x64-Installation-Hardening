@@ -1,6 +1,6 @@
 # Operator Runbook — WIM-Servicer-0.1.0.ps1 (offline WIM servicing)
 
-**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-10. This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remain not run.
+**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-12. Re-validated against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remain not run.
 
 ## 1) Scope (binding, unless explicitly changed)
 
@@ -16,6 +16,14 @@
 - **MDM/enrollment boundary (G2):** only evidenced writes are GPO/Policies values `AutoEnrollMDM=0` and `DisableRegistration=1` (where the catalog applies them). The direct non-Policies `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MDM\AutoEnrollMDM` path is **not** written (evidence-exhausted; no authoritative contract). Offline registry work cannot make a device unenrollable by a determined tenant (Autopilot v1/v2, tenant policy, bulk provisioning, remnant/certificate paths remain outside this script's control).
 - Read-only inventories (no cleanup/removal): scheduled tasks, enrollment keys, Winlogon, LSA, print monitors, time providers, Run/RunOnce, shell folders, certificates, AppInit DLLs, IFEO, firewall rules, services/drivers, startup folders, default-hive candidates. Inventory is not an exhaustive malware/persistence verdict.
 - Policy registry writes are **not** GPOs and may be ignored or overridden by policy refresh. Readback verifies data, not feature effectiveness.
+
+## 2a) Offline-policy catalogue (data-driven)
+
+The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside the script (schema_version 1). Each row carries its original v3 `original_line` provenance, a source label (`VERIFIED-LOCAL` / `SOURCED` / `UNVERIFIED`) and a `claims` array that resolves to `state/CLAIMS.csv` (e.g. C-0013..C-0018 for the six AntiMDM rows). The four parameter-driven rows (`AllowTelemetry`, `DODownloadMode`, `DeferFeatureUpdatesPeriodInDays`, `DeferQualityUpdatesPeriodInDays`) and the opt-in `TargetReleaseVersion` pin remain code-side in `Get-PolicyCatalog` because their data depends on operator-supplied parameters. WPBT stays in main (Core category, SYSTEM hive), intentionally outside the catalogue.
+
+- The applied order, paths, types and values are byte-identical to the pre-refactor inline catalogue (proven by `tests/test_ws1_catalogue_contract.py` against `tests/ws1-catalogue-golden.json`, the pre-refactor snapshot).
+- The three WindowsAI rows (`DisableImageCreator` / `DisableCocreator` / `DisableGenerativeFill`) inherit a non-`Policies\...` path convention (`Microsoft\Windows\CurrentVersion\Policies\Paint`) from the pre-refactor script and are preserved verbatim, not silently normalized. **Confirm the intended path with the operator before production use** (see claim `WS1-CATALOGUE-PAINT-001`).
+- Adding/editing rows: edit `WIM-Servicer-Catalogue.json` only (never the inline globals). The loader re-validates on every run (schema, contiguous positions, path/name non-empty, type/data consistency, unique hive+path+name, contiguous position slots 0..162) and **throws** on any violation rather than applying a partially-populated catalogue. Always re-run `python3 tools/turn_check.py --fast` after editing the catalogue.
 
 ## 3) Prerequisites (operator/human gate)
 

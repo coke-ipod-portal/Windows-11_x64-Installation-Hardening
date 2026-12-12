@@ -1,10 +1,12 @@
 # HANDOFF (overwrite each turn, <=25 lines)
 
-- Branch: `arena/05c30420-windows-11-x64-installation-ha` @ 8b8e865 (T70). CI 48824248246 SUCCESS.
-- Last verified (local, T70): `python3 tools/turn_check.py --fast` PASS; `git diff --check` clean. (unittest 75 PASS last run T69; no product/test-logic change this turn.)
-- T70 slice (G9 doc, no behavior change): added `docs/operator-runbook.md` tied to actual `WIM-Servicer-0.1.0.ps1` behavior (prereqs/preflight, -WhatIf preview no-write, discard rehearsal, commit apply, backup+SHA256 before mount, unload-before-commit/doCommit gate, abort/failure conditions, evidence capture, human-gate/not-proven items, rollback).
-- Boundaries explicit in runbook: WPBT DisableWpbtExecution UNVERIFIED/community-consistent (readback!=behavior, C-0012); MDM direct non-Policies path excluded (evidence-exhausted); only GPO/Policies AutoEnrollMDM=0 + DisableRegistration=1 evidenced.
-- Safety contracts guarded (static, negative-controlled): preview/order, -Force rejection, ShouldProcess/WhatIf gate, backup-before-mount+SHA256, unload-before-commit, doCommit gate. Inventory contract coverage: 16 surfaces.
-- Active guards: `state/GUARDS.md` (G-BOM, G-PS-HARNESS-QUOTE) + source-contract tests incl. WPBT wording guard.
-- State: QUEUE 1 blocked (`SEC-MDM-AUTOENROLL-DIRECTPATH-004`, evidence-exhausted, gate:human/authoritative-source); 45 done archived.
-- Next concrete action: none unattended. Remaining queue item `SEC-MDM-AUTOENROLL-DIRECTPATH-004` is blocked (evidence-exhausted, gate:human/authoritative-source; no new authoritative artifact class available). Runtime/boot/firmware/tenant validation is human-gated (rung 7).
+- Branch: `arena/cc446218-windows-11-x64-installation-ha` @ a24c4f4 (T75 R5b), branched from 4dca711 (of arena/4b9e12e8-...). T74 (data-driven WS1 catalogue) on 4ea7c3f/e42dcfa/df2aaa8.
+- Last verified (T75): `python3 -m unittest discover -s tests` PASS (152 tests: 135 pre-existing + 15 R5b rejection-path + 2 workflow-structure guards); `turn_check --fast` PASS; BOM intact on all *.ps1 (incl. tests/r5b-hive-verify.ps1); CI GREEN run 48934020746 — all 3 jobs (portable-tests, parse, r5b).
+- T75 (VERIFY-R5B-HIVEPARSE-074, DONE): R5b independent hive verification landed. `tools/r5b_hive_verify.py` (regipy 6.5.0-based; root-aware for partial hives; rejects missing/non-hive hives and malformed manifests) + `tests/r5b-hive-verify.ps1` (windows-latest CI: unique disposable HKLM fixture key, reg.exe save exports the real .hiv, regipy parses it with an independent stack, positive assertion + 5 negative controls, fixture deleted in finally) + `tests/test_r5b_hive_verify.py` (15 portable rejection-path tests, no regipy needed) + durable workflow-structure guard `tests/test_workflow_structure.py`.
+- CI finding #1 (fixed): the r5b job (and the parse job) initially contained name-only "Post Run"/"Complete job" steps — GitHub rejects any workflow with a name-only step (Invalid workflow file). Guard: tests/test_workflow_structure.py, ledger WS1-R5B-001.
+- CI finding #2 (fixed): `Write-Manifest` piped a single-entry array to ConvertTo-Json; PS 5.1 unrolls it into a bare object -> manifest failed top-level list check. Guard: `ConvertTo-Json -InputObject`, ledger WS1-R5B-002.
+- Equivalence: WIM-Servicer-0.1.0.ps1 and WIM-Servicer-Catalogue.json BYTE-IDENTICAL (no product change this slice).
+- Honest scope limit (preserved): the positive R5b assertion proves the servicer's hive-write artifact class (REG_DWORD + REG_SZ, exact value types the servicer writes) on a reg.exe-exported fixture hive - NOT against a serviced image; a serviced image in CI remains a human/Windows gate (R7).
+- Remaining todo: WS2-RISKGATE-ENFORCE-076 (WS2 risk-gate enforcement). Blocked: SEC-MDM-AUTOENROLL-DIRECTPATH-004 (evidence-exhausted, preserved).
+- Boundaries preserved: no new live-registry/tenant writes; disposable HKLM fixture key deleted in finally; BOM intact; -Force rejected; -WhatIf no-write; no tenant contact.
+- Next concrete action: operator selects next queue item (WS2 risk-gate enforcement) or requests a specific extension.

@@ -2060,183 +2060,102 @@ function Get-PolicyCatalog {
     [CmdletBinding()]
     param()
 
-    # Structured catalog: selected v3 SOFTWARE-hive policies (OriginalLine = v3 line number),
-    # plus researched additions (OriginalLine = 0). Some v3 entries were removed; see README.
-    # WPBT (SYSTEM hive) is handled separately in main.
-    # Data for AllowTelemetry / DODownloadMode / deferrals is param-driven (see .NOTES).
-    $catalog = @(
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\AppV\Client'; Name = 'Enabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 41 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Biometrics'; Name = 'Enabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 42 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Dsh'; Name = 'AllowNewsAndInterests'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 43 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Dsh'; Name = 'DisableWidgetsBoard'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 44 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Dsh'; Name = 'DisableWidgetsOnLockScreen'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 45 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'HideFirstRunExperience'; Type = 'REG_DWORD'; Data = 1; Category = 'Edge'; OriginalLine = 46 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'ConfigureDoNotTrack'; Type = 'REG_DWORD'; Data = 1; Category = 'Edge'; OriginalLine = 47 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'DnsOverHttpsMode'; Type = 'REG_SZ'; Data = 'automatic'; Category = 'Edge'; OriginalLine = 48 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'PaymentMethodQueryEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 49 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'PersonalizationReportingEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 50 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'UserFeedbackAllowed'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 52 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'AutofillCreditCardEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 53 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'AutofillAddressEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 54 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'AutofillSettings'; Type = 'REG_SZ'; Data = '[{"url_pattern":"*","blocked_types":["contact_info","identity_docs","travel","payments"]}]'; Category = 'Edge'; OriginalLine = 0 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'LocalProvidersEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 55 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'SearchSuggestEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 56 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'EdgeShoppingAssistantEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 57 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'WebWidgetAllowed'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 58 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'HubsSidebarEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 59 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'MicrosoftEditorProofingEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 60 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'SpotlightExperiencesAndRecommendationsEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 61 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'WebToBrowserSignInEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 62 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'NewTabPageBingChatEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 63 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'CopilotNewTabPageEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 0 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'CopilotAddressBarSuggestionsEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 0 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'CopilotCoworkToolActionsEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 0 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'NewTabPageContentEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 64 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'AIGenThemesEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 65 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'BuiltInAIAPIsEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 66 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'ComposeInlineEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 67 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'CopilotPageContext'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 68 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'DefaultBrowserSettingsCampaignEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 70 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'DiagnosticData'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 71 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'Microsoft365CopilotChatIconEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 72 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'ShowMicrosoftRewards'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 73 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'ShowRecommendationsEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 74 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'TabServicesEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 75 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'TextPredictionEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 76 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'VisualSearchEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 77 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'EdgeHistoryAISearchEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 78 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'GenAILocalFoundationalModelSettings'; Type = 'REG_DWORD'; Data = 1; Category = 'Edge'; OriginalLine = 80 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'StartupBoostEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 81 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'PasswordManagerEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 82 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'NetworkPredictionOptions'; Type = 'REG_DWORD'; Data = 2; Category = 'Edge'; OriginalLine = 83 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'AlternateErrorPagesEnabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 84 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'ResolveNavigationErrorsUseWebService'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 85 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'EdgeEntraCopilotPageContext'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 87 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'ShareBrowsingHistoryWithCopilotSearchAllowed'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 89 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'NewTabPageHideDefaultTopSites'; Type = 'REG_DWORD'; Data = 1; Category = 'Edge'; OriginalLine = 90 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'ShowAcrobatSubscriptionButton'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 91 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'BrowserSignin'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 92 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'TyposquattingCheckerEnabled'; Type = 'REG_DWORD'; Data = 1; Category = 'Edge'; OriginalLine = 93 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'SearchbarAllowed'; Type = 'REG_DWORD'; Data = 0; Category = 'Edge'; OriginalLine = 94 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Edge'; Name = 'SmartScreenEnabled'; Type = 'REG_DWORD'; Data = 1; Category = 'Edge'; OriginalLine = 96 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\FindMyDevice'; Name = 'AllowFindMyDevice'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 97 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\InputPersonalization'; Name = 'AllowInputPersonalization'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 98 }
-    # C-0013 SOURCED scope: consumer Microsoft accounts in apps/services; excludes browser and device sign-in; see docs/antimdm-scope.md.
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\MicrosoftAccount'; Name = 'DisableUserAuth'; Type = 'REG_DWORD'; Data = 1; Category = 'AntiMDM'; OriginalLine = 99 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\MRT'; Name = 'DontReportInfectionInformation'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 103 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\OneDrive'; Name = 'KFMBlockOptIn'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 104 }
-    @{ Hive = 'SOFTWARE'; Path = 'Microsoft\Windows\CurrentVersion\Policies\Paint'; Name = 'DisableImageCreator'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsAI'; OriginalLine = 105 }
-    @{ Hive = 'SOFTWARE'; Path = 'Microsoft\Windows\CurrentVersion\Policies\Paint'; Name = 'DisableCocreator'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsAI'; OriginalLine = 106 }
-    @{ Hive = 'SOFTWARE'; Path = 'Microsoft\Windows\CurrentVersion\Policies\Paint'; Name = 'DisableGenerativeFill'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsAI'; OriginalLine = 107 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\PushToInstall'; Name = 'DisablePushToInstall'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 110 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Speech'; Name = 'AllowSpeechModelUpdate'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 111 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\TabletPC'; Name = 'DisableJournal'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 112 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\TabletPC'; Name = 'PreventFlicksLearningMode'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 113 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\TabletPC'; Name = 'PreventFlicks'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 114 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\AdvertisingInfo'; Name = 'DisabledByGroupPolicy'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 116 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\AppCompat'; Name = 'DisableInventory'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 117 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\AppCompat'; Name = 'DisableUAR'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 118 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\AppCompat'; Name = 'AITEnable'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 119 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsAccessGenerativeAI'; Type = 'REG_DWORD'; Data = 2; Category = 'Privacy'; OriginalLine = 120 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsAccessSystemAIModels'; Type = 'REG_DWORD'; Data = 2; Category = 'Privacy'; OriginalLine = 121 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground'; Type = 'REG_DWORD'; Data = 2; Category = 'Privacy'; OriginalLine = 122 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsAccessHumanPresence'; Type = 'REG_DWORD'; Data = 2; Category = 'Privacy'; OriginalLine = 123 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CloudContent'; Name = 'DisableWindowsConsumerFeatures'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 125 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CloudContent'; Name = 'DisableCloudOptimizedContent'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 126 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CloudContent'; Name = 'DisableConsumerAccountStateContent'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 127 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CredUI'; Name = 'DisablePasswordReveal'; Type = 'REG_DWORD'; Data = 1; Category = 'Hardening'; OriginalLine = 129 }
-    # C-0014: Microsoft Learn supports domain-joined GPO scope; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated); see docs/antimdm-scope.md.
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CurrentVersion\MDM'; Name = 'AutoEnrollMDM'; Type = 'REG_DWORD'; Data = 0; Category = 'AntiMDM'; OriginalLine = 132 }
-    # C-0015: Microsoft Learn supports Disable MDM Enrollment for domain-joined PCs; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated); see docs/antimdm-scope.md.
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\CurrentVersion\MDM'; Name = 'DisableRegistration'; Type = 'REG_DWORD'; Data = 1; Category = 'AntiMDM'; OriginalLine = 133 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DataCollection'; Name = 'AllowTelemetry'; Type = 'REG_DWORD'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135 }  # v4: param-driven (v3 hardcoded 0; 0 only honored on Enterprise/Education/Server — see .NOTES)
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DataCollection'; Name = 'LimitDiagnosticLogCollection'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 136 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DataCollection'; Name = 'DisableOneSettingsDownloads'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 137 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DataCollection'; Name = 'DoNotShowFeedbackNotifications'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 138 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DataCollection'; Name = 'AllowDeviceNameInTelemetry'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 139 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DataCollection'; Name = 'LimitDumpCollection'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 140 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DeliveryOptimization'; Name = 'DODownloadMode'; Type = 'REG_DWORD'; Data = $DODownloadMode; Category = 'Privacy'; OriginalLine = 141 }  # v4 FIX: v3 used 99 (Simple/offline). Default now 0 (HTTP only, no peering) — see .NOTES
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Device Metadata'; Name = 'PreventDeviceMetadataFromNetwork'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 142 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\DeviceGuard'; Name = 'EnableVirtualizationBasedSecurity'; Type = 'REG_DWORD'; Data = 1; Category = 'Hardening'; OriginalLine = 143 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Explorer'; Name = 'HideRecommendedSection'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 145 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Explorer'; Name = 'DisableGraphRecentItems'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 148 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\GameDVR'; Name = 'AllowGameDVR'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 149 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\HandwritingErrorReports'; Name = 'PreventHandwritingErrorReports'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 150 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\HotspotAuthentication'; Name = 'Enabled'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 151 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Kernel DMA Protection'; Name = 'DeviceEnumerationPolicy'; Type = 'REG_DWORD'; Data = 1; Category = 'Hardening'; OriginalLine = 152 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\LanmanWorkstation'; Name = 'BlockNTLM'; Type = 'REG_DWORD'; Data = 1; Category = 'Hardening'; OriginalLine = 153 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\LanmanWorkstation'; Name = 'AllowInsecureGuestAuth'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 154 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\LocationAndSensors'; Name = 'DisableLocation'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 155 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\LocationAndSensors'; Name = 'DisableWindowsLocationProvider'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 156 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\LocationAndSensors'; Name = 'DisableLocationScripting'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 157 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\LocationAndSensors'; Name = 'DisableSensors'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 158 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Maps'; Name = 'AutoDownloadAndUpdateMapData'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 159 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Maps'; Name = 'AllowUntriggeredNetworkTrafficOnSettingsPage'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 160 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Messaging'; Name = 'AllowMessageSync'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 161 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\OneDrive'; Name = 'DisableFileSyncNGSC'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 163 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Personalization'; Name = 'NoLockScreenCamera'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 164 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\SettingSync'; Name = 'EnableWindowsBackup'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 167 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\StorageSense'; Name = 'AllowStorageSenseGlobal'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 169 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\System'; Name = 'EnableMmx'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 170 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\System'; Name = 'AllowClipboardHistory'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 171 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\System'; Name = 'AllowCrossDeviceClipboard'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 172 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\System'; Name = 'PublishUserActivities'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 173 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\System'; Name = 'EnableActivityFeed'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 174 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\System'; Name = 'UploadUserActivities'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 175 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\System'; Name = 'EnableFontProviders'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 176 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\TabletPC'; Name = 'PreventHandwritingDataSharing'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 177 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Error Reporting'; Name = 'AutoApproveOSDumps'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 179 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Error Reporting'; Name = 'Disabled'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 180 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Error Reporting'; Name = 'DontSendAdditionalData'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 181 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Feeds'; Name = 'EnableFeeds'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 182 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Search'; Name = 'AllowSearchToUseLocation'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 183 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Search'; Name = 'DisableWebSearch'; Type = 'REG_DWORD'; Data = 1; Category = 'Privacy'; OriginalLine = 184 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Search'; Name = 'ConnectedSearchUseWeb'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 185 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Search'; Name = 'AllowCloudSearch'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 186 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Search'; Name = 'EnableDynamicContentInWSB'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 188 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\Windows Search'; Name = 'AllowCortana'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 189 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsAI'; Name = 'AllowRecallEnablement'; Type = 'REG_DWORD'; Data = 0; Category = 'WindowsAI'; OriginalLine = 196 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsAI'; Name = 'DisableAIDataAnalysis'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsAI'; OriginalLine = 197 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsAI'; Name = 'DisableClickToDo'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsAI'; OriginalLine = 198 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsAI'; Name = 'DisableSettingsAgent'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsAI'; OriginalLine = 199 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'SetAllowOptionalContent'; Type = 'REG_DWORD'; Data = 0; Category = 'WindowsUpdate'; OriginalLine = 208 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate\AU'; Name = 'NoAutoRebootWithLoggedOnUsers'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsUpdate'; OriginalLine = 210 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Client'; Name = 'AllowBasic'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 212 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Client'; Name = 'AllowUnencryptedTraffic'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 213 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'AllowAutoConfig'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 216 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'AllowUnencryptedTraffic'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 217 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'AllowKerberos'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 218 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'AllowBasic'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 219 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'AllowCredSSP'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 220 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'CBTHardeningLevelStatus'; Type = 'REG_DWORD'; Data = 1; Category = 'Hardening'; OriginalLine = 221 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'CbtHardeningLevel'; Type = 'REG_SZ'; Data = 'Strict'; Category = 'Hardening'; OriginalLine = 222 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'AllowNegotiate'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 223 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'HttpCompatibilityListener'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 224 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service'; Name = 'HttpsCompatibilityListener'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 225 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WinRM\Service\WinRS'; Name = 'AllowRemoteShellAccess'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 226 }
-    # C-0016 SOURCED scope: Work Folders machine setup; user policy remains relevant; see docs/antimdm-scope.md.
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WorkFolders'; Name = 'AutoProvision'; Type = 'REG_DWORD'; Data = 0; Category = 'AntiMDM'; OriginalLine = 227 }
-    # C-0017 SOURCED scope: additional work accounts on corporate domain/Entra/hybrid joined devices; see docs/antimdm-scope.md.
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WorkplaceJoin'; Name = 'BlockAADWorkplaceJoin'; Type = 'REG_DWORD'; Data = 1; Category = 'AntiMDM'; OriginalLine = 229 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WTDS\Components'; Name = 'CaptureThreatWindow'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 231 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows NT\DNSClient'; Name = 'EnableNetbios'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 236 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows NT\Rpc'; Name = 'RestrictRemoteClients'; Type = 'REG_DWORD'; Data = 2; Category = 'Hardening'; OriginalLine = 237 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows NT\Terminal Services'; Name = 'fAllowToGetHelp'; Type = 'REG_DWORD'; Data = 0; Category = 'Hardening'; OriginalLine = 238 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows NT\Terminal Services'; Name = 'fDenyTSConnections'; Type = 'REG_DWORD'; Data = 1; Category = 'Hardening'; OriginalLine = 239 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\WindowsStore'; Name = 'AutoDownload'; Type = 'REG_DWORD'; Data = 2; Category = 'WindowsUpdate'; OriginalLine = 241 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\WindowsStore'; Name = 'DisableOSUpgrade'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsUpdate'; OriginalLine = 242 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\WirelessDisplay'; Name = 'EnforcePinBasedPairing'; Type = 'REG_DWORD'; Data = 1; Category = 'Hardening'; OriginalLine = 243 }
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\WindowsNotepad'; Name = 'DisableAIFeatures'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsAI'; OriginalLine = 244 }
+    # Structured catalog: static rows are data-driven (WIM-Servicer-Catalogue.json
+    # alongside this script, schema_version 1); param-driven rows (AllowTelemetry /
+    # DODownloadMode / DeferFeatureUpdatesPeriodInDays / DeferQualityUpdatesPeriodInDays)
+    # and the optional TargetReleaseVersion pin remain code-side because their data
+    # depends on operator-supplied parameters. WPBT (SYSTEM hive) is handled separately
+    # in main; it is NOT part of this catalogue.
+    $catalogueFile = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
+    if (-not (Test-Path -LiteralPath $catalogueFile)) {
+        throw "Offline-policy catalogue not found: $catalogueFile (expected next to WIM-Servicer-0.1.0.ps1). Refusing to apply a partially-populated catalogue."
+    }
+    $catalogueJson = Get-Content -LiteralPath $catalogueFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $catalogueRows = @($catalogueJson.settings)
+    if ($catalogueRows.Count -lt 1) {
+        throw "Offline-policy catalogue '$catalogueFile' has no 'settings' rows."
+    }
 
-    # ---- v4 NEW entries (researched additions; OriginalLine = 0) ----
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\SQMClient\Windows'; Name = 'CEIPEnable'; Type = 'REG_DWORD'; Data = 0; Category = 'Privacy'; OriginalLine = 0 }  # v4 NEW: Turn off CEIP (completes AppCompat telemetry trio)
-    # C-0018 UNVERIFIED current behavior; INFERRED legacy domain-joined registration mapping; see docs/antimdm-scope.md.
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WorkplaceJoin'; Name = 'autoWorkplaceJoin'; Type = 'REG_DWORD'; Data = 0; Category = 'AntiMDM'; OriginalLine = 0 }  # UNVERIFIED C-0018: legacy domain-joined registration policy; see docs/antimdm-scope.md
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'DeferFeatureUpdatesPeriodInDays'; Type = 'REG_DWORD'; Data = $DeferFeatureDays; Category = 'WindowsUpdate'; OriginalLine = 0 }  # v4 NEW: Feature deferral is legacy on Windows 11; verify effectiveness
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'DeferQualityUpdatesPeriodInDays'; Type = 'REG_DWORD'; Data = $DeferQualityDays; Category = 'WindowsUpdate'; OriginalLine = 0 }  # v4 NEW: Quality deferral (days, 0-30); verify effectiveness
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'DeferFeatureUpdates'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsUpdate'; OriginalLine = 0 }  # v4 NEW: Enable feature-update deferral policy (pairs with InDays values)
-    @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'DeferQualityUpdates'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsUpdate'; OriginalLine = 0 }  # v4 NEW: Enable quality-update deferral policy (pairs with InDays values)
-    )
+    # Param-driven rows, merged at their exact original positions (0-based original
+    # index in the pre-refactor catalog array).
+    $paramByPosition = @{
+        81  = @{ Name = 'AllowTelemetry'; Path = 'Policies\Microsoft\Windows\DataCollection'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135 }
+        87  = @{ Name = 'DODownloadMode'; Path = 'Policies\Microsoft\Windows\DeliveryOptimization'; Data = $DODownloadMode; Category = 'Privacy'; OriginalLine = 141 }
+        159 = @{ Name = 'DeferFeatureUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferFeatureDays; Category = 'WindowsUpdate'; OriginalLine = 0 }
+        160 = @{ Name = 'DeferQualityUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferQualityDays; Category = 'WindowsUpdate'; OriginalLine = 0 }
+    }
+
+    # Static rows carry their original position; the merged catalog must be contiguous
+    # (0..count-1) so the applied order matches the pre-refactor script.
+    $staticByPosition = @{}
+    foreach ($setting in $catalogueRows) {
+        if ($null -eq $setting.position) {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' is missing 'position'."
+        }
+        $pos = [int]$setting.position
+        if ($staticByPosition.ContainsKey($pos)) {
+            throw "Offline-policy catalogue has a duplicate position $pos."
+        }
+        $staticByPosition[$pos] = $setting
+    }
+    foreach ($key in $paramByPosition.Keys) {
+        if ($staticByPosition.ContainsKey($key)) {
+            throw "Offline-policy catalogue position $key is used by both a static row and a param-driven row."
+        }
+    }
+    $allPositions = @()
+    foreach ($key in $staticByPosition.Keys) { $allPositions += [int]$key }
+    foreach ($key in $paramByPosition.Keys) { $allPositions += [int]$key }
+    $sortedPositions = @($allPositions | Sort-Object)
+    for ($i = 0; $i -lt $sortedPositions.Count; $i++) {
+        if ($sortedPositions[$i] -ne $i) {
+            throw "Offline-policy catalogue positions are not contiguous (expected $i at sorted position $i)."
+        }
+    }
+
+    $catalog = [System.Collections.ArrayList]::new()
+    foreach ($position in $sortedPositions) {
+        if ($paramByPosition.ContainsKey($position)) {
+            $row = $paramByPosition[$position]
+            $null = $catalog.Add(@{
+                Hive = 'SOFTWARE'
+                Path = $row.Path
+                Name = $row.Name
+                Type = 'REG_DWORD'
+                Data = $row.Data
+                Category = $row.Category
+                OriginalLine = $row.OriginalLine
+            })
+            continue
+        }
+        $setting = $staticByPosition[$position]
+        $type = [string]$setting.type
+        $path = [string]$setting.path
+        $name = [string]$setting.name
+        if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($name)) {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' is missing path or name."
+        }
+        if ($type -notin @('REG_DWORD', 'REG_SZ')) {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' has unsupported type '$type'."
+        }
+        if ($type -eq 'REG_DWORD') {
+            $data = [int]$setting.data
+        }
+        else {
+            $data = [string]$setting.data
+        }
+        # Assign to $null so the Add() return value (the index int) is not emitted
+        # into the function's output stream (PowerShell emits method return values).
+        $null = $catalog.Add(@{
+            Hive = [string]$setting.hive
+            Path = $path
+            Name = $name
+            Type = $type
+            Data = $data
+            Category = [string]$setting.category
+            OriginalLine = [int]$setting.original_line
+        })
+    }
 
     # Optional TargetReleaseVersion pin (opt-in only; never hardcode into a reference image blindly).
     if (-not [string]::IsNullOrEmpty($TargetReleaseVersionInfo)) {

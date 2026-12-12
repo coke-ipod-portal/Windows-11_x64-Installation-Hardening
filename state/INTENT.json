@@ -1,39 +1,48 @@
 {
-  "turn_id": "T70",
-  "task_id": "G9-OPERATOR-RUNBOOK-070",
+  "turn_id": "T75",
+  "task_id": "VERIFY-R5B-HIVEPARSE-074",
   "status": "done",
-  "goal": "Add a small operator runbook/checklist (docs/operator-runbook.md) tied to actual WIM-Servicer-0.1.0.ps1 behavior: prerequisites, preview/apply/discard/rollback steps, evidence to capture, abort conditions, and human-gate items.",
+  "goal": "Add independent byte-level hive verification (R5b): parse a produced/exported hive with a different-stack parser (regipy) and assert targeted values; wire it as a CI step and as portable negative controls. No product or catalogue change; the servicer itself stays byte-identical.",
   "acceptance": [
-    "docs/operator-runbook.md exists and is tied to actual script parameters/behavior (no invented flags/behavior)",
-    "Runbook covers: prerequisites, preview (-WhatIf), apply/copy+backup+hash, discard, rollback, evidence to capture, abort/failure conditions, human-gate items",
-    "Explicitly states UNVERIFIED WPBT/readback!=behavior and MDM direct-path exclusion/evidence-exhausted boundary",
-    "No product-script behavior change",
-    "python3 tools/turn_check.py --fast PASS; git diff --check clean"
+    "tools/r5b_hive_verify.py: regipy-based verifier; CLI rejects missing/unreadable/non-hive hive files and malformed expect manifests (exit nonzero, clear reason; no traceback)",
+    "Positive assertion: on a real reg.exe-exported .hiv (created live in the Windows CI step, values mirroring the servicer's two write types: REG_DWORD + REG_SZ), the verifier passes and prints a per-value pass report",
+    "Negative controls in CI (truncated hive, bad magic, mismatched expected data, missing subkey, missing value name) all rejected with exit nonzero",
+    "Portable unittest (ubuntu CI) exercises verifier rejection paths without regipy and skips regipy-dependent positive tests honestly when regipy is absent",
+    "README R5b rung updated from 'Not run' to RUN with run id; state reconciled; CI GREEN on the branch"
   ],
   "non_goals": [
-    "No script behavior change",
-    "No new claims beyond existing evidenced boundaries",
-    "No branch switch/merge/PR/force-push"
+    "No product change (WIM-Servicer-0.1.0.ps1 and WIM-Servicer-Catalogue.json byte-identical)",
+    "No hive fabrication (R5b uses a real reg.exe-produced .hiv, not a synthetic one)",
+    "No tenant/live registry writes (R5b writes only a unique disposable HKLM key, deleted in finally)",
+    "No R5b run against a real serviced image (no WIM with real hives in CI; R7 human gate)"
+  ],
+  "rollback": [
+    "Revert the CI step + revert the verifier module + revert the unittest; remove the R5b CI job entirely on failure",
+    "No state file or product change is introduced; INTENT/QUEUE/HANDOFF/STATE/TURNLOG/README revert"
   ],
   "progress": [
-    "Intake: clean tree @ 280f11d. CI 48821311107 (state closeout) SUCCESS. Queue: 1 blocked (MDM evidence-exhausted) + G9 doc slice selected.",
-    "Read actual script flow (params, preview/ShouldProcess, backup+hash before mount, mount/verify, unload-before-commit, doCommit gate, discard, cleanup/failure handling, exit code).",
-    "Wrote docs/operator-runbook.md tied to actual behavior (prereqs, preflight, preview, discard rehearsal, commit apply, abort/failure conditions, evidence capture, human-gate/not-proven items, rollback). Explicitly states WPBT UNVERIFIED/readback!=behavior and MDM direct-path exclusion.",
-    "Verification: python3 tools/turn_check.py --fast PASS; git diff --check clean. No product-script/test logic changed.",
-    "CI: 48824248246 (Windows PowerShell 5.1 parse, head 8b8e865) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green)."
-  ],
-  "commands_run": [
-    "gh run view 48821311107 (state closeout SUCCESS)",
-    "sed/grep reads of WIM-Servicer-0.1.0.ps1 (flow/markers/RestrictRemoteClients confirmation)",
-    "cat > docs/operator-runbook.md",
-    "python3 tools/turn_check.py --fast (PASS)",
-    "git diff --check (clean)"
+    "Intake: queue item VERIFY-R5B-HIVEPARSE-074 (R5b) selected; user focus directive: further WIM-Servicer-0.1.0.ps1.",
+    "Implemented: tools/r5b_hive_verify.py (regipy 6.5.0-based verifier; CLI rejection paths for missing/unreadable/non-hive hive + malformed manifests; root-aware for partial hives from reg.exe save), tests/test_r5b_hive_verify.py (15 portable rejection-path tests, no regipy required), tests/r5b-hive-verify.ps1 (Windows CI: disposable HKLM fixture key judged by reg.exe DELETE in finally; positive assertion + 5 negative controls), tests/test_workflow_structure.py (guards the workflow name-only-step failure class).",
+    "CI: first run 48931255839 lost at dispatch (Invalid workflow file: the r5b job + parse job contained name-only steps 'Post Run actions/checkout@v4'/'Complete job'; GitHub rejected the whole file). Second run 48931479856 failed on one 6c negative control (PS 5.1 ConvertTo-Json pipeline-unrolls single-element arrays -> bare object manifest). Fixed both; run 48931637559 GREEN (portable-tests + parse + r5b) on head 4a7a9ec; closeout commit 3b39403 re-confirmed green (48932366838).",
+    "Equivalence/product guard: WIM-Servicer-0.1.0.ps1 and WIM-Servicer-Catalogue.json byte-identical (no product change); BOM preserved on the new .ps1 (efbbbf)."
   ],
   "artifacts_changed": [
-    "docs/operator-runbook.md",
+    "tools/r5b_hive_verify.py",
+    "tests/test_r5b_hive_verify.py",
+    "tests/r5b-hive-verify.ps1",
+    ".github/workflows/windows-powershell51-parse.yml (new r5b job)",
+    "README.md (R5b rung)",
     "state/INTENT.json",
-    "state/QUEUE.json"
+    "state/QUEUE.json",
+    "state/HANDOFF.md",
+    "state/STATE.md",
+    "state/TURNLOG.md",
+    "state/GUARDS.md"
   ],
-  "next_action": "No further unattended CI-verifiable product slice queued. Remaining queue item is SEC-MDM-AUTOENROLL-DIRECTPATH-004 (blocked, evidence-exhausted; needs new authoritative artifact class / human gate). Runtime/boot/firmware/tenant validation also human-gated.",
-  "timestamp": "2026-12-10T00:00:00Z"
+  "next_action": "Operator selects next queue item (WS2-RISKGATE-ENFORCE-076) or requests a specific extension. T75 (R5b) done + CI green (48934020746, head a24c4f4).",
+  "timestamp": "2026-12-12T08:00:00Z",
+  "unverified_claims": [
+    "R5b positive assertion runs only in CI (windows-latest), not locally; regipy 6.5.0 parses a real reg.exe-exported hive (VERIFIED-CI; VERIFIED-LOCAL unavailable in this sandbox)",
+    "The verifier has NOT yet run against a serviced-image hive (no such hive exists in CI); R5b on a real serviced image remains a human/Windows gate (R7)"
+  ]
 }
