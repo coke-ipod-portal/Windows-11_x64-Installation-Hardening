@@ -1,6 +1,6 @@
 # Operator Runbook — WIM-Servicer-0.1.0.ps1 (offline WIM servicing)
 
-**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-10. This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remain not run.
+**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-12. Re-validated against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remain not run.
 
 ## 1) Scope (binding, unless explicitly changed)
 
