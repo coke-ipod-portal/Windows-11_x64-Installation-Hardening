@@ -23,7 +23,7 @@
   "progress": [
     "Intake: queue item VERIFY-R5B-HIVEPARSE-074 (R5b) selected; user focus directive: further WIM-Servicer-0.1.0.ps1.",
     "Implemented: tools/r5b_hive_verify.py (regipy 6.5.0-based verifier; CLI rejection paths for missing/unreadable/non-hive hive + malformed manifests; root-aware for partial hives from reg.exe save), tests/test_r5b_hive_verify.py (15 portable rejection-path tests, no regipy required), tests/r5b-hive-verify.ps1 (Windows CI: disposable HKLM fixture key judged by reg.exe DELETE in finally; positive assertion + 5 negative controls), tests/test_workflow_structure.py (guards the workflow name-only-step failure class).",
-    "CI: first run 48931255839 lost at dispatch (Invalid workflow file: the r5b job + parse job contained name-only steps 'Post Run actions/checkout@v4'/'Complete job'; GitHub rejected the whole file). Second run 48931479856 failed on one 6c negative control (PS 5.1 ConvertTo-Json pipeline-unrolls single-element arrays -> bare object manifest). Fixed both; run 48931637559 GREEN (portable-tests + parse + r5b) on head 4a7a9ec; closeout commit 18554d6 re-confirmed green (48931900658).",
+    "CI: first run 48931255839 lost at dispatch (Invalid workflow file: the r5b job + parse job contained name-only steps 'Post Run actions/checkout@v4'/'Complete job'; GitHub rejected the whole file). Second run 48931479856 failed on one 6c negative control (PS 5.1 ConvertTo-Json pipeline-unrolls single-element arrays -> bare object manifest). Fixed both; run 48931637559 GREEN (portable-tests + parse + r5b) on head 4a7a9ec; closeout commit 18554d6 re-confirmed green (48932075376).",
     "Equivalence/product guard: WIM-Servicer-0.1.0.ps1 and WIM-Servicer-Catalogue.json byte-identical (no product change); BOM preserved on the new .ps1 (efbbbf)."
   ],
   "artifacts_changed": [
@@ -39,7 +39,7 @@
     "state/TURNLOG.md",
     "state/GUARDS.md"
   ],
-  "next_action": "Operator selects next queue item (WS2-RISKGATE-ENFORCE-076) or requests a specific extension. T75 (R5b) done + CI green (48931900658, head 18554d6).",
+  "next_action": "Operator selects next queue item (WS2-RISKGATE-ENFORCE-076) or requests a specific extension. T75 (R5b) done + CI green (48932075376, head 580ca96).",
   "timestamp": "2026-12-12T08:00:00Z",
   "unverified_claims": [
     "R5b positive assertion runs only in CI (windows-latest), not locally; regipy 6.5.0 parses a real reg.exe-exported hive (VERIFIED-CI; VERIFIED-LOCAL unavailable in this sandbox)",
