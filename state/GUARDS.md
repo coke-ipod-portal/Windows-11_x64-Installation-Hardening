@@ -1,11 +1,9 @@
 # GUARDS (compiled, <=20 lines; read before acting)
 
-- G-STATE-STALE [active]: Confirm `git branch --show-current` + HEAD match INTENT/HANDOFF before acting; correct stale fields first. (T71 reconciled branch arena/4b9e12e8 @ 8d5e314.)
+- G-STATE-STALE [active]: Confirm `git branch --show-current` + HEAD match INTENT/HANDOFF before acting; correct stale fields first.
 - G-STATE-CSV [STATE-CSV-FIELDCOUNT-001]: CLAIMS.csv is 6-col LF-only; run `python3 tools/turn_check.py --fast`.
-- G-STATE-LF [STATE-CSV-LINEENDINGS-001]: Repo text LF; `git diff --check` before closeout.
-- G-MUTATION-FIXTURE [STATE-MUTATION-LF-FIXTURE-001]: Mutation fixtures use LF and isolate the fault.
+- G-STATE-LF [STATE-CSV-LINEENDINGS-001,STATE-MUTATION-LF-FIXTURE-001]: Repo text LF; fixtures LF; `git diff --check` before closeout.
 - G-PS-CHILD-STDERR [PS51-CHILD-STDERR-001]: Capture failing PS child stderr with ErrorAction Continue; assert exit/diag.
-- G-CI-DIAG [CI-TEST-DIAGNOSTICS-001/002,resolved]: Keep CI failure diagnostics; never weaken assertions for green.
 - G-NO-DIRECT-MDM [T56]: No direct non-Policies `AutoEnrollMDM` write without new authoritative Microsoft contract. GPO/Policies only.
 - G-NO-THRASH [A4.1]: Max 2 attempts/source class; 3 failed classes = blocked(evidence-exhausted).
 - G-INVENTORY-PRIVACY [A0/B4]: Inventory read-only; never emit tenant/device/user IDs, secrets, enrollment names/values, or cert blobs in logs.
@@ -20,4 +18,5 @@
 - G-WS2-PRIOR-PHASE [T71]: Apply/Verify/Rollback require prior-phase artifact; missing -> exit 12.
 - G-WS2-NO-TENANT [T71]: WS2 never contacts/authenticates/probes/modifies tenant infra; no counter-actions.
 - G-WS2-RETENTION [T71]: 'unknown' attribution retained+reported; never delete MS-Organization-Access; unrelated artifacts untouched.
-- G-CATALOGUE-EQUIV [WS1-CATALOGUE-001/PAINT-001, VERIFY-R2-PSSCRIPTAN-073 family]: WIM-Servicer-Catalogue.json is the single source of truth for static WS1 catalogue rows (never inline-duplicate static rows in the product script); after editing it re-run `python3 tools/turn_check.py --fast` (schema + golden-equivalence + claims + negative controls) and never silently normalize data during a data-driven refactor.
+- G-CATALOGUE-EQUIV [WS1-CATALOGUE-001/PAINT-001, VERIFY-R2-PSSCRIPTAN-073 family]: WIM-Servicer-Catalogue.json is the single source of truth for static WS1 catalogue rows (never inline-duplicate static rows in the product script); after editing it re-run `python3 tools/turn_check.py --fast` and never silently normalize data during a data-driven refactor.
+- G-R5B-CI [WS1-R5B-001,+WS1-R5B-002]: GitHub workflows reject any step with only `name` (no uses/run) - see tests/test_workflow_structure.py; PS 5.1 ConvertTo-Json pipeline-unrolls single-element arrays - write manifests with `ConvertTo-Json -InputObject`. After editing .github/workflows/*.yml or tests/*.ps1: re-run `python3 -m unittest discover -s tests` + turn_check.

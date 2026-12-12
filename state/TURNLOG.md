@@ -56,3 +56,12 @@
 - CI: first push (4ea7c3f) failed the preview step: ArrayList.Add() emitted the inserted index int as function output (163 extra ints -> "326 SOFTWARE values", WhatIf preview child exited 1). Fixed ($null =), committed e42dcfa; CI GREEN on run 48929544911 (parse + portable-tests + R2 + Pester R4 + preview fixture).
 - FINDING (preserved verbatim): 3 WindowsAI rows (DisableImageCreator/DisableCocreator/DisableGenerativeFill) inherit a non-Policies path (`Microsoft\Windows\CurrentVersion\Policies\Paint`). Claim WS1-CATALOGUE-PAINT-001; operator must confirm.
 - Remaining: VERIFY-R5B-HIVEPARSE-074 (R5b hive parser), WS2-RISKGATE-ENFORCE-076 (WS2 risk-gate enforcement). SEC-MDM-AUTOENROLL-DIRECTPATH-004 blocked (evidence-exhausted, preserved).
+
+
+## T75 (2026-12-12) - VERIFY-R5B-HIVEPARSE-074
+- GOAL: Add independent byte-level hive/artifact verification (R5b). Parse a produced/exported hive with a different-stack parser (regipy) and assert targeted values; wire it as a CI step + portable negative controls.
+- DELIVERED: tools/r5b_hive_verify.py (regipy 6.5.0-based verifier; CLI rejection paths; root-aware for partial hives from reg.exe save), tests/r5b-hive-verify.ps1 (windows-latest CI: unique disposable HKLM fixture key mirroring servicer's two write types; reg.exe save; positive assertion + 5 negative controls; fixture deleted in finally), tests/test_r5b_hive_verify.py (15 portable rejection-path tests, no regipy), tests/test_workflow_structure.py (durable workflow-structure guard).
+- FINDINGS (fixed en route, both with durable guards + ledger rows): (1) GitHub rejects any workflow containing name-only steps -> whole file failed to start (48931255839). Guard: test_workflow_structure.py; ledger WS1-R5B-001. (2) PS 5.1 ConvertTo-Json pipeline-unrolls single-element arrays -> bare-object manifest, 6c negative control rejected (48931479856). Guard: Write-Manifest uses ConvertTo-Json -InputObject; ledger WS1-R5B-002.
+- VERIFIED: 152 portable tests pass (135 pre-existing + 15 R5b rejection + 2 workflow-structure); turn_check --fast PASS; BOM intact on all *.ps1; CI GREEN run 48931637559 (portable-tests + parse + r5b).
+- Honest scope limit: positive R5b assertion runs only in CI against a reg.exe-exported fixture hive in a disposable HKLM key - NOT against a serviced image; R5b on a real serviced image remains a human/Windows gate (R7).
+- Remaining: WS2-RISKGATE-ENFORCE-076. Blocked: SEC-MDM-AUTOENROLL-DIRECTPATH-004.
