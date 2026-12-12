@@ -129,8 +129,8 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
 | R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48918421881)**; UNEXECUTED locally (no pwsh) |
 | R5 | WhatIf/preview/idempotence/failure-injection | WS1 covered by preview harness; WS2 by parse markers |
-| R5b | Byte-level hive verification | **RUN — CI (windows-latest, run 48932075376)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
-| R6 | CI green on this branch/commit | **RUN - green (run 48932075376, head 580ca96)** — parse + portable-tests + R2 + preview fixture + Pester R4 + NEW r5b job |
+| R5b | Byte-level hive verification | **RUN — CI (windows-latest, run 48932234819)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
+| R6 | CI green on this branch/commit | **RUN - green (run 48932234819, head 2bc8024)** — parse + portable-tests + R2 + preview fixture + Pester R4 + NEW r5b job |
 | R7 | Real Windows host / VM / firmware / tenant | **HUMAN GATE** — see `docs/human-validation-checklist.md` |
 
 ## Honest residual risk
