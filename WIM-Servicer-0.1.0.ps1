@@ -2117,7 +2117,7 @@ function Get-PolicyCatalog {
     foreach ($position in $sortedPositions) {
         if ($paramByPosition.ContainsKey($position)) {
             $row = $paramByPosition[$position]
-            $catalog.Add(@{
+            $null = $catalog.Add(@{
                 Hive = 'SOFTWARE'
                 Path = $row.Path
                 Name = $row.Name
@@ -2144,7 +2144,9 @@ function Get-PolicyCatalog {
         else {
             $data = [string]$setting.data
         }
-        $catalog.Add(@{
+        # Assign to $null so the Add() return value (the index int) is not emitted
+        # into the function's output stream (PowerShell emits method return values).
+        $null = $catalog.Add(@{
             Hive = [string]$setting.hive
             Path = $path
             Name = $name
