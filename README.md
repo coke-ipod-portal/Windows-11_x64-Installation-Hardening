@@ -91,7 +91,7 @@ Run on Windows PowerShell 5.1 (R1/R6):
 ```powershell
 .\tests\parse-powershell51.ps1
 .\tests\parse-ws2-powershell51.ps1
-Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # UNEXECUTED in this sandbox (no pwsh)
+Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows-latest); UNEXECUTED locally (no pwsh)
 ```
 
 | Rung | What it is | Status this session |
@@ -100,7 +100,7 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # UNEXECUTED in this s
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — harness added for WS2 |
 | R2 | PSScriptAnalyzer | Not run (module not pinned locally); see queue |
 | R3 | Catalogue cross-checks | Partial (source-contract markers); data-driven catalogue deferred (queue) |
-| R4 | Pester (mocked) | **WRITTEN, UNEXECUTED locally** (no pwsh); run command above |
+| R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48918421881)**; UNEXECUTED locally (no pwsh) |
 | R5 | WhatIf/preview/idempotence/failure-injection | WS1 covered by preview harness; WS2 by parse markers |
 | R5b | Byte-level hive verification | Not run (no hive parser dependency installed) |
 | R6 | CI green on this branch/commit | Pending push + CI run |

@@ -22,3 +22,12 @@
 - Docs: research-and-coverage-matrix, ws2-artifact-matrix, human-validation-checklist (Part 15), README expansion.
 - Verification: turn_check --fast PASS (96); BOM on both new .ps1; brace-balance OK; git diff --check clean.
 - Lessons: G-BOM (edit_file strips BOM -> re-add after edits); stale-branch reconciliation.
+
+## T72 — 2026-12-12 (arena/cc446218-windows-11-x64-installation-ha @ 5d863cc)
+- Intake: branch is arena/cc446218 @ 4dca711; prior state files stale (arena/4b9e12e8 @ 8d5e314) -> reconciled (G-STATE-STALE). CI run 48909787423 on 4dca711 FAILED the Pester step (red gate, priority 0).
+- Bounded diagnosis (6 CI iterations): 48909787423 / 48916914714 / 48917067968 / 48917343193 / 48917837001 / 48918028224 all failed at the Describe level with the same single-line annotation; 48918176515 (minimal probe) and 48918304263 (module resolution inside BeforeAll) and 48918421881 (cleanup) GREEN.
+- Root cause: Pester test files cannot rely on script-scope state (module path / $PSScriptRoot) for BeforeAll imports; discovery-level failure surfaced only as '[-] Describe ... failed' (raw logs EOFe in this environment). -ErrorAction SilentlyContinue hid the underlying signal.
+- Fix: resolve the shared module inside BeforeAll with a multi-context candidate chain (CWD-relative + CWD/..-relative); Pester step surfaces the failure region as ::error:: annotation; removed temporary diagnostic step/script.
+- Tests unchanged; workflow annotation-capture retained. State files reconciled to this branch; CLAIMS + LEDGER + GUARDS + QUEUE updated; WS2-PESTER-CI-072 DONE.
+- Verification: turn_check --fast PASS (96); git diff --check clean; CI GREEN (run 48918421881: portable-tests + parse [PS5.1 parse, WS2 parse, Pester R4, preview fixture]).
+- Lesson: G-PESTER-SCOPE [649174a5c4db] - BeforeAll-local resolution; never hide install failures.

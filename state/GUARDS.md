@@ -1,6 +1,6 @@
 # GUARDS (compiled, <=20 lines; read before acting)
 
-- G-STATE-STALE [active]: Confirm `git branch --show-current` + HEAD match INTENT/HANDOFF before acting; correct stale fields first. (T71 reconciled branch 4b9e12e8 @ 8d5e314.)
+- G-STATE-STALE [active]: Confirm `git branch --show-current` + HEAD match INTENT/HANDOFF before acting; correct stale fields first. (T71 reconciled branch arena/4b9e12e8 @ 8d5e314.)
 - G-STATE-CSV [STATE-CSV-FIELDCOUNT-001]: CLAIMS.csv is 6-col LF-only; run `python3 tools/turn_check.py --fast`.
 - G-STATE-LF [STATE-CSV-LINEENDINGS-001]: Repo text LF; `git diff --check` before closeout.
 - G-MUTATION-FIXTURE [STATE-MUTATION-LF-FIXTURE-001]: Mutation fixtures use LF and isolate the fault.
@@ -13,6 +13,7 @@
 - G-SAFETY [contract]: No `-Force`; copy+hash before apply; discard/rollback preserved; never delete assertions for green.
 - G-BOM [TOOL-BOM-STRIP-001,b69a800c19e7]: After editing any *.ps1, verify UTF-8 BOM preserved (edit_file strips it); `python3 -c "open(p,'rb').read().startswith(b'\xef\xbb\xbf')"`.
 - G-PS-HARNESS-QUOTE [PS-HARNESS-MARKER-QUOTE-001,b74bb9433611]: PS harness `$` literals use single-quoted strings; Python test enforces.
+- G-PESTER-SCOPE [PESTER-SCRIPT-SCOPE-001,649174a5c4db]: In Pester test files, resolve shared-module paths inside BeforeAll (never rely on script-scope variables / $PSScriptRoot for imports or paths); never hide install failures with -ErrorAction SilentlyContinue.
 - G-WS2-REFUSE-WS1-PARAMS [T71]: WS2 must reject WS1 params (-ImageFile/-Index/...); Assert-NotWs1Parameters throws.
 - G-WS2-REFUSE-MOUNTED-IMAGE [T71]: WS2 must refuse mounted-image / image-file paths; Assert-NotMountedImagePath throws.
 - G-WS2-PLAN-HASH [T71]: Apply requires -PlanPath + -PlanHash; mismatch -> exit 13, no writes.

@@ -9,9 +9,11 @@
     tests/parse-ws2-powershell51.ps1 + the Python source-contract tests; full runtime
     coverage is a human/Windows gate (R7).
 
-    Run on a Windows host (or windows-latest CI) with Pester 5 installed:
+    Run on windows-latest CI (green, R4) or a Windows host with Pester 5 installed:
         Install-Module Pester -RequiredVersion 5.* -Force -SkipPublisherCheck
         Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI
+    NOTE: module resolution must happen inside BeforeAll; Pester test files cannot
+    rely on script-scope state (or $PSScriptRoot) for module imports.
 #>
 $ErrorActionPreference = 'Stop'
 

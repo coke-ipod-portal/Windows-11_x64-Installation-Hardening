@@ -3,7 +3,9 @@
     "id": "SEC-MDM-AUTOENROLL-DIRECTPATH-004",
     "title": "Resolve direct non-Policies AutoEnrollMDM registry contract and numeric policy encoding",
     "goal": "G2",
-    "dependencies": ["SEC-MDM-AUTOENROLL-CONTRACT-002"],
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-CONTRACT-002"
+    ],
     "status": "blocked",
     "done_when": [
       "Inspect an authoritative Microsoft MDM.admx / Policy CSP artifact for the direct non-Policies AutoEnrollMDM path + numeric value",
@@ -36,15 +38,18 @@
     "id": "WS2-PESTER-CI-072",
     "title": "Wire Pester WS2 tests into CI after Windows-runner verification",
     "goal": "WS2",
-    "dependencies": ["WS2-BOOTSTRAP-071"],
-    "status": "todo",
+    "dependencies": [
+      "WS2-BOOTSTRAP-071"
+    ],
+    "status": "done",
     "done_when": [
       "Add a windows-latest CI job running Invoke-Pester on tests/WS2.Remediation.Tests.ps1",
       "Confirm green on a Windows runner before merging",
       "Keep Pester as R4; do not weaken assertions"
     ],
     "evidence": [
-      "Pester file written and labeled UNEXECUTED locally; exact command in README"
+      "CI green on branch arena/cc446218 (run 48918421881, parse job green including R4 Pester; portable-tests green)",
+      "Root cause of red run (48909787423): script-scope state in the test file; fixed by BeforeAll-local resolution; see state/LEDGER.jsonl PESTER-SCRIPT-SCOPE-001"
     ]
   },
   {
@@ -79,7 +84,9 @@
     "id": "WS1-CATALOGUE-DATADRIVEN-075",
     "title": "Refactor WIM-Servicer catalogue to data-driven JSON/PSD1",
     "goal": "G7",
-    "dependencies": ["WS2-BOOTSTRAP-071"],
+    "dependencies": [
+      "WS2-BOOTSTRAP-071"
+    ],
     "status": "todo",
     "done_when": [
       "Extract settings into a validated JSON/PSD1 catalogue; every row maps to CLAIMS id",
@@ -94,7 +101,9 @@
     "id": "WS2-RISKGATE-ENFORCE-076",
     "title": "Enforce break-glass presence in code for WS2 Apply",
     "goal": "WS2",
-    "dependencies": ["WS2-BOOTSTRAP-071"],
+    "dependencies": [
+      "WS2-BOOTSTRAP-071"
+    ],
     "status": "todo",
     "done_when": [
       "Require documented break-glass local admin + BitLocker recovery key acknowledgment before Apply (or explicit operator override recorded)",
