@@ -79,7 +79,26 @@ WS2 (inventory first, always read-only):
 | 16 | Verify unresolved items |
 | 17 | Rollback failure |
 
-(WS1 exit codes are documented in `WIM-Servicer-0.1.0.ps1` notes.)
+## Exit codes (WS1)
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success — commit or explicit discard completed cleanly (preview/declined paths return early and write nothing; see note below) |
+| 1 | Any failure — preflight, validation (bad image/index/role), backup-hash mismatch, mount, hive load/unload, verification failure (refuses commit), commit/discard failure, or a cleanup failure that cannot be fully recovered |
+
+WS1 deliberately collapses to a binary contract (0 = clean run, 1 = anything went wrong) so
+the caller cannot accidentally treat a degraded-but-exited run as clean; the failure class and
+the offending step are recorded in the console log (and `-LogPath`), not in the exit code.
+Failure paths exit with 1: the catch-all `$script:ExitCode = 1` (FAILED message + stack), and
+the finally block, which raises `$script:ExitCode = 1` if cleanup finds an orphaned hive, an
+unfinished mount (e.g. an interrupted mount), a commit or discard that was started and
+interrupted, or a failed cleanup-discard attempt. A mount directory that could not be removed
+logs a warning but does not itself flip the exit code. See the tail of `WIM-Servicer-0.1.0.ps1` for the exact paths.
+
+Two paths are special and do not take the commit path: `-WhatIf` preview and an operation
+declined at the `ShouldProcess` prompt. Both return early, perform no writes, and leave the
+process exit code to the natural script exit (the `exit $script:ExitCode` line is bypassed on
+those paths); neither commits nor modifies any image.
 
 ## WS1 offline-policy catalogue (data-driven)
 
@@ -123,14 +142,14 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, state schema, catalogue schema/equivalence | **RUN — 135 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, state schema, catalogue schema/equivalence, workflow step structure | **RUN — 152 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — harness added for WS2 |
-| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest, run 48927627394)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
+| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest, run 48932486770)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
-| R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48918421881)**; UNEXECUTED locally (no pwsh) |
+| R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48932486770)**; UNEXECUTED locally (no pwsh) |
 | R5 | WhatIf/preview/idempotence/failure-injection | WS1 covered by preview harness; WS2 by parse markers |
-| R5b | Byte-level hive verification | **RUN — CI (windows-latest, run 48932366838)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
-| R6 | CI green on this branch/commit | **RUN - green (run 48932366838, head 3b39403)** — parse + portable-tests + R2 + preview fixture + Pester R4 + NEW r5b job |
+| R5b | Byte-level hive verification | **RUN — CI (windows-latest, run 48932486770)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
+| R6 | CI green on this branch/commit | **RUN - green (run 48932486770, head dcfeb7a)** — parse + portable-tests + R2 + Pester R4 + preview fixture + r5b job |
 | R7 | Real Windows host / VM / firmware / tenant | **HUMAN GATE** — see `docs/human-validation-checklist.md` |
 
 ## Honest residual risk
