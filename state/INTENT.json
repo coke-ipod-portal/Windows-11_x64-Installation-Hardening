@@ -1,40 +1,40 @@
 {
-  "turn_id": "T72",
-  "task_id": "FIX-CI-PESTER-GATE-072",
-  "status": "done",
-  "goal": "Resolve the red CI gate on this branch: the Pester (R4) step added in 4dca711 failed on windows-latest (run 48909787423, '[-] Describe WS2 HardeningHelpers pure helpers failed'). Make the test resolve the shared module inside BeforeAll (never script-scope state) and make the Pester step self-diagnosing; push and confirm CI green on arena/cc446218.",
+  "turn_id": "T73",
+  "task_id": "VERIFY-R2-PSSCRIPTAN-073",
+  "status": "in_progress",
+  "goal": "Add PSScriptAnalyzer (pinned 1.25.0) PS 5.1 compatibility gate: PSScriptAnalyzerSettings.psd1 at repo root + tests/ps-analyzer-check.ps1 negative controls + CI step; run the analyzer over the three product files; iterate findings (fix real defects or suppress with Justification); add portable contract tests; refresh INTENT/QUEUE/HANDOFF/STATE.",
   "acceptance": [
-    "tests/WS2.Remediation.Tests.ps1 resolves the shared module inside BeforeAll (multi-context candidate chain), not via script-scope state",
-    "CI Pester step surfaces inner failure via GITHUB_STEP_SUMMARY-free ::error:: annotation; no silent install failure hiding",
+    "PSScriptAnalyzerSettings.psd1 exists at repo root with narrow rules: PSUseCompatibleSyntax (TargetVersions 5.1) + PSUseCompatibleCommands (bundled win-48 5.1 framework profile); documents its PS5.1-runtime limitation honestly",
+    "tests/ps-analyzer-check.ps1 runs negative controls (malformed settings must throw; a real finding must be produced by the analyzer) and fails on ANY finding on the product files",
+    "CI step installs PSScriptAnalyzer pinned to 1.25.0 and runs the check script; failure surfaced as ::error:: annotation",
     "python3 tools/turn_check.py --fast stays green; git diff --check clean",
-    "Branch pushed; CI runs on arena/cc446218-windows-11-x64-installation-ha green (R1/R4/R6)"
+    "CI windows-latest run GREEN on this branch/commit (R2 step included); findings fixed or suppressed with Justification",
+    "state/HANDOFF/QUEUE/INTENT/STATE/CLAIMS/LEDGER refreshed to the verified slice"
   ],
   "non_goals": [
-    "No WS1 product changes",
-    "No weakening of Pester assertions or test semantics",
+    "No WS1 product changes (WIM-Servicer-0.1.0.ps1 untouched; BOM intact)",
+    "No weakening of existing tests or Pester assertions",
+    "No broadening of rules beyond the two documented compatibility rules (no style rules)",
     "No tenant/firmware/image work"
   ],
   "progress": [
-    "Intake: branch arena/cc446218 @ 4dca711; stale state files reconciled (HANDOFF/STATE/INTENT/PLATFORM/TURNLOG).",
-    "Diagnostic iteration (evidence, in order): run 48916914714 (path-resolution fix, annotation-capture step) still red at Describe; run 48917067968 (fixed ::error:: extraction) still red with identical single-line annotation; run 48917343193 (Get-Location resolution) still red; run 48917504647/48917837001 (expanded candidate chain) still red; run 48918028224 (minimal script-scope) still red; run 48918176515 (minimal probe, no script-scope) GREEN; run 48918304263 (BeforeAll-local resolution) GREEN; run 48918421881 (cleanup commit) GREEN.",
-    "Root cause: Pester test files cannot rely on script-scope state for module imports; discovery-level failure surfaced only as a single-line Describe failure (raw logs EOFe in this environment).",
-    "Fix: moved module resolution inside BeforeAll with a multi-context candidate chain (CWD-relative + CWD/..-relative); workflow Pester step now surfaces failure region as ::error:: annotation; removed temporary diagnostic step/script.",
-    "Verification: turn_check --fast PASS (96 tests); git diff --check clean; CI green (run 48918421881)."
+    "Research (this turn, 2026-12-12): PSScriptAnalyzer current 1.25.0 (requires PS 5.1+). Settings auto-discovery via repo-root PSScriptAnalyzerSettings.psd1 when Path=project root. PSUseCompatibleSyntax: severity Error, Enable + TargetVersions; class is net462/net8 dual-build; the PSV7-guarded checks (null-coalescing ??, ??=, null-conditional?., ternary ?? ? : ?, pipeline chain &&/||, null-conditional assignment) are net8-only and run only under PS 7 - under PS 5.1 they cannot fire because the net462 build does not define PSV7 AND the PS 5.1 parser cannot parse the constructs. PSUseCompatibleCommands: severity Warning, Enable + TargetProfiles (bundled win-48_..._framework profile; 5.1-framework era; not a Win11-specific command set).",
+    "Wrote PSScriptAnalyzerSettings.psd1 (narrow rules, honest runtime caveats in-line) and tests/ps-analyzer-check.ps1 (negative controls: malformed settings must throw; [MyClass]::new() targeted at 3.0 must return a PSUseCompatibleSyntax finding - unguarded net462 3/4-target path, works under PS 5.1; gate fails on any finding on product files; report via stdout + ::warning:: annotations).",
+    "Added tests/test_r2_source_contract.py (14 portable tests: settings contract, check-script contract, workflow pin/annotation contract).",
+    "CI workflow: R2 step after WS2 parse; pinned install -RequiredVersion 1.25.0; runs tests/ps-analyzer-check.ps1; failure surfaces via ::error:: annotation.",
+    "INTENT.json/QUEUE.json/HANDOFF.md/STATE.md reconciled to the R2 slice (this commit)."
   ],
   "artifacts_changed": [
+    "PSScriptAnalyzerSettings.psd1",
+    "tests/ps-analyzer-check.ps1",
+    "tests/test_r2_source_contract.py",
     ".github/workflows/windows-powershell51-parse.yml",
-    "tests/WS2.Remediation.Tests.ps1",
     "state/INTENT.json",
+    "state/QUEUE.json",
     "state/HANDOFF.md",
     "state/STATE.md",
-    "state/GUARDS.md",
-    "state/LEDGER.jsonl",
-    "state/QUEUE.json",
-    "state/CLAIMS.csv",
-    "state/PLATFORM.md",
-    "state/TURNLOG.md",
     "README.md"
   ],
-  "next_action": "Close out docs/state; operator decides on queue items (R2 PSScriptAnalyzer, R5b hive parser, WS1 data-driven catalogue, WS2 risk-gate enforcement).",
-  "timestamp": "2026-12-12T02:30:00Z"
+  "next_action": "Push and watch CI; iterate real findings (fix defects or suppress with Justification); close out state (CLAIMS/LEDGER/TURNLOG) once CI is green.",
+  "timestamp": "2026-12-12T04:00:00Z"
 }

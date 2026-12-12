@@ -5,13 +5,28 @@
 .DESCRIPTION
     Analyses WIM-Servicer-0.1.0.ps1, Invoke-EnrollmentRemediation.ps1 and
     src/HardeningHelpers.psm1 against the repo settings
-    (PSScriptAnalyzerSettings.psd1: PSUseCompatibleSyntax targeting 5.1 and
-    PSUseCompatibleCommands targeting the 5.1 framework profile).
+    (PSScriptAnalyzerSettings.psd1).
 
-    The gate runs a negative control first: an intentional PS 7-only syntax fixture
-    ($x = $a ?? $b) must be flagged by PSUseCompatibleSyntax. Findings are reported
-    via stdout as well as ::warning:: annotations; the gate fails on Error-severity
-    findings. This is a static-analysis gate, not a substitute for the R7 Windows gate.
+    The gate fails the build on ANY R2 finding on the product files. Findings are
+    reported via stdout as well as ::warning:: annotations so CI surfaces them.
+
+    Negative controls (both must fail loudly - the gate must NOT pass silently):
+      1. Malformed settings  -> Invoke-ScriptAnalyzer must throw.
+      2. Finding present     -> an override-settings run of a fixture that triggers a
+                               real PSUseCompatibleSyntax diagnostic ([MyClass]::new()
+                               targeted at 3.0 - unsupported syntax for that target)
+                               must return a diagnostic. This path (constructor flag for
+                               3/4 targets) is unguarded in the net462 build and works
+                               under PS 5.1.
+
+    Runtime caveat (honest): under PS 5.1 (net462 build of PSScriptAnalyzer)
+    PSUseCompatibleSyntax cannot flag PS 7-only syntax - those rules are net8-only
+    (`#if PSV7`) and the PS 5.1 parser cannot even parse the constructs. Syntax
+    compatibility is therefore enforced by the R1 parse harness (tests/parse-*.ps1)
+    and the banned-construct detector (tests/test_ws2_source_contract.py); the R2
+    command-compatibility gate below is the static-analysis component that works here.
+.NOTES
+    This is a static-analysis gate, not a substitute for the R7 Windows gate.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -30,36 +45,57 @@ foreach ($f in $productFiles) {
     if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "Product file not found: $f" }
 }
 
-# Negative control: an intentional PS 7-only syntax fixture must be flagged.
-$negativePath = Join-Path $env:TEMP ('pssa-neg-' + [guid]::NewGuid().ToString('N') + '.ps1')
+# Negative control 1: a malformed settings file must fail the gate.
+$badSettingsPath = Join-Path $env:TEMP ('pssa-bad-' + [guid]::NewGuid().ToString('N') + '.psd1')
 try {
-    Set-Content -LiteralPath $negativePath -Value '$x = $a ?? $b' -Encoding ASCII
-    $negative = Invoke-ScriptAnalyzer -Path $negativePath -Settings $settingsPath
-    $negativeFlagged = $negative | Where-Object { $_.RuleName -eq 'PSUseCompatibleSyntax' }
-    if (-not $negativeFlagged) {
-        throw 'R2 negative control FAILED: PS 7-only syntax fixture was accepted.'
+    Set-Content -LiteralPath $badSettingsPath -Value '$this = [this is not valid powershell' -Encoding ASCII
+    $threw = $false
+    try {
+        $null = Invoke-ScriptAnalyzer -Path $productFiles[0] -Settings $badSettingsPath
+    } catch {
+        $threw = $true
     }
-    Write-Host 'R2 negative control passed: PSUseCompatibleSyntax flagged the PS 7-only fixture.'
-}
-finally {
-    if (Test-Path -LiteralPath $negativePath) { Remove-Item -LiteralPath $negativePath -Force }
+    if (-not $threw) {
+        throw 'R2 negative control 1 FAILED: Invoke-ScriptAnalyzer accepted a malformed settings file.'
+    }
+    Write-Host 'R2 negative control passed (malformed settings rejected).'
+} finally {
+    if (Test-Path -LiteralPath $badSettingsPath) { Remove-Item -LiteralPath $badSettingsPath -Force }
 }
 
+# Negative control 2: a real finding must be produced by the analyzer.
+$fixturePath = Join-Path $env:TEMP ('pssa-neg-' + [guid]::NewGuid().ToString('N') + '.ps1')
+try {
+    Set-Content -LiteralPath $fixturePath -Value '$x = [MyClass]::new()' -Encoding ASCII
+    $negativeFindings = @(Invoke-ScriptAnalyzer -Path $fixturePath -Settings @{
+        Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @('3') } }
+    })
+    $negativeFlagged = @($negativeFindings | Where-Object { $_.RuleName -eq 'PSUseCompatibleSyntax' })
+    if ($negativeFlagged.Count -lt 1) {
+        throw 'R2 negative control 2 FAILED: analyzer returned no PSUseCompatibleSyntax finding for a constructor targeted at 3.0.'
+    }
+    $negMsg = $negativeFlagged[0].Message.Split("`n")[0]
+    Write-Host "R2 negative control passed (finding detected: $negMsg)."
+} finally {
+    if (Test-Path -LiteralPath $fixturePath) { Remove-Item -LiteralPath $fixturePath -Force }
+}
+
+# The gate: analyse product files, report everything, fail on any finding.
 $findings = @()
 foreach ($f in $productFiles) {
     $findings += @(Invoke-ScriptAnalyzer -Path $f -Settings $settingsPath)
 }
+
 Write-Host "R2 diagnostics: $($findings.Count) finding(s)"
 foreach ($finding in $findings) {
     $firstLine = $finding.Message.Split("`n")[0]
-    Write-Host ("  [{0}] {1} ({2}): {3}" -f $finding.Severity, $finding.RuleName, $finding.ScriptName, $firstLine)
+    Write-Host ("  [{0}] {1} ({2}) line {3}: {4}" -f $finding.Severity, $finding.RuleName, $finding.ScriptName, $finding.Line, $firstLine)
     $annotation = ("{0}: {1} line {2}: {3}" -f $finding.RuleName, $finding.ScriptName, $finding.Line, $firstLine).Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
     Write-Output "::warning title=PSScriptAnalyzer::$annotation"
 }
 
-$scriptErrors = @($findings | Where-Object { $_.Severity -eq 'Error' })
-if ($scriptErrors.Count -gt 0) {
-    $summary = ($scriptErrors | ForEach-Object { "$($_.RuleName) $($_.ScriptName):$($_.Line)" }) -join '; '
-    throw "R2 failed: $($scriptErrors.Count) Error-severity finding(s): $summary"
+if ($findings.Count -gt 0) {
+    $summary = ($findings | ForEach-Object { "$($_.RuleName) $($_.ScriptName):$($_.Line)" }) -join '; '
+    throw "R2 failed: $($findings.Count) finding(s): $summary"
 }
-Write-Host 'R2 passed: no Error-severity findings on product files.'
+Write-Host 'R2 passed: no findings on product files.'

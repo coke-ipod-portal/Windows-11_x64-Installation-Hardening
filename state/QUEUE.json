@@ -57,13 +57,15 @@
     "title": "Add PSScriptAnalyzer with PSUseCompatibleSyntax targeting 5.1",
     "goal": "WS1+WS2",
     "dependencies": [],
-    "status": "todo",
+    "status": "in_progress",
     "done_when": [
-      "Pin PSScriptAnalyzer version; settings include PSUseCompatibleSyntax/PSUseCompatibleCommands for 5.1",
-      "Fail on actionable findings; integrate into CI"
+      "Pin PSScriptAnalyzer version; settings narrow (PSUseCompatibleSyntax 5.1 + PSUseCompatibleCommands 5.1 framework profile)",
+      "Fail on actionable findings; integrate into CI windows-latest",
+      "Negative controls (malformed settings; real finding) fail loudly",
+      "Findings fixed or suppressed with Justification; README/HANDOFF updated"
     ],
     "evidence": [
-      "Banned-syntax covered by Python contract test; PSScriptAnalyzer not yet run (module not pinned locally)"
+      "PSScriptAnalyzerSettings.psd1 + tests/ps-analyzer-check.ps1 + tests/test_r2_source_contract.py + CI R2 step written (2026-12-12); portable tests OK; CI run in flight"
     ]
   },
   {

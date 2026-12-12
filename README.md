@@ -92,18 +92,19 @@ Run on Windows PowerShell 5.1 (R1/R6):
 .\tests\parse-powershell51.ps1
 .\tests\parse-ws2-powershell51.ps1
 Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows-latest); UNEXECUTED locally (no pwsh)
+.\tests\ps-analyzer-check.ps1                             # R2, see rung table below
 ```
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
 | R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, state schema | **RUN — 96 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — harness added for WS2 |
-| R2 | PSScriptAnalyzer | Not run (module not pinned locally); see queue |
+| R2 | PSScriptAnalyzer (pinned 1.25.0) | **CI (windows-latest)** - settings+negative controls wired (`tests/ps-analyzer-check.ps1`); syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax); syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; findings iterated in CI |
 | R3 | Catalogue cross-checks | Partial (source-contract markers); data-driven catalogue deferred (queue) |
 | R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48918421881)**; UNEXECUTED locally (no pwsh) |
 | R5 | WhatIf/preview/idempotence/failure-injection | WS1 covered by preview harness; WS2 by parse markers |
 | R5b | Byte-level hive verification | Not run (no hive parser dependency installed) |
-| R6 | CI green on this branch/commit | Pending push + CI run |
+| R6 | CI green on this branch/commit | Pending push + CI run (R2 step pending) |
 | R7 | Real Windows host / VM / firmware / tenant | **HUMAN GATE** — see `docs/human-validation-checklist.md` |
 
 ## Honest residual risk
