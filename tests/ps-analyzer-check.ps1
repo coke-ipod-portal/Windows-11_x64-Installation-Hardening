@@ -68,7 +68,7 @@ $fixturePath = Join-Path $env:TEMP ('pssa-neg-' + [guid]::NewGuid().ToString('N'
 try {
     Set-Content -LiteralPath $fixturePath -Value '$x = [MyClass]::new()' -Encoding ASCII
     $negativeFindings = @(Invoke-ScriptAnalyzer -Path $fixturePath -Settings @{
-        Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @('3') } }
+        Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @('3.0') } }
     })
     $negativeFlagged = @($negativeFindings | Where-Object { $_.RuleName -eq 'PSUseCompatibleSyntax' })
     if ($negativeFlagged.Count -lt 1) {
