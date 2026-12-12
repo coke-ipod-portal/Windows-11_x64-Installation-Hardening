@@ -16,8 +16,11 @@
 #>
 $ErrorActionPreference = 'Stop'
 
-$modulePath = Join-Path $PSScriptRoot '..\src\HardeningHelpers.psm1'
-$resolvedModule = (Resolve-Path -LiteralPath $modulePath).ProviderPath
+# Resolve the shared helper module path with GetFullPath (same pattern as the green
+# parse/preview harnesses); a Resolve-Path on a literal '..' path is not needed and is
+# not portable across PowerShell runtimes.
+$repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
+$resolvedModule = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'src\HardeningHelpers.psm1'))
 
 Describe 'WS2 HardeningHelpers pure helpers' {
     BeforeAll {

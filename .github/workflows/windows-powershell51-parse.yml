@@ -25,9 +25,20 @@ jobs:
       - name: Run Pester tests for WS2 helpers (mocked, R4)
         shell: powershell
         run: |
-          $null = Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck -ErrorAction SilentlyContinue
-          if (-not (Get-Module -ListAvailable Pester)) { Install-Module Pester -Force -SkipPublisherCheck }
-          Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI
+          try {
+            # Pinned install; do NOT hide install failures - an opaque silent failure
+            # is what made the previous run undebuggable.
+            $null = Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck
+            if (-not (Get-Module -ListAvailable Pester)) { throw 'Pester was not available after installation.' }
+            Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI
+          }
+          catch {
+            $diagnostic = $_ | Out-String
+            $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows Pester (R4) failure::$annotation"
+            exit 1
+          }
       - name: Verify preview leaves synthetic fixture unchanged
         shell: powershell
         run: |

@@ -1,63 +1,21 @@
 {
-  "turn_id": "T71",
-  "task_id": "WS2-BOOTSTRAP-071",
-  "status": "done",
-  "goal": "Bootstrap the missing WS2 (live enrollment remediation) workstream: shared helper module, guarded entry point (Inventory->Plan->Risk->Apply->Verify->Rollback), tests (PS parse harness + Python contract + Pester), and the required deliverable docs (coverage matrix, WS2 artifact matrix, human checklist, README). Reconcile stale state to the current branch.",
+  "turn_id": "T72",
+  "task_id": "FIX-CI-PESTER-GATE-072",
+  "status": "in_progress",
+  "goal": "Resolve the red CI gate on this branch: the Pester (R4) step added in 4dca711 failed on windows-latest (run 48909787423, annotation '[-] Describe WS2 HardeningHelpers pure helpers failed'). Make the test module-path resolution match the proven-green harness pattern and make the Pester step self-diagnosing; then push and confirm CI green on arena/cc446218.",
   "acceptance": [
-    "src/HardeningHelpers.psm1 exists: pure helpers only (logging/hashing/evidence-manifest/catalogue loader), no guard functions, BOM-present, parses on Windows PowerShell 5.1",
-    "Invoke-EnrollmentRemediation.ps1 exists: CmdletBinding SupportsShouldProcess ConfirmImpact High; -Force rejected; refuses WS1 params; refuses mounted-image/image-file paths; -WhatIf performs no writes; plan-hash gate for Apply; BOM-present",
-    "Read-only Inventory covers the Part 12 categories; Apply removes only linked/selected artifacts with backup-first and ShouldProcess",
-    "tests/parse-ws2-powershell51.ps1 parses both WS2 files with BOM + guard-marker checks + malformed negative control; wired into CI",
-    "tests/test_ws2_source_contract.py passes locally (BOM, banned PS-7 syntax + negative controls, guard markers, parse-harness presence)",
-    "tests/WS2.Remediation.Tests.ps1 (Pester, mocked) present and labeled UNEXECUTED locally with exact commands",
-    "docs/research-and-coverage-matrix.md, docs/ws2-artifact-matrix.md, docs/human-validation-checklist.md, README updated",
-    "State reconciled to branch arena/4b9e12e8 @ 8d5e314: HANDOFF/STATE/INTENT/QUEUE/GUARDS/PLATFORM/TURNLOG/CLAIMS/LEDGER updated",
-    "python3 tools/turn_check.py --fast PASS; git diff --check clean"
+    "tests/WS2.Remediation.Tests.ps1 resolves the module path with GetFullPath (same pattern as the green preview/parse harnesses) instead of Resolve-Path on a literal '..' path",
+    "CI Pester step surfaces inner failure via GITHUB_STEP_SUMMARY + ::error:: annotation and no longer hides install failures with -ErrorAction SilentlyContinue",
+    "python3 tools/turn_check.py --fast stays green; git diff --check clean",
+    "Branch pushed; CI runs on arena/cc446218-windows-11-x64-installation-ha green (R1/R4/R6) or the remaining inner error recorded"
   ],
   "non_goals": [
-    "No WS1 code restructure (keep WIM-Servicer as-is per Part 9)",
-    "No tenant-side actions; WS2 never contacts attacker infra",
-    "No firmware/DFCI/Autopilot tenant changes",
-    "No automatic network blocks (Part 13 limits)"
+    "No WS1 product changes",
+    "No changes to Pester assertions or test semantics (the failing assertion is evidence, not something to weaken)",
+    "No tenant/firmware/image work"
   ],
-  "progress": [
-    "Intake: branch is arena/4b9e12e8 @ 8d5e314; state files referenced arena/05c30420 -> reconciled (G-STATE-STALE).",
-    "Bounded research: sourced dsregcmd /status, EnterpriseMgmt auto-enrollment task + Event 75/76, BlockAADWorkplaceJoin + MS-Organization-Access caveat; community-consistent MDM registry tree + MDM device cert.",
-    "Implemented src/HardeningHelpers.psm1 (pure helpers) and Invoke-EnrollmentRemediation.ps1 (phases + guards).",
-    "Tests: parse-ws2 harness + Python contract test (BOM, banned syntax, guard markers, negative controls) + Pester (mocked, UNEXECUTED locally).",
-    "CI: added WS2 parse step to windows-powershell51-parse.yml.",
-    "Docs: coverage matrix (G1-G9+WS2), WS2 artifact matrix, human validation checklist (Part 15), README expansion.",
-    "Verification: turn_check --fast PASS (96 tests); BOM on both new PS files; brace-balance heuristic OK; git diff --check clean.",
-    "Lessons recorded: G-BOM (edit_file strips BOM) and stale-branch reconciliation."
-  ],
-  "commands_run": [
-    "git branch/status/log/rev-parse (intake)",
-    "web_search + opened MS Learn pages for WS2 sources",
-    "python3 tools/turn_check.py --fast (PASS 96)",
-    "python3 BOM-add + brace-balance heuristic",
-    "git diff --check"
-  ],
-  "artifacts_changed": [
-    "src/HardeningHelpers.psm1",
-    "Invoke-EnrollmentRemediation.ps1",
-    "tests/parse-ws2-powershell51.ps1",
-    "tests/test_ws2_source_contract.py",
-    "tests/WS2.Remediation.Tests.ps1",
-    ".github/workflows/windows-powershell51-parse.yml",
-    "docs/research-and-coverage-matrix.md",
-    "docs/ws2-artifact-matrix.md",
-    "docs/human-validation-checklist.md",
-    "README.md",
-    "state/HANDOFF.md",
-    "state/STATE.md",
-    "state/INTENT.json",
-    "state/QUEUE.json",
-    "state/GUARDS.md",
-    "state/PLATFORM.md",
-    "state/TURNLOG.md",
-    "state/CLAIMS.csv",
-    "state/LEDGER.jsonl"
-  ],
-  "next_action": "Push branch; confirm CI green on windows-latest for both parse harnesses (R1/R6). Then WS1 data-driven catalogue refactor (queue) or operator-requested WS2 extension.",
-  "timestamp": "2026-12-11T00:00:00Z"
+  "progress": [],
+  "artifacts_changed": [],
+  "next_action": "",
+  "timestamp": "2026-12-12T02:10:00Z"
 }
