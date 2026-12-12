@@ -19,6 +19,9 @@ jobs:
       - name: Parse product script and run malformed-syntax negative control
         shell: powershell
         run: .\tests\parse-powershell51.ps1
+      - name: Parse WS2 scripts and run malformed-syntax negative control
+        shell: powershell
+        run: .\tests\parse-ws2-powershell51.ps1
       - name: Verify preview leaves synthetic fixture unchanged
         shell: powershell
         run: |

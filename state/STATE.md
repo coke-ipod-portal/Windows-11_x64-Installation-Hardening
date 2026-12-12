@@ -1,14 +1,11 @@
 # STATE (digest, overwrite each turn)
 
-- Repo: single-script offline WIM servicer (`WIM-Servicer-0.1.0.ps1`, PS 5.1/Desktop x64) + docs/tests/tools/state. Branch `arena/05c30420-windows-11-x64-installation-ha`.
-- Mission (B1): offline servicing PoC for Win11 IoT Enterprise LTSC 2024 x64 (26100.1742 ref) — write documented settings, prevent enrollment paths reachable offline, apply sourced privacy/hardening catalogue; one WIM index; copy+hash+backup+discard+rollback preserved; `-Force` rejected.
-- Verified local (T70): `python3 tools/turn_check.py --fast` PASS; `python3 -m unittest discover -s tests -v` PASS (75, last run T69). `git diff --check` clean. BOM preserved.
-- CI (latest): 48824248246 (8b8e865, T70 doc+state) SUCCESS; 48821045517 (52c9e3a, T69 product+test) SUCCESS.
-- MDM (G2): only evidenced writes GPO/Policies `AutoEnrollMDM=0` + `DisableRegistration=1` (SOURCED). Direct non-Policies path BLOCKED(evidence-exhausted, 3 classes). WPBT `DisableWpbtExecution` UNVERIFIED (community-consistent, C-0012), readback≠behavior.
-- Inventory surfaces in PS1 all have harness+Python contract coverage (16 surfaces). Safety contracts guarded (static, negative-controlled): preview/order, -Force rejection, ShouldProcess/WhatIf gate, backup-before-mount, unload-before-commit, doCommit gate.
-- G9 operator runbook added: `docs/operator-runbook.md` (prereqs/preview/discard/apply/rollback/abort/evidence/human-gate; tied to actual script behavior).
-- Guards/tests: PS harness + Python contract validators + negative controls; BOM guard (G-BOM); PS-harness-quote guard (G-PS-HARNESS-QUOTE, b74bb9433611); WPBT-readback-wording guard.
-- State: QUEUE 1 blocked (`SEC-MDM-AUTOENROLL-DIRECTPATH-004`, evidence-exhausted, gate:human/authoritative-source); 45 done archived.
-- Anti-thrash: no MDM-path research. No-progress streak reset.
-- Open blockers (human/authority): no Windows PS/DISM/WIM on sandbox; no real image/boot/firmware/tenant evidence (rung 7); MDM direct-path needs new authoritative artifact class.
-- Next concrete action: none unattended. Remaining queue item is blocked (evidence-exhausted, gate:human/authoritative-source). Runtime/boot/firmware/tenant validation is human-gated (rung 7).
+- Repo: Windows 11 x64 installation hardening. WS1 = offline WIM servicer `WIM-Servicer-0.1.0.ps1` (PS 5.1/Desktop x64). WS2 = live enrollment remediation `Invoke-EnrollmentRemediation.ps1` + shared `src/HardeningHelpers.psm1`. Branch `arena/4b9e12e8-windows-11-x64-installation-ha`.
+- Mission: offline servicing PoC (Win11 IoT Enterprise LTSC 2024 x64, build 26100.x, per operator) + local IR remediation of attacker-tenant enrollment. One WIM index; copy+hash+backup+discard+rollback preserved; `-Force` rejected. WS2 is read-only inventory first, removal only of linked local artifacts, no tenant contact.
+- Verified local (T71): `python3 tools/turn_check.py --fast` PASS (96 tests). WS2 .ps1 files BOM-present; brace-balance heuristic OK; `git diff --check` clean.
+- CI: WS1 parse (windows-latest) historically green on prior branch; WS2 parse harness added this turn (pending first run on this branch). No local PowerShell/DISM/WIM runtime; R1/R6 via CI, R7 human-gated.
+- MDM (G2): only evidenced writes are GPO/Policies `AutoEnrollMDM=0` + `DisableRegistration=1` (SOURCED). Direct non-Policies path BLOCKED(evidence-exhausted, 3 classes). WPBT `DisableWpbtExecution` UNVERIFIED (community-consistent); readback!=behavior.
+- WS2: Inventory/Plan/Apply/Verify/Rollback implemented with guards; runtime UNVERIFIED (no Windows host). Per-user + cert metadata inventory only (no token/private-key read). MS-Organization-Access never deleted.
+- G4 network containment: not implemented (Part 13 shared-endpoint limits). Deferred to operator.
+- Open blockers (human/authority): no Windows PS/DISM/WIM on sandbox; no real image/boot/firmware/tenant evidence (R7); MDM direct-path needs new authoritative artifact class.
+- Next concrete action: push + confirm CI green for both parse harnesses; then WS1 data-driven catalogue refactor or operator-requested WS2 extension.

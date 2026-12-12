@@ -1,10 +1,10 @@
 # HANDOFF (overwrite each turn, <=25 lines)
 
-- Branch: `arena/05c30420-windows-11-x64-installation-ha` @ 8b8e865 (T70). CI 48824248246 SUCCESS.
-- Last verified (local, T70): `python3 tools/turn_check.py --fast` PASS; `git diff --check` clean. (unittest 75 PASS last run T69; no product/test-logic change this turn.)
-- T70 slice (G9 doc, no behavior change): added `docs/operator-runbook.md` tied to actual `WIM-Servicer-0.1.0.ps1` behavior (prereqs/preflight, -WhatIf preview no-write, discard rehearsal, commit apply, backup+SHA256 before mount, unload-before-commit/doCommit gate, abort/failure conditions, evidence capture, human-gate/not-proven items, rollback).
-- Boundaries explicit in runbook: WPBT DisableWpbtExecution UNVERIFIED/community-consistent (readback!=behavior, C-0012); MDM direct non-Policies path excluded (evidence-exhausted); only GPO/Policies AutoEnrollMDM=0 + DisableRegistration=1 evidenced.
-- Safety contracts guarded (static, negative-controlled): preview/order, -Force rejection, ShouldProcess/WhatIf gate, backup-before-mount+SHA256, unload-before-commit, doCommit gate. Inventory contract coverage: 16 surfaces.
-- Active guards: `state/GUARDS.md` (G-BOM, G-PS-HARNESS-QUOTE) + source-contract tests incl. WPBT wording guard.
-- State: QUEUE 1 blocked (`SEC-MDM-AUTOENROLL-DIRECTPATH-004`, evidence-exhausted, gate:human/authoritative-source); 45 done archived.
-- Next concrete action: none unattended. Remaining queue item `SEC-MDM-AUTOENROLL-DIRECTPATH-004` is blocked (evidence-exhausted, gate:human/authoritative-source; no new authoritative artifact class available). Runtime/boot/firmware/tenant validation is human-gated (rung 7).
+- Branch: `arena/4b9e12e8-windows-11-x64-installation-ha` @ 8d5e314 (2026-12-11). Prior T1-T70 history lived on `arena/05c30420-...` (now historical); the state files were STALE and were reconciled this turn (G-STATE-STALE).
+- Last verified (local, T71): `python3 tools/turn_check.py --fast` PASS (96 tests); `git diff --check` clean; both new .ps1 files carry UTF-8 BOM; crude brace-balance OK.
+- T71 slice: bootstrapped the missing WS2 (LiveRemediation) workstream — `Invoke-EnrollmentRemediation.ps1` + `src/HardeningHelpers.psm1` with read-only Inventory -> Plan -> Risk -> Apply -> Verify -> Rollback, and strong guards (refuse WS1 params, refuse mounted-image paths, -Force rejected, -WhatIf no-write, plan-hash gate). Added `tests/parse-ws2-powershell51.ps1`, `tests/test_ws2_source_contract.py`, `tests/WS2.Remediation.Tests.ps1` (Pester, UNEXECUTED locally). Wired WS2 parse into CI.
+- Docs added: `docs/research-and-coverage-matrix.md` (G1-G9 + WS2), `docs/ws2-artifact-matrix.md`, `docs/human-validation-checklist.md` (Part 15); README expanded for both workstreams.
+- Boundaries preserved: WPBT DisableWpbtExecution UNVERIFIED (community-consistent, readback!=behavior); MDM direct non-Policies path still BLOCKED(evidence-exhausted); WS2 never contacts tenant; MS-Organization-Access never deleted.
+- Active guards: G-STATE-STALE (reconciled), G-NO-DIRECT-MDM, G-PREVIEW-NO-WRITE, G-SAFETY, G-BOM, G-PS-HARNESS-QUOTE, + G-WS2-REFUSE-WS1-PARAMS, G-WS2-REFUSE-MOUNTED-IMAGE, G-WS2-PLAN-HASH, G-WS2-PRIOR-PHASE, G-WS2-NO-TENANT, G-WS2-RETENTION.
+- Queue: WS2 bootstrap done; follow-ups todo (Pester-in-CI, R2 PSScriptAnalyzer, R5b hive parser, WS1 data-driven catalogue, WS2 risk-gate enforcement). 1 blocked (SEC-MDM-AUTOENROLL-DIRECTPATH-004, evidence-exhausted, gate:human).
+- Next concrete action: push branch and confirm CI green on windows-latest for both parse harnesses; then pursue WS1 data-driven catalogue refactor (queue) or a specific WS2 hardening extension on operator request.

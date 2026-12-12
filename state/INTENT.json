@@ -1,39 +1,63 @@
 {
-  "turn_id": "T70",
-  "task_id": "G9-OPERATOR-RUNBOOK-070",
+  "turn_id": "T71",
+  "task_id": "WS2-BOOTSTRAP-071",
   "status": "done",
-  "goal": "Add a small operator runbook/checklist (docs/operator-runbook.md) tied to actual WIM-Servicer-0.1.0.ps1 behavior: prerequisites, preview/apply/discard/rollback steps, evidence to capture, abort conditions, and human-gate items.",
+  "goal": "Bootstrap the missing WS2 (live enrollment remediation) workstream: shared helper module, guarded entry point (Inventory->Plan->Risk->Apply->Verify->Rollback), tests (PS parse harness + Python contract + Pester), and the required deliverable docs (coverage matrix, WS2 artifact matrix, human checklist, README). Reconcile stale state to the current branch.",
   "acceptance": [
-    "docs/operator-runbook.md exists and is tied to actual script parameters/behavior (no invented flags/behavior)",
-    "Runbook covers: prerequisites, preview (-WhatIf), apply/copy+backup+hash, discard, rollback, evidence to capture, abort/failure conditions, human-gate items",
-    "Explicitly states UNVERIFIED WPBT/readback!=behavior and MDM direct-path exclusion/evidence-exhausted boundary",
-    "No product-script behavior change",
+    "src/HardeningHelpers.psm1 exists: pure helpers only (logging/hashing/evidence-manifest/catalogue loader), no guard functions, BOM-present, parses on Windows PowerShell 5.1",
+    "Invoke-EnrollmentRemediation.ps1 exists: CmdletBinding SupportsShouldProcess ConfirmImpact High; -Force rejected; refuses WS1 params; refuses mounted-image/image-file paths; -WhatIf performs no writes; plan-hash gate for Apply; BOM-present",
+    "Read-only Inventory covers the Part 12 categories; Apply removes only linked/selected artifacts with backup-first and ShouldProcess",
+    "tests/parse-ws2-powershell51.ps1 parses both WS2 files with BOM + guard-marker checks + malformed negative control; wired into CI",
+    "tests/test_ws2_source_contract.py passes locally (BOM, banned PS-7 syntax + negative controls, guard markers, parse-harness presence)",
+    "tests/WS2.Remediation.Tests.ps1 (Pester, mocked) present and labeled UNEXECUTED locally with exact commands",
+    "docs/research-and-coverage-matrix.md, docs/ws2-artifact-matrix.md, docs/human-validation-checklist.md, README updated",
+    "State reconciled to branch arena/4b9e12e8 @ 8d5e314: HANDOFF/STATE/INTENT/QUEUE/GUARDS/PLATFORM/TURNLOG/CLAIMS/LEDGER updated",
     "python3 tools/turn_check.py --fast PASS; git diff --check clean"
   ],
   "non_goals": [
-    "No script behavior change",
-    "No new claims beyond existing evidenced boundaries",
-    "No branch switch/merge/PR/force-push"
+    "No WS1 code restructure (keep WIM-Servicer as-is per Part 9)",
+    "No tenant-side actions; WS2 never contacts attacker infra",
+    "No firmware/DFCI/Autopilot tenant changes",
+    "No automatic network blocks (Part 13 limits)"
   ],
   "progress": [
-    "Intake: clean tree @ 280f11d. CI 48821311107 (state closeout) SUCCESS. Queue: 1 blocked (MDM evidence-exhausted) + G9 doc slice selected.",
-    "Read actual script flow (params, preview/ShouldProcess, backup+hash before mount, mount/verify, unload-before-commit, doCommit gate, discard, cleanup/failure handling, exit code).",
-    "Wrote docs/operator-runbook.md tied to actual behavior (prereqs, preflight, preview, discard rehearsal, commit apply, abort/failure conditions, evidence capture, human-gate/not-proven items, rollback). Explicitly states WPBT UNVERIFIED/readback!=behavior and MDM direct-path exclusion.",
-    "Verification: python3 tools/turn_check.py --fast PASS; git diff --check clean. No product-script/test logic changed.",
-    "CI: 48824248246 (Windows PowerShell 5.1 parse, head 8b8e865) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green)."
+    "Intake: branch is arena/4b9e12e8 @ 8d5e314; state files referenced arena/05c30420 -> reconciled (G-STATE-STALE).",
+    "Bounded research: sourced dsregcmd /status, EnterpriseMgmt auto-enrollment task + Event 75/76, BlockAADWorkplaceJoin + MS-Organization-Access caveat; community-consistent MDM registry tree + MDM device cert.",
+    "Implemented src/HardeningHelpers.psm1 (pure helpers) and Invoke-EnrollmentRemediation.ps1 (phases + guards).",
+    "Tests: parse-ws2 harness + Python contract test (BOM, banned syntax, guard markers, negative controls) + Pester (mocked, UNEXECUTED locally).",
+    "CI: added WS2 parse step to windows-powershell51-parse.yml.",
+    "Docs: coverage matrix (G1-G9+WS2), WS2 artifact matrix, human validation checklist (Part 15), README expansion.",
+    "Verification: turn_check --fast PASS (96 tests); BOM on both new PS files; brace-balance heuristic OK; git diff --check clean.",
+    "Lessons recorded: G-BOM (edit_file strips BOM) and stale-branch reconciliation."
   ],
   "commands_run": [
-    "gh run view 48821311107 (state closeout SUCCESS)",
-    "sed/grep reads of WIM-Servicer-0.1.0.ps1 (flow/markers/RestrictRemoteClients confirmation)",
-    "cat > docs/operator-runbook.md",
-    "python3 tools/turn_check.py --fast (PASS)",
-    "git diff --check (clean)"
+    "git branch/status/log/rev-parse (intake)",
+    "web_search + opened MS Learn pages for WS2 sources",
+    "python3 tools/turn_check.py --fast (PASS 96)",
+    "python3 BOM-add + brace-balance heuristic",
+    "git diff --check"
   ],
   "artifacts_changed": [
-    "docs/operator-runbook.md",
+    "src/HardeningHelpers.psm1",
+    "Invoke-EnrollmentRemediation.ps1",
+    "tests/parse-ws2-powershell51.ps1",
+    "tests/test_ws2_source_contract.py",
+    "tests/WS2.Remediation.Tests.ps1",
+    ".github/workflows/windows-powershell51-parse.yml",
+    "docs/research-and-coverage-matrix.md",
+    "docs/ws2-artifact-matrix.md",
+    "docs/human-validation-checklist.md",
+    "README.md",
+    "state/HANDOFF.md",
+    "state/STATE.md",
     "state/INTENT.json",
-    "state/QUEUE.json"
+    "state/QUEUE.json",
+    "state/GUARDS.md",
+    "state/PLATFORM.md",
+    "state/TURNLOG.md",
+    "state/CLAIMS.csv",
+    "state/LEDGER.jsonl"
   ],
-  "next_action": "No further unattended CI-verifiable product slice queued. Remaining queue item is SEC-MDM-AUTOENROLL-DIRECTPATH-004 (blocked, evidence-exhausted; needs new authoritative artifact class / human gate). Runtime/boot/firmware/tenant validation also human-gated.",
-  "timestamp": "2026-12-10T00:00:00Z"
+  "next_action": "Push branch; confirm CI green on windows-latest for both parse harnesses (R1/R6). Then WS1 data-driven catalogue refactor (queue) or operator-requested WS2 extension.",
+  "timestamp": "2026-12-11T00:00:00Z"
 }

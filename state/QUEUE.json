@@ -3,42 +3,105 @@
     "id": "SEC-MDM-AUTOENROLL-DIRECTPATH-004",
     "title": "Resolve direct non-Policies AutoEnrollMDM registry contract and numeric policy encoding",
     "goal": "G2",
-    "dependencies": [
-      "SEC-MDM-AUTOENROLL-CONTRACT-002"
-    ],
+    "dependencies": ["SEC-MDM-AUTOENROLL-CONTRACT-002"],
     "status": "blocked",
     "done_when": [
-      "Inspect the user-identified Sep 2026 ADMX corpus at the observed remote commit",
-      "Extract MDM AutoEnrollMDM GPO key/value and enabled/disabled mapping",
-      "Search every ADMX text file in the corpus for the direct non-Policies MDM path and state bounded absence precisely",
-      "Record operator-confirmed upstream provenance separately from local integrity/source content",
+      "Inspect an authoritative Microsoft MDM.admx / Policy CSP artifact for the direct non-Policies AutoEnrollMDM path + numeric value",
       "Do not implement direct path without exact mapping/applicability evidence",
       "Run strict state validation and diff check"
     ],
     "evidence": [
-      "Official Microsoft 24H2 settings workbook confirms GPO AutoEnrollMDM value name and Policies path, but not numeric encodings or a direct non-Policies path. Official MSI fetch returned HTTP 500 in prior attempt.",
-      "Additional Microsoft Learn searches this turn did not identify a primary source for direct non-Policies AutoEnrollMDM or numeric disabled data; this is not proof the contract does not exist.",
-      "Bounded Microsoft-owned GitHub code search via authenticated `gh api search/code` returned three unrelated Sysmon files and no MDM.admx; this does not prove absence. Exact registry contract remains unverified.",
-      "Opened Microsoft Download Center package page (2024-09-30, 24H2 ADMX v1.0, 14.1 MB). Page confirms package availability and generic role of ADMX, but does not expose MDM.admx contents; exact registry contract remains unresolved.",
-      "Turn 13 Microsoft-owned GitHub repository discovery queries for Windows ADMX/templates and Windows policy templates returned zero repositories. Recorded as bounded search only (`GH-MDM-REPO-SEARCH-008`); it does not establish absence or resolve direct-path support.",
-      "Turn 17 opened current Microsoft Learn Intune automatic-enrollment and Windows GPO enrollment pages. They document enrollment scenarios and GPO/user-scope flow, but neither establishes the direct non-Policies AutoEnrollMDM path or direct DWORD mapping. Direct-path write remains blocked; no absence conclusion.",
-      "Selected in turn 23 after harness fixture slice passed. Existing primary-source research remains inconclusive on DWORD numeric mapping and direct non-Policies location; this turn is research-only unless primary evidence resolves the contract.",
-      "Turn 23 reopened Microsoft Learn GPO and Intune automatic enrollment pages and official Windows 11 24H2 ADMX package listing; claim MS-MDM-GPO-RECHECK-014 recorded. Pages confirm policy/flow context but not AutoEnrollMDM numeric DWORD mapping or direct non-Policies path. Binary template contents not inspected. No write added; research debt remains todo pending actual MDM.admx/authoritative mapping.",
-      "Turn 24 begins bounded public search for the actual Microsoft-published MDM.admx or equivalent numeric policy definition. Do not repeat prior failed binary fetch unchanged; no product write without explicit mapping/path evidence.",
-      "Turn 24 bounded GitHub search: Microsoft-owned repository search had 0 MDM.admx matches; code search returned 3 unrelated Sysmon files. Opened a third-party 2019 mirror showing only the Policies key with enabled 1/disabled 0; recorded as UNVERIFIED claim MS-MDM-ADMX-MIRROR-015, not sufficient for a product write or target applicability. Official MDM.admx still unavailable/uninspected; no implementation changes.",
-      "Turn 27 acceptance: source-body research only; preserve prior claims and product behavior. Require opened authoritative source for path plus numeric value before any write.",
-      "Turn 27: opened Microsoft GPO/Intune/MDM enrollment page bodies and searched bounded Microsoft Learn/GitHub results; still no authoritative direct non-Policies path or DWORD mapping. New dated unverified claim MS-MDM-DIRECT-RESEARCH-020. Next step: inspect Microsoft-hosted MDM.admx package contents or equivalent authoritative policy artifact; do not implement direct write meanwhile.",
-      "Turn 30 acceptance: pursue a new authoritative Microsoft policy-reference or protocol-specification artifact route; do not repeat unchanged failed binary download or generic Learn queries. No write without exact key and value evidence.",
-      "Turn 30 inspected Microsoft Learn ADMX processing plus MS-MDE2/MS-MDM Open Specifications. Generic ADMX mappings and protocol-defined implementation-specific enrollment storage do not establish the direct AutoEnrollMDM path or value mapping. Claim MS-MDM-PROTOCOL-ADMX-LIMIT-022 appended. Next evidence step remains inspect Microsoft-hosted MDM.admx package contents or exact equivalent.",
-      "Turn 31 acceptance: inspect Policy CSP ADMX mapping/reference material as a distinct official evidence route. No direct write without exact mapped key and numeric value.",
-      "Turn 31 inspected Policy CSP reference and bounded CSP/ADMX searches. Generic policy mapping docs did not expose AutoEnrollMDM; claim MS-MDM-POLICY-CSP-RESEARCH-023 added. Direct path remains unresolved; next action is inspect actual Microsoft-hosted MDM.admx or an exact official policy artifact.",
-      "Turn 33 opened Microsoft MDM enrollment diagnostics: documents the EnterpriseMgmt GPO auto-enrollment task and stale HKLM\\\\Software\\\\Microsoft\\\\Enrollments troubleshooting metadata; does not establish a direct AutoEnrollMDM path. Claim MS-MDM-ENROLLMENT-DIAGNOSTICS-024 added; read-only inventory boundary retained. Direct-path contract remains unresolved.",
-      "Turn 35: operator supplied staging_MDM.admx.txt for inspection. XML body parsed locally; file provenance/version is not yet authenticated. Exact extracted findings to be recorded after parse verification.",
-      "Turn 35 parsed supplied attachment staging_MDM.admx.txt (SHA-256 82c913f6f772f97e9fa2ca1bb9ba6189e944af99c2d691de4107e322bbc7983c). It declares Policies\\\\...\\\\MDM AutoEnrollMDM enabled=1/disabled=0 and DisableRegistration enabled=1/disabled=0; it contains no direct non-Policies AutoEnrollMDM definition. Provenance/version/applicability unauthenticated; claim LOCAL-MDM-ADMX-ATTACHMENT-025 is VERIFIED-LOCAL only. No direct write authorized.",
-      "Turn 36: searched current repo (max depth 5) and /tmp/arena-coding-uploads, /tmp, /home/user for the user-referenced `Administrative Templates (.admx) for Windows 11 Sep 2026 Update` directory and any MDM.admx/*.admx file. None found; only staging_MDM.admx.txt from prior turn exists under attachment uploads. Need the referenced package/archive attached or exact accessible workspace path before inspection. Direct-path write remains excluded.",
-      "Turn 37 supersedes the turn-36 local-only availability conclusion: user identified the Sep 2026 ADMX corpus; remote GitHub tree at commit 24d4e7ab154d80e6710c8ef3133c61462c559f34 contains 236 .admx.txt files. Archive scan found AutoEnrollMDM only in staging_MDM.admx.txt under Software\\\\Policies\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\MDM (enabled 1/disabled 0); no exact direct Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\MDM path anywhere in that corpus. Claims 026/027 added. User-confirmed origin not independently authenticated. Direct-path debt remains todo.",
-      "Turn 56 resolution: evidence exhausted across three source classes. (1) Primary Microsoft docs opened (GPO autoenrollment article, mobile-device-enrollment article, 24H2 Group Policy Settings Reference workbook, DFCI docs) document only the GPO/Policies mapping and do not define a direct non-Policies AutoEnrollMDM key/value/applicability. (2) Official/operator-confirmed ADMX corpus: all 236 supplied Windows 11 Sep 2026 ADMX templates parsed and exact-searched; only staging_MDM.admx defines AutoEnrollMDM under Software\\\\Policies\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\MDM (enabled=1/disabled=0) plus DisableRegistration (enabled=1/disabled=0); no exact direct path Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\MDM found. (3) Bounded Microsoft Learn/GitHub/code searches returned no Microsoft-owned direct-path contract; third-party mirrors were non-authoritative. Per anti-thrash rules, no further turns on this question without a new authoritative artifact class. Product keeps only the documented GPO/Policies writes."
+      "Evidence exhausted across three source classes (primary Microsoft docs, operator-confirmed 236-file ADMX corpus, bounded GitHub/Learn search). All 236 ADMX define AutoEnrollMDM only under Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM (enabled 1/disabled 0) + DisableRegistration; no direct non-Policies path found. No absence claim; product keeps only the documented GPO/Policies writes."
     ],
-    "blocked_reason": "evidence-exhausted: no authoritative Microsoft contract found for direct non-Policies AutoEnrollMDM path/value/applicability after primary-doc, official-ADMX-corpus, and bounded-search classes; GPO/Policies mapping remains the only evidenced write."
+    "blocked_reason": "evidence-exhausted: no authoritative Microsoft contract for direct non-Policies AutoEnrollMDM path/value/applicability; GPO/Policies mapping remains the only evidenced write (gate:human/authoritative-source)."
+  },
+  {
+    "id": "WS2-BOOTSTRAP-071",
+    "title": "Bootstrap WS2 live enrollment remediation workstream",
+    "goal": "WS2",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Shared helper module (pure helpers) + WS2 entry point with phases and guards",
+      "Tests: PS parse harness + Python contract test + Pester (mocked)",
+      "Docs: coverage matrix, WS2 artifact matrix, human checklist, README",
+      "Local tests pass; state reconciled to current branch"
+    ],
+    "evidence": [
+      "python3 tools/turn_check.py --fast PASS (96 tests); BOM on both new .ps1 files; brace-balance heuristic OK; git diff --check clean",
+      "WS2 parse harness + Python contract test + Pester file written; Pester UNEXECUTED locally (no pwsh)"
+    ]
+  },
+  {
+    "id": "WS2-PESTER-CI-072",
+    "title": "Wire Pester WS2 tests into CI after Windows-runner verification",
+    "goal": "WS2",
+    "dependencies": ["WS2-BOOTSTRAP-071"],
+    "status": "todo",
+    "done_when": [
+      "Add a windows-latest CI job running Invoke-Pester on tests/WS2.Remediation.Tests.ps1",
+      "Confirm green on a Windows runner before merging",
+      "Keep Pester as R4; do not weaken assertions"
+    ],
+    "evidence": [
+      "Pester file written and labeled UNEXECUTED locally; exact command in README"
+    ]
+  },
+  {
+    "id": "VERIFY-R2-PSSCRIPTAN-073",
+    "title": "Add PSScriptAnalyzer with PSUseCompatibleSyntax targeting 5.1",
+    "goal": "WS1+WS2",
+    "dependencies": [],
+    "status": "todo",
+    "done_when": [
+      "Pin PSScriptAnalyzer version; settings include PSUseCompatibleSyntax/PSUseCompatibleCommands for 5.1",
+      "Fail on actionable findings; integrate into CI"
+    ],
+    "evidence": [
+      "Banned-syntax covered by Python contract test; PSScriptAnalyzer not yet run (module not pinned locally)"
+    ]
+  },
+  {
+    "id": "VERIFY-R5B-HIVEPARSE-074",
+    "title": "Add independent byte-level hive/artifact verification",
+    "goal": "WS1+WS2",
+    "dependencies": [],
+    "status": "todo",
+    "done_when": [
+      "Install regipy/hivex and parse a produced/exported hive with a different-stack parser",
+      "Assert targeted values present (R5b)"
+    ],
+    "evidence": [
+      "Sandbox is Linux; no hive parser installed this turn (could pip install regipy on pypi)"
+    ]
+  },
+  {
+    "id": "WS1-CATALOGUE-DATADRIVEN-075",
+    "title": "Refactor WIM-Servicer catalogue to data-driven JSON/PSD1",
+    "goal": "G7",
+    "dependencies": ["WS2-BOOTSTRAP-071"],
+    "status": "todo",
+    "done_when": [
+      "Extract settings into a validated JSON/PSD1 catalogue; every row maps to CLAIMS id",
+      "Keep existing safety contracts; do not restructure working code without verification",
+      "Cross-check: every registry value in code is in the matrix with a source label"
+    ],
+    "evidence": [
+      "WIM-Servicer currently hardcodes catalogue; Part 11 prefers data-driven. Deferred to avoid restructuring proven code without a Windows verification pass."
+    ]
+  },
+  {
+    "id": "WS2-RISKGATE-ENFORCE-076",
+    "title": "Enforce break-glass presence in code for WS2 Apply",
+    "goal": "WS2",
+    "dependencies": ["WS2-BOOTSTRAP-071"],
+    "status": "todo",
+    "done_when": [
+      "Require documented break-glass local admin + BitLocker recovery key acknowledgment before Apply (or explicit operator override recorded)",
+      "Emit a risk-gate summary"
+    ],
+    "evidence": [
+      "Risk gate currently documented in README/checklist; not yet enforced by code (per Part 12 phase 3)"
+    ]
   }
 ]

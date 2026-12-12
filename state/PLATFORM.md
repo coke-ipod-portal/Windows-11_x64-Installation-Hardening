@@ -48,3 +48,12 @@
 - `python3 tools/turn_check.py --fast`: pass (10 tests at intake; 12 after T56 test additions).
 - `gh run list --branch arena/05c30420-windows-11-x64-installation-ha --limit 5`: no runs observed. Rung 6 unavailable for this branch at intake.
 - No network probes repeated; no binary ADMX MSI fetch retried.
+
+## 2026-12-11 (T71 WS2 bootstrap, current branch)
+
+- Branch corrected to `arena/4b9e12e8-windows-11-x64-installation-ha` @ `8d5e314` (prior state files referenced `arena/05c30420-...` and were reconciled under G-STATE-STALE).
+- `python3 -V`: Python 3.11.2. `git`/`gh`/`node`/`npm`/`jq`/`curl` present. `pwsh`/`powershell`/`dotnet`/`mono` absent (no local Windows PS 5.1; R1 parse runs only in CI on windows-latest). `df -h /tmp` ~20G avail.
+- WS2 workstream added: `Invoke-EnrollmentRemediation.ps1` + `src/HardeningHelpers.psm1`, plus `tests/parse-ws2-powershell51.ps1`, `tests/test_ws2_source_contract.py`, `tests/WS2.Remediation.Tests.ps1` (Pester, UNEXECUTED locally). WS2 parse step added to `.github/workflows/windows-powershell51-parse.yml`.
+- Local verification (R0): `python3 tools/turn_check.py --fast` PASS (96 tests). WS2 .ps1 files carry UTF-8 BOM (verified); crude brace/paren/bracket balance heuristic OK; `git diff --check` clean.
+- R2 (PSScriptAnalyzer) and R5b (regipy/hivex byte-level) not run this turn; R4 Pester written but UNEXECUTED locally (no pwsh). R6 pending first CI run on this branch.
+- Open: no Windows host/VM/firmware/tenant for R7; MDM direct non-Policies path still blocked(evidence-exhausted).

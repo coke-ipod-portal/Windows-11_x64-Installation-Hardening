@@ -13,3 +13,12 @@
 - Explicit boundaries preserved in doc: WPBT UNVERIFIED/readback!=behavior; MDM direct-path excluded (evidence-exhausted); runtime/boot/firmware/tenant not proven.
 - Verification: python3 tools/turn_check.py --fast PASS; git diff --check clean. No product-script/test logic changed.
 - CI: 48824248246 (Windows PowerShell 5.1 parse, head 8b8e865) SUCCESS (portable-tests + parse/malformed-negative-control + Windows fixture green).
+
+## T71 — 2026-12-11 (arena/4b9e12e8-windows-11-x64-installation-ha @ 8d5e314)
+- Intake: branch is arena/4b9e12e8 @ 8d5e314; prior state files stale (arena/05c30420) -> reconciled (G-STATE-STALE). Tree clean.
+- Bounded research (SOURCED): dsregcmd /status; EnterpriseMgmt auto-enrollment task + Event 75/76; BlockAADWorkplaceJoin + MS-Organization-Access caveat. Community-consistent: MDM enrollment registry tree, MDM device cert issuers.
+- Implemented WS2: src/HardeningHelpers.psm1 (pure helpers) + Invoke-EnrollmentRemediation.ps1 (Inventory->Plan->Risk->Apply->Verify->Rollback) with guards (refuse WS1 params, refuse mounted-image paths, -Force rejected, -WhatIf no-write, plan-hash gate).
+- Tests: parse-ws2 harness + Python contract test (BOM, banned PS-7 syntax + negative controls, guard markers) + Pester (mocked, UNEXECUTED locally). Wired WS2 parse into CI.
+- Docs: research-and-coverage-matrix, ws2-artifact-matrix, human-validation-checklist (Part 15), README expansion.
+- Verification: turn_check --fast PASS (96); BOM on both new .ps1; brace-balance OK; git diff --check clean.
+- Lessons: G-BOM (edit_file strips BOM -> re-add after edits); stale-branch reconciliation.
