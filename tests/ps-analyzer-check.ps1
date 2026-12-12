@@ -3,11 +3,11 @@
 .SYNOPSIS
     R2 (PSScriptAnalyzer) gate for the Windows PowerShell 5.1 product scripts.
 .DESCRIPTION
-    Analyses WIM-Servicer-0.1.0.ps1, Invoke-EnrollmentRemediation.ps1 and
-    src/HardeningHelpers.psm1 against the repo settings
-    (PSScriptAnalyzerSettings.psd1).
+    Analyses WIM-Servicer-0.1.0.ps1, Invoke-EnrollmentRemediation.ps1,
+    src/HardeningHelpers.psm1 and the .ps1 harnesses in tests/ against the repo
+    settings (PSScriptAnalyzerSettings.psd1).
 
-    The gate fails the build on ANY R2 finding on the product files. Findings are
+    The gate fails the build on ANY R2 finding on the product and test files. Findings are
     reported via stdout as well as ::warning:: annotations so CI surfaces them.
 
     Negative controls (both must fail loudly - the gate must NOT pass silently):
@@ -41,6 +41,9 @@ $productFiles = @(
     (Join-Path $root 'Invoke-EnrollmentRemediation.ps1'),
     (Join-Path $root 'src\HardeningHelpers.psm1')
 )
+$testsDir = Join-Path $root 'tests'
+$testsPs1 = @(Get-ChildItem -LiteralPath $testsDir -Filter '*.ps1' -File | ForEach-Object { $_.FullName })
+$productFiles += $testsPs1
 foreach ($f in $productFiles) {
     if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "Product file not found: $f" }
 }
@@ -80,7 +83,7 @@ try {
     if (Test-Path -LiteralPath $fixturePath) { Remove-Item -LiteralPath $fixturePath -Force }
 }
 
-# The gate: analyse product files, report everything, fail on any finding.
+# The gate: analyse product + test files, report everything, fail on any finding.
 $findings = @()
 foreach ($f in $productFiles) {
     $findings += @(Invoke-ScriptAnalyzer -Path $f -Settings $settingsPath)
@@ -98,4 +101,4 @@ if ($findings.Count -gt 0) {
     $summary = ($findings | ForEach-Object { "$($_.RuleName) $($_.ScriptName):$($_.Line)" }) -join '; '
     throw "R2 failed: $($findings.Count) finding(s): $summary"
 }
-Write-Host 'R2 passed: no findings on product files.'
+Write-Host 'R2 passed: no findings on product and test files.'

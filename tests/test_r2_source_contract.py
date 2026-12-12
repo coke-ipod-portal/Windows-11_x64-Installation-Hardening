@@ -103,6 +103,12 @@ class TestR2CheckScriptContract(unittest.TestCase):
         self.assertIn("Write-Output", self.text)
         self.assertIn("::warning", self.text)
 
+    def test_check_script_covers_tests_ps1_harnesses(self):
+        # The mission scope includes the tests/ PowerShell harnesses, not just the
+        # three product files. The gate must analyse them via a Get-ChildItem over tests/.
+        self.assertIn("Get-ChildItem", self.text)
+        self.assertIn("'tests'", self.text.lower())  # tests/ path segment
+
 
 class TestR2WorkflowContract(unittest.TestCase):
     def setUp(self):
