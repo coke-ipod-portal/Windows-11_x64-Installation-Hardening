@@ -25,16 +25,22 @@ jobs:
       - name: Run Pester tests for WS2 helpers (mocked, R4)
         shell: powershell
         run: |
+          # Pinned install; do NOT hide install failures - silent failure is what made
+          # the previous run undebuggable. Capture Pester output and surface it as a
+          # check-run annotation so the inner error is visible even when raw logs EOFe.
           try {
-            # Pinned install; do NOT hide install failures - an opaque silent failure
-            # is what made the previous run undebuggable.
             $null = Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck
             if (-not (Get-Module -ListAvailable Pester)) { throw 'Pester was not available after installation.' }
-            Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI
-          }
-          catch {
+            $result = Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -Output Detailed
+            $text = [string]$result
+            Write-Output $text
+            if ($text -match '\[-\]') {
+              $annotation = $text.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error title=Windows Pester (R4) failed::$annotation"
+              exit 1
+            }
+          } catch {
             $diagnostic = $_ | Out-String
-            $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
             $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Output "::error title=Windows Pester (R4) failure::$annotation"
             exit 1
