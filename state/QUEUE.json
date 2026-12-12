@@ -99,11 +99,9 @@
       "Cross-check: every registry value in code is in the matrix with a source label"
     ],
     "evidence": [
-      "WIM-Servicer-Catalogue.json added: 159 static rows (schema 1, position-contiguous, claims-mapped); Get-PolicyCatalog loads + validates + re-merges the 4 param-driven rows at their exact original positions; skip filters / TargetRelease pin / verification+write logic verbatim; WPBT stays in main.",
-      "Equivalence proven: tests/ws1-catalogue-golden.json (pre-refactor snapshot) vs shipped JSON \u2014 byte-for-byte match on position/hive/path/name/type/data/category/original_line; 24 portable tests (incl. 10 negative controls) PASS.",
-      "CLAIMS.csv: 55 -> 67 rows (C-0012..C-0018 + WS1-CATALOGUE-* category rows + PAINT-001 finding, all appended, none rewritten).",
-      "Finding: 3 WindowsAI rows inherit non-Policies Paint path convention \u2014 preserved verbatim (claim WS1-CATALOGUE-PAINT-001); operator must confirm path before production use.",
-      "python3 tools/turn_check.py --fast PASS (135 tests); --mutate PASS; git diff --check clean; validate_state OK."
+      "WIM-Servicer-Catalogue.json (159 static rows, schema 1) committed + Get-PolicyCatalog data-driven rewrite; contract tests 24/24 + 135 full suite + mutate PASS; turn_check PASS; BOM intact; CI GREEN run 48929544911 @ e42dcfa (parse, portable-tests, R2 gate, Pester R4, preview fixture).",
+      "Equivalence: golden-snapshot test (tests/ws1-catalogue-golden.json) proves byte-identity of the 159 static rows vs the pre-refactor inline catalogue. 4 param-driven rows (81/87/159/160) + optional TargetRelease pin remain in code; WPBT stays in main.",
+      "CI-fail fix: ArrayList.Add() emitted the inserted index int as function output (326 rows printed, preview exited 1); silenced with $null =. Ledger WS1-CATALOGUE-002."
     ]
   },
   {

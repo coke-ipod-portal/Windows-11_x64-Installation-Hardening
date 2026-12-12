@@ -49,3 +49,10 @@
 - Verification: python3 tools/turn_check.py --fast PASS (135 tests: 24 catalogue tests, incl. golden-equivalence + schema + negative controls); --mutate PASS; validate_state OK; git diff --check clean; BOM intact; README + operator-runbook + HANDOFF + STATE + QUEUE + INTENT + TURNLOG updated.
 - CI: pending confirmation on push (workflows: parse + portable-tests, no new CI changes).
 - Lessons: G-BOM [t74] - verify BOM after any *.ps1 rewrite; G-CATALOGUE-EQUIV [t74] - committed golden snapshot + position-contiguity check, never silently normalize data or drop a safety contract during a data-driven refactor.
+
+## T74 (2026-12-12) - WS1-CATALOGUE-DATADRIVEN-075
+- GOAL: Extract the 163-row (159 static + 4 param-driven) WS1 offline-policy catalogue into a validated JSON data file, preserving behavior exactly; add contract tests; register C-0012..C-0018 anchors in CLAIMS.csv.
+- VERIFIED: schema/golden-equivalence contract tests pass (135 full, 24 catalogue incl. 10 negative controls); --mutate PASS; BOM intact (both .ps1); git diff --check clean; state validate OK (67 claims).
+- CI: first push (4ea7c3f) failed the preview step: ArrayList.Add() emitted the inserted index int as function output (163 extra ints -> "326 SOFTWARE values", WhatIf preview child exited 1). Fixed ($null =), committed e42dcfa; CI GREEN on run 48929544911 (parse + portable-tests + R2 + Pester R4 + preview fixture).
+- FINDING (preserved verbatim): 3 WindowsAI rows (DisableImageCreator/DisableCocreator/DisableGenerativeFill) inherit a non-Policies path (`Microsoft\Windows\CurrentVersion\Policies\Paint`). Claim WS1-CATALOGUE-PAINT-001; operator must confirm.
+- Remaining: VERIFY-R5B-HIVEPARSE-074 (R5b hive parser), WS2-RISKGATE-ENFORCE-076 (WS2 risk-gate enforcement). SEC-MDM-AUTOENROLL-DIRECTPATH-004 blocked (evidence-exhausted, preserved).

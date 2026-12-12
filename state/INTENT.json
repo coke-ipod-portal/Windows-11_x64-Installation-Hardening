@@ -35,6 +35,13 @@
     "state/LEDGER.jsonl",
     "README.md"
   ],
-  "next_action": "CI GREEN confirmation on push, then operator selects next queue item (R5b hive parser, WS2 risk-gate enforcement).",
-  "timestamp": "2026-12-12T07:00:00Z"
+  "next_action": "Operator selects next queue item (R5b hive parser, WS2 risk-gate enforcement) or requests a specific extension. T74 done + CI green (48929544911, head e42dcfa).",
+  "timestamp": "2026-12-12T07:00:00Z",
+  "unverified_claims": [
+    "WPBT strict persistence (readback != behavior)",
+    "WPBT-path non-Win32_Registry-like API introspection",
+    "Edge/Privacy/AntiMDM path-resolution (Get-PolicyCatalog is data-driven; pre-refactor equivalence proven by golden-snapshot test; not re-executed against a live registry)",
+    "Live WS2 behavior against tenant",
+    "Live WS2-WS2 shared-helper behavior (mocked Pester R4 only)"
+  ]
 }

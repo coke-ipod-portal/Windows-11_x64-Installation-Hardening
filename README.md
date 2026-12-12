@@ -130,7 +130,7 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 | R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48918421881)**; UNEXECUTED locally (no pwsh) |
 | R5 | WhatIf/preview/idempotence/failure-injection | WS1 covered by preview harness; WS2 by parse markers |
 | R5b | Byte-level hive verification | Not run (no hive parser dependency installed) |
-| R6 | CI green on this branch/commit | **RUN - green (run 48927627394, head baeb9ea)** |
+| R6 | CI green on this branch/commit | **RUN - green (run 48929544911, head e42dcfa)** — parse + portable-tests + R2 + preview fixture + Pester R4 |
 | R7 | Real Windows host / VM / firmware / tenant | **HUMAN GATE** — see `docs/human-validation-checklist.md` |
 
 ## Honest residual risk
