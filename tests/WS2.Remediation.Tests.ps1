@@ -21,7 +21,21 @@ $ErrorActionPreference = 'Stop'
 # workspace root) $PSScriptRoot is unreliable/empty, which made the BeforeAll import
 # fail at the Describe level on windows-latest. The workspace root IS the CWD when
 # invoked as documented (Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1).
-$resolvedModule = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) 'src\HardeningHelpers.psm1'))
+$resolvedModule = $null
+$candidates = @()
+if (-not [string]::IsNullOrEmpty($PSScriptRoot)) { $candidates += (Join-Path $PSScriptRoot '..\src\HardeningHelpers.psm1') }
+$candidates += (Join-Path (Get-Location) 'src\HardeningHelpers.psm1')
+$candidates += (Join-Path (Get-Location) '..\src\HardeningHelpers.psm1')
+foreach ($candidate in $candidates) {
+    try {
+        $full = [System.IO.Path]::GetFullPath($candidate)
+        if (Test-Path -LiteralPath $full -PathType Leaf) { $resolvedModule = $full; break }
+    } catch { <# ignore candidate resolution errors #> }
+}
+if (-not $resolvedModule) { $resolvedModule = $candidates[0] }
+
+# Diagnostic (temporary): surface context via Pester output; removed once R4 is green.
+Write-Output ('R4-context PSScriptRoot=[' + "$PSScriptRoot" + '] PWD=[' + (Get-Location) + '] resolvedModule=[' + "$resolvedModule" + ']')
 if (-not (Test-Path -LiteralPath $resolvedModule -PathType Leaf)) {
     throw "WS2 helper module not found at: $resolvedModule"
 }
