@@ -24,6 +24,7 @@ workstreams:
 
 ```
 WIM-Servicer-0.1.0.ps1        WS1 offline image servicer (Windows PowerShell 5.1, Desktop x64)
+WIM-Servicer-Catalogue.json  WS1 static offline-policy catalogue (159 rows, data-driven; see below)
 Invoke-EnrollmentRemediation.ps1  WS2 live enrollment remediation (Windows PowerShell 5.1)
 src/HardeningHelpers.psm1     Shared pure helpers (logging, hashing, evidence manifest, catalogue loader)
 tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
@@ -80,6 +81,31 @@ WS2 (inventory first, always read-only):
 
 (WS1 exit codes are documented in `WIM-Servicer-0.1.0.ps1` notes.)
 
+## WS1 offline-policy catalogue (data-driven)
+
+`WIM-Servicer-Catalogue.json` holds the 159 static rows of the WS1 catalogue — the same
+hive/path/name/type/data/category/original_line values and order as the operator-authored
+inline catalogue. Each row carries a source label (`VERIFIED-LOCAL` / `SOURCED` /
+`UNVERIFIED`) and a `claims` array mapping to `state/CLAIMS.csv` ids. The four param-driven
+rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays,
+DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain in
+`Get-PolicyCatalog` because their data is parameter-driven. WPBT (`DisableWpbtExecution`,
+SYSTEM hive) is intentionally NOT in this file: it stays in main as the Core-category
+non-catalogue write, and is UNVERIFIED as OS behavior (see R7/human gate).
+
+Tests: `tests/test_ws1_catalogue_contract.py` proves equivalence with the committed
+pre-refactor snapshot (`tests/ws1-catalogue-golden.json`), validates the schema (ids,
+positions, types, categories, unique path+name, non-empty lists), requires every claim id
+to resolve in `state/CLAIMS.csv`, and runs negative controls (bad schema version, bad type,
+mismatched REG_DWORD/REG_SZ data, duplicate position, unknown claim, non-unique path+name,
+param-driven slot used by a static row).
+
+**Path-inconsistency finding (preserved verbatim):** the three WindowsAI rows
+(`DisableImageCreator`, `DisableCocreator`, `DisableGenerativeFill`) inherit a
+non-`Policies\...` path convention (`Microsoft\Windows\CurrentVersion\Policies\Paint`).
+These are intentionally NOT silently normalized — see claim `WS1-CATALOGUE-PAINT-001`. The
+operator must confirm the intended path before production use.
+
 ## Tests and verification status
 
 Run locally (R0):
@@ -97,10 +123,10 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, state schema | **RUN — 96 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, state schema, catalogue schema/equivalence | **RUN — 135 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — harness added for WS2 |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest, run 48927627394)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
-| R3 | Catalogue cross-checks | Partial (source-contract markers); data-driven catalogue deferred (queue) |
+| R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
 | R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48918421881)**; UNEXECUTED locally (no pwsh) |
 | R5 | WhatIf/preview/idempotence/failure-injection | WS1 covered by preview harness; WS2 by parse markers |
 | R5b | Byte-level hive verification | Not run (no hive parser dependency installed) |

@@ -20,3 +20,4 @@
 - G-WS2-PRIOR-PHASE [T71]: Apply/Verify/Rollback require prior-phase artifact; missing -> exit 12.
 - G-WS2-NO-TENANT [T71]: WS2 never contacts/authenticates/probes/modifies tenant infra; no counter-actions.
 - G-WS2-RETENTION [T71]: 'unknown' attribution retained+reported; never delete MS-Organization-Access; unrelated artifacts untouched.
+- G-CATALOGUE-EQUIV [WS1-CATALOGUE-001/PAINT-001, VERIFY-R2-PSSCRIPTAN-073 family]: WIM-Servicer-Catalogue.json is the single source of truth for static WS1 catalogue rows (never inline-duplicate static rows in the product script); after editing it re-run `python3 tools/turn_check.py --fast` (schema + golden-equivalence + claims + negative controls) and never silently normalize data during a data-driven refactor.

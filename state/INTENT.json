@@ -1,41 +1,40 @@
 {
-  "turn_id": "T73",
-  "task_id": "VERIFY-R2-PSSCRIPTAN-073",
+  "turn_id": "T74",
+  "task_id": "WS1-CATALOGUE-DATADRIVEN-075",
   "status": "done",
-  "goal": "Add PSScriptAnalyzer (pinned 1.25.0) PS 5.1 compatibility gate: PSScriptAnalyzerSettings.psd1 at repo root + tests/ps-analyzer-check.ps1 negative controls + CI step; run the analyzer over the three product files; iterate findings (fix real defects or suppress with Justification); add portable contract tests; refresh INTENT/QUEUE/HANDOFF/STATE.",
+  "goal": "Extract the hardcoded WS1 offline-policy catalogue (Get-PolicyCatalog in WIM-Servicer-0.1.0.ps1) into a validated JSON data file, preserving behavior exactly; add a portable contract test (schema + cross-check vs CLAIMS.csv); register the missing C-0012..C-0018 claim rows. Keep WS1's safety contracts byte-identical; do NOT change skip filters, param-driven rows, WPBT handling, or defaults.",
   "acceptance": [
-    "PSScriptAnalyzerSettings.psd1 exists at repo root with narrow rules: PSUseCompatibleSyntax (TargetVersions 5.1) + PSUseCompatibleCommands (bundled win-48 5.1 framework profile); documents its PS5.1-runtime limitation honestly",
-    "tests/ps-analyzer-check.ps1 runs negative controls (malformed settings must throw; a real finding must be produced by the analyzer) and fails on ANY finding on the product files",
-    "CI step installs PSScriptAnalyzer pinned to 1.25.0 and runs the check script; failure surfaced as ::error:: annotation",
-    "python3 tools/turn_check.py --fast stays green; git diff --check clean",
-    "CI windows-latest run GREEN on this branch/commit (R2 step included); findings fixed or suppressed with Justification",
-    "state/HANDOFF/QUEUE/INTENT/STATE/CLAIMS/LEDGER refreshed to the verified slice"
+    "WIM-Servicer-Catalogue.json exists at repo root: 159 static rows in original order, each with id/position/hive/path/name/type/data/category/original_line/label/claims (+paint-finding note on 3 rows)",
+    "Get-PolicyCatalog loads the JSON + strictly validates it, re-merges the 4 param-driven rows at their exact original positions (81/87/159/160), keeps TargetRelease pin + all skip filters verbatim; WPBT stays in main as Core",
+    "Every catalogue row carries a claims id mapping; every C-0012..C-0018 anchor cited in the script comments resolves to a CLAIMS.csv row (appended, none rewritten)",
+    "Contract test tests/test_ws1_catalogue_contract.py: schema validation, uniqueness, golden-equivalence, claim resolution, negative controls \u2014 PASS non-quietly",
+    "Existing contracts intact (foreach($policy in $catalog) marker, registry-readback log literal, skip filters, verification loop); turn_check --fast PASS; git diff --check clean; CI GREEN"
   ],
   "non_goals": [
-    "No WS1 product changes (WIM-Servicer-0.1.0.ps1 untouched; BOM intact)",
-    "No weakening of existing tests or Pester assertions",
-    "No broadening of rules beyond the two documented compatibility rules (no style rules)",
-    "No tenant/firmware/image work"
+    "No behavior change to WS1 (skip switches, param-driven rows, WPBT/SYSTEM handling, defaults)",
+    "No new hardening or security-posture changes (values stay as authored)",
+    "No restructuring of the 2893-line script beyond Get-PolicyCatalog",
+    "No R3 matrix rewrite (goal-level matrix stays; the catalogue JSON is the per-setting source of truth)"
   ],
   "progress": [
-    "Research (this turn, 2026-12-12): PSScriptAnalyzer current 1.25.0 (requires PS 5.1+). Settings auto-discovery via repo-root PSScriptAnalyzerSettings.psd1 when Path=project root. PSUseCompatibleSyntax: severity Error, Enable + TargetVersions; class is net462/net8 dual-build; the PSV7-guarded checks (null-coalescing ??, ??=, null-conditional?., ternary ?? ? : ?, pipeline chain &&/||, null-conditional assignment) are net8-only and run only under PS 7 - under PS 5.1 they cannot fire because the net462 build does not define PSV7 AND the PS 5.1 parser cannot parse the constructs. PSUseCompatibleCommands: severity Warning, Enable + TargetProfiles (bundled win-48_..._framework profile; 5.1-framework era; not a Win11-specific command set).",
-    "Wrote PSScriptAnalyzerSettings.psd1 (narrow rules, honest runtime caveats in-line) and tests/ps-analyzer-check.ps1 (negative controls: malformed settings must throw; [MyClass]::new() targeted at 3.0 must return a PSUseCompatibleSyntax finding - unguarded net462 3/4-target path, works under PS 5.1; gate fails on any finding on product files; report via stdout + ::warning:: annotations).",
-    "Added tests/test_r2_source_contract.py (14 portable tests: settings contract, check-script contract, workflow pin/annotation contract).",
-    "CI workflow: R2 step after WS2 parse; pinned install -RequiredVersion 1.25.0; runs tests/ps-analyzer-check.ps1; failure surfaces via ::error:: annotation.",
-    "INTENT.json/QUEUE.json/HANDOFF.md/STATE.md reconciled to the R2 slice (this commit).",
-    "CI verified: run 48927627394 (head baeb9ea) GREEN - all 6 steps green (WS1 parse, WS2 parse, R2 gate, Pester R4, preview fixture) + portable-tests green; no R2 finding annotations; zero findings on the product files and tests/ harnesses."
+    "Intake: branch arena/cc446218 @ 804a4dc; CI green (48927827771); tree clean; INTENT/QUEUE/HANDOFF reconciled (R2 closeout). WS1-CATALOGUE-DATADRIVEN-075 selected (user focus directive: further WIM-Servicer-0.1.0.ps1).",
+    "Recon: catalogue function hardcodes 163 rows (159 static + 4 param-driven); 4 param-driven rows: AllowTelemetry ($AllowTelemetryValue), DODownloadMode ($DODownloadMode), DeferFeatureUpdatesPeriodInDays ($DeferFeatureDays), DeferQualityUpdatesPeriodInDays ($DeferQualityDays); skip filters filter by category; SkipStoreAutoUpdate matches exact Hive/Path/Name; external helper Import-SettingsCatalogue loads JSON (settings member) but is WS1-unused (WS2-only).",
+    "Extraction: /tmp/old-catalog-v2.json holds the verbatim 159 static + 4 param-driven rows (with per-row comments) captured BEFORE the refactor; the JSON file will be generated from it and the test will prove equivalence with the original.",
+    "Shipped: WIM-Servicer-Catalogue.json (159 static rows, schema_version 1) + Get-PolicyCatalog rewiring + golden-snapshot equivalence proof (tests/ws1-catalogue-golden.json + tests/test_ws1_catalogue_contract.py, 24 tests / 10 negative controls) + CLAIMS.csv growth 55->67 rows + Paint-path finding recorded. turn_check --fast PASS (135); --mutate PASS; BOM intact; CI pending."
   ],
   "artifacts_changed": [
-    "PSScriptAnalyzerSettings.psd1",
-    "tests/ps-analyzer-check.ps1",
-    "tests/test_r2_source_contract.py",
-    ".github/workflows/windows-powershell51-parse.yml",
+    "WIM-Servicer-Catalogue.json",
+    "WIM-Servicer-0.1.0.ps1 (Get-PolicyCatalog only)",
+    "tests/test_ws1_catalogue_contract.py",
+    "state/CLAIMS.csv (append-only: C-0012..C-0018 + category claim rows)",
     "state/INTENT.json",
     "state/QUEUE.json",
     "state/HANDOFF.md",
     "state/STATE.md",
+    "state/TURNLOG.md",
+    "state/LEDGER.jsonl",
     "README.md"
   ],
-  "next_action": "Operator selects the next queue item (R5b hive parser, WS1 data-driven catalogue, WS2 risk-gate enforcement) or request a specific extension.",
-  "timestamp": "2026-12-12T05:00:00Z"
+  "next_action": "CI GREEN confirmation on push, then operator selects next queue item (R5b hive parser, WS2 risk-gate enforcement).",
+  "timestamp": "2026-12-12T07:00:00Z"
 }

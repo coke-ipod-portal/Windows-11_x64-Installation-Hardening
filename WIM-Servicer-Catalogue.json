@@ -1,0 +1,2554 @@
+{
+  "schema_version": 1,
+  "name": "WIM-Servicer offline policy catalogue (static rows)",
+  "description": "Static rows of the WS1 servicer catalogue (Get-PolicyCatalog, WIM-Servicer-0.1.0.ps1). Hive/path/name/type/data/category/original_line are unchanged from the operator-authored inline catalogue; every row carries a source label and a CLAIMS.csv id mapping. Param-driven rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays, DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain code-side because their data is parameter-driven. WPBT (DisableWpbtExecution, SYSTEM hive) is NOT in this file: it stays in main as the Core-category non-catalogue write (see docs/wpbt-evidence.md and C-0012).",
+  "settings": [
+    {
+      "id": "W1-0001",
+      "position": 0,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\AppV\\Client",
+      "name": "Enabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 41,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0002",
+      "position": 1,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Biometrics",
+      "name": "Enabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 42,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0003",
+      "position": 2,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Dsh",
+      "name": "AllowNewsAndInterests",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 43,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0004",
+      "position": 3,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Dsh",
+      "name": "DisableWidgetsBoard",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 44,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0005",
+      "position": 4,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Dsh",
+      "name": "DisableWidgetsOnLockScreen",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 45,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0006",
+      "position": 5,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "HideFirstRunExperience",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Edge",
+      "original_line": 46,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0007",
+      "position": 6,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "ConfigureDoNotTrack",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Edge",
+      "original_line": 47,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0008",
+      "position": 7,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "DnsOverHttpsMode",
+      "type": "REG_SZ",
+      "data": "automatic",
+      "category": "Edge",
+      "original_line": 48,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0009",
+      "position": 8,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "PaymentMethodQueryEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 49,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0010",
+      "position": 9,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "PersonalizationReportingEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 50,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0011",
+      "position": 10,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "UserFeedbackAllowed",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 52,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0012",
+      "position": 11,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "AutofillCreditCardEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 53,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0013",
+      "position": 12,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "AutofillAddressEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 54,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0014",
+      "position": 13,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "AutofillSettings",
+      "type": "REG_SZ",
+      "data": "[{\"url_pattern\":\"*\",\"blocked_types\":[\"contact_info\",\"identity_docs\",\"travel\",\"payments\"]}]",
+      "category": "Edge",
+      "original_line": 0,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0015",
+      "position": 14,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "LocalProvidersEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 55,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0016",
+      "position": 15,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "SearchSuggestEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 56,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0017",
+      "position": 16,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "EdgeShoppingAssistantEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 57,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0018",
+      "position": 17,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "WebWidgetAllowed",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 58,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0019",
+      "position": 18,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "HubsSidebarEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 59,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0020",
+      "position": 19,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "MicrosoftEditorProofingEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 60,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0021",
+      "position": 20,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "SpotlightExperiencesAndRecommendationsEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 61,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0022",
+      "position": 21,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "WebToBrowserSignInEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 62,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0023",
+      "position": 22,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "NewTabPageBingChatEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 63,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0024",
+      "position": 23,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "CopilotNewTabPageEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 0,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0025",
+      "position": 24,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "CopilotAddressBarSuggestionsEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 0,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0026",
+      "position": 25,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "CopilotCoworkToolActionsEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 0,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0027",
+      "position": 26,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "NewTabPageContentEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 64,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0028",
+      "position": 27,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "AIGenThemesEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 65,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0029",
+      "position": 28,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "BuiltInAIAPIsEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 66,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0030",
+      "position": 29,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "ComposeInlineEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 67,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0031",
+      "position": 30,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "CopilotPageContext",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 68,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0032",
+      "position": 31,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "DefaultBrowserSettingsCampaignEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 70,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0033",
+      "position": 32,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "DiagnosticData",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 71,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0034",
+      "position": 33,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "Microsoft365CopilotChatIconEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 72,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0035",
+      "position": 34,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "ShowMicrosoftRewards",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 73,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0036",
+      "position": 35,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "ShowRecommendationsEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 74,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0037",
+      "position": 36,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "TabServicesEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 75,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0038",
+      "position": 37,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "TextPredictionEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 76,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0039",
+      "position": 38,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "VisualSearchEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 77,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0040",
+      "position": 39,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "EdgeHistoryAISearchEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 78,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0041",
+      "position": 40,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "GenAILocalFoundationalModelSettings",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Edge",
+      "original_line": 80,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0042",
+      "position": 41,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "StartupBoostEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 81,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0043",
+      "position": 42,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "PasswordManagerEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 82,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0044",
+      "position": 43,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "NetworkPredictionOptions",
+      "type": "REG_DWORD",
+      "data": 2,
+      "category": "Edge",
+      "original_line": 83,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0045",
+      "position": 44,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "AlternateErrorPagesEnabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 84,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0046",
+      "position": 45,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "ResolveNavigationErrorsUseWebService",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 85,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0047",
+      "position": 46,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "EdgeEntraCopilotPageContext",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 87,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0048",
+      "position": 47,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "ShareBrowsingHistoryWithCopilotSearchAllowed",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 89,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0049",
+      "position": 48,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "NewTabPageHideDefaultTopSites",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Edge",
+      "original_line": 90,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0050",
+      "position": 49,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "ShowAcrobatSubscriptionButton",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 91,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0051",
+      "position": 50,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "BrowserSignin",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 92,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0052",
+      "position": 51,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "TyposquattingCheckerEnabled",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Edge",
+      "original_line": 93,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0053",
+      "position": 52,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "SearchbarAllowed",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Edge",
+      "original_line": 94,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0054",
+      "position": 53,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Edge",
+      "name": "SmartScreenEnabled",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Edge",
+      "original_line": 96,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-EDGE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0055",
+      "position": 54,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\FindMyDevice",
+      "name": "AllowFindMyDevice",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 97,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0056",
+      "position": 55,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\InputPersonalization",
+      "name": "AllowInputPersonalization",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 98,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0057",
+      "position": 56,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\MicrosoftAccount",
+      "name": "DisableUserAuth",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "AntiMDM",
+      "original_line": 99,
+      "label": "SOURCED",
+      "claims": [
+        "C-0013"
+      ],
+      "note": "C-0013 SOURCED scope: consumer Microsoft accounts in apps/services; excludes browser and device sign-in; see docs/antimdm-scope.md."
+    },
+    {
+      "id": "W1-0058",
+      "position": 57,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\MRT",
+      "name": "DontReportInfectionInformation",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 103,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0059",
+      "position": 58,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\OneDrive",
+      "name": "KFMBlockOptIn",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 104,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0060",
+      "position": 59,
+      "hive": "SOFTWARE",
+      "path": "Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+      "name": "DisableImageCreator",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsAI",
+      "original_line": 105,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-AI-001",
+        "WS1-CATALOGUE-PAINT-001"
+      ],
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images."
+    },
+    {
+      "id": "W1-0061",
+      "position": 60,
+      "hive": "SOFTWARE",
+      "path": "Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+      "name": "DisableCocreator",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsAI",
+      "original_line": 106,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-AI-001",
+        "WS1-CATALOGUE-PAINT-001"
+      ],
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images."
+    },
+    {
+      "id": "W1-0062",
+      "position": 61,
+      "hive": "SOFTWARE",
+      "path": "Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+      "name": "DisableGenerativeFill",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsAI",
+      "original_line": 107,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-AI-001",
+        "WS1-CATALOGUE-PAINT-001"
+      ],
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images."
+    },
+    {
+      "id": "W1-0063",
+      "position": 62,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\PushToInstall",
+      "name": "DisablePushToInstall",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 110,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0064",
+      "position": 63,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Speech",
+      "name": "AllowSpeechModelUpdate",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 111,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0065",
+      "position": 64,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\TabletPC",
+      "name": "DisableJournal",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 112,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0066",
+      "position": 65,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\TabletPC",
+      "name": "PreventFlicksLearningMode",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 113,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0067",
+      "position": 66,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\TabletPC",
+      "name": "PreventFlicks",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 114,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0068",
+      "position": 67,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\AdvertisingInfo",
+      "name": "DisabledByGroupPolicy",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 116,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0069",
+      "position": 68,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\AppCompat",
+      "name": "DisableInventory",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 117,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0070",
+      "position": 69,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\AppCompat",
+      "name": "DisableUAR",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 118,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0071",
+      "position": 70,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\AppCompat",
+      "name": "AITEnable",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 119,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0072",
+      "position": 71,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\AppPrivacy",
+      "name": "LetAppsAccessGenerativeAI",
+      "type": "REG_DWORD",
+      "data": 2,
+      "category": "Privacy",
+      "original_line": 120,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0073",
+      "position": 72,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\AppPrivacy",
+      "name": "LetAppsAccessSystemAIModels",
+      "type": "REG_DWORD",
+      "data": 2,
+      "category": "Privacy",
+      "original_line": 121,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0074",
+      "position": 73,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\AppPrivacy",
+      "name": "LetAppsRunInBackground",
+      "type": "REG_DWORD",
+      "data": 2,
+      "category": "Privacy",
+      "original_line": 122,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0075",
+      "position": 74,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\AppPrivacy",
+      "name": "LetAppsAccessHumanPresence",
+      "type": "REG_DWORD",
+      "data": 2,
+      "category": "Privacy",
+      "original_line": 123,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0076",
+      "position": 75,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\CloudContent",
+      "name": "DisableWindowsConsumerFeatures",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 125,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0077",
+      "position": 76,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\CloudContent",
+      "name": "DisableCloudOptimizedContent",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 126,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0078",
+      "position": 77,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\CloudContent",
+      "name": "DisableConsumerAccountStateContent",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 127,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0079",
+      "position": 78,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\CredUI",
+      "name": "DisablePasswordReveal",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 129,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0080",
+      "position": 79,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\CurrentVersion\\MDM",
+      "name": "AutoEnrollMDM",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "AntiMDM",
+      "original_line": 132,
+      "label": "SOURCED (operator-identified ADMX mapping)",
+      "claims": [
+        "C-0014"
+      ],
+      "note": "C-0014: Microsoft Learn supports domain-joined GPO scope; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated); see docs/antimdm-s..."
+    },
+    {
+      "id": "W1-0081",
+      "position": 80,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\CurrentVersion\\MDM",
+      "name": "DisableRegistration",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "AntiMDM",
+      "original_line": 133,
+      "label": "SOURCED (operator-identified ADMX mapping)",
+      "claims": [
+        "C-0015"
+      ],
+      "note": "C-0015: Microsoft Learn supports Disable MDM Enrollment for domain-joined PCs; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated..."
+    },
+    {
+      "id": "W1-0082",
+      "position": 82,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\DataCollection",
+      "name": "LimitDiagnosticLogCollection",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 136,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0083",
+      "position": 83,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\DataCollection",
+      "name": "DisableOneSettingsDownloads",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 137,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0084",
+      "position": 84,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\DataCollection",
+      "name": "DoNotShowFeedbackNotifications",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 138,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0085",
+      "position": 85,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\DataCollection",
+      "name": "AllowDeviceNameInTelemetry",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 139,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0086",
+      "position": 86,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\DataCollection",
+      "name": "LimitDumpCollection",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 140,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0087",
+      "position": 88,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Device Metadata",
+      "name": "PreventDeviceMetadataFromNetwork",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 142,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0088",
+      "position": 89,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\DeviceGuard",
+      "name": "EnableVirtualizationBasedSecurity",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 143,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0089",
+      "position": 90,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Explorer",
+      "name": "HideRecommendedSection",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 145,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0090",
+      "position": 91,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Explorer",
+      "name": "DisableGraphRecentItems",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 148,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0091",
+      "position": 92,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\GameDVR",
+      "name": "AllowGameDVR",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 149,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0092",
+      "position": 93,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\HandwritingErrorReports",
+      "name": "PreventHandwritingErrorReports",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 150,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0093",
+      "position": 94,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\HotspotAuthentication",
+      "name": "Enabled",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 151,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0094",
+      "position": 95,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Kernel DMA Protection",
+      "name": "DeviceEnumerationPolicy",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 152,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0095",
+      "position": 96,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\LanmanWorkstation",
+      "name": "BlockNTLM",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 153,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0096",
+      "position": 97,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\LanmanWorkstation",
+      "name": "AllowInsecureGuestAuth",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 154,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0097",
+      "position": 98,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\LocationAndSensors",
+      "name": "DisableLocation",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 155,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0098",
+      "position": 99,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\LocationAndSensors",
+      "name": "DisableWindowsLocationProvider",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 156,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0099",
+      "position": 100,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\LocationAndSensors",
+      "name": "DisableLocationScripting",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 157,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0100",
+      "position": 101,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\LocationAndSensors",
+      "name": "DisableSensors",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 158,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0101",
+      "position": 102,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Maps",
+      "name": "AutoDownloadAndUpdateMapData",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 159,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0102",
+      "position": 103,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Maps",
+      "name": "AllowUntriggeredNetworkTrafficOnSettingsPage",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 160,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0103",
+      "position": 104,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Messaging",
+      "name": "AllowMessageSync",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 161,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0104",
+      "position": 105,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\OneDrive",
+      "name": "DisableFileSyncNGSC",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 163,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0105",
+      "position": 106,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Personalization",
+      "name": "NoLockScreenCamera",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 164,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0106",
+      "position": 107,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\SettingSync",
+      "name": "EnableWindowsBackup",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 167,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0107",
+      "position": 108,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\StorageSense",
+      "name": "AllowStorageSenseGlobal",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 169,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0108",
+      "position": 109,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\System",
+      "name": "EnableMmx",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 170,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0109",
+      "position": 110,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\System",
+      "name": "AllowClipboardHistory",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 171,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0110",
+      "position": 111,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\System",
+      "name": "AllowCrossDeviceClipboard",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 172,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0111",
+      "position": 112,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\System",
+      "name": "PublishUserActivities",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 173,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0112",
+      "position": 113,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\System",
+      "name": "EnableActivityFeed",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 174,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0113",
+      "position": 114,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\System",
+      "name": "UploadUserActivities",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 175,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0114",
+      "position": 115,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\System",
+      "name": "EnableFontProviders",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 176,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0115",
+      "position": 116,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\TabletPC",
+      "name": "PreventHandwritingDataSharing",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 177,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0116",
+      "position": 117,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Error Reporting",
+      "name": "AutoApproveOSDumps",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 179,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0117",
+      "position": 118,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Error Reporting",
+      "name": "Disabled",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 180,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0118",
+      "position": 119,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Error Reporting",
+      "name": "DontSendAdditionalData",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 181,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0119",
+      "position": 120,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Feeds",
+      "name": "EnableFeeds",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 182,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0120",
+      "position": 121,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Search",
+      "name": "AllowSearchToUseLocation",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 183,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0121",
+      "position": 122,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Search",
+      "name": "DisableWebSearch",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Privacy",
+      "original_line": 184,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0122",
+      "position": 123,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Search",
+      "name": "ConnectedSearchUseWeb",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 185,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0123",
+      "position": 124,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Search",
+      "name": "AllowCloudSearch",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 186,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0124",
+      "position": 125,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Search",
+      "name": "EnableDynamicContentInWSB",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 188,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0125",
+      "position": 126,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\Windows Search",
+      "name": "AllowCortana",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 189,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0126",
+      "position": 127,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WindowsAI",
+      "name": "AllowRecallEnablement",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "WindowsAI",
+      "original_line": 196,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-AI-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0127",
+      "position": 128,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WindowsAI",
+      "name": "DisableAIDataAnalysis",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsAI",
+      "original_line": 197,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-AI-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0128",
+      "position": 129,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WindowsAI",
+      "name": "DisableClickToDo",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsAI",
+      "original_line": 198,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-AI-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0129",
+      "position": 130,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WindowsAI",
+      "name": "DisableSettingsAgent",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsAI",
+      "original_line": 199,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-AI-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0130",
+      "position": 131,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WindowsUpdate",
+      "name": "SetAllowOptionalContent",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "WindowsUpdate",
+      "original_line": 208,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-UPDATE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0131",
+      "position": 132,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+      "name": "NoAutoRebootWithLoggedOnUsers",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsUpdate",
+      "original_line": 210,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-UPDATE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0132",
+      "position": 133,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Client",
+      "name": "AllowBasic",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 212,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0133",
+      "position": 134,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Client",
+      "name": "AllowUnencryptedTraffic",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 213,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0134",
+      "position": 135,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "AllowAutoConfig",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 216,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0135",
+      "position": 136,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "AllowUnencryptedTraffic",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 217,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0136",
+      "position": 137,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "AllowKerberos",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 218,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0137",
+      "position": 138,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "AllowBasic",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 219,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0138",
+      "position": 139,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "AllowCredSSP",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 220,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0139",
+      "position": 140,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "CBTHardeningLevelStatus",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 221,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0140",
+      "position": 141,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "CbtHardeningLevel",
+      "type": "REG_SZ",
+      "data": "Strict",
+      "category": "Hardening",
+      "original_line": 222,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0141",
+      "position": 142,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "AllowNegotiate",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 223,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0142",
+      "position": 143,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "HttpCompatibilityListener",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 224,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0143",
+      "position": 144,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service",
+      "name": "HttpsCompatibilityListener",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 225,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0144",
+      "position": 145,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WinRM\\Service\\WinRS",
+      "name": "AllowRemoteShellAccess",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 226,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0145",
+      "position": 146,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WorkFolders",
+      "name": "AutoProvision",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "AntiMDM",
+      "original_line": 227,
+      "label": "SOURCED",
+      "claims": [
+        "C-0016"
+      ],
+      "note": "C-0016 SOURCED scope: Work Folders machine setup; user policy remains relevant; see docs/antimdm-scope.md."
+    },
+    {
+      "id": "W1-0146",
+      "position": 147,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WorkplaceJoin",
+      "name": "BlockAADWorkplaceJoin",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "AntiMDM",
+      "original_line": 229,
+      "label": "SOURCED",
+      "claims": [
+        "C-0017"
+      ],
+      "note": "C-0017 SOURCED scope: additional work accounts on corporate domain/Entra/hybrid joined devices; see docs/antimdm-scope.md."
+    },
+    {
+      "id": "W1-0147",
+      "position": 148,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WTDS\\Components",
+      "name": "CaptureThreatWindow",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 231,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0148",
+      "position": 149,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows NT\\DNSClient",
+      "name": "EnableNetbios",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 236,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0149",
+      "position": 150,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows NT\\Rpc",
+      "name": "RestrictRemoteClients",
+      "type": "REG_DWORD",
+      "data": 2,
+      "category": "Hardening",
+      "original_line": 237,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0150",
+      "position": 151,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows NT\\Terminal Services",
+      "name": "fAllowToGetHelp",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 238,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0151",
+      "position": 152,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows NT\\Terminal Services",
+      "name": "fDenyTSConnections",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 239,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0152",
+      "position": 153,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\WindowsStore",
+      "name": "AutoDownload",
+      "type": "REG_DWORD",
+      "data": 2,
+      "category": "WindowsUpdate",
+      "original_line": 241,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-UPDATE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0153",
+      "position": 154,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\WindowsStore",
+      "name": "DisableOSUpgrade",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsUpdate",
+      "original_line": 242,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-UPDATE-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0154",
+      "position": 155,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\WirelessDisplay",
+      "name": "EnforcePinBasedPairing",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 243,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-HARDENING-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0155",
+      "position": 156,
+      "hive": "SOFTWARE",
+      "path": "Policies\\WindowsNotepad",
+      "name": "DisableAIFeatures",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsAI",
+      "original_line": 244,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-AI-001"
+      ],
+      "note": null
+    },
+    {
+      "id": "W1-0156",
+      "position": 157,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\SQMClient\\Windows",
+      "name": "CEIPEnable",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Privacy",
+      "original_line": 0,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-PRIVACY-001"
+      ],
+      "note": "v4 NEW: Turn off CEIP (completes AppCompat telemetry trio)"
+    },
+    {
+      "id": "W1-0157",
+      "position": 158,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WorkplaceJoin",
+      "name": "autoWorkplaceJoin",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "AntiMDM",
+      "original_line": 0,
+      "label": "UNVERIFIED",
+      "claims": [
+        "C-0018"
+      ],
+      "note": "C-0018 UNVERIFIED current behavior; INFERRED legacy domain-joined registration mapping; see docs/antimdm-scope.md. | UNVERIFIED C-0018: legacy domain-joined registration policy; see docs/antimdm-sc..."
+    },
+    {
+      "id": "W1-0158",
+      "position": 161,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WindowsUpdate",
+      "name": "DeferFeatureUpdates",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsUpdate",
+      "original_line": 0,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-UPDATE-001"
+      ],
+      "note": "v4 NEW: Enable feature-update deferral policy (pairs with InDays values)"
+    },
+    {
+      "id": "W1-0159",
+      "position": 162,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\WindowsUpdate",
+      "name": "DeferQualityUpdates",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "WindowsUpdate",
+      "original_line": 0,
+      "label": "VERIFIED-LOCAL",
+      "claims": [
+        "WS1-CATALOGUE-WINDOWS-UPDATE-001"
+      ],
+      "note": "v4 NEW: Enable quality-update deferral policy (pairs with InDays values)"
+    }
+  ]
+}

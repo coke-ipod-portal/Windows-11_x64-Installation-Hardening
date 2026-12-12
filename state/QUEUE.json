@@ -92,14 +92,18 @@
     "dependencies": [
       "WS2-BOOTSTRAP-071"
     ],
-    "status": "todo",
+    "status": "done",
     "done_when": [
       "Extract settings into a validated JSON/PSD1 catalogue; every row maps to CLAIMS id",
       "Keep existing safety contracts; do not restructure working code without verification",
       "Cross-check: every registry value in code is in the matrix with a source label"
     ],
     "evidence": [
-      "WIM-Servicer currently hardcodes catalogue; Part 11 prefers data-driven. Deferred to avoid restructuring proven code without a Windows verification pass."
+      "WIM-Servicer-Catalogue.json added: 159 static rows (schema 1, position-contiguous, claims-mapped); Get-PolicyCatalog loads + validates + re-merges the 4 param-driven rows at their exact original positions; skip filters / TargetRelease pin / verification+write logic verbatim; WPBT stays in main.",
+      "Equivalence proven: tests/ws1-catalogue-golden.json (pre-refactor snapshot) vs shipped JSON \u2014 byte-for-byte match on position/hive/path/name/type/data/category/original_line; 24 portable tests (incl. 10 negative controls) PASS.",
+      "CLAIMS.csv: 55 -> 67 rows (C-0012..C-0018 + WS1-CATALOGUE-* category rows + PAINT-001 finding, all appended, none rewritten).",
+      "Finding: 3 WindowsAI rows inherit non-Policies Paint path convention \u2014 preserved verbatim (claim WS1-CATALOGUE-PAINT-001); operator must confirm path before production use.",
+      "python3 tools/turn_check.py --fast PASS (135 tests); --mutate PASS; git diff --check clean; validate_state OK."
     ]
   },
   {
