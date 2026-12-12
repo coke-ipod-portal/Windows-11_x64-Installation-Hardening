@@ -22,6 +22,20 @@ jobs:
       - name: Parse WS2 scripts and run malformed-syntax negative control
         shell: powershell
         run: .\tests\parse-ws2-powershell51.ps1
+      - name: PSScriptAnalyzer R2 gate (PS 5.1 compatibility)
+        shell: powershell
+        run: |
+          try {
+            # Pinned install; do not hide install failures.
+            $null = Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -SkipPublisherCheck
+            if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { throw 'PSScriptAnalyzer was not available after installation.' }
+            .\tests\ps-analyzer-check.ps1
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=PSScriptAnalyzer (R2) failure::$annotation"
+            exit 1
+          }
       - name: Run Pester tests for WS2 helpers (mocked, R4)
         shell: powershell
         run: |
