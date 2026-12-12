@@ -22,9 +22,6 @@ jobs:
       - name: Parse WS2 scripts and run malformed-syntax negative control
         shell: powershell
         run: .\tests\parse-ws2-powershell51.ps1
-      - name: Diagnose WS2 helper module import (R4 diagnostic)
-        shell: powershell
-        run: .\tests\diagnose-ws2-import.ps1
       - name: Run Pester tests for WS2 helpers (mocked, R4)
         shell: powershell
         run: |
