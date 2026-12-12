@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $scriptPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\WIM-Servicer-0.1.0.ps1'))
 if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
     throw "Product script not found: $scriptPath"
@@ -197,6 +197,37 @@ try {
         throw "Synthetic image mount remains registered after discard: $discardMountPath"
     }
     Write-Host 'Discard failure-cleanup contract passed: synthetic WIM unchanged, backup matches source hash, and mount is discarded.'
+
+    # --- Evidence manifest emission (R5 / Part 11 step 9) ---
+    $manifestPath = Join-Path $workRoot 'evidence manifest.jsonl'
+    $manifestMountPath = Join-Path $workRoot 'manifest mount'
+    $manifestCommand = '& ' + (& $quoteForPowerShell $scriptPath) +
+        ' -ImageFile ' + (& $quoteForPowerShell $wimPath) +
+        ' -Index 1 -Discard -Confirm:$false -EvidenceManifestPath ' + (& $quoteForPowerShell $manifestPath) +
+        ' -MountDir ' + (& $quoteForPowerShell $manifestMountPath)
+    $manifestResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $manifestCommand)
+    $manifestOutput = $manifestResult.Output
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Evidence manifest was not written on a real run (finally emission failed).' }
+    $manifestLines = @(Get-Content -LiteralPath $manifestPath -Encoding UTF8)
+    if ($manifestLines.Count -lt 1) { throw 'Evidence manifest is empty.' }
+    $envelope = $manifestLines[0] | ConvertFrom-Json
+    if ($envelope.schema -ne 'ws1-evidence-manifest/1') { throw "Manifest schema unexpected: $($envelope.schema)" }
+    if ($envelope.source_sha256 -cne $wimHashBefore) { throw 'Manifest source_sha256 does not match the WIM source hash.' }
+    if ($envelope.image_file -cne $wimPath) { throw 'Manifest image_file does not match the serviced WIM.' }
+    for ($li = 1; $li -lt $manifestLines.Count; $li++) {
+        $null = $manifestLines[$li] | ConvertFrom-Json
+    }
+    Write-Host 'Evidence manifest emitted: valid JSON-lines envelope with matching source SHA-256.'
+
+    # Negative control: reusing an existing manifest path must be refused (never overwrite).
+    $manifestRetry = Invoke-ServicerChild -Executable $childPowerShell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $manifestCommand)
+    if ($manifestRetry.ExitCode -eq 0) { throw 'Reusing an existing manifest path unexpectedly succeeded.' }
+    if ($manifestRetry.Output.IndexOf('EvidenceManifestPath already exists', [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Reused manifest path was not refused: $($manifestRetry.Output)"
+    }
+    $reRead = @(Get-Content -LiteralPath $manifestPath -Encoding UTF8)
+    if ($reRead.Count -ne $manifestLines.Count) { throw 'Manifest was overwritten/truncated on the rejected retry.' }
+    Write-Host 'Evidence manifest overwrite guard passed: reused path refused, original intact.'
 }
 finally {
     if (Test-Path -LiteralPath $workRoot) {

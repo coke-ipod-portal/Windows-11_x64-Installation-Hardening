@@ -122,5 +122,21 @@
     "evidence": [
       "Risk gate currently documented in README/checklist; not yet enforced by code (per Part 12 phase 3)"
     ]
+  },
+  {
+    "id": "WS1-EVIDENCE-MANIFEST-077",
+    "title": "Emit a structured evidence manifest for WS1 (Part 11 step 9)",
+    "goal": "G7",
+    "dependencies": [],
+    "status": "done",
+    "done_when": [
+      "Write JSON-lines evidence manifest: inputs/hashes (source + serviced WIM SHA-256), catalogue version+hash, per-setting before/after, tool/DISM versions, UTC timestamps, verifier output",
+      "Manifest path parameterized (-EvidenceManifestPath or beside -LogPath); never overwritten (CreateNew)",
+      "Add R0 Python contract test + wire into CI parse/preview harness",
+      "Reuse script:SourceSha256 already computed at validation time"
+    ],
+    "evidence": [
+      "Implemented Write-EvidenceManifest (JSON-lines, UTF-8 no BOM, LF). -EvidenceManifestPath param (CreateNew reservation, never overwrite, gated away from WhatIf). Run envelope + per-setting desired/before/after/passed records. Emitted from finally on every exit path; validated by tests/test_ws1_format_validation.py + tests/preview-powershell51.ps1 (R5: real run emits valid manifest; reused path refused). Source SHA-256 + DISM/PS versions + catalogue hash/schema included."
+    ]
   }
 ]

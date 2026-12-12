@@ -519,7 +519,14 @@ def backup_before_mount_contract_is_valid(source: str) -> bool:
     h1 = source.find(backup_hash)
     h2 = source.find(backup_hash_dst)
     m = source.find(mount)
-    return -1 not in (b, h1, h2, m) and b < h1 < h2 < m
+    if -1 in (b, h1, h2, m):
+        return False
+    # Hard invariants (safety, B4): the backup copy and the source SHA-256 both
+    # precede the backup-vs-source comparison, and everything precedes the mount.
+    # The source SHA-256 may legitimately be recorded during validation time
+    # (before the backup copy) as well as in the backup block, so h1 is not
+    # required to follow b.
+    return b < h2 < m and h1 < h2 < m
 
 
 def docommit_gate_contract_is_valid(source: str) -> bool:

@@ -45,6 +45,10 @@ WS1 (servicing a copy, then discard to rehearse):
 ```powershell
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -Backup -Discard
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WhatIf   # preview, no writes
+# Optional supply a vendor/published SHA-256; the script refuses to service a mismatch:
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -Backup -ReferenceSha256 <64-hex>
+# Optional JSON-lines evidence manifest (Part 11 step 9); written once, never overwritten:
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -Backup -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl
 ```
 
 WS2 (inventory first, always read-only):
@@ -99,6 +103,28 @@ Two paths are special and do not take the commit path: `-WhatIf` preview and an 
 declined at the `ShouldProcess` prompt. Both return early, perform no writes, and leave the
 process exit code to the natural script exit (the `exit $script:ExitCode` line is bypassed on
 those paths); neither commits nor modifies any image.
+
+## WS1 source validation (Part 11 steps 1-2)
+
+- **By-inspection format detection.** Before any mount, the script reads the image's first
+  8 bytes and confirms the WIM-family signature `MSWIM\0\0\0`
+  (`0x4D 0x53 0x57 0x49 0x4D 0x00 0x00 0x00`). A file whose extension is `.wim` but whose
+  header is not a WIM-family container is refused regardless of extension. (SOURCED:
+  `state/CLAIMS.csv` `WS1-FORMAT-INSPECT-001`.) Note: ESD and the first split-WIM segment
+  share this signature, so the probe confirms a WIM-family container, not a specific variant;
+  WIM/ESD/SWM dispatch remains extension-based.
+- **Split WIM (`.swm`) is rejected** explicitly and out of scope.
+- **Source SHA-256 is always recorded** for chain-of-custody, and, when `-ReferenceSha256`
+  `<64-hex>` is supplied, a mismatch refuses to service the image. With no reference supplied,
+  the script logs an honest "source authenticity not independently verified" warning and never
+  claims the image is genuine.
+- A structured evidence manifest (serviced WIM hash, catalogue hash, per-setting before/after,
+  tool versions, timestamps, verifier output — Part 11 step 9) is produced when `-EvidenceManifestPath`
+  is supplied. It is **JSON-lines** (one object per line: a run envelope, then one record per setting
+  with desired / before / after / passed), UTF-8 without BOM, LF. The path is reserved with
+  `CreateNew` so it is **never overwritten**; it is emitted from `finally` on every exit path
+  (success or failure) but never during `-WhatIf`. It records bytes written, not runtime/boot/firmware
+  behavior (R7 human gate). Source SHA-256 computed during validation is included.
 
 ## WS1 offline-policy catalogue (data-driven)
 
