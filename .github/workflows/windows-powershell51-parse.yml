@@ -22,6 +22,12 @@ jobs:
       - name: Parse WS2 scripts and run malformed-syntax negative control
         shell: powershell
         run: .\tests\parse-ws2-powershell51.ps1
+      - name: Run Pester tests for WS2 helpers (mocked, R4)
+        shell: powershell
+        run: |
+          $null = Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck -ErrorAction SilentlyContinue
+          if (-not (Get-Module -ListAvailable Pester)) { Install-Module Pester -Force -SkipPublisherCheck }
+          Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI
       - name: Verify preview leaves synthetic fixture unchanged
         shell: powershell
         run: |
