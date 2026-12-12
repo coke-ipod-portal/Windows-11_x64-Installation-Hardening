@@ -98,6 +98,13 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Optional log file path.')]
     [string] $LogPath,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional expected SHA-256 of the source image. If supplied, the script refuses to service the image when its computed hash differs (Part 11 step 1).')]
+    [ValidateScript({ if ([string]::IsNullOrEmpty($_)) { return $true }; if ($_ -match '^[0-9a-fA-F]{64}$') { return $true }; throw 'ReferenceSha256 must be a 64-character hexadecimal SHA-256 value.' })]
+    [string] $ReferenceSha256,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional evidence-manifest path (JSON-lines). Written once, never overwritten. Emitted only on non-WhatIf runs (Part 11 step 9).')]
+    [string] $EvidenceManifestPath,
+
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification (not recommended).')]
     [switch] $SkipVerification,
 
@@ -123,6 +130,12 @@ $script:Committed = $false
 $script:CommitAttempted = $false
 $script:DiscardAttempted = $false
 $script:ExitCode = 0
+$script:SourceSha256 = $null
+$script:EvidenceRows = [System.Collections.ArrayList]::new()
+$script:WpbtEvidence = $null
+$script:FinalImageSha256 = $null
+$script:ManifestPathResolved = $null
+$script:EvidenceManifestWritten = $false
 $script:WriteSuccess = 0
 $script:WriteFailed = 0
 $script:VerifyPassed = 0
@@ -408,6 +421,130 @@ function Resolve-ImageIndex {
     }
 
     throw 'Could not determine a valid image index after 3 attempts. Supply -Index explicitly.'
+}
+
+function Test-WimContainer {
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string] $LiteralPath
+    )
+
+    # Windows Imaging Format (WIM / ESD / SWM) containers begin at offset 0 with an
+    # 8-byte signature "MSWIM\0\0\0" (0x4D 0x53 0x57 0x49 0x4D 0x00 0x00 0x00).
+    # SOURCED (WS1-FORMAT-INSPECT-001): Microsoft _WIMHEADER_V1_PACKED ImageTag[8]
+    # == "MSWIM\0\0". ESD and the first SWM segment share this exact signature, so a
+    # matching signature proves a WIM-family container, NOT a specific variant. This
+    # inspection complements (does not replace) the extension check, satisfying
+    # Part 11 step 2 (detect format by inspection, not by extension alone).
+    $magic = [byte[]] @(0x4D, 0x53, 0x57, 0x49, 0x4D, 0x00, 0x00, 0x00)
+    $buffer = New-Object 'byte[]' 8
+    $stream = $null
+    $byteLength = 0
+    try {
+        $stream = [System.IO.File]::OpenRead($LiteralPath)
+        $byteLength = $stream.Length
+        if ($byteLength -lt 8) {
+            return [pscustomobject]@{
+                LiteralPath = $LiteralPath; ByteLength = $byteLength; MagicBytes = ''
+                IsWimFamily = $false; Reason = 'File is shorter than the 8-byte WIM header signature.'
+            }
+        }
+        $read = $stream.Read($buffer, 0, 8)
+        if ($read -ne 8) {
+            return [pscustomobject]@{
+                LiteralPath = $LiteralPath; ByteLength = $byteLength; MagicBytes = ''
+                IsWimFamily = $false; Reason = 'Could not read the first 8 bytes of the file.'
+            }
+        }
+    }
+    catch {
+        throw "Could not read '$LiteralPath' for WIM header inspection: $($_.Exception.Message)"
+    }
+    finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+    }
+
+    $match = $true
+    $hex = New-Object 'System.Text.StringBuilder'
+    for ($i = 0; $i -lt 8; $i++) {
+        $null = $hex.Append($buffer[$i].ToString('X2'))
+        if ($buffer[$i] -ne $magic[$i]) { $match = $false }
+    }
+
+    return [pscustomobject]@{
+        LiteralPath = $LiteralPath
+        ByteLength  = $byteLength
+        MagicBytes  = $hex.ToString()
+        IsWimFamily = $match
+        Reason      = if ($match) { '' } else { "Signature '$($hex.ToString())' does not match the WIM-family '4D5357494D000000'." }
+    }
+}
+
+function Write-EvidenceManifest {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $ManifestPath,
+        [Parameter(Mandatory = $true)][hashtable] $Run
+    )
+
+    # JSON-lines evidence manifest (Part 11 step 9): one JSON object per line.
+    # Line 1 is the run envelope; subsequent lines are per-setting before/after
+    # records. UTF-8 without BOM, LF line endings, to match the repository
+    # convention and the JSON-lines spec. Writes never overwrite (caller has
+    # already confirmed the path is absent via CreateNew semantics).
+    $lines = New-Object 'System.Collections.Generic.List[string]'
+    $null = $lines.Add(($Run | ConvertTo-Json -Compress -Depth 4))
+
+    foreach ($row in $script:EvidenceRows) {
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = $row.Hive
+            path        = $row.Path
+            name        = $row.Name
+            type        = $row.Type
+            desired     = $row.Desired
+            before      = $row.Before
+            before_kind = $row.BeforeKind
+            after       = $row.After
+            after_kind  = $row.AfterKind
+            passed      = $row.Passed
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:WpbtEvidence) {
+        $w = $script:WpbtEvidence
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = $w.Hive
+            path        = $w.Path
+            name        = $w.Name
+            type        = $w.Type
+            desired     = $w.Desired
+            before      = $w.Before
+            before_kind = $w.BeforeKind
+            after       = $w.After
+            after_kind  = $w.AfterKind
+            passed      = $w.Passed
+            note        = 'WPBT DisableWpbtExecution: value-present-only; WPBT suppression UNVERIFIED/readback!=behavior'
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $sw = $null
+    try {
+        $sw = New-Object System.IO.StreamWriter($ManifestPath, $false, $enc)
+        foreach ($line in $lines) {
+            $sw.Write($line)
+            $sw.Write([char]10)
+        }
+    }
+    finally {
+        if ($null -ne $sw) { $sw.Dispose() }
+    }
 }
 
 function Get-OfflineScheduledTaskInventory {
@@ -2231,12 +2368,40 @@ try {
     $resolvedImage = Resolve-Path -LiteralPath $imageProviderPath -ErrorAction Stop
     if ($resolvedImage.Provider.Name -ne 'FileSystem') { throw 'ImageFile must resolve to the FileSystem provider.' }
     $ImageFile = $resolvedImage.ProviderPath
+
+    # Split WIM (.swm) is out of scope by default: detect and reject explicitly
+    # (Part 11 step 2). The first .swm segment shares the WIM signature, so the
+    # extension is the reliable signal for split media.
+    if ([System.IO.Path]::GetExtension($ImageFile).ToLowerInvariant() -eq '.swm') {
+        throw "Split WIM (.swm) images are out of scope for this script. Reassemble into a single .wim with Dism /Export-Image, or service the fully assembled image."
+    }
     $ext = [System.IO.Path]::GetExtension($ImageFile).ToLowerInvariant()
     if ($ext -eq '.esd') {
         throw "ESD images are not supported directly. Export first: Dism /Export-Image /SourceImageFile:`"$ImageFile`" /SourceIndex:<N> /DestinationImageFile:install.wim /CheckIntegrity, then run this script on the .wim."
     }
     if ($ext -ne '.wim') {
         throw "ImageFile must have a .wim extension; '$ext' is outside this script's supported scope."
+    }
+
+    # By-inspection format validation (Part 11 step 2): confirm the file is a
+    # WIM-family container via its 8-byte header signature, not the extension alone.
+    $wimProbe = Test-WimContainer -LiteralPath $ImageFile
+    if (-not $wimProbe.IsWimFamily) {
+        throw "'$ImageFile' is not a recognized WIM-family image (header signature '$($wimProbe.MagicBytes)', expected 4D5357494D000000). Refusing to service a file that does not appear to be a Windows image, regardless of its extension."
+    }
+    Write-StatusLog "Format inspection: '$ImageFile' carries the WIM-family signature ($($wimProbe.MagicBytes)). ESD and the first split-WIM segment share this signature, so this confirms a WIM/ESD/SWM container, not a specific variant." -Level Verbose
+
+    # --- Source SHA-256 (Part 11 step 1): always record for chain-of-custody ---
+    $script:SourceSha256 = (Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash
+    Write-StatusLog "Source image SHA-256: $($script:SourceSha256)"
+    if (-not [string]::IsNullOrEmpty($ReferenceSha256)) {
+        if ($script:SourceSha256 -cne $ReferenceSha256.ToUpperInvariant()) {
+            throw "Source SHA-256 ($($script:SourceSha256)) does not match the supplied reference ($ReferenceSha256). Refusing to service an image whose hash differs from the expected value."
+        }
+        Write-StatusLog 'Source SHA-256 matches the supplied reference hash.' -Level Success
+    }
+    else {
+        Write-StatusLog 'No -ReferenceSha256 supplied: source authenticity is not independently verified. Record this SHA-256 in your own chain-of-custody; the script does not claim the image is genuine.' -Level Warning
     }
 
     # --- Resolve index (lists + validates) ---
@@ -2291,15 +2456,34 @@ try {
         Write-StatusLog 'Log started.'
     }
 
+    # --- Evidence manifest path (Part 11 step 9): validate, never overwrite ---
+    if (-not [string]::IsNullOrEmpty($EvidenceManifestPath)) {
+        $manifestFull = (Get-FileSystemProviderPath -Path $EvidenceManifestPath)
+        if (Test-Path -LiteralPath $manifestFull) { throw "EvidenceManifestPath already exists: '$manifestFull'. Choose a new path; the manifest is never overwritten." }
+        if ([string]::Equals($manifestFull, $ImageFile, [System.StringComparison]::OrdinalIgnoreCase) -or
+            [string]::Equals($manifestFull, "$ImageFile.bak", [System.StringComparison]::OrdinalIgnoreCase) -or
+            (-not [string]::IsNullOrEmpty($LogPath) -and [string]::Equals($manifestFull, (Get-FileSystemProviderPath -Path $LogPath), [System.StringComparison]::OrdinalIgnoreCase))) {
+            throw 'EvidenceManifestPath must not be the image, its backup, or the log file.'
+        }
+        if (Test-Path -LiteralPath $manifestFull -PathType Container) { throw "EvidenceManifestPath is a directory: '$manifestFull'. Supply a file path." }
+        $manifestDir = Split-Path -Parent $manifestFull
+        if (-not (Test-Path -LiteralPath $manifestDir -PathType Container)) { throw "Evidence manifest directory does not exist: '$manifestDir'." }
+        # Reserve the path now (CreateNew) so a later write cannot clobber an existing file.
+        $mstream = [System.IO.File]::Open($manifestFull, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
+        $mstream.Dispose()
+        $script:ManifestPathResolved = $manifestFull
+        Write-StatusLog "Evidence manifest reserved: $manifestFull (written at end of run)."
+    }
+
     # --- Backup (before any mount) ---
     if ($Backup) {
         $backupPath = "$ImageFile.bak"
         # File.Copy without overwrite fails if the destination exists, including
         # if it appears between a pre-check and the copy. Never truncate it.
         [System.IO.File]::Copy($ImageFile, $backupPath, $false)
-        $sourceHash = (Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash
+        # Compare against the source SHA-256 computed at validation time (Part 11 step 1).
         $backupHash = (Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash
-        if ($sourceHash -cne $backupHash) { throw "Backup hash mismatch: '$backupPath'. Do not use it; investigate before retrying." }
+        if ($script:SourceSha256 -cne $backupHash) { throw "Backup hash mismatch: '$backupPath'. Do not use it; investigate before retrying." }
         Write-StatusLog "Backup created and SHA-256 matched source: '$backupPath'." -Level Success
     }
 
@@ -2535,6 +2719,7 @@ try {
         # See docs/wpbt-evidence.md. Readback proves bytes, not WPBT suppression;
         # this does not remediate firmware persistence or previously run payloads.
         $wpbtPolicy = @{ Hive = 'SYSTEM'; Path = "$controlSet\Control\Session Manager"; Name = 'DisableWpbtExecution'; Type = 'REG_DWORD'; Data = 1; Category = 'Core'; OriginalLine = 36 }
+        $wpbtBefore = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
         Add-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
 
         if (-not $SkipVerification -and -not $WhatIfPreference) {
@@ -2546,6 +2731,19 @@ try {
             else {
                 $script:VerifyFailed++
                 throw "Registry readback verification failed for DisableWpbtExecution (actual: $($check.Actual) [$($check.ActualKind)], expected: 1 [REG_DWORD]; value mismatch, not a behavior claim). Refusing to commit."
+            }
+            $script:WpbtEvidence = @{
+                Hive = 'SYSTEM'; Path = $wpbtPolicy.Path; Name = $wpbtPolicy.Name; Type = $wpbtPolicy.Type
+                Desired = $wpbtPolicy.Data; Before = $wpbtBefore.Actual; BeforeKind = $wpbtBefore.ActualKind
+                After = $check.Actual; AfterKind = $check.ActualKind; Passed = $check.Passed
+            }
+        }
+        else {
+            # WhatIf/SkipVerification: do not assert behavior; record only what was read.
+            $script:WpbtEvidence = @{
+                Hive = 'SYSTEM'; Path = $wpbtPolicy.Path; Name = $wpbtPolicy.Name; Type = $wpbtPolicy.Type
+                Desired = $wpbtPolicy.Data; Before = $wpbtBefore.Actual; BeforeKind = $wpbtBefore.ActualKind
+                After = '<verification skipped>'; AfterKind = $null; Passed = $null
             }
         }
 
@@ -2669,6 +2867,13 @@ try {
         }
 
         foreach ($policy in $catalog) {
+            $before = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
+            $row = @{
+                Hive = 'SOFTWARE'; Path = $policy.Path; Name = $policy.Name; Type = $policy.Type
+                Desired = $policy.Data; Before = $before.Actual; BeforeKind = $before.ActualKind
+                After = $null; AfterKind = $null; Passed = $null
+            }
+            $null = $script:EvidenceRows.Add($row)
             Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
         }
         Write-StatusLog "Writes complete: $($script:WriteSuccess) succeeded, $($script:WriteFailed) failed." -Level Success
@@ -2677,7 +2882,9 @@ try {
         if (-not $SkipVerification -and -not $WhatIfPreference) {
             Write-StatusLog 'Verifying all written values with typed registry readback ...'
             $verifyFailures = @()
+            $idx = -1
             foreach ($policy in $catalog) {
+                $idx++
                 $check = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
                 if ($check.Passed) {
                     $script:VerifyPassed++
@@ -2686,6 +2893,10 @@ try {
                     $script:VerifyFailed++
                     $verifyFailures += "$($policy.Path)\$($policy.Name) (expected $($policy.Data) [$($policy.Type)], actual $($check.Actual) [$($check.ActualKind)])"
                 }
+                $row = $script:EvidenceRows[$idx]
+                $row.After = $check.Actual
+                $row.AfterKind = $check.ActualKind
+                $row.Passed = $check.Passed
             }
             if ($verifyFailures.Count -gt 0) {
                 Write-StatusLog "Verification failures ($($verifyFailures.Count)):" -Level Error
@@ -2736,6 +2947,17 @@ try {
     if ($script:MountDirCreatedByScript -and (Test-Path -LiteralPath $script:MountDirPath)) {
         [System.IO.Directory]::Delete($script:MountDirPath, $false)
         Write-StatusLog "Removed temporary mount directory '$($script:MountDirPath)'."
+    }
+
+    # --- Final image hash (Part 11 step 9): only when a manifest was requested ---
+    if (-not [string]::IsNullOrEmpty($script:ManifestPathResolved) -and -not $WhatIfPreference) {
+        try {
+            $script:FinalImageSha256 = (Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash
+            Write-StatusLog "Final image SHA-256: $($script:FinalImageSha256)"
+        }
+        catch {
+            Write-StatusLog "Could not compute final image SHA-256: $($_.Exception.Message)" -Level Warning
+        }
     }
 
     $elapsed = (Get-Date) - $script:StartTime
@@ -2800,6 +3022,77 @@ finally {
                 catch {
                     Write-StatusLog "Cleanup warning: could not remove mount dir '$($script:MountDirPath)': $($_.Exception.Message)" -Level Warning
                 }
+            }
+        }
+
+        # --- Evidence manifest emission (Part 11 step 9) ---
+        # Best-effort, non-throwing. Runs on every exit path (success or failure)
+        # so the operator always gets a manifest when -EvidenceManifestPath was set.
+        # Gated away from WhatIf (no writes) and from any path where the file was
+        # not reserved. Only one write is ever attempted.
+        if ($null -ne $script:ManifestPathResolved -and -not $script:EvidenceManifestWritten) {
+            try {
+                $catPath = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
+                $catHash = $null; $catSchema = $null
+                if (Test-Path -LiteralPath $catPath) {
+                    $catHash = (Get-FileHash -LiteralPath $catPath -Algorithm SHA256 -ErrorAction Stop).Hash
+                    try {
+                        $catObj = Get-Content -LiteralPath $catPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                        $catSchema = [string]$catObj.schema_version
+                    }
+                    catch { $catSchema = '<unreadable>' }
+                }
+                $dismVer = '<unknown>'
+                try { $dismVer = (Get-Item $script:DismExe).VersionInfo.FileVersion } catch { }
+                $scriptHash = '<unknown>'
+                try { $scriptHash = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256 -ErrorAction Stop).Hash } catch { }
+                $refSha = if ([string]::IsNullOrEmpty($ReferenceSha256)) { $null } else { $ReferenceSha256.ToUpperInvariant() }
+                $operation = if ($script:ExitCode -ne 0) { 'interrupted' }
+                             elseif ($WhatIfPreference) { 'whatif' }
+                             elseif ($script:Committed) { 'commit' }
+                             elseif ($Discard) { 'discard' }
+                             else { 'unknown' }
+
+                $run = [ordered]@{
+                    schema                    = 'ws1-evidence-manifest/1'
+                    run_id                    = $runId
+                    script_version            = '0.1.0'
+                    script_path               = $PSCommandPath
+                    script_sha256             = $scriptHash
+                    started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+                    finished_utc              = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+                    image_file                = $ImageFile
+                    image_index               = $resolvedIndex
+                    source_sha256             = $script:SourceSha256
+                    reference_sha256          = $refSha
+                    powershell_version        = "$($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"
+                    os_version                = [System.Environment]::OSVersion.VersionString
+                    dism_path                 = $script:DismExe
+                    dism_version              = $dismVer
+                    catalogue_path            = $catPath
+                    catalogue_sha256          = $catHash
+                    catalogue_schema_version  = $catSchema
+                    settings_total            = $script:EvidenceRows.Count
+                    writes_ok                 = $script:WriteSuccess
+                    writes_failed             = $script:WriteFailed
+                    verify_pass               = $script:VerifyPassed
+                    verify_fail               = $script:VerifyFailed
+                    verification_enabled      = (-not $SkipVerification)
+                    operation                 = $operation
+                    final_image_sha256       = $script:FinalImageSha256
+                    exit_code                 = $script:ExitCode
+                    limitations               = @(
+                        'WPBT DisableWpbtExecution value present only; WPBT suppression UNVERIFIED/readback!=behavior',
+                        'MDM/Entra controls are local policy and do not guarantee enrollment prevention',
+                        'Manifest records bytes written, not runtime/boot/firmware behavior (R7 human gate)'
+                    )
+                }
+                Write-EvidenceManifest -ManifestPath $script:ManifestPathResolved -Run $run
+                $script:EvidenceManifestWritten = $true
+                Write-StatusLog "Evidence manifest written: $($script:ManifestPathResolved)." -Level Success
+            }
+            catch {
+                Write-StatusLog "Cleanup warning: evidence manifest could not be written: $($_.Exception.Message)" -Level Warning
             }
         }
     }
