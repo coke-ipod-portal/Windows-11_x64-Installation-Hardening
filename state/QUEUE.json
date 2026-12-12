@@ -57,7 +57,7 @@
     "title": "Add PSScriptAnalyzer with PSUseCompatibleSyntax targeting 5.1",
     "goal": "WS1+WS2",
     "dependencies": [],
-    "status": "in_progress",
+    "status": "done",
     "done_when": [
       "Pin PSScriptAnalyzer version; settings narrow (PSUseCompatibleSyntax 5.1 + PSUseCompatibleCommands 5.1 framework profile)",
       "Fail on actionable findings; integrate into CI windows-latest",
@@ -65,7 +65,10 @@
       "Findings fixed or suppressed with Justification; README/HANDOFF updated"
     ],
     "evidence": [
-      "PSScriptAnalyzerSettings.psd1 + tests/ps-analyzer-check.ps1 + tests/test_r2_source_contract.py + CI R2 step written (2026-12-12); portable tests OK; CI run in flight"
+      "CI run 48927627394 GREEN (head baeb9ea): all 6 steps green; no R2 finding annotations; zero findings on product files + tests/ harnesses.",
+      "Negative control 1 (malformed settings) and negative control 2 (constructor fixture flagged vs 3.0) both fired in run 48927207102 (after TargetVersions '3.0' fix).",
+      "Pester Should/Be/Not/Match/BeNullOrEmpty findings resolved by documenting IgnoreCommands=Should (justified - external Pester 5.6.1, not a platform cmdlet; CI-pinned tooling).",
+      "python3 tools/turn_check.py --fast PASS (110 tests); R2 contract tests: 15 portable."
     ]
   },
   {

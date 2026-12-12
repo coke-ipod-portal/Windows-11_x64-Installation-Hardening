@@ -1,7 +1,7 @@
 {
   "turn_id": "T73",
   "task_id": "VERIFY-R2-PSSCRIPTAN-073",
-  "status": "in_progress",
+  "status": "done",
   "goal": "Add PSScriptAnalyzer (pinned 1.25.0) PS 5.1 compatibility gate: PSScriptAnalyzerSettings.psd1 at repo root + tests/ps-analyzer-check.ps1 negative controls + CI step; run the analyzer over the three product files; iterate findings (fix real defects or suppress with Justification); add portable contract tests; refresh INTENT/QUEUE/HANDOFF/STATE.",
   "acceptance": [
     "PSScriptAnalyzerSettings.psd1 exists at repo root with narrow rules: PSUseCompatibleSyntax (TargetVersions 5.1) + PSUseCompatibleCommands (bundled win-48 5.1 framework profile); documents its PS5.1-runtime limitation honestly",
@@ -22,7 +22,8 @@
     "Wrote PSScriptAnalyzerSettings.psd1 (narrow rules, honest runtime caveats in-line) and tests/ps-analyzer-check.ps1 (negative controls: malformed settings must throw; [MyClass]::new() targeted at 3.0 must return a PSUseCompatibleSyntax finding - unguarded net462 3/4-target path, works under PS 5.1; gate fails on any finding on product files; report via stdout + ::warning:: annotations).",
     "Added tests/test_r2_source_contract.py (14 portable tests: settings contract, check-script contract, workflow pin/annotation contract).",
     "CI workflow: R2 step after WS2 parse; pinned install -RequiredVersion 1.25.0; runs tests/ps-analyzer-check.ps1; failure surfaces via ::error:: annotation.",
-    "INTENT.json/QUEUE.json/HANDOFF.md/STATE.md reconciled to the R2 slice (this commit)."
+    "INTENT.json/QUEUE.json/HANDOFF.md/STATE.md reconciled to the R2 slice (this commit).",
+    "CI verified: run 48927627394 (head baeb9ea) GREEN - all 6 steps green (WS1 parse, WS2 parse, R2 gate, Pester R4, preview fixture) + portable-tests green; no R2 finding annotations; zero findings on the product files and tests/ harnesses."
   ],
   "artifacts_changed": [
     "PSScriptAnalyzerSettings.psd1",
@@ -35,6 +36,6 @@
     "state/STATE.md",
     "README.md"
   ],
-  "next_action": "Push and watch CI; iterate real findings (fix defects or suppress with Justification); close out state (CLAIMS/LEDGER/TURNLOG) once CI is green.",
-  "timestamp": "2026-12-12T04:00:00Z"
+  "next_action": "Operator selects the next queue item (R5b hive parser, WS1 data-driven catalogue, WS2 risk-gate enforcement) or request a specific extension.",
+  "timestamp": "2026-12-12T05:00:00Z"
 }

@@ -31,3 +31,11 @@
 - Tests unchanged; workflow annotation-capture retained. State files reconciled to this branch; CLAIMS + LEDGER + GUARDS + QUEUE updated; WS2-PESTER-CI-072 DONE.
 - Verification: turn_check --fast PASS (96); git diff --check clean; CI GREEN (run 48918421881: portable-tests + parse [PS5.1 parse, WS2 parse, Pester R4, preview fixture]).
 - Lesson: G-PESTER-SCOPE [649174a5c4db] - BeforeAll-local resolution; never hide install failures.
+
+## T73 — 2026-12-12 (arena/cc446218-windows-11-x64-installation-ha @ baeb9ea)
+- Intake: branch arena/cc446218 @ 57d3908 (T72 closeout green, run 48918639284, tree clean); INTENT/QUEUE/HANDOFF/STATE reconciled to the R2 slice.
+- Research (SOURCED via Microsoft Learn + PSScriptAnalyzer repo sources this turn): PSScriptAnalyzer 1.25.0 (current, 5.1+); repo-root PSScriptAnalyzerSettings.psd1 auto-discovery; PSUseCompatibleSyntax (severity Error, TargetVersions); PSUseCompatibleCommands (severity Warning, TargetProfiles; bundled win-48_x64_10.0.17763.0_5.1.17763.316_x64_4.0.30319.42000_framework profile); net462 build does not define PSV7 (the 5.1-targeted syntax checks are net8-only #if PSV7); PS 5.1 parser cannot parse PS 7-only syntax (null-coalescing ??, ??=, null-conditional?., ternary, &&/||, null-conditional assignment) — syntax rule is a no-op at this runtime.
+- Implemented: PSScriptAnalyzerSettings.psd1 (narrow rules + documented IgnoreCommands=Should suppression); tests/ps-analyzer-check.ps1 (negative controls + fail-on-any-finding gate over product + tests/ harnesses); tests/test_r2_source_contract.py (15 portable tests); CI R2 step (pinned 1.25.0, ::error:: annotation).
+- CI iterations: run 48927207102 failed negative control 2 (TargetVersions @('3') rejected by Version.TryParse → fix to '3.0'); run 48927472505 failed with 9 PSUseCompatibleCommands Should findings (documented suppression); run 48927627394 GREEN (head baeb9ea, zero R2 findings).
+- Verification: python3 tools/turn_check.py --fast PASS (110 tests); git diff --check clean; validate_state OK; BOM checks on products intact.
+- Lessons: G-R2-SYNTAX-NOOP [net462 + PSV7] - documented in settings + check script; G-PESTER-FALSE-POSITIVE [Should ignore] - IgnoreCommands with justification.
