@@ -38,7 +38,9 @@ function Invoke-HelperChild {
 
 function Write-Manifest {
     param([string] $Path, [object[]] $Entries)
-    $json = $Entries | ConvertTo-Json -Depth 4 -Compress
+    # ConvertTo-Json -InputObject serializes the whole array (pipeline unrolls
+    # single-element arrays into a bare object in PS 5.1).
+    $json = ConvertTo-Json -InputObject $Entries -Depth 4 -Compress
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
     [System.IO.File]::WriteAllBytes($Path, $bytes)
 }
