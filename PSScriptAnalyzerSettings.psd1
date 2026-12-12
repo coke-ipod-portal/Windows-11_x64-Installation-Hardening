@@ -46,6 +46,15 @@
             TargetProfiles = @(
                 'win-48_x64_10.0.17763.0_5.1.17763.316_x64_4.0.30319.42000_framework'
             )
+            # IGNORING (justified): 'Should' and its assertion parameters (Should/Be/BeNullOrEmpty/etc.)
+            # are PSester 5.x-provided cmdlets. The rule compares against the bundled 5.1 framework
+            # profile, which does not contain Pester's command set (Pester is not a platform command),
+            # so every 'Should' invocation in the Pester test harness would be flagged as an
+            # unavailable/incompatible command or parameter - a false positive on external-but-
+            # legitimate tooling pinned by CI (Pester 5.6.1). Product files (WIM-Servicer/
+            # Invoke-EnrollmentRemediation/HardeningHelpers) invoke no Pester cmdlets and are
+            # unaffected. IgnoreCommands ignores the command and its parameters wholly.
+            IgnoreCommands = @('Should')
         }
     }
 }
