@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Pester tests for the WS2 shared helper module (HardeningHelpers.psm1).
 
@@ -32,10 +32,34 @@ Describe 'WS2 HardeningHelpers pure helpers' {
             } catch { <# ignore candidate resolution errors #> }
         }
         if (-not $resolvedModule) { throw 'WS2 helper module not found' }
-        Import-Module -Name $resolvedModule -Force
+        # -Global is required, not stylistic. Pester 5 runs `It` bodies in a scope where
+        # functions imported into the BeforeAll scope are not visible, so without -Global
+        # every test fails as 'The term New-HardeningRunId is not recognized' even though
+        # the import succeeded. That is exactly how this file failed in CI (10 opaque
+        # CommandNotFound failures, identical on base b4c8379).
+        Import-Module -Name $resolvedModule -Force -Global
         $resolvedAdapter = Join-Path (Split-Path -Parent $resolvedModule) 'RegistryStateAdapter.psm1'
         if (-not (Test-Path -LiteralPath $resolvedAdapter -PathType Leaf)) { throw 'WS2 registry adapter module not found' }
-        Import-Module -Name $resolvedAdapter -Force
+        Import-Module -Name $resolvedAdapter -Force -Global
+
+        # Fail loudly and specifically if an import silently exposes nothing, instead of
+        # letting each It block fail with an anonymous CommandNotFoundException.
+        $requiredCommandNames = @(
+            'New-HardeningRunId', 'Get-Sha256FileHex', 'Get-Sha256StringHex', 'Add-FileLine',
+            'Write-JsonEventLogLine', 'Write-HumanTranscriptLine', 'Export-EvidenceManifest',
+            'Import-SettingsCatalogue', 'ConvertTo-RegistryValueSnapshot', 'Get-RegistryValueRestorePlan',
+            # adapter surface actually exported by src/RegistryStateAdapter.psm1
+            'Assert-AllowListedPolicyValue', 'Read-RegistryPolicyValueState',
+            'Save-RegistryPolicyValueSnapshot', 'Set-RegistryPolicyValueState',
+            'Remove-RegistryPolicyValueState', 'Remove-NewEmptyRegistryPolicyKey',
+            'Restore-RegistryPolicyValueSnapshot'
+        )
+        $missingCommands = @($requiredCommandNames | Where-Object {
+            -not (Get-Command -Name $_ -CommandType Function -ErrorAction SilentlyContinue)
+        })
+        if ($missingCommands.Count -gt 0) {
+            throw ('helper import exposed none of: {0}' -f ($missingCommands -join ', '))
+        }
     }
     AfterAll {
         Remove-Module -Name RegistryStateAdapter -ErrorAction SilentlyContinue

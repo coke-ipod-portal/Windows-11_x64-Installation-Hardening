@@ -731,3 +731,65 @@ class TestPreviewFixtureRehash(unittest.TestCase):
             '-BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashBefore',
             damaged,
         )
+
+def pester_import_issues(pester_text, helpers_text, adapter_text):
+    """The Pester file must import -Global and only require functions that exist.
+
+    Both halves are load-bearing: without -Global every It fails as a bare
+    CommandNotFoundException, and a typo in the required-name list turns the
+    early diagnostic into its own mystery failure.
+    """
+    issues = []
+    # Both imports (helpers + adapter) must be -Global; one is not enough, and a
+    # single-occurrence check would pass while the other import stayed scope-bound.
+    global_imports = pester_text.count("-Force -Global")
+    if global_imports < 2:
+        issues.append(
+            f"Pester BeforeAll imports only {global_imports} of 2 modules with -Global"
+        )
+    exported = set(re.findall(r"'([A-Za-z][\w-]*)'", helpers_text)) | set(
+        re.findall(r"'([A-Za-z][\w-]*)'", adapter_text)
+    )
+    required_block = pester_text.split("$requiredCommandNames = @(", 1)
+    if len(required_block) != 2:
+        issues.append("Pester file has no required-command list")
+        return issues
+    block = required_block[1].split(")", 1)[0]
+    for name in re.findall(r"'([A-Za-z][\w-]*)'", block):
+        if name not in exported:
+            issues.append(f"Pester requires a function the modules do not export: {name}")
+    return issues
+
+
+class TestPesterImportContract(unittest.TestCase):
+    def setUp(self):
+        self.pester = read_text(ROOT / 'tests' / 'WS2.Remediation.Tests.ps1')
+        self.helpers = read_text(ROOT / 'src' / 'HardeningHelpers.psm1')
+        self.adapter = read_text(ROOT / 'src' / 'RegistryStateAdapter.psm1')
+
+    def test_imports_are_global_and_required_names_exist(self):
+        self.assertEqual(
+            pester_import_issues(self.pester, self.helpers, self.adapter),
+            [],
+            'CI run 852f5fd: 10 opaque CommandNotFound failures because BeforeAll '
+            'imports were not -Global (pre-existing on base b4c8379)',
+        )
+
+    def test_negative_control_missing_global_detected(self):
+        damaged = self.pester.replace('-Force -Global', '-Force')
+        self.assertNotEqual(damaged, self.pester, 'negative control must mutate its fixture')
+        self.assertIn(
+            'with -Global',
+            ' '.join(pester_import_issues(damaged, self.helpers, self.adapter)),
+        )
+
+    def test_negative_control_missing_export_detected(self):
+        damaged = self.pester.replace(
+            "'New-HardeningRunId',", "'New-HardeningRunIdDoesNotExist',", 1
+        )
+        self.assertNotEqual(damaged, self.pester, 'negative control must mutate its fixture')
+        self.assertIn(
+            'do not export',
+            ' '.join(pester_import_issues(damaged, self.helpers, self.adapter)),
+        )
+
