@@ -235,10 +235,14 @@ jobs:
           Write-Host $full
 
           if ($exitCode -ne 0) {
+            # A for-init is a single statement: ", " separated assignments are a PARSE
+            # error that kills the whole step with no annotation at all.
             $flat = $full.Replace("`r", ' ').Replace("`n", ' | ')
-            for ($offset = 0, $index = 1; $offset -lt $flat.Length; $offset += 3000, $index++) {
+            $index = 1
+            for ($offset = 0; $offset -lt $flat.Length; $offset += 3000) {
               $length = [Math]::Min(3000, $flat.Length - $offset)
               Write-Output ("::error title=R5b hive verification failure ({0})::{1}" -f $index, $flat.Substring($offset, $length))
+              $index++
             }
             exit 1
           }

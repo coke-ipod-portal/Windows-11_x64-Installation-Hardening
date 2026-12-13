@@ -242,3 +242,26 @@ class TestWorkflowFileSchema(unittest.TestCase):
             joined = " ".join(body)
             self.assertIn("runs-on:", joined, f"job {name} has no runs-on")
             self.assertIn("steps:", joined, f"job {name} has no steps")
+
+# PowerShell constructs that are parse errors when used inside a `for` init/iterator:
+# `for ($x = 0, $y = 1; ...)` must be `for ($x = 0; ...) { $y++ }`. A parse error here
+# kills the entire step before any output, so the failure appears with no message.
+INVALID_FOR_INIT = re.compile(r"for\s*\(\s*\$\w+\s*=[^;]*,", re.M)
+
+
+def inline_powershell_issues(text):
+    issues = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if INVALID_FOR_INIT.search(line):
+            issues.append(f"line {number}: for-loop init contains a comma expression")
+    return issues
+
+
+class TestInlinePowerShellValidity(unittest.TestCase):
+    def test_no_invalid_for_loop_init(self):
+        text = (WORKFLOWS_DIR / "windows-powershell51-parse.yml").read_text(encoding="utf-8")
+        self.assertEqual(inline_powershell_issues(text), [])
+
+    def test_negative_control_detected(self):
+        damaged = "for ($offset = 0, $index = 1; $offset -lt 10; $offset += 3000, $index++) { }"
+        self.assertIn("comma expression", " ".join(inline_powershell_issues(damaged)))
