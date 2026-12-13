@@ -189,7 +189,13 @@ function ConvertTo-RegistryValueSnapshot {
         }
     }
     else {
-        if ($null -ne $Kind -or $null -ne $Data) { throw 'Absent registry values must not specify Kind or Data.' }
+        # Test what the CALLER supplied, not whether the variable is non-null. An unbound
+        # [string] parameter is null but binds as an empty string in some hosts, and an
+        # explicitly-passed $null must still count as 'not specified'. Comparing against
+        # $null alone made a legitimate absent-value snapshot throw in the R4 gate.
+        $kindSupplied = $PSBoundParameters.ContainsKey('Kind') -and -not [string]::IsNullOrEmpty($Kind)
+        $dataSupplied = $PSBoundParameters.ContainsKey('Data') -and $null -ne $Data
+        if ($kindSupplied -or $dataSupplied) { throw 'Absent registry values must not specify Kind or Data.' }
     }
 
     return @{

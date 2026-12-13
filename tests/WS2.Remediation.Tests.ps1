@@ -186,6 +186,13 @@ Describe 'WS2 HardeningHelpers pure helpers' {
     It 'uses negative controls to reject unsupported kinds and inconsistent key state' {
         { ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $true -Kind Unknown -Data 'x' } | Should -Throw
         { ConvertTo-RegistryValueSnapshot -KeyExisted $false -ValueExisted $true -Kind DWord -Data 1 } | Should -Throw
+        # Guard still fires when an absent value is given Kind/Data...
+        { ConvertTo-RegistryValueSnapshot -KeyExisted $false -ValueExisted $false -Kind DWord -Data 1 } | Should -Throw
+        { ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $false -Data 'x' } | Should -Throw
+        # ...but must NOT fire when they are genuinely unspecified. Explicit $null counts as
+        # unspecified, which is what broke before this was tied to $PSBoundParameters.
+        { ConvertTo-RegistryValueSnapshot -KeyExisted $false -ValueExisted $false } | Should -Not -Throw
+        { ConvertTo-RegistryValueSnapshot -KeyExisted $false -ValueExisted $false -Kind $null -Data $null } | Should -Not -Throw
     }
 
     It 'refuses a path outside the registry adapter allow-list' {
