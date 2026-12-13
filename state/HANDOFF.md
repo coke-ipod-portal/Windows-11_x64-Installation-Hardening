@@ -1,7 +1,7 @@
 # HANDOFF
 
 - Branch `arena/429f6635-windows-11-x64-installation-ha`, base `b4c8379`. Preserve all uncommitted operator work; no branch/PR/merge created.
-- **CI was green at `e99314d` (run 49130064803: `state`, `portable-tests`, `parse`, `r5b`).** `55658a3` and every later commit await verification; check with `gh run list --branch … --limit 1`.
+- **CI is green at `491e9ef` (run 49132531664: `state`, `portable-tests`, `parse`, `r5b` all success).** Prior tips `e99314d` (49130064803) and `55658a3` (49131555680) are also verified green.
 - Portable suite: **308 tests OK**; `validate_state.py`, `turn_check --fast`, `turn_check --mutate` (both controls), `git diff --check` clean. `validate_state` now also enforces HANDOFF ≤25 / GUARDS ≤20 lines and QUEUE ≤12 unresolved.
 - T113 made every catalogue row a reviewable decision record: goal, scope, role, purpose, mechanism, skip switch, default state, impact, uncovered paths, offline + runtime validation, first-boot requirement. `Get-PolicyCatalog` **throws** on a row that is missing or empties any of them, on a goal outside G1–G9, an unknown `default_state`/label, no claim anchor, a malformed claim id, or no runtime-validation statement — so documentation is enforced by the product, not only by tests.
 - Provenance now reaches evidence: each manifest `setting` line carries `catalogue_id`, `claims`, `evidence_label`, `goal`, `runtime_validation`, `still_needs_runtime_validation`; the envelope lists UNVERIFIED rows and the count still needing runtime validation. Code-side parameter rows and the opt-in release pin carry `OPERATOR-PARAM` (CLAIMS `WS1-CATALOGUE-PARAM-ROW-113`).
