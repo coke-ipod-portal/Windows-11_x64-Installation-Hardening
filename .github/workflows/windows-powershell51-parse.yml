@@ -145,10 +145,21 @@ jobs:
             .\tests\preview-powershell51.ps1
           }
           catch {
-            $diagnostic = $_ | Out-String
+            $diagnostic = ($_ | Out-String)
             $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
-            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-            Write-Output "::error title=Windows preview/discard integration failure::$annotation"
+            Write-Host $diagnostic
+            # GitHub drops an annotation whose message exceeds its size limit, which made a
+            # red run completely opaque (run 49127296771: failure with no message at all).
+            # Emit bounded chunks instead so the cause always reaches the check run.
+            $flat = $diagnostic.Replace("`r", ' ').Replace("`n", ' | ')
+            $chunkSize = 3000
+            $index = 1
+            for ($offset = 0; $offset -lt $flat.Length; $offset += $chunkSize) {
+              $length = [Math]::Min($chunkSize, $flat.Length - $offset)
+              $chunk = $flat.Substring($offset, $length)
+              Write-Output ("::error title=Preview/discard failure ({0})::{1}" -f $index, $chunk)
+              $index++
+            }
             exit 1
           }
 
@@ -164,8 +175,12 @@ jobs:
             .\tests\r5b-hive-verify.ps1
           }
           catch {
-            $diagnostic = $_ | Out-String
-            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-            Write-Output "::error title=R5b independent hive verification failure::$annotation"
+            $diagnostic = ($_ | Out-String)
+            Write-Host $diagnostic
+            $flat = $diagnostic.Replace("`r", ' ').Replace("`n", ' | ')
+            for ($offset = 0, $index = 1; $offset -lt $flat.Length; $offset += 3000, $index++) {
+              $length = [Math]::Min(3000, $flat.Length - $offset)
+              Write-Output ("::error title=R5b hive verification failure ({0})::{1}" -f $index, $flat.Substring($offset, $length))
+            }
             exit 1
           }
