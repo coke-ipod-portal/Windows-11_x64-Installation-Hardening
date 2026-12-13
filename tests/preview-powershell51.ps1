@@ -414,7 +414,11 @@ try {
     Write-Host 'Evidence manifest emitted: valid JSON-lines envelope with matching source SHA-256.'
 
     # Negative control: reusing an existing manifest path must be refused (never overwrite).
-    $manifestRetry = Invoke-ServicerChild -Executable $childPowerShell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $manifestCommand)
+    $manifestRetry = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
+        WorkingCopyPath = $manifestWorkingCopyPath; EvidenceManifestPath = $manifestPath
+        MountDir = $manifestMountPath
+    })
     if ($manifestRetry.ExitCode -eq 0) { throw 'Reusing an existing manifest path unexpectedly succeeded.' }
     if ($manifestRetry.Output.IndexOf('EvidenceManifestPath already exists', [System.StringComparison]::Ordinal) -lt 0) {
         throw "Reused manifest path was not refused: $($manifestRetry.Output)"

@@ -1059,3 +1059,55 @@ class TestWhatIfSafeHashing(unittest.TestCase):
             ' '.join(whatif_hash_issues(damaged, read_text(ROOT / 'src' / 'HardeningHelpers.psm1'))),
         )
 
+def child_invocation_issues(preview_text):
+    """The preview harness must never hand a child process an empty argument.
+
+    Refactoring the invocation blocks orphaned $manifestCommand: the harness then
+    called powershell.exe with a null final argument and failed with
+    "Cannot bind argument to parameter 'Arguments' because it is an empty string"
+    instead of a clear contract failure (CI run 49126552226).
+    """
+    issues = []
+    # Variables that belonged to the removed hand-rolled quoting blocks.
+    for orphan in ("$manifestCommand", "$discardCommand", "$quoteForPowerShell"):
+        if orphan in preview_text:
+            issues.append(f"orphaned quoting variable still referenced: {orphan}")
+    # An empty string element in a child argument list is never intentional. Check each
+    # array element line rather than the whole call, because the list spans lines.
+    for number, line in enumerate(preview_text.splitlines(), start=1):
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            continue
+        if re.search(r",\s*''\s*(,|\)|$)", stripped) or re.search(r',\s*""\s*(,|\)|$)', stripped):
+            issues.append(f"line {number}: empty string passed as a child argument")
+    if "Invoke-ServicerCommandChild -Executable $childPowerShell" not in preview_text:
+        issues.append("preview harness no longer routes switch-bearing calls through -Command")
+    return issues
+
+
+class TestPreviewChildInvocation(unittest.TestCase):
+    def setUp(self):
+        self.preview = read_text(ROOT / 'tests' / 'preview-powershell51.ps1')
+
+    def test_no_orphaned_quoting_variables(self):
+        self.assertEqual(child_invocation_issues(self.preview), [])
+
+    def test_negative_control_orphan_detected(self):
+        damaged = self.preview.replace(
+            "$manifestResult = Invoke-ServicerCommandChild",
+            "$manifestResult = Invoke-ServicerChild -Arguments @('-Command', $manifestCommand); $null = Invoke-ServicerCommandChild",
+            1,
+        )
+        self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
+        self.assertIn('orphaned quoting variable', ' '.join(child_invocation_issues(damaged)))
+
+    def test_negative_control_empty_argument_detected(self):
+        # The helper builds the argument array on one physical line, so the mutation must
+        # target that line rather than a wrapped continuation.
+        damaged = self.preview.replace(
+            "'-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $command",
+            "'-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $command, ''",
+            1,
+        )
+        self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
+        self.assertIn('empty string', ' '.join(child_invocation_issues(damaged)))
