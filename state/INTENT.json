@@ -1,43 +1,33 @@
 {
-  "turn_id": "T111",
-  "task_id": "WS2-SAFETY-TRUTH-CLOSE-111",
+  "turn_id": "T112",
+  "task_id": "CI-GREEN-AND-PROVENANCE-112",
   "status": "done",
-  "goal": "Fix the highest-value defects found in the T111 repository review: WS2 exit-code contract, backup-or-abort on removal, provider-path native arguments, WhatIf preview correctness, inventory privacy redaction, fail-closed selection, WS1 catalogue loader validation, adapter gate coverage, and the docs/code contradiction about MDM/WorkplaceJoin writes.",
+  "goal": "Turn the branch from a red-CI state into a verified green one, and close the defects CI exposed in the product (WhatIf hashing, adapter module reload, snapshot guard) plus the state-schema gap (11-field CLAIMS).",
   "scope": [
-    "Invoke-EnrollmentRemediation.ps1",
     "WIM-Servicer-0.1.0.ps1",
+    "Invoke-EnrollmentRemediation.ps1",
+    "src/HardeningHelpers.psm1",
     "src/RegistryStateAdapter.psm1",
-    "tests/test_ws2_source_contract.py",
-    "tests/test_workflow_structure.py",
-    "tests/parse-ws2-powershell51.ps1",
-    "tests/ps-analyzer-check.ps1",
-    "tests/preview-powershell51.ps1",
-    "README.md",
-    "docs/operator-runbook.md",
-    "docs/human-validation-checklist.md",
-    ".gitattributes",
-    ".gitignore",
+    "tests/*",
     ".github/workflows/windows-powershell51-parse.yml",
+    "tools/validate_state.py",
+    "tools/turn_check.py",
     "state/*"
   ],
   "acceptance": [
-    "Portable suite passes and grows with new contract tests (each new guard has a negative control)",
-    "WS2 documented exit codes are reachable; a refusal is distinguishable from a crash",
-    "No removal runs without a verified backup; rollback claims match implemented rollback",
-    "WS2 -WhatIf Plan/Apply preview without writing and without parameter-binding failure",
-    "WS2 inventory does not write UPN/tenant/device identifiers into shareable artifacts",
-    "Docs match shipped catalogue behaviour for the MDM/WorkplaceJoin rows",
-    "No file outside the declared scope is modified"
+    "CI green on the branch tip with every existing job (state, portable-tests, parse, r5b)",
+    "Every red run traced to a root cause and guarded at the lowest executable layer",
+    "Portable suite passes and grows; every new guard has a mutation negative control",
+    "CLAIMS.csv uses the mandated 11-field provenance schema with no invented sources"
   ],
   "rollback": [
-    "Revert the files listed in scope to HEAD b4c8379. No image, registry, endpoint, tenant, firmware, or external service is contacted or modified by any step."
+    "Revert the files in scope to b4c8379. No image, hive, endpoint, tenant, firmware, or external service was modified."
   ],
   "evidence": [
-    "python3 -m unittest discover -s tests -> Ran 240 tests, OK (baseline was 215).",
-    "python3 tools/turn_check.py --fast -> OK; python3 tools/turn_check.py --mutate -> both mutation checks passed.",
-    "git diff --check -> clean; markdown link sweep -> 0 broken links.",
-    "GitHub Actions on this branch: no runs (gh run list empty). Every PowerShell/DISM/Pester claim stays UNEXECUTED."
+    "python3 -m unittest discover -s tests -> 273 tests OK",
+    "tools/validate_state.py OK; tools/turn_check.py --fast OK; --mutate both controls passed",
+    "GitHub run 49129663035 on 447ef71: state/portable-tests/parse/r5b all success"
   ],
   "timestamp": "2026-12-13T00:00:00Z",
-  "completed_at": "2026-12-13T00:00:00Z"
+  "completed_at": "2026-12-13T16:00:00Z"
 }

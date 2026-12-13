@@ -18,3 +18,6 @@
 - G-WS2-RETENTION [T71,T111]: `unknown` stays retained+reported; only positively `linked` attribution auto-plans; never delete MS-Organization-Access; unrelated artifacts untouched.
 - G-DOTSOURCE [T111]: WS2 dot-sourced must never run the main flow (no banner, elevation check, dispatch, or fs write); guard is `$MyInvocation.InvocationName -eq '.'` + `return`, never `exit`.
 - G-R5B-CI [WS1-R5B-001/002]: GitHub rejects a name-only step; the guard scans `steps:` bodies only - never re-broaden it to every `- ` line (paths-ignore/matrix arrays false-positive). PS 5.1 ConvertTo-Json unrolls single-element arrays: use `-InputObject`.
+- G-CI-VISIBLE [T112,5c1d90ab77e2]: never let a CI step fail silently - workflow inline PowerShell must parse (no comma in a for-init), annotations must be chunked under the size cap, and steps must reset `$LASTEXITCODE` after deliberate negative controls; guards live in tests/test_workflow_structure.py.
+- G-WHATIF-READ [T112]: `-WhatIf` suppresses WRITES, not reads. ShouldProcess cmdlets (Get-FileHash) return nothing in preview, so use `Get-ServicerFileHash`/`Get-FileHashSha256Hex`.
+- G-MODULE-SCOPE [T112]: never `Import-Module -Force` a module another module already imported (it unloads the caller's `-Global` import); Pester `BeforeAll` must import `-Global` and must not assume `$script:` or the working directory.

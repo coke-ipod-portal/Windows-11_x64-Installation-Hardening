@@ -179,7 +179,27 @@
       "Replace every UNEXECUTED label in state/HANDOFF.md with the observed result, or keep it and say why"
     ],
     "evidence": [
-      "No PowerShell runtime exists in the authoring sandbox (pwsh/powershell/dotnet absent) and gh run list on this branch is empty, so all WS2 runtime behaviour is currently static source-contract only."
+      "T111/T112: the same Windows gates now run green in CI (run 49129663035): R1 parse, R2 PSScriptAnalyzer, R4 Pester (16 tests), R5 preview/discard harness, R5b regipy hive check.",
+      "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human."
     ]
+  },
+  {
+    "id": "WS1-REAL-IMAGE-SERVICE-113",
+    "title": "Service a real Windows image and validate boot/OOBE behaviour",
+    "goal": "G7",
+    "dependencies": [
+      "WS1-WS2-SINGLE-FILE-MIGRATION-103"
+    ],
+    "status": "blocked",
+    "done_when": [
+      "Run against a verified working copy of a real Windows 11 image on an elevated Windows host",
+      "Record source/working-copy/output SHA-256 and confirm clean mount + hive unload",
+      "Boot the serviced image and confirm every catalogue value present at runtime",
+      "Record unsupported or ineffective settings honestly rather than assuming success"
+    ],
+    "evidence": [
+      "Only a synthetic DISM-captured fixture exists in CI; no real WIM can be serviced here (no Windows host, no image, no tenant)."
+    ],
+    "blocked_reason": "gate:human - requires an elevated Windows host, a licensed Windows image, and boot/OOBE observation that no sandbox can provide."
   }
 ]
