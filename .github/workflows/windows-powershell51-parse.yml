@@ -200,17 +200,46 @@ jobs:
       - name: R5b independent hive verification (regipy parses a reg.exe-exported .hiv)
         shell: powershell
         run: |
+          # Transcript-backed reporting: this step previously failed with exit code 1 and
+          # NO message, which is undiagnosable. The harness throws a precise message; make
+          # sure it always reaches the check run, and never let a leftover native exit code
+          # from a deliberate negative control decide the step result.
+          $transcriptPath = Join-Path $env:TEMP ('r5b-' + [guid]::NewGuid().ToString('N') + '.log')
+          $diagnostic = ''
+          $exitCode = 0
           try {
-            .\tests\r5b-hive-verify.ps1
-            $global:LASTEXITCODE = 0
+            Start-Transcript -LiteralPath $transcriptPath -Force | Out-Null
+            try {
+              .\tests\r5b-hive-verify.ps1
+              $global:LASTEXITCODE = 0
+            }
+            catch {
+              $diagnostic = ($_ | Out-String)
+              $exitCode = 1
+            }
           }
           catch {
             $diagnostic = ($_ | Out-String)
-            Write-Host $diagnostic
-            $flat = $diagnostic.Replace("`r", ' ').Replace("`n", ' | ')
+            $exitCode = 1
+          }
+          finally {
+            try { Stop-Transcript | Out-Null } catch { }
+          }
+
+          $full = $diagnostic
+          if (Test-Path -LiteralPath $transcriptPath) {
+            $tail = @(Get-Content -LiteralPath $transcriptPath -Tail 150) -join "`n"
+            $full = $full + "`n--- transcript tail ---`n" + $tail
+            $full | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          }
+          Write-Host $full
+
+          if ($exitCode -ne 0) {
+            $flat = $full.Replace("`r", ' ').Replace("`n", ' | ')
             for ($offset = 0, $index = 1; $offset -lt $flat.Length; $offset += 3000, $index++) {
               $length = [Math]::Min(3000, $flat.Length - $offset)
               Write-Output ("::error title=R5b hive verification failure ({0})::{1}" -f $index, $flat.Substring($offset, $length))
             }
             exit 1
           }
+          exit 0
