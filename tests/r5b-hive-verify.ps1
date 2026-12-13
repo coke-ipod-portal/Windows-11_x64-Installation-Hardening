@@ -130,3 +130,10 @@ finally {
     & $regExe delete "HKLM\Software\$fixtureKeyName" /f 2>&1 | Out-Null
     try { Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 }
+
+# The GitHub `shell: powershell` wrapper exits with $LASTEXITCODE if it is set, and the
+# cleanup above (reg.exe delete, which fails when the key is already gone) leaves a nonzero
+# value behind. A fully passing verification then reported exit 1 with no message
+# (run 49128436211). Reset it explicitly.
+$global:LASTEXITCODE = 0
+Write-Host 'R5b hive verification completed successfully.'

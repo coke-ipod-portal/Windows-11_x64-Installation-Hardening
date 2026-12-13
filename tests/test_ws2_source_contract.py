@@ -1121,3 +1121,33 @@ class TestPreviewChildInvocation(unittest.TestCase):
         )
         self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
         self.assertIn('empty string', ' '.join(child_invocation_issues(damaged)))
+
+def exit_code_leak_issues(harness_text):
+    """A passing PS harness must not leave a nonzero $LASTEXITCODE behind.
+
+    GitHub's `shell: powershell` wrapper exits with $LASTEXITCODE when set. These
+    harnesses intentionally observe nonzero native exits (a refusal is a PASS), so a
+    fully green run reported exit 1 with no message - three separate runs were lost to
+    that (49127296771, 49127663760, 49128021171, 49128436211).
+    """
+    issues = []
+    if "LASTEXITCODE" not in harness_text:
+        issues.append("harness never resets $LASTEXITCODE on its success path")
+    return issues
+
+
+class TestHarnessExitCodes(unittest.TestCase):
+    def test_harnesses_reset_last_exit_code(self):
+        for name in ('tests/preview-powershell51.ps1', 'tests/r5b-hive-verify.ps1'):
+            with self.subTest(harness=name):
+                self.assertEqual(exit_code_leak_issues(read_text(ROOT / name)), [])
+
+    def test_negative_control_missing_reset_detected(self):
+        text = read_text(ROOT / 'tests' / 'r5b-hive-verify.ps1')
+        damaged = text.replace("$global:LASTEXITCODE = 0", "")
+        self.assertNotEqual(damaged, text, 'negative control must mutate its fixture')
+        self.assertIn('never resets', ' '.join(exit_code_leak_issues(damaged)))
+
+    def test_workflow_steps_clear_native_exit_code(self):
+        workflow = read_text(ROOT / '.github' / 'workflows' / 'windows-powershell51-parse.yml')
+        self.assertIn('$global:LASTEXITCODE = 0', workflow)
