@@ -97,10 +97,27 @@ jobs:
             $failed = @($result.Failed)
             Write-Host ('Pester: {0} passed, {1} failed, {2} skipped.' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount)
             if ($result.FailedCount -gt 0 -or $failed.Count -gt 0) {
-              $details = foreach ($f in $failed) {
-                $message = ($f.ErrorRecord | Out-String).Trim()
-                if (-not $message) { $message = 'no ErrorRecord captured' }
-                '{0} => {1}' -f $f.ExpandedPath, $message
+              # A BeforeAll/BeforeEach failure is reported as every test failing with no
+              # ErrorRecord of its own; the real cause lives on the container/block. Emit
+              # those first so the annotation is diagnostic instead of 16 identical lines.
+              $scopeDetails = @()
+              foreach ($container in @($result.Containers)) {
+                if ($container.ErrorRecord) {
+                  $scopeDetails += 'CONTAINER {0} => {1}' -f $container.Item, ($container.ErrorRecord | Out-String).Trim()
+                }
+              }
+              foreach ($block in @($result.Blocks)) {
+                if ($block.ErrorRecord) {
+                  $scopeDetails += 'BLOCK {0} => {1}' -f $block.Name, ($block.ErrorRecord | Out-String).Trim()
+                }
+              }
+              $details = @($scopeDetails)
+              if ($details.Count -eq 0) {
+                $details = @(foreach ($f in $failed) {
+                  $message = ($f.ErrorRecord | Out-String).Trim()
+                  if (-not $message) { $message = 'no ErrorRecord captured' }
+                  '{0} => {1}' -f $f.ExpandedPath, $message
+                })
               }
               $annotation = (@($details) -join ' || ').Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
               if ($annotation.Length -gt 60000) { $annotation = $annotation.Substring(0, 60000) }

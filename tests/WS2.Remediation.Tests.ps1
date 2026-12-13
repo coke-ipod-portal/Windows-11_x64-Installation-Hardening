@@ -12,26 +12,45 @@
     Run on windows-latest CI (green, R4) or a Windows host with Pester 5 installed:
         Install-Module Pester -RequiredVersion 5.* -Force -SkipPublisherCheck
         Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI
-    NOTE: module resolution must happen inside BeforeAll; Pester test files cannot
-    rely on script-scope state (or $PSScriptRoot) for module imports.
+    NOTE: Pester 5 does NOT reliably expose $PSScriptRoot inside Describe/BeforeAll
+    blocks, and it points the working directory at TestDrive while blocks run. So the
+    repository root is captured HERE, at script scope, where $PSScriptRoot is valid, and
+    module resolution inside BeforeAll starts from that captured value.
 #>
 $ErrorActionPreference = 'Stop'
+
+# Script-scope capture (see NOTE above): the one place $PSScriptRoot is dependable.
+$script:ws2TestRepoRoot = $null
+if ($PSScriptRoot) { $script:ws2TestRepoRoot = $PSScriptRoot }
+elseif ($PSCommandPath) { $script:ws2TestRepoRoot = Split-Path -Parent $PSCommandPath }
+else { $script:ws2TestRepoRoot = (Get-Location).Path }
 
 Describe 'WS2 HardeningHelpers pure helpers' {
     BeforeAll {
         # Resolve the shared helper module inside BeforeAll so the import does not
         # depend on any script-scope scope guarantees inside Pester.
         $resolvedModule = $null
-        foreach ($candidate in @(
-            (Join-Path (Get-Location) 'src\HardeningHelpers.psm1')
-            (Join-Path (Get-Location) '..\src\HardeningHelpers.psm1')
-        )) {
+        # The script-scope root must come FIRST. Pester 5 points the working directory at
+        # TestDrive while blocks run, so a Get-Location-only resolution silently found
+        # nothing, BeforeAll threw, and every It was reported as failed with no ErrorRecord
+        # of its own (observed in CI run 49076358192 and run 49076169108).
+        $probeRoots = @()
+        if ($script:ws2TestRepoRoot) { $probeRoots += $script:ws2TestRepoRoot }
+        $probeRoots += (Get-Location).Path
+        $candidates = @()
+        foreach ($root in $probeRoots) {
+            $candidates += (Join-Path $root 'src\HardeningHelpers.psm1')
+            $candidates += (Join-Path $root '..\src\HardeningHelpers.psm1')
+        }
+        foreach ($candidate in $candidates) {
             try {
                 $full = [System.IO.Path]::GetFullPath($candidate)
                 if (Test-Path -LiteralPath $full -PathType Leaf) { $resolvedModule = $full; break }
             } catch { <# ignore candidate resolution errors #> }
         }
-        if (-not $resolvedModule) { throw 'WS2 helper module not found' }
+        if (-not $resolvedModule) {
+            throw ('WS2 helper module not found. Probed: {0}' -f ($candidates -join '; '))
+        }
         # -Global is required, not stylistic. Pester 5 runs `It` bodies in a scope where
         # functions imported into the BeforeAll scope are not visible, so without -Global
         # every test fails as 'The term New-HardeningRunId is not recognized' even though
