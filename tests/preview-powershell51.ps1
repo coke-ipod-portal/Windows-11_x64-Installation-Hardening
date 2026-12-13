@@ -437,3 +437,10 @@ finally {
         Remove-Item -LiteralPath $workRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
+
+# GitHub's `shell: powershell` wrapper exits with $LASTEXITCODE when one exists. Several
+# assertions deliberately capture NONZERO native exits from the child servicer (a refusal is
+# a success for the test), so a fully passing run still reported exit code 1 with no error
+# message at all (runs 49127296771, 49127663760, 49128021171). Reset it explicitly.
+$global:LASTEXITCODE = 0
+Write-Host 'Preview and discard integration checks passed.'

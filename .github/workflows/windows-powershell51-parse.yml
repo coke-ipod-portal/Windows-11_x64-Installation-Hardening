@@ -152,6 +152,8 @@ jobs:
             Start-Transcript -LiteralPath $transcriptPath -Force | Out-Null
             try {
               .\tests\preview-powershell51.ps1
+              # Expected refusals leave a nonzero native exit code behind; it is not a failure.
+              $global:LASTEXITCODE = 0
             }
             catch {
               $diagnostic = ($_ | Out-String)
@@ -188,6 +190,7 @@ jobs:
             }
             exit 1
           }
+          exit 0
 
   r5b:
     runs-on: windows-latest
