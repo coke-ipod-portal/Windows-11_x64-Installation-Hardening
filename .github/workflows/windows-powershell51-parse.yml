@@ -72,29 +72,27 @@ jobs:
       - name: Run Pester tests for WS2 helpers (mocked, R4)
         shell: powershell
         run: |
-          # Pinned install; do not hide install failures. Capture Pester output and
-          # surface the failure region as a check-run annotation (raw logs EOFe in
-          # this environment).
+          # Pinned install; do not hide install failures.
+          #
+          # Report failures from the Pester 5 result object, not from the rendered
+          # console text. Scraping '[\-]' worked (it did fail this job correctly) but
+          # only ever published the rendered header line, losing the actual error, so a
+          # red run could not be diagnosed from the check-run annotation alone - and the
+          # raw job logs are not always retrievable.
           try {
             $null = Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck
             if (-not (Get-Module -ListAvailable Pester)) { throw 'Pester was not available after installation.' }
-            $result = Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -Output Detailed
-            $text = [string]$result
-            Write-Host $text
-            if ($text -match '\[-\]') {
-              $lines = $text -split "`n"
-              $detailLines = @()
-              $inFailure = $false
-              $count = 0
-              foreach ($ln in $lines) {
-                if ($ln -match '\[-\]') { $inFailure = $true }
-                if ($inFailure) {
-                  $detailLines += $ln
-                  $count++
-                  if ($count -ge 30) { break }
-                }
+            $result = Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -Output Detailed -PassThru
+            $failed = @($result.Failed)
+            Write-Host ('Pester: {0} passed, {1} failed, {2} skipped.' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount)
+            if ($result.FailedCount -gt 0 -or $failed.Count -gt 0) {
+              $details = foreach ($f in $failed) {
+                $message = ($f.ErrorRecord | Out-String).Trim()
+                if (-not $message) { $message = 'no ErrorRecord captured' }
+                '{0} => {1}' -f $f.ExpandedPath, $message
               }
-              $annotation = ($detailLines -join ' | ').Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              $annotation = (@($details) -join ' || ').Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              if ($annotation.Length -gt 60000) { $annotation = $annotation.Substring(0, 60000) }
               Write-Output "::error title=Windows Pester (R4) failed::$annotation"
               exit 1
             }
