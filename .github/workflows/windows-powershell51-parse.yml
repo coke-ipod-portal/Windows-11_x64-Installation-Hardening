@@ -115,7 +115,13 @@ jobs:
               if ($details.Count -eq 0) {
                 $details = @(foreach ($f in $failed) {
                   $message = ($f.ErrorRecord | Out-String).Trim()
-                  if (-not $message) { $message = 'no ErrorRecord captured' }
+                  if (-not $message) {
+                    # No ErrorRecord: dump the result's own shape so the cause is visible
+                    # rather than guessing. Compacted to fit the annotation budget.
+                    $shape = ($f | Format-List * | Out-String) -replace '\s+', ' '
+                    if ($shape.Length -gt 1200) { $shape = $shape.Substring(0, 1200) }
+                    $message = 'no ErrorRecord captured; result shape: ' + $shape
+                  }
                   '{0} => {1}' -f $f.ExpandedPath, $message
                 })
               }
