@@ -1072,14 +1072,24 @@ def child_invocation_issues(preview_text):
     for orphan in ("$manifestCommand", "$discardCommand", "$quoteForPowerShell"):
         if orphan in preview_text:
             issues.append(f"orphaned quoting variable still referenced: {orphan}")
-    # An empty string element in a child argument list is never intentional. Check each
-    # array element line rather than the whole call, because the list spans lines.
+    # An empty string element in a CHILD ARGUMENT LIST is never intentional. Only inspect
+    # arrays actually passed to the child invokers: a bare "''" elsewhere in PowerShell is
+    # ordinary (e.g. -replace '-', ''), and flagging it would be a false positive.
+    in_arguments = False
+    depth = 0
     for number, line in enumerate(preview_text.splitlines(), start=1):
         stripped = line.strip()
         if stripped.startswith("#"):
             continue
-        if re.search(r",\s*''\s*(,|\)|$)", stripped) or re.search(r',\s*""\s*(,|\)|$)', stripped):
-            issues.append(f"line {number}: empty string passed as a child argument")
+        if not in_arguments and re.search(r"-Arguments\s+@\(", line):
+            in_arguments = True
+            depth = 0
+        if in_arguments:
+            depth += line.count("@(") + line.count("(") - line.count(")") - line.count("@(")
+            if re.search(r",\s*''\s*(,|\)|$)", stripped) or re.search(r',\s*""\s*(,|\)|$)', stripped):
+                issues.append(f"line {number}: empty string passed as a child argument")
+            if ")" in line and line.count(")") >= line.count("("):
+                in_arguments = False
     if "Invoke-ServicerCommandChild -Executable $childPowerShell" not in preview_text:
         issues.append("preview harness no longer routes switch-bearing calls through -Command")
     return issues
