@@ -1,0 +1,41 @@
+# Line-ending and encoding policy.
+#
+# The test suite enforces byte-level conventions that a checkout can silently break:
+#   * state/CLAIMS.csv must be LF-only        (tools/validate_state.py)
+#   * every *.ps1 / *.psm1 must keep its BOM  (tests/test_ws2_source_contract.py)
+#   * evidence output must be UTF-8 without BOM and LF
+# Git for Windows defaults to core.autocrlf=true, which converts on checkout and would
+# turn a clean clone red. Pin the policy here instead of relying on contributor config.
+
+* text=auto eol=lf
+
+# PowerShell: LF in the working tree, BOM preserved as committed bytes.
+*.ps1   text eol=lf
+*.psm1  text eol=lf
+*.psd1  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.json  text eol=lf
+*.jsonl text eol=lf
+*.csv   text eol=lf
+*.md    text eol=lf
+
+# The PowerShell skill document is intentionally CRLF + BOM (authored for Windows
+# editors) and is referenced, not executed; keep its committed bytes as-is.
+Windows_PowerShell_5.1_SKILL.md -text
+
+# Administrative Template corpus is a tracked vendor artifact, stored as-supplied.
+# Several files are UTF-16LE; treating them as text would rewrite and corrupt them.
+"Administrative Templates (.admx) for Windows 11 Sep 2026 Update/**" -text -eol
+*.admx.txt -text
+
+# Binary artifacts are never diffed or converted.
+*.wim  binary
+*.esd  binary
+*.swm  binary
+*.evtx binary
+*.cer  binary
+*.hiv  binary
+*.png  binary
+*.jpg  binary
+*.gif  binary

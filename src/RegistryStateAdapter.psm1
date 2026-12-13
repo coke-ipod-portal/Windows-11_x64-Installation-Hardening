@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Allow-listed registry snapshot adapter for WS2 re-enrollment policy values.
 .DESCRIPTION

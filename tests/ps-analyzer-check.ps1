@@ -39,7 +39,9 @@ if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
 $productFiles = @(
     (Join-Path $root 'WIM-Servicer-0.1.0.ps1'),
     (Join-Path $root 'Invoke-EnrollmentRemediation.ps1'),
-    (Join-Path $root 'src\HardeningHelpers.psm1')
+    (Join-Path $root 'src\HardeningHelpers.psm1'),
+    # Guarded live registry mutations live here; it must be analysed too.
+    (Join-Path $root 'src\RegistryStateAdapter.psm1')
 )
 $testsDir = Join-Path $root 'tests'
 $testsPs1 = @(Get-ChildItem -LiteralPath $testsDir -Filter '*.ps1' -File | ForEach-Object { $_.FullName })

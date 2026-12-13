@@ -2,7 +2,9 @@
 
 This checklist is an execution record template, not authorization. Complete it only on an isolated, disposable Windows lab system that the tester owns and is authorized to modify. Never use a production endpoint or an attacker-controlled tenant. Do not contact, authenticate to, probe, or modify tenant infrastructure outside a tester-owned lab. Do not put tenant/device/user identifiers, recovery secrets, or private keys in shareable evidence.
 
-**Current implementation boundary:** WS1 image servicing exists but has not been validated on Windows in this workspace. `-EnableUnverifiedWpbtValue` is opt-in; value readback proves bytes only. Current WS1 does not write `AutoEnrollMDM`, `DisableRegistration`, or `BlockAADWorkplaceJoin`. The WS2 live entry point and helper/adapter files remain separate from the required single-file architecture, and its full Apply/Verify/Rollback integration is not complete. Therefore the WS2 procedures below are **gated**: do not run purported live destructive phases until implementation, mocked tests, source review, and action-specific authorization are complete. An absent control is recorded `not implemented/not tested`, never passed.
+**Current implementation boundary:** WS1 image servicing exists but has not been validated on Windows in this workspace. `-EnableUnverifiedWpbtValue` is opt-in; value readback proves bytes only. Current WS1's default catalogue **does** write the three documented-*Policies* rows
+(`AutoEnrollMDM=0`, `DisableRegistration=1`, `BlockAADWorkplaceJoin=1`); B5/B7 must therefore
+expect and read back those values, and must not infer any enrollment-prevention effect from them. The WS2 live entry point and helper/adapter files remain separate from the required single-file architecture, and its full Apply/Verify/Rollback integration is not complete. Therefore the WS2 procedures below are **gated**: do not run purported live destructive phases until implementation, mocked tests, source review, and action-specific authorization are complete. An absent control is recorded `not implemented/not tested`, never passed.
 
 Complete each row with date, operator, command, result (`pass`, `fail`, `not applicable`, `not tested`, or `blocked`), evidence path/hash, and deviations. Keep detailed evidence in operator-controlled storage.
 
@@ -35,7 +37,9 @@ Use an authorized Windows test host and a disposable VM. Never modify source ISO
 
 ## C. Enrollment pathway observations (tester-owned lab only)
 
-These are observations, not guarantees. Current code does not apply the listed enrollment policies; unimplemented enrollment policies remain explicitly untested/not implemented, so do not record a path as blocked because of this project. Neither `AutoEnrollMDM` nor `DisableRegistration` is currently written; `BlockAADWorkplaceJoin` is not written. Never use an attacker tenant or a tenant the tester does not control.
+These are observations, not guarantees. Current code does not apply the listed enrollment policies; unimplemented enrollment policies remain explicitly untested/not implemented, so do not record a path as blocked because of this project. `AutoEnrollMDM=0`, `DisableRegistration=1` and `BlockAADWorkplaceJoin=1` **are** written to the
+documented *Policies* keys by the default WS1 catalogue; WS2 has no setter for them. Presence is
+not evidence that an enrollment path is blocked. Never use an attacker tenant or a tenant the tester does not control.
 
 | Path | Safe test and expected record | Pass/fail interpretation | Evidence / recovery |
 |---|---|---|---|

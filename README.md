@@ -27,6 +27,7 @@ WIM-Servicer-0.1.0.ps1        WS1 offline image servicer (Windows PowerShell 5.1
 WIM-Servicer-Catalogue.json  WS1 static offline-policy catalogue (159 rows, data-driven; see below)
 Invoke-EnrollmentRemediation.ps1  WS2 live enrollment remediation (Windows PowerShell 5.1)
 src/HardeningHelpers.psm1     Shared pure helpers (logging, hashing, evidence manifest, catalogue loader)
+src/RegistryStateAdapter.psm1 Allow-listed MDM/WorkplaceJoin DWORD snapshot adapter (not wired into Apply)
 tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
 docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
 state/                       Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
@@ -69,7 +70,16 @@ WS2 (inventory first, always read-only):
 - WS1 refuses to write the live `HKLM/HKCU`; it writes only under uniquely named offline mount points.
 - WS2 refuses WS1 parameters (`-ImageFile`, `-Index`, ...) and refuses mounted-image/image-file paths.
 - Apply is gated by an explicit plan **and** its SHA-256 (`-PlanHash`); only artifacts linked to a
-  selected enrollment are removed. `unknown` attribution is retained and reported.
+  selected enrollment are removed. Without `-Selection` the plan removes only artifacts whose
+  attribution is positively `linked`; `possibly-linked` and `unknown` are retained and reported
+  (fail-closed).
+- Every removal requires a verified, SHA-256-hashed backup; a backup that cannot be produced
+  aborts that action instead of deleting without one. Certificate removal exports the **public**
+  certificate only, so `-Phase Rollback` reports those artifacts as unrestorable rather than
+  implying a full restore.
+- Inventory redacts UPN / tenant / device identifiers by default (`<redacted upn>#<hash>`), so
+  `inventory.json` and `inventory-report.txt` are shareable. `-IncludeIncidentIdentifiers` keeps
+  raw values and is only for operator-controlled evidence storage.
 - Before Apply creates its output directory or event log, it requires `-BreakGlassLocalAdminAvailable` and `-BitLockerRecoveryKeyAvailable`, or explicit `-RiskGateOverride -RiskGateOverrideReason <AuthorizedIRPlan|DisposableLab|OtherDocumentedReason>`. These switches record availability acknowledgments only: never pass a password, recovery key, account name, or other secret. Apply risk summary is included in the local event log and `apply-results.json`; `-WhatIf` previews the summary without enforcing acknowledgments or writing.
 
 ## Exit codes (WS2)
@@ -169,7 +179,7 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, state schema, catalogue schema/equivalence, workflow step structure | **RUN — 152 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, catalogue schema/uniqueness, workflow step structure | **RUN — 234 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — `tests/parse-powershell51.ps1` (WS1 product) + `tests/parse-ws2-powershell51.ps1` (WS2) run in CI; negative controls included |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest, run 48934020746)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
@@ -182,7 +192,16 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 ## Honest residual risk
 
 - **WPBT `DisableWpbtExecution` is opt-in and UNVERIFIED** as OS behavior (community-consistent). Without `-EnableUnverifiedWpbtValue`, the script leaves it unchanged. Readback proves bytes only; it does not prove WPBT suppression, and cannot remove firmware/ESP/SPI payloads.
-- **MDM/Workplace Join policy writes are not implemented in current WS1/WS2 code.** `AutoEnrollMDM`, `DisableRegistration`, and `BlockAADWorkplaceJoin` are absent from the WIM catalogue and WS2 setters. Existing source claims establish policy mappings only where stated; they do not imply code applies them. Offline/WS2 edits cannot guarantee a device will not later enroll via tenant, user, provisioning package, domain GPO, firmware, or online workflow.
+- **MDM/Workplace Join policy is written by WS1's default catalogue; WS2 has no setters for it.**
+  `WIM-Servicer-Catalogue.json` carries three `AntiMDM` rows that are applied on a default run
+  (no `-SkipAntiMDM`): `AutoEnrollMDM=0` and `DisableRegistration=1` under
+  `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM`, plus `BlockAADWorkplaceJoin=1`
+  under `SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin`. These follow the documented GPO
+  *Policies* path only (see `docs/antimdm-scope.md`); the direct non-
+  `Policies` `AutoEnrollMDM` path remains out of scope (`blocked(evidence-exhausted)`).
+  Adding these values does not guarantee a device will not later enroll via tenant, user,
+  provisioning package, domain GPO, Autopilot (v1/v2), firmware, or online workflow, and it does
+  not unenroll an already-enrolled device.
 - **WS2 Apply is destructive and UNVERIFIED at runtime** (no Windows host in this sandbox). It is
   gated, backed-up, and idempotent by design, but full validation is a human/Windows gate (R7).
 - **No automatic network blocks.** Per Part 13, attacker-tenant traffic may share Microsoft
@@ -194,5 +213,13 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 - `docs/research-and-coverage-matrix.md` — G1-G9 + WS2 coverage map with sources.
 - `docs/ws2-artifact-matrix.md` — WS2 artifact categories, linkage, actions, limits.
 - `docs/operator-runbook.md` — WS1 runbook.
-- `docs/human-validation-checklist.md` — consolidated human gate (Part 15).
+- `docs/antimdm-scope.md` — MDM / Entra / Workplace Join scope, sources, and evidence limits.
+- `docs/offline-inventory-coverage.md` — which offline inventories exist and what they cannot see.
+- `docs/live-lab-validation-plan.md` — WPBT / DFCI / live-lab plan and its limits.
+- `docs/human-validation-checklist.md` — consolidated human gate (Part 15); **start here** before
+  any Windows or lab execution.
+- `src/HardeningHelpers.psm1` — shared pure helpers (logging, hashing, evidence manifest, catalogue).
+- `src/RegistryStateAdapter.psm1` — allow-listed MDM/WorkplaceJoin DWORD snapshot adapter
+  (not wired into Apply; see `state/QUEUE.json`).
+- `Windows_PowerShell_5.1_SKILL.md` — PowerShell 5.1 authoring constraints used by both scripts.
 - `state/` — engineering ledger, claims, guards, queue, handoff.

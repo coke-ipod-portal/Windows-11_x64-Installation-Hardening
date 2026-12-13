@@ -13,7 +13,14 @@
 
 - Writes: only the catalogued SOFTWARE-hive policy registry values selected by scope/skip flags. No MDM/Workplace Join enrollment policy values are currently written by this script. The UNVERIFIED `DisableWpbtExecution=1` (`REG_DWORD`) SYSTEM-hive write is available only with `-EnableUnverifiedWpbtValue`; default behavior leaves the value unchanged.
 - **WPBT (C-0012, UNVERIFIED / community-consistent):** explicit opt-in writes a value under `HKLM\SYSTEM\<resolved ControlSet>\Control\Session Manager`. Registry readback confirms bytes/value presence, **not** WPBT suppression/behavior. It does not remediate firmware persistence or previously run payloads. Do not treat as proven hardening.
-- **MDM/enrollment boundary (G2):** current WIM catalogue contains no `AutoEnrollMDM`, `DisableRegistration`, or `BlockAADWorkplaceJoin` write. These controls remain unimplemented here; sourced policy mapping claims do not mean the product currently applies them. Offline registry work cannot make a device unenrollable by a determined tenant (Autopilot v1/v2, tenant policy, bulk provisioning, remnant/certificate paths remain outside this script's control).
+- **MDM/enrollment boundary (G2):** the default catalogue **does** write `AutoEnrollMDM=0` and
+  `DisableRegistration=1` under `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM`, and
+  `BlockAADWorkplaceJoin=1` under `SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` (category
+  `AntiMDM`, applied unless `-SkipAntiMDM` is passed). These use the documented GPO *Policies*
+  path only (see `docs/antimdm-scope.md`); the direct non-`Policies` path stays out of scope.
+  Offline registry work cannot make a device unenrollable by a determined tenant (Autopilot
+  v1/v2, tenant policy, bulk provisioning, remnant/certificate paths remain outside this
+  script's control) and does not unenroll an already-enrolled device.
 - Read-only inventories (no cleanup/removal): scheduled tasks, enrollment keys, Winlogon, LSA, print monitors, time providers, Run/RunOnce, shell folders, certificates, AppInit DLLs, IFEO, firewall rules, services/drivers, startup folders, default-hive candidates. Inventory is not an exhaustive malware/persistence verdict.
 - Policy registry writes are **not** GPOs and may be ignored or overridden by policy refresh. Readback verifies data, not feature effectiveness.
 

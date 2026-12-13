@@ -4,9 +4,41 @@ on:
   push:
   pull_request:
 
+# Least privilege: this workflow only reads the repository.
+permissions:
+  contents: read
+
+# The tracked Administrative Template corpus is 4.6 MB of vendor data that no gate
+# reads, and docs/state-only edits cannot change PowerShell behaviour. Do not spend a
+# windows-latest matrix on either.
+paths-ignore:
+  - 'Administrative Templates (.admx) for Windows 11 Sep 2026 Update/**'
+  - 'state/**'
+
+# Serialise per ref: the preview harness creates unique temp fixtures per run, but two
+# concurrent windows-latest jobs competing for the same DISM mount table is avoidable.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # The states the runbook calls mandatory (checklist A3) but which previously ran only
+  # on a developer machine. Cheap, fast, and it fails loudly on state/CSV drift.
+  state:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate durable state and claims CSV
+        run: python3 tools/validate_state.py
+      - name: Run the repository gate (state + portable suite)
+        run: python3 tools/turn_check.py --fast
+      - name: Run the malformed-state negative controls
+        run: python3 tools/turn_check.py --mutate
+
   portable-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Run portable state and source-contract tests
@@ -14,6 +46,7 @@ jobs:
 
   parse:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Parse product script and run malformed-syntax negative control
@@ -87,6 +120,7 @@ jobs:
 
   r5b:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: R5b independent hive verification (regipy parses a reg.exe-exported .hiv)

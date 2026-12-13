@@ -1,11 +1,43 @@
 {
-  "turn_id": "T110",
-  "task_id": "WS1-EMBED-MINIMUM-OFFLINE-HELPERS-110",
-  "status": "complete",
-  "goal": "Audit whether WIM-Servicer-0.1.0.ps1 actually invokes shared module helpers before proposing a helper migration.",
-  "scope": ["WIM-Servicer-0.1.0.ps1", "tests/test_ws1_format_validation.py", "state/INTENT.json", "state/HANDOFF.md", "state/LEDGER.jsonl"],
-  "acceptance": ["Inspect all shared-helper identifiers referenced in WIM-Servicer-0.1.0.ps1", "Verify whether they are calls or only coincidental definitions/comments", "Do not add unused helper code", "Record an evidence-backed next migration target or confirm no helper defect in this area"],
-  "rollback": ["Revert only T110 helper/test/state edits; preserve all operator work. No WIM, registry, endpoint, tenant, or external operation will run."],
-  "evidence": ["Initial grep mixed WS1 and WS2 results. A scoped scan of WIM shows Get-Sha256FileHex occurs only in the temporary definition and its error string, not as a call; therefore no helper import/runtime defect is established and adding unused code is inappropriate."],
-  "timestamp": "2026-12-12T00:00:00Z"
+  "turn_id": "T111",
+  "task_id": "WS2-SAFETY-TRUTH-CLOSE-111",
+  "status": "done",
+  "goal": "Fix the highest-value defects found in the T111 repository review: WS2 exit-code contract, backup-or-abort on removal, provider-path native arguments, WhatIf preview correctness, inventory privacy redaction, fail-closed selection, WS1 catalogue loader validation, adapter gate coverage, and the docs/code contradiction about MDM/WorkplaceJoin writes.",
+  "scope": [
+    "Invoke-EnrollmentRemediation.ps1",
+    "WIM-Servicer-0.1.0.ps1",
+    "src/RegistryStateAdapter.psm1",
+    "tests/test_ws2_source_contract.py",
+    "tests/test_workflow_structure.py",
+    "tests/parse-ws2-powershell51.ps1",
+    "tests/ps-analyzer-check.ps1",
+    "tests/preview-powershell51.ps1",
+    "README.md",
+    "docs/operator-runbook.md",
+    "docs/human-validation-checklist.md",
+    ".gitattributes",
+    ".gitignore",
+    ".github/workflows/windows-powershell51-parse.yml",
+    "state/*"
+  ],
+  "acceptance": [
+    "Portable suite passes and grows with new contract tests (each new guard has a negative control)",
+    "WS2 documented exit codes are reachable; a refusal is distinguishable from a crash",
+    "No removal runs without a verified backup; rollback claims match implemented rollback",
+    "WS2 -WhatIf Plan/Apply preview without writing and without parameter-binding failure",
+    "WS2 inventory does not write UPN/tenant/device identifiers into shareable artifacts",
+    "Docs match shipped catalogue behaviour for the MDM/WorkplaceJoin rows",
+    "No file outside the declared scope is modified"
+  ],
+  "rollback": [
+    "Revert the files listed in scope to HEAD b4c8379. No image, registry, endpoint, tenant, firmware, or external service is contacted or modified by any step."
+  ],
+  "evidence": [
+    "python3 -m unittest discover -s tests -> Ran 240 tests, OK (baseline was 215).",
+    "python3 tools/turn_check.py --fast -> OK; python3 tools/turn_check.py --mutate -> both mutation checks passed.",
+    "git diff --check -> clean; markdown link sweep -> 0 broken links.",
+    "GitHub Actions on this branch: no runs (gh run list empty). Every PowerShell/DISM/Pester claim stays UNEXECUTED."
+  ],
+  "timestamp": "2026-12-13T00:00:00Z",
+  "completed_at": "2026-12-13T00:00:00Z"
 }

@@ -1,2 +1,23 @@
 __pycache__/
 *.pyc
+
+# Operator run outputs. The runbook tells operators to run in-repo with evidence,
+# backup, working-copy and log paths; none of those must ever land in Git.
+*.wim
+*.bak
+*.esd
+*.swm
+*.evtx
+*.reg
+*.cer
+*.hiv
+*.jsonl.evidence
+evidence/
+work/
+backups/
+inventory.json
+inventory-report.txt
+plan.json
+apply-results.json
+verify.json
+ws2-eventlog.jsonl

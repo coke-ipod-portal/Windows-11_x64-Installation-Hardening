@@ -87,6 +87,30 @@ catch {
 if (-not $negativeControlRejected) { throw 'Preview assertion negative control failed to reject a changed WIM hash.' }
 Write-Host 'Preview assertion negative control passed: changed WIM hash rejected.'
 
+function Get-PreviewFixtureHash {
+    # Hash every file under the fixture root in sorted order, so a preview that writes
+    # a stray file, adds a directory or edits the fixture is detectable. Returns a single
+    # stable digest; $null means the root is absent (which is also a change).
+    param([string] $Root)
+
+    if (-not (Test-Path -LiteralPath $Root -PathType Container)) { return 'absent' }
+    $files = @(Get-ChildItem -LiteralPath $Root -Recurse -Force -File -ErrorAction Stop | Sort-Object -Property FullName)
+    if ($files.Count -eq 0) { return 'empty' }
+    $manifest = ($files | ForEach-Object {
+        $relative = $_.FullName.Substring($Root.Length).TrimStart('\', '/')
+        $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction Stop).Hash
+        '{0}|{1}|{2}' -f $relative, $_.Length, $hash
+    }) -join "`n"
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($manifest)
+        return ([System.BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '')
+    }
+    finally {
+        $sha.Dispose()
+    }
+}
+
 function Assert-EqualSha256 {
     param([string] $Expected, [string] $Actual, [string] $Context)
     if ($Expected -cne $Actual) { throw "$Context SHA-256 mismatch." }
@@ -236,8 +260,12 @@ try {
     }
     $wimHashAfterWorkingCopyPreview = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
     Assert-EqualSha256 -Expected $wimHashBefore -Actual $wimHashAfterWorkingCopyPreview -Context 'Source after working-copy WhatIf'
+    # T111: the fixture hash must be re-read AFTER the preview, not echoed from before it.
+    # Passing $fixtureHashBefore to both slots made this assertion compare a value with
+    # itself, so it could never detect a preview that modified the scratch fixture.
+    $fixtureHashAfterWorkingCopyPreview = Get-PreviewFixtureHash -Root $workRoot
     Assert-PreviewNoWrites -BeforeWimHash $wimHashBefore -AfterWimHash $wimHashAfterWorkingCopyPreview `
-        -BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashBefore -PreviewOutput $workingCopyPreview.Output `
+        -BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashAfterWorkingCopyPreview -PreviewOutput $workingCopyPreview.Output `
         -UnexpectedPaths @($workingCopyPath, $backupPath, $workingCopyPreviewLog, $workingCopyPreviewMount, $workingCopyPreviewScratch)
     Write-Host 'Working-copy WhatIf passed: source hash unchanged and destination/log/backup/mount/scratch absent.'
 

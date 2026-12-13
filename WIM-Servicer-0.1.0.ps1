@@ -2298,6 +2298,15 @@ function Get-PolicyCatalog {
     if ($catalogueRows.Count -lt 1) {
         throw "Offline-policy catalogue '$catalogueFile' has no 'settings' rows."
     }
+    # Schema pin. The Python contract test asserts schema_version 1, but the product must
+    # refuse an older/newer document at runtime too, otherwise a hand-edited catalogue
+    # could be applied under semantics this script does not implement.
+    if ($null -eq (Get-Member -InputObject $catalogueJson -Name 'schema_version' -MemberType Properties)) {
+        throw "Offline-policy catalogue '$catalogueFile' is missing 'schema_version'."
+    }
+    if ([int]$catalogueJson.schema_version -ne 1) {
+        throw "Offline-policy catalogue '$catalogueFile' declares schema_version $($catalogueJson.schema_version); this script implements schema_version 1 only."
+    }
 
     # Param-driven rows, merged at their exact original positions (0-based original
     # index in the pre-refactor catalog array).
@@ -2311,6 +2320,11 @@ function Get-PolicyCatalog {
     # Static rows carry their original position; the merged catalog must be contiguous
     # (0..count-1) so the applied order matches the pre-refactor script.
     $staticByPosition = @{}
+    # Unique hive+path+value-name. The Python schema validator enforces this and the
+    # operator runbook documents it, so the product must enforce it at runtime as well:
+    # two rows targeting the same value would otherwise write it twice and make the
+    # evidence manifest ambiguous about which desired value actually won.
+    $seenTargets = @{}
     foreach ($setting in $catalogueRows) {
         if ($null -eq $setting.position) {
             throw "Offline-policy catalogue row '$([string]$setting.id)' is missing 'position'."
@@ -2320,6 +2334,11 @@ function Get-PolicyCatalog {
             throw "Offline-policy catalogue has a duplicate position $pos."
         }
         $staticByPosition[$pos] = $setting
+        $targetKey = ([string]$setting.hive) + '|' + ([string]$setting.path) + '|' + ([string]$setting.name)
+        if ($seenTargets.ContainsKey($targetKey)) {
+            throw "Offline-policy catalogue has a duplicate hive+path+name target: $targetKey (rows '$($seenTargets[$targetKey])' and '$([string]$setting.id)')."
+        }
+        $seenTargets[$targetKey] = [string]$setting.id
     }
     foreach ($key in $paramByPosition.Keys) {
         if ($staticByPosition.ContainsKey($key)) {
@@ -2695,10 +2714,8 @@ try {
             }
         }
         else {
-            if ($true) {
-                [System.IO.Directory]::CreateDirectory($script:MountDirPath) | Out-Null
-                $script:MountDirCreatedByScript = $true
-            }
+            [System.IO.Directory]::CreateDirectory($script:MountDirPath) | Out-Null
+            $script:MountDirCreatedByScript = $true
         }
     }
     else {
@@ -2730,9 +2747,7 @@ try {
             if (@(Get-ChildItem -LiteralPath $script:ScratchDirPath -Force -ErrorAction Stop).Count -gt 0) { throw 'ScratchDir must be empty; DISM may delete scratch contents.' }
         }
         else {
-            if ($true) {
-                [System.IO.Directory]::CreateDirectory($script:ScratchDirPath) | Out-Null
-            }
+            [System.IO.Directory]::CreateDirectory($script:ScratchDirPath) | Out-Null
         }
         Write-StatusLog "ScratchDir: $($script:ScratchDirPath)"
     }
@@ -2921,7 +2936,8 @@ try {
         }
 
         # UNVERIFIED C-0012: community recipe, not a supported behavior contract.
-        # See docs/wpbt-evidence.md. Readback proves bytes, not WPBT suppression;
+        # See docs/live-lab-validation-plan.md and docs/antimdm-scope.md. Readback proves
+        # bytes, not WPBT suppression;
         # this does not remediate firmware persistence or previously run payloads.
         $wpbtPolicy = @{ Hive = 'SYSTEM'; Path = "$controlSet\Control\Session Manager"; Name = 'DisableWpbtExecution'; Type = 'REG_DWORD'; Data = 1; Category = 'Core'; OriginalLine = 36 }
         $wpbtBefore = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
@@ -3147,24 +3163,21 @@ try {
     if ($script:Mounted) {
         $doCommit = (-not $Discard) -and (-not $WhatIfPreference)
         if ($doCommit) {
-            if ($true) {
-                $script:CommitAttempted = $true
-                Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Commit', '/CheckIntegrity') -Description 'DISM /Unmount-Image /Commit'
-                $script:Committed = $true
-                $script:CommitAttempted = $false
-                $script:Mounted = $false
-                Write-StatusLog 'Changes committed to WIM.' -Level Success
-            }
+            $script:CommitAttempted = $true
+            Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Commit', '/CheckIntegrity') -Description 'DISM /Unmount-Image /Commit'
+            $script:Committed = $true
+            $script:CommitAttempted = $false
+            $script:Mounted = $false
+            Write-StatusLog 'Changes committed to WIM.' -Level Success
         }
         else {
             $reason = if ($WhatIfPreference) { 'WhatIf' } else { '-Discard' }
-            if ($true) {
-                $script:DiscardAttempted = $true
-                Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Discard') -Description 'DISM /Unmount-Image /Discard'
-                $script:Mounted = $false
-                $script:DiscardAttempted = $false
-                Write-StatusLog 'DISM reported successful discard; verify the WIM before use.' -Level Success
-            }
+            Write-StatusLog "Unmount reason: $reason (no commit in this path)." -Level Verbose
+            $script:DiscardAttempted = $true
+            Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Discard') -Description 'DISM /Unmount-Image /Discard'
+            $script:Mounted = $false
+            $script:DiscardAttempted = $false
+            Write-StatusLog 'DISM reported successful discard; verify the WIM before use.' -Level Success
         }
     }
 

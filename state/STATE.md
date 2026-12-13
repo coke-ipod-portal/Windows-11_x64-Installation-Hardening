@@ -1,5 +1,12 @@
 # STATE (digest, overwrite each turn)
 
+- Repo: WS1 = offline WIM servicer `WIM-Servicer-0.1.0.ps1` (PS 5.1/Desktop x64); WS2 = live enrollment remediation `Invoke-EnrollmentRemediation.ps1` + `src/HardeningHelpers.psm1` + `src/RegistryStateAdapter.psm1`. Branch `arena/429f6635-windows-11-x64-installation-ha` @ base `b4c8379` (T111 closeout).
+- Mission: offline servicing PoC + local IR remediation of attacker-tenant enrollment. One WIM index; copy+hash+backup+discard+rollback preserved; `-Force` rejected. WS2 read-only inventory first, removal only of linked local artifacts, no tenant contact.
+- Verified local (T111): portable suite **240 tests OK** (was 215); `tools/turn_check.py --fast` OK; `tools/turn_check.py --mutate` both checks passed; `validate_state.py` OK; `git diff --check` clean; 0 broken markdown links; BOM intact on changed *.ps1.
+- T111 closed: WS2 exit-code mapping before the diagnostic; backup-or-abort with SHA-256; honest `Unrestorable` cert rollback; identifier redaction by default; fail-closed `linked`-only selection; quoted native args; non-writing `-WhatIf`; dot-source guard. WS1: `schema_version` + duplicate-target refusals, four dead `if ($true)` wrappers removed. Docs: MDM rows now described truthfully (positions 79/80/147).
+- Gates added (T111): `.gitattributes` (LF + BOM-safe checkout), `.gitignore` run outputs, CI `state` job (`validate_state`, `turn_check --fast`, `--mutate`), `permissions: read`, per-job `timeout-minutes`, `paths-ignore`, `concurrency`; workflow-step guard scoped to `steps:` blocks.
+
+
 - Repo: Windows 11 x64 installation hardening. WS1 = offline WIM servicer `WIM-Servicer-0.1.0.ps1` (PS 5.1/Desktop x64). WS2 = live enrollment remediation `Invoke-EnrollmentRemediation.ps1` + shared `src/HardeningHelpers.psm1`. Branch `arena/cc446218-windows-11-x64-installation-ha` @ (T74, post-R2 closeout).
 - Mission: offline servicing PoC + local IR remediation of attacker-tenant enrollment. One WIM index; copy+hash+backup+discard+rollback preserved; `-Force` rejected. WS2 read-only inventory first, removal only of linked local artifacts, no tenant contact.
 - Verified local (T75): `python3 tools/turn_check.py --fast` PASS (152 tests: +15 R5b rejection-path +2 workflow-structure guards); `git diff --check` clean; 67 claims; BOM intact on all *.ps1.

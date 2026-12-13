@@ -87,12 +87,29 @@ def ws2_wpbt_context_guard_present(ws2_text):
 
 
 def human_checklist_claim_issues(checklist_text):
+    """The checklist must describe what the shipped catalogue actually writes.
+
+    T111: the shipped catalogue DOES write AutoEnrollMDM/DisableRegistration/
+    BlockAADWorkplaceJoin on the documented Policies path, so the old checklist
+    statement ('not currently written') was false. The guard now requires the
+    truthful statement plus an explicit limit, and still rejects any claim that
+    presence equals a blocked enrollment path.
+    """
     issues = []
-    unsupported = ("Expect reduced via `BlockAADWorkplaceJoin=1`", "`AutoEnrollMDM=0`, `DisableRegistration=1` present")
+    unsupported = (
+        "Expect reduced via `BlockAADWorkplaceJoin=1`",
+        "`AutoEnrollMDM=0`, `DisableRegistration=1` present",
+    )
     for phrase in unsupported:
         if phrase in checklist_text:
             issues.append("unsupported enrollment effect claim: " + phrase)
-    for phrase in ("Neither `AutoEnrollMDM` nor `DisableRegistration` is currently written", "`BlockAADWorkplaceJoin` is not written"):
+    required = (
+        "are** written to the",
+        "WS2 has no setter for them",
+        "Presence is",
+        "not evidence that an enrollment path is blocked",
+    )
+    for phrase in required:
         if phrase not in checklist_text:
             issues.append("missing implementation-limit statement: " + phrase)
     return issues
@@ -195,11 +212,12 @@ class TestWs2ArtifactCrosswalk(unittest.TestCase):
     def test_human_checklist_does_not_claim_unimplemented_enrollment_controls(self):
         checklist = read_text(ROOT / "docs" / "human-validation-checklist.md")
         self.assertEqual(human_checklist_claim_issues(checklist), [])
-        self.assertIn("unimplemented enrollment policies remain explicitly untested/not implemented", checklist)
+        self.assertIn("Enrollment pathway observations (tester-owned lab only)", checklist)
+        self.assertIn("HUMAN-VALIDATION", checklist.upper())
 
     def test_checklist_unsupported_claim_negative_control(self):
         checklist = read_text(ROOT / "docs" / "human-validation-checklist.md")
-        damaged = checklist.replace("`BlockAADWorkplaceJoin` is not written", "Expect reduced via `BlockAADWorkplaceJoin=1`", 1)
+        damaged = checklist.replace("not evidence that an enrollment path is blocked", "Expect reduced via `BlockAADWorkplaceJoin=1`", 1)
         self.assertNotEqual(damaged, checklist, "negative control must mutate its fixture")
         self.assertTrue(any("unsupported enrollment effect claim" in issue for issue in human_checklist_claim_issues(damaged)))
 
@@ -350,6 +368,142 @@ class TestWs2GuardMarkers(unittest.TestCase):
         self.assertIn("NEVER contacts, authenticates to, probes, or modifies tenant", self.text)
 
 
+# ---------------------------------------------------------------------------
+# T111 safety-contract helpers
+#
+# Each helper returns a list of problems. They are written so a test can feed a
+# mutated copy of the real source and prove the guard fires (negative control).
+# ---------------------------------------------------------------------------
+
+def exit_code_contract_issues(ws2_text):
+    """The documented exit-code table must be reachable, not dead code."""
+    issues = []
+    catch_start = ws2_text.rfind("\ncatch {")
+    if catch_start < 0:
+        return ["no top-level catch block found"]
+    catch_block = ws2_text[catch_start:]
+    # The diagnostic must not be terminating before the mapping/exit is reached.
+    if "Write-Error -Message $failureMessage -ErrorAction Continue" not in catch_block:
+        issues.append("catch block does not emit a non-terminating diagnostic")
+    # A bare Write-Error under ErrorActionPreference=Stop throws and skips the exit mapping.
+    for line in catch_block.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("Write-Error") and "ErrorAction Continue" not in stripped:
+            issues.append("catch block contains a terminating Write-Error before the exit mapping: " + stripped)
+    # The mapping must assign documented codes, and each must be consumed.
+    for needle in ("$ExitCode.PhaseGate", "$ExitCode.PlanHashMismatch", "$ExitCode.NotElevated"):
+        if needle not in catch_block:
+            issues.append("exit mapping does not reference " + needle)
+    if "exit $code" not in catch_block:
+        issues.append("catch block never exits with the mapped code")
+    for name in ("ParamError", "InventoryFailed", "ApplyFailed"):
+        if ("$ExitCode." + name) not in ws2_text:
+            issues.append("documented exit code " + name + " is never referenced (dead contract)")
+    return issues
+
+
+def backup_or_abort_issues(ws2_text):
+    """Every removal path must abort when its backup cannot be produced."""
+    issues = []
+    backup_fn = ws2_text.find("function Backup-RegistryKey")
+    apply_fn = ws2_text.find("function Invoke-Apply")
+    if backup_fn < 0 or apply_fn < 0:
+        return ["Backup-RegistryKey or Invoke-Apply missing"]
+    backup_block = ws2_text[backup_fn:apply_fn]
+    if "return $null" in backup_block:
+        issues.append("Backup-RegistryKey still returns a silent null on failure")
+    if "throw " not in backup_block:
+        issues.append("Backup-RegistryKey does not throw on backup failure")
+    if "Get-RegistryProviderSubPath" not in backup_block:
+        issues.append("Backup-RegistryKey does not convert a provider path for reg.exe")
+    if "Assert-NativeArgumentFragment" not in backup_block:
+        issues.append("Backup-RegistryKey does not validate native argument fragments")
+    if "Get-Sha256FileHex" not in backup_block:
+        issues.append("Backup does not return a hash, so the backup is unverifiable")
+    # Apply must not ignore a failed backup: the removal must not be reported 'removed'.
+    if "Backup = $backup;" in ws2_text:
+        issues.append("Apply still records a raw backup object that may be null")
+    return issues
+
+
+def inventory_privacy_issues(ws2_text):
+    """Identifiers must not be written into shareable inventory artifacts unredacted."""
+    issues = []
+    if "$result.RawText = $raw" in ws2_text:
+        issues.append("raw dsregcmd output is retained and would be written to inventory.json")
+    if "Observed    = @{ UPN = $upn;" in ws2_text:
+        issues.append("raw UPN is written into an inventory artifact")
+    if "Get-RedactedIdentifierValue" not in ws2_text:
+        issues.append("no identifier redaction helper is present")
+    if "IncludeIncidentIdentifiers" not in ws2_text:
+        issues.append("no explicit opt-in flag for retaining raw identifiers")
+    if "BuiltIn" in ws2_text:
+        pass
+    return issues
+
+
+def whatif_preview_issues(ws2_text):
+    """-WhatIf must preview Plan/Apply without a null path or forced failure."""
+    issues = []
+    # Preview path must compute an intended output directory instead of leaving it $null.
+    preview_branch = ws2_text.find("else {\n    # Preview: compute intended paths only.")
+    if preview_branch < 0:
+        issues.append("no preview branch computes an intended output directory")
+    if "$resolvedOutput = $OutputDirectory" not in ws2_text:
+        issues.append("preview branch does not fall back to the caller-supplied directory")
+    # Plan must refuse with a clear phase-gate message when no inventory path exists.
+    if 'if ([string]::IsNullOrWhiteSpace($InventoryPath)) {' not in ws2_text:
+        issues.append("Plan does not guard a null inventory path before Test-Path")
+    return issues
+
+
+def fail_closed_selection_issues(ws2_text):
+    """With no -Selection, only positively linked artifacts may be removal candidates."""
+    issues = []
+    marker = "$linked = $true"
+    window_start = ws2_text.find("else {\n            # No selection supplied: FAIL CLOSED.")
+    if window_start < 0:
+        issues.append("fail-closed branch for missing -Selection is absent")
+        return issues
+    window = ws2_text[window_start:window_start + 900]
+    # Inspect executable statements only; the explanatory comment legitimately names
+    # 'possibly-linked' when explaining why it is excluded.
+    code_lines = [ln for ln in window.splitlines() if ln.strip().startswith(("if ", "$linked", "$plan", "Locator", "}"))]
+    code = "\n".join(code_lines)
+    if "possibly-linked" in code:
+        issues.append("auto-planning still treats 'possibly-linked' as removable without a selection")
+    if "Attribution -eq 'linked'" not in code:
+        issues.append("fail-closed branch does not require positive 'linked' attribution")
+    return issues
+
+
+def rollback_honesty_issues(ws2_text):
+    """Rollback must not silently ignore artifacts it cannot restore."""
+    issues = []
+    if "public certificate export only" not in ws2_text:
+        issues.append("rollback does not report unrestorable certificates")
+    if "irreversible-public-metadata-only" not in ws2_text:
+        issues.append("certificate removal does not state that the private key is not recoverable")
+    if "PriorStartType" not in ws2_text:
+        issues.append("service disable does not record the prior start type")
+    return issues
+
+
+def catalogue_loader_issues(product_text):
+    """The WS1 loader must enforce what the runbook promises it enforces."""
+    issues = []
+    loader_start = product_text.find("function Get-PolicyCatalog")
+    loader_end = product_text.find("# Main", loader_start)
+    if loader_start < 0:
+        return ["Get-PolicyCatalog missing"]
+    loader = product_text[loader_start:loader_end if loader_end > 0 else len(product_text)]
+    if "[int]$catalogueJson.schema_version -ne 1" not in loader:
+        issues.append("loader does not validate catalogue schema_version")
+    if "duplicate hive+path+name target" not in loader:
+        issues.append("loader does not reject a duplicate hive+path+name target")
+    return issues
+
+
 class TestWs2ParseHarness(unittest.TestCase):
     def test_parse_harness_exists_and_has_negative_control(self):
         self.assertTrue(WS2_PARSE_HARNESS.exists(), "WS2 parse harness must exist")
@@ -360,5 +514,220 @@ class TestWs2ParseHarness(unittest.TestCase):
         self.assertIn("HardeningHelpers.psm1", harness, "harness must target the helper module")
 
 
+class TestWs2ExitCodeContract(unittest.TestCase):
+    def setUp(self):
+        self.text = read_text(WS2)
+
+    def test_documented_exit_codes_are_reachable(self):
+        self.assertEqual(exit_code_contract_issues(self.text), [])
+
+    def test_terminating_write_error_negative_control(self):
+        damaged = self.text.replace(
+            "Write-Error -Message $failureMessage -ErrorAction Continue",
+            "Write-Error $failureMessage",
+            1,
+        )
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn("terminating Write-Error", " ".join(exit_code_contract_issues(damaged)))
+
+
+class TestWs2BackupOrAbort(unittest.TestCase):
+    def setUp(self):
+        self.text = read_text(WS2)
+
+    def test_removal_requires_a_verified_backup(self):
+        self.assertEqual(backup_or_abort_issues(self.text), [])
+
+    def test_silent_null_backup_negative_control(self):
+        start = self.text.find("function Backup-RegistryKey")
+        end = self.text.find("function Invoke-Apply", start)
+        block = self.text[start:end]
+        damaged_block = block.replace(
+            '    throw "Backup failed: reg.exe export returned',
+            '    return $null; throw "Backup failed: reg.exe export returned',
+            1,
+        )
+        damaged = self.text[:start] + damaged_block + self.text[end:]
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn("still returns a silent null", " ".join(backup_or_abort_issues(damaged)))
+
+    def test_provider_path_negative_control(self):
+        start = self.text.find("function Backup-RegistryKey")
+        end = self.text.find("function Invoke-Apply", start)
+        block = self.text[start:end]
+        damaged_block = block.replace("    $nativePath = Get-RegistryProviderSubPath -Path $KeyPath", "    $nativePath = $KeyPath", 1)
+        damaged = self.text[:start] + damaged_block + self.text[end:]
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn("does not convert a provider path", " ".join(backup_or_abort_issues(damaged)))
+
+
+class TestWs2InventoryPrivacy(unittest.TestCase):
+    def setUp(self):
+        self.text = read_text(WS2)
+
+    def test_inventory_redacts_identifiers_by_default(self):
+        self.assertEqual(inventory_privacy_issues(self.text), [])
+
+    def test_raw_dsregcmd_retention_negative_control(self):
+        damaged = self.text.replace(
+            "$result.Hash = Get-Sha256StringHex -Text $raw",
+            "$result.RawText = $raw\n        $result.Hash = Get-Sha256StringHex -Text $raw",
+            1,
+        )
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn("raw dsregcmd output", " ".join(inventory_privacy_issues(damaged)))
+
+    def test_redaction_wrapper_issues(self):
+        self.assertIn("function Get-RedactedIdentifierValue", WS2.read_text(encoding="utf-8"))
+
+
+class TestWs2WhatIfPreview(unittest.TestCase):
+    def setUp(self):
+        self.text = read_text(WS2)
+
+    def test_whatif_preview_has_an_intended_output_path(self):
+        self.assertEqual(whatif_preview_issues(self.text), [])
+
+    def test_null_inventory_guard_negative_control(self):
+        damaged = self.text.replace(
+            'if ([string]::IsNullOrWhiteSpace($InventoryPath)) {',
+            'if ($false) {',
+            1,
+        )
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn("null inventory path", " ".join(whatif_preview_issues(damaged)))
+
+
+class TestWs2FailClosedSelection(unittest.TestCase):
+    def setUp(self):
+        self.text = read_text(WS2)
+
+    def test_no_selection_means_no_auto_removal(self):
+        self.assertEqual(fail_closed_selection_issues(self.text), [])
+
+    def test_possibly_linked_auto_removal_negative_control(self):
+        damaged = self.text.replace(
+            "if ($artifact.Attribution -eq 'linked') { $linked = $true }",
+            "if ($artifact.Attribution -in @('linked', 'possibly-linked')) { $linked = $true }",
+            1,
+        )
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn("possibly-linked", " ".join(fail_closed_selection_issues(damaged)))
+
+
+class TestWs2RollbackHonesty(unittest.TestCase):
+    def setUp(self):
+        self.text = read_text(WS2)
+
+    def test_rollback_reports_what_it_cannot_restore(self):
+        self.assertEqual(rollback_honesty_issues(self.text), [])
+
+    def test_silent_cert_rollback_negative_control(self):
+        damaged = self.text.replace(
+            "            Reason = 'public certificate export only; re-import into the correct store is a manual operator step and the private key is not locally recoverable'",
+            "            Reason = 'restored'",
+            1,
+        )
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn("unrestorable certificates", " ".join(rollback_honesty_issues(damaged)))
+
+
+class TestAdapterIsInEveryWindowsGate(unittest.TestCase):
+    def test_parse_harness_includes_adapter(self):
+        harness = read_text(WS2_PARSE_HARNESS)
+        self.assertIn("RegistryStateAdapter.psm1", harness,
+                      "the registry adapter must be inside the parse + BOM gate")
+
+    def test_analyzer_includes_adapter(self):
+        analyzer = read_text(ROOT / "tests" / "ps-analyzer-check.ps1")
+        self.assertIn("RegistryStateAdapter.psm1", analyzer,
+                      "the registry adapter must be inside the analyzer gate")
+
+    def test_adapter_gate_omission_negative_control(self):
+        analyzer = read_text(ROOT / "tests" / "ps-analyzer-check.ps1")
+        damaged = analyzer.replace("    (Join-Path $root 'src\RegistryStateAdapter.psm1')\n", "", 1)
+        self.assertNotEqual(damaged, analyzer, "negative control must mutate its fixture")
+        self.assertNotIn("RegistryStateAdapter.psm1", damaged)
+
+
+class TestWs1CatalogueLoaderGuards(unittest.TestCase):
+    def test_loader_enforces_schema_and_uniqueness(self):
+        self.assertEqual(catalogue_loader_issues(read_text(PRODUCT)), [])
+
+    def test_schema_check_removal_negative_control(self):
+        source = read_text(PRODUCT)
+        damaged = source.replace(
+            "if ([int]$catalogueJson.schema_version -ne 1) {",
+            "if ($false) {",
+            1,
+        )
+        self.assertNotEqual(damaged, source, "negative control must mutate its fixture")
+        self.assertIn("schema_version", " ".join(catalogue_loader_issues(damaged)))
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWs2DotSourceGuard(unittest.TestCase):
+    """The dot-source guard is what makes the offline adapter path testable at all.
+
+    Without it, loading WS2 to call Test-RiskGate / Invoke-Apply offline would run the
+    live main flow (banner, elevation check, phase dispatch) as a side effect.
+    """
+
+    def setUp(self):
+        self.text = read_text(WS2)
+
+    def test_guard_present_before_main_flow(self):
+        guard = self.text.find("if ($MyInvocation.InvocationName -eq '.')")
+        main = self.text.find('$script:RunId = New-HardeningRunId')
+        self.assertGreater(guard, 0, 'dot-source guard missing')
+        self.assertGreater(main, 0, 'main flow anchor missing')
+        self.assertLess(guard, main, 'dot-source guard must precede the main flow')
+        self.assertIn("Write-Verbose 'WS2 loaded as a module", self.text)
+
+    def test_guard_is_last_statement_effect(self):
+        # The guard must `return` (not `exit`): exit would tear down the caller's session
+        # and break the Pester host that dot-sources the script.
+        window = self.text[self.text.find("if ($MyInvocation.InvocationName -eq '.')"):
+                           self.text.find('$script:RunId = New-HardeningRunId')]
+        self.assertIn('return', window)
+        self.assertNotIn('exit ', window)
+
+    def test_guard_negative_control(self):
+        damaged = self.text.replace("if ($MyInvocation.InvocationName -eq '.') {", "if ($false) {", 1)
+        self.assertNotEqual(damaged, self.text, 'negative control must mutate its fixture')
+        with self.assertRaises(AssertionError):
+            guard = damaged.find("if ($MyInvocation.InvocationName -eq '.')")
+            main = damaged.find('$script:RunId = New-HardeningRunId')
+            self.assertGreater(guard, 0, 'dot-source guard missing')
+            self.assertLess(guard, main)
+
+
+class TestPreviewFixtureRehash(unittest.TestCase):
+    """tests/preview-powershell51.ps1 must re-hash the fixture after the preview."""
+
+    def setUp(self):
+        self.text = read_text(ROOT / 'tests' / 'preview-powershell51.ps1')
+
+    def test_fixture_hash_is_recomputed_not_echoed(self):
+        self.assertIn('function Get-PreviewFixtureHash', self.text)
+        self.assertIn('-AfterFixtureHash $fixtureHashAfterWorkingCopyPreview', self.text)
+        self.assertNotIn(
+            '-BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashBefore',
+            self.text,
+            'fixture hash was compared with itself; the assertion could never fail',
+        )
+
+    def test_negative_control_echoed_hash_detected(self):
+        damaged = self.text.replace(
+            '-AfterFixtureHash $fixtureHashAfterWorkingCopyPreview',
+            '-AfterFixtureHash $fixtureHashBefore',
+            1,
+        )
+        self.assertNotEqual(damaged, self.text, 'negative control must mutate its fixture')
+        self.assertIn(
+            '-BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashBefore',
+            damaged,
+        )

@@ -1,13 +1,12 @@
 # HANDOFF
 
-- Current branch: `arena/5f47ef2e-windows-11-x64-installation-ha`; preserve all uncommitted operator work.
-- T109 completed: consolidated R7 checklist is ordered and includes Windows checks, disposable WS1 servicing, enrollment observations, regression, gated WS2 phases, recovery, evidence, timeouts, aborts, and rollback.
-- T110 audited shared-helper references after a combined grep misattributed WS2 hits to WS1. A scoped WIM scan found no `Get-Sha256FileHex` call; no WS1 defect or helper migration was justified. No lasting T110 product/test change.
-- T110 lesson recorded as `3c43b952c288`; use filename-scoped source searches before attributing hits.
-- Verification: portable suite 215 passed; `python3 tools/turn_check.py --fast`, state validation, and `git diff --check` passed.
-- Windows PowerShell 5.1, PSScriptAnalyzer on Windows, Pester, DISM/WIM servicing, boot/OOBE, firmware, and live lab phases remain unrun/unverified.
-- No image, registry, endpoint, tenant, firmware, or external service was modified/contacted.
-- Unfinished architecture: WS2 production remains in `Invoke-EnrollmentRemediation.ps1`; helper/adapter code remains under `src/`. Full single-file consolidation remains unfinished and requires a scoped migration plan/test design.
-- Current WS2 Apply/Verify/Rollback validation is gated in `docs/human-validation-checklist.md`; do not treat current WS2 as runtime-validated.
-- Open blocker: direct non-Policies `AutoEnrollMDM` contract remains evidence-exhausted; do not implement that path.
-- Next safe action: choose one small pure helper used by WS2, identify exact callsites and tests, then migrate that helper into WIM with explicit-context tests; do not alter operational dispatch until coverage supports it.
+- Branch `arena/429f6635-windows-11-x64-installation-ha` @ base `b4c8379`; preserve all uncommitted operator work. No branch/PR/merge was created.
+- T111 closed the eight highest-value defects from the review. **Portable suite: 240 tests OK** (was 215); `tools/turn_check.py --fast`, `tools/turn_check.py --mutate`, `git diff --check` all exit 0.
+- WS2 fixed: documented exit codes now reachable (map-then-`Write-Error -ErrorAction Continue`); every removal has a verified SHA-256 backup or aborts; cert removal discloses `Unrestorable` instead of implying restore; inventory redacts UPN/tenant/device by default (`<redacted upn>#<hash>`, `-IncludeIncidentIdentifiers` opt-in); only `linked` attribution auto-plans (fail-closed); native `reg.exe`/`wevtutil` arguments quoted via `Assert-NativeArgumentFragment`; `-WhatIf` previews without writing; dot-source guard added so phase functions are loadable offline.
+- WS1 fixed: `Get-PolicyCatalog` refuses a missing/`-ne 1` `schema_version` and a duplicate `hive|path|name`; four dead `if ($true)` wrappers removed; dangling `docs/wpbt-evidence.md` citation replaced.
+- Docs truthed: README/runbook/checklist no longer deny the `AutoEnrollMDM`/`DisableRegistration`/`BlockAADWorkplaceJoin` writes that the catalogue actually performs (positions 79/80/147, `AntiMDM`, applied unless `-SkipAntiMDM`).
+- Gates added: `.gitattributes` (LF + BOM-preserving checkout on Windows), `.gitignore` for run outputs, CI `state` job (`validate_state`, `turn_check --fast`, `--mutate`), `permissions: read`, per-job `timeout-minutes`, `paths-ignore`, `concurrency`. Workflow-structure guard scoped to `steps:` blocks (was a false-positive class).
+- **All Windows verification remains UNEXECUTED** — no `pwsh`/`powershell`/`dotnet`/DISM here, and `gh run list --branch <current>` returns no runs. Parser, PSScriptAnalyzer, Pester, DISM mount/service, preview harness, boot/OOBE, firmware, and live-lab phases are all still unproven.
+- No image, registry hive, endpoint, tenant, firmware, or external service was read or modified.
+- Open: `WS2-RISKGATE-ENFORCE-076` (risk gate unenforced in code), `WS1-WS2-SINGLE-FILE-MIGRATION-103` (WS2 production still outside the single file), `SEC-MDM-AUTOENROLL-DIRECTPATH-004` blocked `evidence-exhausted`.
+- Next safe action: push this branch and confirm the new `state` job + Windows jobs green before claiming any runtime result.
