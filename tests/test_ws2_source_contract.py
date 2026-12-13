@@ -1212,3 +1212,42 @@ class TestClaimsProvenance(unittest.TestCase):
         rows = [list(r) for r in self.rows]
         rows[1][8] = ' '.join(['word'] * 25)
         self.assertIn('20+ words', ' '.join(claims_provenance_issues(rows)))
+
+def readme_verification_issues(readme_text, actual_test_count):
+    """The README's verification table must state counts and limits it can support.
+
+    The expected count is passed in by the caller (counted from the test sources), so this
+    check never re-invokes the suite - a self-running test would recurse.
+    """
+    issues = []
+    stated = re.search(r"\*\*RUN — (\d+) tests pass\*\*", readme_text)
+    if not stated:
+        issues.append("R0 row does not state a portable test count")
+    elif int(stated.group(1)) != actual_test_count:
+        issues.append(f"R0 states {stated.group(1)} tests but {actual_test_count} exist")
+    if "NOT run against a serviced image" not in readme_text:
+        issues.append("R5b row must keep the 'not run against a serviced image' limit")
+    if "human gate" not in readme_text.lower():
+        issues.append("README must retain the human-gate caveat for real-image validation")
+    return issues
+
+
+def count_tests_on_disk():
+    """Count `def test_` definitions without executing anything."""
+    return sum(
+        len(re.findall(r"^\s+def test_\w+", path.read_text(encoding="utf-8"), re.M))
+        for path in (ROOT / "tests").glob("*.py")
+    )
+
+
+class TestReadmeVerificationTable(unittest.TestCase):
+    def test_claims_match_supported_evidence(self):
+        self.assertEqual(
+            readme_verification_issues(read_text(ROOT / 'README.md'), count_tests_on_disk()), []
+        )
+
+    def test_negative_control_stale_count_detected(self):
+        text = read_text(ROOT / 'README.md')
+        damaged = re.sub(r"\*\*RUN — \d+ tests pass\*\*", '**RUN — 152 tests pass**', text, count=1)
+        self.assertNotEqual(damaged, text, 'negative control must mutate its fixture')
+        self.assertIn('but', ' '.join(readme_verification_issues(damaged, count_tests_on_disk())))
