@@ -100,15 +100,17 @@ jobs:
               # A BeforeAll/BeforeEach failure is reported as every test failing with no
               # ErrorRecord of its own; the real cause lives on the container/block. Emit
               # those first so the annotation is diagnostic instead of 16 identical lines.
+              # Pester 5 keeps containers/blocks in dictionaries; iterate .Values or the
+              # error (and the whole diagnosis) is silently skipped.
               $scopeDetails = @()
-              foreach ($container in @($result.Containers)) {
+              foreach ($container in @($result.Containers.Values)) {
                 if ($container.ErrorRecord) {
                   $scopeDetails += 'CONTAINER {0} => {1}' -f $container.Item, ($container.ErrorRecord | Out-String).Trim()
                 }
-              }
-              foreach ($block in @($result.Blocks)) {
-                if ($block.ErrorRecord) {
-                  $scopeDetails += 'BLOCK {0} => {1}' -f $block.Name, ($block.ErrorRecord | Out-String).Trim()
+                foreach ($block in @($container.Blocks.Values)) {
+                  if ($block.ErrorRecord) {
+                    $scopeDetails += 'BLOCK {0} => {1}' -f $block.Name, ($block.ErrorRecord | Out-String).Trim()
+                  }
                 }
               }
               $details = @($scopeDetails)

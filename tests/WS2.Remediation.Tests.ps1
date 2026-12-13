@@ -20,10 +20,12 @@
 $ErrorActionPreference = 'Stop'
 
 # Script-scope capture (see NOTE above): the one place $PSScriptRoot is dependable.
-$script:ws2TestRepoRoot = $null
-if ($PSScriptRoot) { $script:ws2TestRepoRoot = $PSScriptRoot }
-elseif ($PSCommandPath) { $script:ws2TestRepoRoot = Split-Path -Parent $PSCommandPath }
-else { $script:ws2TestRepoRoot = (Get-Location).Path }
+# Stored GLOBAL, not script-scope: Pester 5 runs BeforeAll in a scope whose `script:`
+# maps to Pester's own module scope, so a $script: value set here is invisible there.
+$global:WS2TestRepoRoot = $null
+if ($PSScriptRoot) { $global:WS2TestRepoRoot = $PSScriptRoot }
+elseif ($PSCommandPath) { $global:WS2TestRepoRoot = Split-Path -Parent $PSCommandPath }
+else { $global:WS2TestRepoRoot = (Get-Location).Path }
 
 Describe 'WS2 HardeningHelpers pure helpers' {
     BeforeAll {
@@ -35,13 +37,22 @@ Describe 'WS2 HardeningHelpers pure helpers' {
         # nothing, BeforeAll threw, and every It was reported as failed with no ErrorRecord
         # of its own (observed in CI run 49076358192 and run 49076169108).
         $probeRoots = @()
-        if ($script:ws2TestRepoRoot) { $probeRoots += $script:ws2TestRepoRoot }
-        $probeRoots += (Get-Location).Path
+        if ($global:WS2TestRepoRoot) { $probeRoots += $global:WS2TestRepoRoot }
+        if ($env:GITHUB_WORKSPACE) { $probeRoots += $env:GITHUB_WORKSPACE }
+        # Walk up from the working directory too: under Pester 5 that is TestDrive, but
+        # the module is always reachable from some ancestor of the checkout.
+        $walk = (Get-Location).Path
+        for ($depth = 0; $depth -lt 5; $depth++) {
+            if (-not $walk) { break }
+            $probeRoots += $walk
+            $walk = Split-Path -Parent $walk
+        }
         $candidates = @()
         foreach ($root in $probeRoots) {
             $candidates += (Join-Path $root 'src\HardeningHelpers.psm1')
             $candidates += (Join-Path $root '..\src\HardeningHelpers.psm1')
         }
+        $candidates = @($candidates | Select-Object -Unique)
         foreach ($candidate in $candidates) {
             try {
                 $full = [System.IO.Path]::GetFullPath($candidate)

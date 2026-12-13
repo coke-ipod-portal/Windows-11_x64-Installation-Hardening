@@ -742,13 +742,14 @@ def pester_import_issues(pester_text, helpers_text, adapter_text):
     issues = []
     # Both imports (helpers + adapter) must be -Global; one is not enough, and a
     # single-occurrence check would pass while the other import stayed scope-bound.
-    if "$script:ws2TestRepoRoot" not in pester_text:
+    if "$global:WS2TestRepoRoot" not in pester_text:
         issues.append(
-            "Pester file does not capture a script-scope repo root; $PSScriptRoot is "
-            "unreliable inside Pester 5 blocks and the working directory is TestDrive"
+            "Pester file does not capture a global repo root; $PSScriptRoot is unreliable "
+            "inside Pester 5 blocks, $script: is Pester's scope, and the working directory "
+            "is TestDrive"
         )
-    if "$script:ws2TestRepoRoot = $null" not in pester_text:
-        issues.append("script-scope repo root is not initialised before use")
+    if "$global:WS2TestRepoRoot = $null" not in pester_text:
+        issues.append("global repo root is not initialised before use")
     global_imports = pester_text.count("-Force -Global")
     if global_imports < 2:
         issues.append(
@@ -775,9 +776,9 @@ class TestPesterImportContract(unittest.TestCase):
         self.adapter = read_text(ROOT / 'src' / 'RegistryStateAdapter.psm1')
 
     def test_root_capture_precedes_describe(self):
-        capture = self.pester.find('$script:ws2TestRepoRoot = $null')
+        capture = self.pester.find('$global:WS2TestRepoRoot = $null')
         describe = self.pester.find("Describe 'WS2 HardeningHelpers pure helpers'")
-        self.assertGreater(capture, 0, 'script-scope root capture missing')
+        self.assertGreater(capture, 0, 'global root capture missing')
         self.assertLess(capture, describe, 'root must be captured before the Describe block')
 
     def test_imports_are_global_and_required_names_exist(self):
@@ -797,10 +798,10 @@ class TestPesterImportContract(unittest.TestCase):
         )
 
     def test_negative_control_missing_root_capture_detected(self):
-        damaged = self.pester.replace('$script:ws2TestRepoRoot', '$nullRoot')
+        damaged = self.pester.replace('$global:WS2TestRepoRoot', '$nullRoot')
         self.assertNotEqual(damaged, self.pester, 'negative control must mutate its fixture')
         self.assertIn(
-            'script-scope repo root',
+            'global repo root',
             ' '.join(pester_import_issues(damaged, self.helpers, self.adapter)),
         )
 
