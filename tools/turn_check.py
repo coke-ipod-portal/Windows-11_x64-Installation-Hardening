@@ -34,6 +34,11 @@ def mutation_check():
         state.mkdir()
         (state / "QUEUE.json").write_text("[]", encoding="utf-8")
         (state / "INTENT.json").write_text("{}", encoding="utf-8")
+        # validate() also enforces the HANDOFF/GUARDS line budgets, so the fixture must
+        # carry both documents; otherwise it fails on a missing file before it ever reaches
+        # the malformed CSV row this control exists to prove.
+        (state / "HANDOFF.md").write_text("# HANDOFF\n\n- line\n", encoding="utf-8")
+        (state / "GUARDS.md").write_text("# GUARDS\n\n- G-ONE: line\n", encoding="utf-8")
         with (state / "CLAIMS.csv").open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             # Header must be the real 11-field schema, otherwise validate() rejects the

@@ -138,7 +138,8 @@
       "Reuse script:SourceSha256 already computed at validation time"
     ],
     "evidence": [
-      "Implemented Write-EvidenceManifest (JSON-lines, UTF-8 no BOM, LF). -EvidenceManifestPath param (CreateNew reservation, never overwrite, gated away from WhatIf). Run envelope + per-setting desired/before/after/passed records. Emitted from finally on every exit path; validated by tests/test_ws1_format_validation.py + tests/preview-powershell51.ps1 (R5: real run emits valid manifest; reused path refused). Source SHA-256 + DISM/PS versions + catalogue hash/schema included."
+      "Implemented Write-EvidenceManifest (JSON-lines, UTF-8 no BOM, LF). -EvidenceManifestPath param (CreateNew reservation, never overwrite, gated away from WhatIf). Run envelope + per-setting desired/before/after/passed records. Emitted from finally on every exit path; validated by tests/test_ws1_format_validation.py + tests/preview-powershell51.ps1 (R5: real run emits valid manifest; reused path refused). Source SHA-256 + DISM/PS versions + catalogue hash/schema included.",
+      "T113: every manifest setting record carries catalogue_id, claims, evidence_label, goal, runtime_validation and still_needs_runtime_validation; the run envelope lists UNVERIFIED catalogue rows and the count of rows still needing runtime validation."
     ]
   },
   {
@@ -201,5 +202,45 @@
       "Only a synthetic DISM-captured fixture exists in CI; no real WIM can be serviced here (no Windows host, no image, no tenant)."
     ],
     "blocked_reason": "gate:human - requires an elevated Windows host, a licensed Windows image, and boot/OOBE observation that no sandbox can provide."
+  },
+  {
+    "id": "WS1-CATALOGUE-ROW-DOCUMENTATION-113",
+    "title": "Turn every catalogue row into a reviewable decision record and carry its provenance into evidence",
+    "goal": "G5",
+    "dependencies": [
+      "WS1-CATALOGUE-DATADRIVEN-075"
+    ],
+    "status": "done",
+    "done_when": [
+      "All 159 shipped rows carry goal/scope/role/purpose/mechanism/skip_switch/default_state/impact/uncovered/offline_validation/runtime_validation/requires_before_first_boot",
+      "The product refuses an under-documented row at runtime, not only in tests",
+      "Code-side parameter and release-pin rows carry OPERATOR-PARAM provenance plus a CLAIMS anchor",
+      "Evidence records and the run envelope expose the provenance and the UNVERIFIED disclosure"
+    ],
+    "evidence": [
+      "tests/test_ws1_catalogue_documentation.py: 26 tests (schema vocabulary, product loader contract, disclosure, provenance, negative controls)",
+      "Whole suite grew 275 -> 301 tests, all passing; turn_check --fast/--mutate clean",
+      "Static re-implementation of the loader contract: 0 violations across 159 rows; 1 UNVERIFIED row (W1-0157) now disclosed in plan, preview and envelope; 3 rows flagged requires_before_first_boot"
+    ],
+    "gate": "source-contract + portable tests (no PowerShell host needed)"
+  },
+  {
+    "id": "WS1-CATALOGUE-RUNTIME-EXEC-114",
+    "title": "Execute Get-PolicyCatalog's documented-row contract on a real Windows PowerShell 5.1 host",
+    "goal": "G5",
+    "dependencies": [
+      "WS1-CATALOGUE-ROW-DOCUMENTATION-113"
+    ],
+    "status": "todo",
+    "done_when": [
+      "Get-PolicyCatalog runs on PS 5.1 and returns 163 entries with the new provenance keys present on every entry",
+      "A mutated catalogue (missing documented field, bad goal, UNVERIFIED label typo, malformed claim id) throws with the row id in the message",
+      "-WhatIf prints the UNVERIFIED marker for W1-0157 and the runtime-validation count",
+      "The evidence manifest shows catalogue_id/claims/evidence_label on every setting line"
+    ],
+    "evidence": [
+      "Blocked on a Windows PowerShell 5.1 host: the new loader checks use PSObject.Properties, ConvertFrom-Json and $setting.$field dispatch, which are only statically reviewed here (UNEXECUTED)"
+    ],
+    "gate": "human"
   }
 ]

@@ -1,33 +1,35 @@
 {
-  "turn_id": "T112",
-  "task_id": "CI-GREEN-AND-PROVENANCE-112",
+  "turn_id": "T113",
+  "task_id": "CATALOGUE-ROW-DOCUMENTATION-113",
   "status": "done",
-  "goal": "Turn the branch from a red-CI state into a verified green one, and close the defects CI exposed in the product (WhatIf hashing, adapter module reload, snapshot guard) plus the state-schema gap (11-field CLAIMS).",
+  "goal": "Make every WS1 catalogue row a reviewable decision record (goal/scope/role/purpose/mechanism/skip switch/default/impact/uncovered/offline+runtime validation/first-boot requirement) and carry its provenance into the evidence manifest, so a written byte can never come from an undocumented row.",
   "scope": [
+    "WIM-Servicer-Catalogue.json",
     "WIM-Servicer-0.1.0.ps1",
-    "Invoke-EnrollmentRemediation.ps1",
-    "src/HardeningHelpers.psm1",
-    "src/RegistryStateAdapter.psm1",
-    "tests/*",
-    ".github/workflows/windows-powershell51-parse.yml",
-    "tools/validate_state.py",
-    "tools/turn_check.py",
+    "tests/ws1_catalogue_schema.py",
+    "tests/test_ws1_catalogue_documentation.py",
+    "README.md",
+    "docs/operator-runbook.md",
     "state/*"
   ],
   "acceptance": [
-    "CI green on the branch tip with every existing job (state, portable-tests, parse, r5b)",
-    "Every red run traced to a root cause and guarded at the lowest executable layer",
-    "Portable suite passes and grows; every new guard has a mutation negative control",
-    "CLAIMS.csv uses the mandated 11-field provenance schema with no invented sources"
+    "All 159 shipped rows carry the 12 documented fields with values inside a declared vocabulary",
+    "Get-PolicyCatalog throws on a row missing/empty documented field, bad goal, bad default_state, unrecognised label, missing claim anchor, or missing runtime-validation statement",
+    "Code-side parameter rows and the opt-in TargetReleaseVersion pin carry OPERATOR-PARAM provenance and a CLAIMS anchor",
+    "Every evidence-manifest setting record carries catalogue_id, claims, evidence_label, goal, runtime_validation and still_needs_runtime_validation",
+    "UNVERIFIED rows are named in the plan, marked in -WhatIf, and listed in the manifest envelope",
+    "Every new guard has a negative control; README test count matches the suite"
   ],
   "rollback": [
-    "Revert the files in scope to b4c8379. No image, hive, endpoint, tenant, firmware, or external service was modified."
+    "Revert the files in scope to the previous commit. No image, hive, endpoint, tenant, firmware, or external service was modified."
   ],
   "evidence": [
-    "python3 -m unittest discover -s tests -> 273 tests OK",
-    "tools/validate_state.py OK; tools/turn_check.py --fast OK; --mutate both controls passed",
-    "GitHub run 49129663035 on 447ef71: state/portable-tests/parse/r5b all success"
+    "python3 -m unittest discover -s tests -> 301 OK",
+    "python3 tools/turn_check.py --fast -> OK (301 tests + state JSON/claims CSV valid)",
+    "python3 tools/turn_check.py --mutate -> both controls pass",
+    "git diff --check -> clean",
+    "python3 static re-implementation of the loader contract over all 159 rows -> 0 violations, 1 UNVERIFIED row (W1-0157), 3 rows requiring first-boot validation"
   ],
   "timestamp": "2026-12-13T00:00:00Z",
-  "completed_at": "2026-12-13T16:00:00Z"
+  "completed_at": "2026-12-13T00:00:00Z"
 }

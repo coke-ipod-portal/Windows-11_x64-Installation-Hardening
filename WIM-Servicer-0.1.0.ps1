@@ -148,6 +148,11 @@ $script:WorkingCopyPathResolved = $null
 $script:EvidenceRows = [System.Collections.ArrayList]::new()
 $script:NestedWs2PhaseResults = [System.Collections.ArrayList]::new()
 $script:WpbtEvidence = $null
+# Rows whose catalogue label is UNVERIFIED. Populated by Get-PolicyCatalog and
+# disclosed in the plan/preview, the log and the evidence envelope so an operator
+# cannot write an unverified value without being told.
+$script:CatalogueUnverifiedRows = [System.Collections.ArrayList]::new()
+$script:CatalogueRowsRequiringRuntimeValidation = 0
 $script:FinalImageSha256 = $null
 $script:ManifestPathResolved = $null
 $script:EvidenceManifestWritten = $false
@@ -578,6 +583,15 @@ function Write-EvidenceManifest {
             after       = $row.After
             after_kind  = $row.AfterKind
             passed      = $row.Passed
+            # Reviewable origin for the written value: catalogue id, CLAIMS.csv anchors,
+            # evidence label and the runtime validation still owed. Without these the
+            # manifest would record bytes with no traceable justification.
+            catalogue_id      = $row.CatalogueId
+            claims            = $row.Claims
+            evidence_label    = $row.Label
+            goal              = $row.Goal
+            runtime_validation = $row.RuntimeValidation
+            still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
     }
@@ -607,6 +621,12 @@ function Write-EvidenceManifest {
             after_kind  = $w.AfterKind
             passed      = $w.Passed
             note        = $w.Note
+            catalogue_id       = 'WPBT-DISABLEWPBTEXECUTION'
+            claims             = @('C-0012')
+            evidence_label     = 'UNVERIFIED'
+            goal               = 'G5'
+            runtime_validation = 'R7 human gate: value presence only; WPBT suppression is not proven by any readback.'
+            still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
     }
@@ -2317,6 +2337,10 @@ function Get-PolicyCatalog {
     # and the optional TargetReleaseVersion pin remain code-side because their data
     # depends on operator-supplied parameters. WPBT (SYSTEM hive) is handled separately
     # in main; it is NOT part of this catalogue.
+    # This function is called more than once per run (plan/preview, then the SOFTWARE-hive
+    # section). Reset the accumulators first, otherwise the disclosure counts would double.
+    $script:CatalogueUnverifiedRows.Clear()
+    $script:CatalogueRowsRequiringRuntimeValidation = 0
     $catalogueFile = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
     if (-not (Test-Path -LiteralPath $catalogueFile)) {
         throw "Offline-policy catalogue not found: $catalogueFile (expected next to WIM-Servicer-0.1.0.ps1). Refusing to apply a partially-populated catalogue."
@@ -2338,15 +2362,32 @@ function Get-PolicyCatalog {
 
     # Param-driven rows, merged at their exact original positions (0-based original
     # index in the pre-refactor catalog array).
+    # These rows stay in code because their value is a parameter, not catalogue data. They
+    # still carry the same provenance shape as catalogue rows so the evidence manifest never
+    # shows a written value with no reviewable origin: the label states that the VALUE is an
+    # operator parameter and only the path/policy identity is the documented part.
+    $paramProvenance = @{ Label = 'OPERATOR-PARAM'; Goal = 'G5'; Scope = 'machine'; DefaultState = 'on'; RequiresBeforeFirstBoot = $false }
     $paramByPosition = @{
-        81  = @{ Name = 'AllowTelemetry'; Path = 'Policies\Microsoft\Windows\DataCollection'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135 }
-        87  = @{ Name = 'DODownloadMode'; Path = 'Policies\Microsoft\Windows\DeliveryOptimization'; Data = $DODownloadMode; Category = 'Privacy'; OriginalLine = 141 }
-        159 = @{ Name = 'DeferFeatureUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferFeatureDays; Category = 'WindowsUpdate'; OriginalLine = 0 }
-        160 = @{ Name = 'DeferQualityUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferQualityDays; Category = 'WindowsUpdate'; OriginalLine = 0 }
+        81  = @{ Name = 'AllowTelemetry'; Path = 'Policies\Microsoft\Windows\DataCollection'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135; CatalogueId = 'PARAM-ALLOWTELEMETRY'; Claims = @('WS1-CATALOGUE-PRIVACY-001'); RuntimeValidation = 'R7 human gate: confirm effective diagnostic level on a booted image; the OS may ignore 0.' }
+        87  = @{ Name = 'DODownloadMode'; Path = 'Policies\Microsoft\Windows\DeliveryOptimization'; Data = $DODownloadMode; Category = 'Privacy'; OriginalLine = 141; CatalogueId = 'PARAM-DODOWNLOADMODE'; Claims = @('WS1-CATALOGUE-PRIVACY-001'); RuntimeValidation = 'R7 human gate: confirm Delivery Optimization behavior on a booted image.' }
+        159 = @{ Name = 'DeferFeatureUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferFeatureDays; Category = 'WindowsUpdate'; OriginalLine = 0; CatalogueId = 'PARAM-DEFERFEATURE'; Claims = @('WS1-CATALOGUE-WINDOWS-UPDATE-001'); RuntimeValidation = 'R7 human gate: confirm deferral behavior; the service enforces its own maximum.' }
+        160 = @{ Name = 'DeferQualityUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferQualityDays; Category = 'WindowsUpdate'; OriginalLine = 0; CatalogueId = 'PARAM-DEFERQUALITY'; Claims = @('WS1-CATALOGUE-WINDOWS-UPDATE-001'); RuntimeValidation = 'R7 human gate: confirm deferral behavior; the service enforces its own maximum.' }
     }
 
     # Static rows carry their original position; the merged catalog must be contiguous
     # (0..count-1) so the applied order matches the pre-refactor script.
+    # Documented-row contract. Every row must state the goal it serves, the scope and
+    # registry role it occupies, the mechanism, the impact, the paths it does NOT cover,
+    # how it is validated offline and at runtime, whether it must land before first boot,
+    # and its default. The Python schema test enforces the same shape, but the product must
+    # refuse an under-documented row at runtime too: an undocumented row cannot be reviewed,
+    # and silently applying it would make the catalogue the single unreviewable authority.
+    $documentedFields = @('goal', 'scope', 'role', 'purpose', 'mechanism', 'skip_switch', 'default_state', 'impact', 'uncovered', 'offline_validation', 'runtime_validation', 'requires_before_first_boot')
+    $documentedGoals = @('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9')
+    $documentedDefaults = @('on', 'off', 'opt-in')
+    # Longest prefixes are listed first so a specific label cannot be shadowed. OPERATOR-PARAM
+    # is reserved for the code-side rows whose VALUE comes from a parameter (not catalogue data).
+    $documentedLabels = @('SOURCED-THIRD-PARTY', 'VERIFIED-LOCAL', 'OPERATOR-PARAM', 'CONFIRMED', 'UNVERIFIED', 'SOURCED', 'INFERRED')
     $staticByPosition = @{}
     # Unique hive+path+value-name. The Python schema validator enforces this and the
     # operator runbook documents it, so the product must enforce it at runtime as well:
@@ -2361,6 +2402,56 @@ function Get-PolicyCatalog {
         if ($staticByPosition.ContainsKey($pos)) {
             throw "Offline-policy catalogue has a duplicate position $pos."
         }
+        $rowId = [string]$setting.id
+        foreach ($field in $documentedFields) {
+            if ($setting.PSObject.Properties.Name -notcontains $field) {
+                throw "Offline-policy catalogue row '$rowId' is missing documented field '$field'. Every row must state its goal, scope, mechanism, impact, uncovered paths and validation so it can be reviewed."
+            }
+            if ($field -ne 'requires_before_first_boot' -and [string]::IsNullOrWhiteSpace([string]$setting.$field)) {
+                throw "Offline-policy catalogue row '$rowId' has an empty documented field '$field'."
+            }
+        }
+        $requiresFirstBoot = $setting.requires_before_first_boot
+        if ($requiresFirstBoot -isnot [bool]) {
+            throw "Offline-policy catalogue row '$rowId' has a non-boolean 'requires_before_first_boot'."
+        }
+        if ($documentedGoals -notcontains [string]$setting.goal) {
+            throw "Offline-policy catalogue row '$rowId' declares goal '$([string]$setting.goal)'; expected G1-G9."
+        }
+        if ($documentedDefaults -notcontains [string]$setting.default_state) {
+            throw "Offline-policy catalogue row '$rowId' declares default_state '$([string]$setting.default_state)'; expected on, off or opt-in."
+        }
+        $rowLabel = [string]$setting.label
+        $labelRecognised = $false
+        foreach ($knownLabel in $documentedLabels) {
+            if ($rowLabel.StartsWith($knownLabel, [System.StringComparison]::Ordinal)) { $labelRecognised = $true; break }
+        }
+        if (-not $labelRecognised) {
+            throw "Offline-policy catalogue row '$rowId' carries evidence label '$rowLabel'; expected one of $($documentedLabels -join ', ')."
+        }
+        if ($rowLabel.StartsWith('UNVERIFIED', [System.StringComparison]::Ordinal)) {
+            # Not a refusal: the operator-authored catalogue legitimately carries one legacy
+            # value. It is recorded here so the plan, the log and the evidence envelope name
+            # the row instead of applying it silently as if it were sourced.
+            $null = $script:CatalogueUnverifiedRows.Add([pscustomobject]@{ Id = $rowId; Category = [string]$setting.category; Path = [string]$setting.path; Name = [string]$setting.name; Uncovered = [string]$setting.uncovered })
+        }
+        # Every row must carry at least one claim anchor. The script cannot read
+        # state/CLAIMS.csv at an operator site (the state directory is repository
+        # documentation, not a shipped artifact), so it validates the SHAPE here; the
+        # repository test suite proves each id actually resolves to a provenance row.
+        $rowClaims = @($setting.claims)
+        if ($rowClaims.Count -lt 1) {
+            throw "Offline-policy catalogue row '$rowId' carries no claim anchor; every row must name at least one state/CLAIMS.csv id."
+        }
+        foreach ($claimId in $rowClaims) {
+            if ([string]$claimId -notmatch '^[A-Z0-9][A-Za-z0-9-]+$') {
+                throw "Offline-policy catalogue row '$rowId' carries a malformed claim id '$([string]$claimId)'."
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace([string]$setting.runtime_validation) -or [string]$setting.runtime_validation -notmatch 'R7|human gate|booted') {
+            throw "Offline-policy catalogue row '$rowId' must state runtime validation (the R7 human gate); an offline write never proves enforced behaviour."
+        }
+        if ($requiresFirstBoot) { $script:CatalogueRowsRequiringRuntimeValidation++ }
         $staticByPosition[$pos] = $setting
         $targetKey = ([string]$setting.hive) + '|' + ([string]$setting.path) + '|' + ([string]$setting.name)
         if ($seenTargets.ContainsKey($targetKey)) {
@@ -2395,6 +2486,14 @@ function Get-PolicyCatalog {
                 Data = $row.Data
                 Category = $row.Category
                 OriginalLine = $row.OriginalLine
+                CatalogueId = $row.CatalogueId
+                Claims = @($row.Claims)
+                Label = $paramProvenance.Label
+                Goal = $paramProvenance.Goal
+                Scope = $paramProvenance.Scope
+                DefaultState = $paramProvenance.DefaultState
+                RuntimeValidation = $row.RuntimeValidation
+                RequiresBeforeFirstBoot = $paramProvenance.RequiresBeforeFirstBoot
             })
             continue
         }
@@ -2424,16 +2523,37 @@ function Get-PolicyCatalog {
             Data = $data
             Category = [string]$setting.category
             OriginalLine = [int]$setting.original_line
+            # Provenance travels with the value so every written byte can be traced to a
+            # catalogue id, a CLAIMS.csv claim and an evidence label in the manifest.
+            CatalogueId = [string]$setting.id
+            Claims = @($setting.claims)
+            Label = [string]$setting.label
+            Goal = [string]$setting.goal
+            Scope = [string]$setting.scope
+            DefaultState = [string]$setting.default_state
+            RuntimeValidation = [string]$setting.runtime_validation
+            RequiresBeforeFirstBoot = [bool]$setting.requires_before_first_boot
         })
     }
 
     # Optional TargetReleaseVersion pin (opt-in only; never hardcode into a reference image blindly).
     if (-not [string]::IsNullOrEmpty($TargetReleaseVersionInfo)) {
-        $catalog += @(
-            @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'ProductVersion'; Type = 'REG_SZ'; Data = 'Windows 11'; Category = 'WindowsUpdate'; OriginalLine = 0 },
-            @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'TargetReleaseVersion'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsUpdate'; OriginalLine = 0 },
-            @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'TargetReleaseVersionInfo'; Type = 'REG_SZ'; Data = $TargetReleaseVersionInfo; Category = 'WindowsUpdate'; OriginalLine = 0 }
-        )
+        $releasePinProvenance = @{ Label = 'OPERATOR-PARAM'; Goal = 'G5'; Scope = 'machine'; DefaultState = 'opt-in'; RequiresBeforeFirstBoot = $false; Claims = @('WS1-CATALOGUE-WINDOWS-UPDATE-001'); RuntimeValidation = 'R7 human gate: confirm the pinned release is installed and the pin blocks an unwanted feature update.' }
+        foreach ($releasePinRow in @(
+            @{ Name = 'ProductVersion'; Type = 'REG_SZ'; Data = 'Windows 11'; CatalogueId = 'PARAM-TRV-PRODUCTVERSION' },
+            @{ Name = 'TargetReleaseVersion'; Type = 'REG_DWORD'; Data = 1; CatalogueId = 'PARAM-TRV-TARGETRELEASEVERSION' },
+            @{ Name = 'TargetReleaseVersionInfo'; Type = 'REG_SZ'; Data = $TargetReleaseVersionInfo; CatalogueId = 'PARAM-TRV-INFO' }
+        )) {
+            # $catalog is an ArrayList here; Add() keeps its element semantics (the +=
+            # operator would rebind it to an Object[] and mix element containers).
+            $null = $catalog.Add(@{
+                Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; OriginalLine = 0; Category = 'WindowsUpdate'
+                Name = $releasePinRow.Name; Type = $releasePinRow.Type; Data = $releasePinRow.Data; CatalogueId = $releasePinRow.CatalogueId
+                Claims = @($releasePinProvenance.Claims); Label = $releasePinProvenance.Label; Goal = $releasePinProvenance.Goal
+                Scope = $releasePinProvenance.Scope; DefaultState = $releasePinProvenance.DefaultState
+                RuntimeValidation = $releasePinProvenance.RuntimeValidation; RequiresBeforeFirstBoot = $releasePinProvenance.RequiresBeforeFirstBoot
+            })
+        }
     }
 
     # Apply -Skip* filters (default: apply everything, preserving v3 behavior).
@@ -2594,6 +2714,16 @@ try {
     Write-StatusLog 'Explicit paths above are caller inputs, not proof of locality, uniqueness, accessibility or validity. Scratch applies to DISM mount only; other DISM calls use their defaults.' -Level Warning
     Write-StatusLog 'Use a local WIM and an empty local NTFS mount directory; if specifying scratch, use a separate empty local directory. DISM may delete scratch contents. Physical locality, filesystem type and path aliases are not fully verified.' -Level Warning
     Write-StatusLog "Omissions: Edge=$SkipEdge; WindowsAI=$SkipWindowsAI; Privacy=$SkipPrivacy; AntiMDM=$SkipAntiMDM; Hardening=$SkipHardening; WindowsUpdate=$SkipWindowsUpdate; StoreAutoUpdate=$SkipStoreAutoUpdate. Existing values are not cleared."
+    # Disclose, before any write, every row whose evidence label is UNVERIFIED and every row
+    # whose effect must be confirmed on a booted image. This is what makes the documented
+    # per-row fields operator-visible instead of schema decoration.
+    if ($script:CatalogueUnverifiedRows.Count -gt 0) {
+        Write-StatusLog "UNVERIFIED catalogue rows in this plan ($($script:CatalogueUnverifiedRows.Count)): existing behaviour is unproven; the values are still written unless you skip the category." -Level Warning
+        foreach ($unverifiedRow in $script:CatalogueUnverifiedRows) {
+            Write-StatusLog ("  Unverified row: " + ($unverifiedRow | ConvertTo-Json -Compress -Depth 3)) -Level Warning
+        }
+    }
+    Write-StatusLog "Catalogue rows requiring runtime validation on a booted image (R7 human gate): $($script:CatalogueRowsRequiringRuntimeValidation). Readback proves bytes, not enforced behaviour." -Level Warning
     if ($Backup) { Write-StatusLog "Planned backup: $plannedImage.bak" }
     Write-StatusLog 'Policy registry writes are not GPOs and may be ignored or overridden. Review README and catalog; restore the WIM backup to undo a commit.' -Level Warning
     if ($WhatIfPreference) {
@@ -2604,7 +2734,8 @@ try {
             Write-StatusLog 'Would leave DisableWpbtExecution unchanged; opt-in switch not selected.'
         }
         foreach ($item in $catalog) {
-            Write-StatusLog "Would set HKLM\SOFTWARE\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]"
+            $unverifiedSuffix = if ([string]$item.Label -like 'UNVERIFIED*') { ' [UNVERIFIED: ' + [string]$item.CatalogueId + ']' } else { '' }
+            Write-StatusLog "Would set HKLM\SOFTWARE\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]$unverifiedSuffix"
         }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
@@ -3136,6 +3267,8 @@ try {
                 Hive = 'SOFTWARE'; Path = $policy.Path; Name = $policy.Name; Type = $policy.Type
                 Desired = $policy.Data; Before = $before.Actual; BeforeKind = $before.ActualKind
                 After = $null; AfterKind = $null; Passed = $null
+                CatalogueId = $policy.CatalogueId; Claims = @($policy.Claims); Label = $policy.Label
+                Goal = $policy.Goal; RuntimeValidation = $policy.RuntimeValidation
             }
             $null = $script:EvidenceRows.Add($row)
             Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
@@ -3350,6 +3483,16 @@ finally {
                              elseif ($Discard) { 'discard' }
                              else { 'unknown' }
 
+                # Computed before the envelope so the array literal stays a plain list of
+                # strings: an inline subexpression between array elements is easy to get
+                # wrong and harder to review than a named variable.
+                $unverifiedIds = @($script:CatalogueUnverifiedRows | ForEach-Object { $_.Id })
+                $unverifiedLimitation = if ($unverifiedIds.Count -gt 0) {
+                    'Catalogue rows applied with an UNVERIFIED evidence label: ' + ($unverifiedIds -join ', ')
+                }
+                else {
+                    'No catalogue row with an UNVERIFIED evidence label was applied.'
+                }
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
@@ -3371,6 +3514,9 @@ finally {
                     catalogue_sha256          = $catHash
                     catalogue_schema_version  = $catSchema
                     settings_total            = $script:EvidenceRows.Count
+                    catalogue_unverified_rows = $unverifiedIds
+                    catalogue_unverified_detail = @($script:CatalogueUnverifiedRows)
+                    catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsRequiringRuntimeValidation
                     writes_ok                 = $script:WriteSuccess
                     writes_failed             = $script:WriteFailed
                     verify_pass               = $script:VerifyPassed
@@ -3383,6 +3529,7 @@ finally {
                         'WPBT DisableWpbtExecution value present only; WPBT suppression UNVERIFIED/readback!=behavior',
                         'MDM/Entra controls are local policy and do not guarantee enrollment prevention',
                         'Manifest records bytes written, not runtime/boot/firmware behavior (R7 human gate)'
+                        $unverifiedLimitation
                     )
                 }
                 Write-EvidenceManifest -ManifestPath $script:ManifestPathResolved -Run $run

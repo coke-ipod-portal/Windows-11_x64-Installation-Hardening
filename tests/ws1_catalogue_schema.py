@@ -62,6 +62,48 @@ class CatalogueSchemaError(ValueError):
     pass
 
 
+REQUIRED_ROW_FIELDS = (
+    "goal", "scope", "role", "purpose", "mechanism", "skip_switch", "default_state",
+    "impact", "uncovered", "offline_validation", "runtime_validation",
+    "requires_before_first_boot",
+)
+ALLOWED_GOALS = {"G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"}
+ALLOWED_DEFAULT_STATES = {"on", "off", "opt-in"}
+ALLOWED_SCOPES = {"machine", "default-user"}
+
+
+def row_documentation_issues(row):
+    """Every catalogue row must carry the documented decision fields.
+
+    The mission requires each row to state its goal, scope, purpose, mechanism, impact,
+    uncovered paths, validation method, and default. Rows without them cannot be reviewed.
+    """
+    issues = []
+    for field in REQUIRED_ROW_FIELDS:
+        if field not in row:
+            issues.append(f"missing '{field}'")
+            continue
+        value = row[field]
+        if field == "requires_before_first_boot":
+            if not isinstance(value, bool):
+                issues.append(f"'{field}' must be a boolean")
+            continue
+        if not isinstance(value, str) or not value.strip():
+            issues.append(f"'{field}' must be a non-empty string")
+    if row.get("goal") not in ALLOWED_GOALS:
+        issues.append(f"goal {row.get('goal')!r} is not G1-G9")
+    if row.get("default_state") not in ALLOWED_DEFAULT_STATES:
+        issues.append(f"default_state {row.get('default_state')!r} is not on/off/opt-in")
+    if row.get("scope") not in ALLOWED_SCOPES:
+        issues.append(f"scope {row.get('scope')!r} is not machine/default-user")
+    # A default-on row whose evidence label is UNVERIFIED is a decision the operator must
+    # see, not a schema error: the shipped catalogue contains exactly one such row and the
+    # product discloses it in the plan/preview output. tests/test_ws1_unverified_disclosure.py
+    # holds the allowlist and proves the product prints the warning; keeping the check out of
+    # this validator avoids "fixing" the finding by silently changing catalogue behaviour.
+    return issues
+
+
 def validate_catalogue(doc, claims_ids=None):
     """Raise CatalogueSchemaError on any structural problem. Raises nothing if valid."""
     if not isinstance(doc, dict):
@@ -85,6 +127,9 @@ def validate_catalogue(doc, claims_ids=None):
         label = row.get("label")
         if not isinstance(label, str) or not label:
             raise CatalogueSchemaError(f"{where}: missing 'label'")
+        documentation = row_documentation_issues(row)
+        if documentation:
+            raise CatalogueSchemaError(f"{where}: " + "; ".join(documentation))
         if row_id in seen_ids:
             raise CatalogueSchemaError(f"{where}: duplicate id {row_id!r}")
         seen_ids.add(row_id)

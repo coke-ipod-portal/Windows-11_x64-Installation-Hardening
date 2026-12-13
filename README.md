@@ -144,12 +144,44 @@ those paths); neither commits nor modifies any image.
 `WIM-Servicer-Catalogue.json` holds the 159 static rows of the WS1 catalogue — the same
 hive/path/name/type/data/category/original_line values and order as the operator-authored
 inline catalogue. Each row carries a source label (`VERIFIED-LOCAL` / `SOURCED` /
-`UNVERIFIED`) and a `claims` array mapping to `state/CLAIMS.csv` ids. The four param-driven
+`UNVERIFIED`) and a `claims` array mapping to `state/CLAIMS.csv` ids.
+
+Each row also carries the documented decision fields, because a registry value with no
+recorded goal, impact and validation method cannot be reviewed before it is written:
+
+| field | meaning |
+| --- | --- |
+| `goal` | which goal of the mission the row serves (`G1`–`G9`) |
+| `scope` / `role` / `default_state` | machine vs default-user, policy vs data, and whether the row is written by default (`on` / `off` / `opt-in`) |
+| `purpose` / `mechanism` | what the row is for and which component is expected to read it |
+| `skip_switch` | the `-Skip*` switch that removes it from a run |
+| `impact` | the functionality the operator gives up |
+| `uncovered` | the paths the row does **not** cover (per-user policy, tenant-side enforcement, values a build ignores) |
+| `offline_validation` / `runtime_validation` | what readback proves, and what only the R7 human gate on a booted image can confirm |
+| `requires_before_first_boot` | whether the value must land before OOBE for it to matter |
+
+The product enforces the same contract at runtime: `Get-PolicyCatalog` throws on a row that is
+missing or has an empty documented field, a goal outside `G1`–`G9`, an unrecognised
+`default_state` or evidence label, a row with no claim anchor, a non-boolean
+`requires_before_first_boot`, or a row with no runtime-validation statement. The code-side
+parameter rows (`AllowTelemetry`, `DODownloadMode`, deferrals, the opt-in `TargetReleaseVersion`
+pin) carry the same provenance shape under the label `OPERATOR-PARAM`, because their **value**
+is an operator decision even though their path and policy identity are catalogue facts.
+
+Provenance travels with the value: every `setting` record in the evidence manifest carries
+`catalogue_id`, `claims`, `evidence_label`, `goal`, `runtime_validation` and
+`still_needs_runtime_validation`, so a written byte can always be traced back to a reviewable
+row. Rows whose label is `UNVERIFIED` are named in the plan, marked `[UNVERIFIED: <id>]` in the
+`-WhatIf` preview, and listed in the manifest envelope — they are disclosed, never applied
+silently. The four param-driven
 rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays,
 DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain in
 `Get-PolicyCatalog` because their data is parameter-driven. WPBT (`DisableWpbtExecution`, SYSTEM hive) is intentionally NOT in this file: the value is written only when `-EnableUnverifiedWpbtValue` is explicitly supplied. It is UNVERIFIED as OS behavior; default runs leave it unchanged (see R7/human gate).
 
-Tests: `tests/test_ws1_catalogue_contract.py` proves equivalence with the committed
+Tests: `tests/test_ws1_catalogue_documentation.py` holds the documented-field contract,
+the `UNVERIFIED` allowlist (currently the single row `W1-0157`), and negative controls that
+strip the loader checks, the disclosure lines or the manifest provenance and assert the
+detectors fire. `tests/test_ws1_catalogue_contract.py` proves equivalence with the committed
 pre-refactor snapshot (`tests/ws1-catalogue-golden.json`), validates the schema (ids,
 positions, types, categories, unique path+name, non-empty lists), requires every claim id
 to resolve in `state/CLAIMS.csv`, and runs negative controls (bad schema version, bad type,
@@ -179,7 +211,7 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, workflow schema, claims provenance | **RUN — 275 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 308 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — `tests/parse-powershell51.ps1` (WS1 product) + `tests/parse-ws2-powershell51.ps1` (WS2) run in CI; negative controls included |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest; latest green run 49130064803)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |

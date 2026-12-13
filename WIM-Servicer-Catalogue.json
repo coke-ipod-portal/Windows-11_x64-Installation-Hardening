@@ -17,7 +17,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0002",
@@ -33,7 +45,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0003",
@@ -49,7 +73,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0004",
@@ -65,7 +101,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0005",
@@ -81,7 +129,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0006",
@@ -97,7 +157,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0007",
@@ -113,7 +185,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0008",
@@ -129,7 +213,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0009",
@@ -145,7 +241,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0010",
@@ -161,7 +269,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0011",
@@ -177,7 +297,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0012",
@@ -193,7 +325,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0013",
@@ -209,7 +353,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0014",
@@ -225,7 +381,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0015",
@@ -241,7 +409,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0016",
@@ -257,7 +437,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0017",
@@ -273,7 +465,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0018",
@@ -289,7 +493,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0019",
@@ -305,7 +521,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0020",
@@ -321,7 +549,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0021",
@@ -337,7 +577,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0022",
@@ -353,7 +605,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0023",
@@ -369,7 +633,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0024",
@@ -385,7 +661,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0025",
@@ -401,7 +689,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0026",
@@ -417,7 +717,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0027",
@@ -433,7 +745,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0028",
@@ -449,7 +773,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0029",
@@ -465,7 +801,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0030",
@@ -481,7 +829,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0031",
@@ -497,7 +857,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0032",
@@ -513,7 +885,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0033",
@@ -529,7 +913,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0034",
@@ -545,7 +941,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0035",
@@ -561,7 +969,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0036",
@@ -577,7 +997,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0037",
@@ -593,7 +1025,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0038",
@@ -609,7 +1053,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0039",
@@ -625,7 +1081,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0040",
@@ -641,7 +1109,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0041",
@@ -657,7 +1137,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0042",
@@ -673,7 +1165,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0043",
@@ -689,7 +1193,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0044",
@@ -705,7 +1221,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0045",
@@ -721,7 +1249,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0046",
@@ -737,7 +1277,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0047",
@@ -753,7 +1305,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0048",
@@ -769,7 +1333,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0049",
@@ -785,7 +1361,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0050",
@@ -801,7 +1389,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0051",
@@ -817,7 +1417,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0052",
@@ -833,7 +1445,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0053",
@@ -849,7 +1473,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0054",
@@ -865,7 +1501,19 @@
       "claims": [
         "WS1-CATALOGUE-EDGE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Apply documented Edge enterprise policy values for privacy/telemetry defaults.",
+      "mechanism": "Edge reads HKLM policy values on startup and at policy refresh.",
+      "skip_switch": "-SkipEdge",
+      "default_state": "on",
+      "impact": "Edge features tied to these policies (sync, suggestions, some site features) may be unavailable.",
+      "uncovered": "Edge updates can add or ignore policies; per-profile/user policy; non-Edge browsers unaffected.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0055",
@@ -881,7 +1529,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0056",
@@ -897,7 +1557,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0057",
@@ -913,7 +1585,19 @@
       "claims": [
         "C-0013"
       ],
-      "note": "C-0013 SOURCED scope: consumer Microsoft accounts in apps/services; excludes browser and device sign-in; see docs/antimdm-scope.md."
+      "note": "C-0013 SOURCED scope: consumer Microsoft accounts in apps/services; excludes browser and device sign-in; see docs/antimdm-scope.md.",
+      "goal": "G2",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Scope statement for the DisableUserAuth consumer-account control.",
+      "mechanism": "Policy value read by consumer account sign-in surfaces.",
+      "skip_switch": "-SkipAntiMDM",
+      "default_state": "on",
+      "impact": "Consumer Microsoft account convenience lost where the policy applies.",
+      "uncovered": "Browser and device sign-in are explicitly out of scope for this value.",
+      "offline_validation": "Reread value.",
+      "runtime_validation": "R7 human gate.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0058",
@@ -929,7 +1613,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0059",
@@ -945,7 +1641,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0060",
@@ -962,7 +1670,19 @@
         "WS1-CATALOGUE-WINDOWS-AI-001",
         "WS1-CATALOGUE-PAINT-001"
       ],
-      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images."
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images.",
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable selected Windows AI/Copilot policy surfaces where a documented policy value exists.",
+      "mechanism": "SOFTWARE policy values read by the AI/Copilot components.",
+      "skip_switch": "-SkipWindowsAI",
+      "default_state": "on",
+      "impact": "Copilot/AI features unavailable where the policy is honoured.",
+      "uncovered": "Which values a given build honours is not established here; AI surfaces delivered via updates can change. Three rows use a non-standard path convention (CLAIMS WS1-CATALOGUE-PAINT-001) that the operator must confirm.",
+      "offline_validation": "Reread values only; presence is not effectiveness.",
+      "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0061",
@@ -979,7 +1699,19 @@
         "WS1-CATALOGUE-WINDOWS-AI-001",
         "WS1-CATALOGUE-PAINT-001"
       ],
-      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images."
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images.",
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable selected Windows AI/Copilot policy surfaces where a documented policy value exists.",
+      "mechanism": "SOFTWARE policy values read by the AI/Copilot components.",
+      "skip_switch": "-SkipWindowsAI",
+      "default_state": "on",
+      "impact": "Copilot/AI features unavailable where the policy is honoured.",
+      "uncovered": "Which values a given build honours is not established here; AI surfaces delivered via updates can change. Three rows use a non-standard path convention (CLAIMS WS1-CATALOGUE-PAINT-001) that the operator must confirm.",
+      "offline_validation": "Reread values only; presence is not effectiveness.",
+      "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0062",
@@ -996,7 +1728,19 @@
         "WS1-CATALOGUE-WINDOWS-AI-001",
         "WS1-CATALOGUE-PAINT-001"
       ],
-      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images."
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images.",
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable selected Windows AI/Copilot policy surfaces where a documented policy value exists.",
+      "mechanism": "SOFTWARE policy values read by the AI/Copilot components.",
+      "skip_switch": "-SkipWindowsAI",
+      "default_state": "on",
+      "impact": "Copilot/AI features unavailable where the policy is honoured.",
+      "uncovered": "Which values a given build honours is not established here; AI surfaces delivered via updates can change. Three rows use a non-standard path convention (CLAIMS WS1-CATALOGUE-PAINT-001) that the operator must confirm.",
+      "offline_validation": "Reread values only; presence is not effectiveness.",
+      "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0063",
@@ -1012,7 +1756,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0064",
@@ -1028,7 +1784,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0065",
@@ -1044,7 +1812,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0066",
@@ -1060,7 +1840,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0067",
@@ -1076,7 +1868,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0068",
@@ -1092,7 +1896,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0069",
@@ -1108,7 +1924,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0070",
@@ -1124,7 +1952,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0071",
@@ -1140,7 +1980,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0072",
@@ -1156,7 +2008,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0073",
@@ -1172,7 +2036,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0074",
@@ -1188,7 +2064,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0075",
@@ -1204,7 +2092,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0076",
@@ -1220,7 +2120,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0077",
@@ -1236,7 +2148,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0078",
@@ -1252,7 +2176,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0079",
@@ -1268,7 +2204,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0080",
@@ -1284,7 +2232,19 @@
       "claims": [
         "C-0014"
       ],
-      "note": "C-0014: Microsoft Learn supports domain-joined GPO scope; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated); see docs/antimdm-s..."
+      "note": "C-0014: Microsoft Learn supports domain-joined GPO scope; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated); see docs/antimdm-s...",
+      "goal": "G2",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable automatic MDM enrollment on domain-joined devices via documented GPO/Policies path.",
+      "mechanism": "SOFTWARE\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM AutoEnrollMDM value.",
+      "skip_switch": "-SkipAntiMDM",
+      "default_state": "on",
+      "impact": "Automatic MDM enrollment no longer occurs where the policy is honoured; legitimate management must be arranged another way.",
+      "uncovered": "Direct non-Policies path (evidence-exhausted); Autopilot v1/v2, device preparation, provisioning packages, tenant-side enforcement.",
+      "offline_validation": "Reread value from offline hive.",
+      "runtime_validation": "R7 human gate; enrollment-path observation in a lab tenant.",
+      "requires_before_first_boot": true
     },
     {
       "id": "W1-0081",
@@ -1300,7 +2260,19 @@
       "claims": [
         "C-0015"
       ],
-      "note": "C-0015: Microsoft Learn supports Disable MDM Enrollment for domain-joined PCs; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated..."
+      "note": "C-0015: Microsoft Learn supports Disable MDM Enrollment for domain-joined PCs; operator-identified MDM.admx maps enabled=1/disabled=0 (claims 026/027; package origin not independently authenticated...",
+      "goal": "G2",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable MDM enrollment registration via documented DisableRegistration policy.",
+      "mechanism": "SOFTWARE\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM DisableRegistration value.",
+      "skip_switch": "-SkipAntiMDM",
+      "default_state": "on",
+      "impact": "MDM enrollment is refused where honoured; management must be established before this value lands.",
+      "uncovered": "Tenant-side device records already created; other enrollment transports.",
+      "offline_validation": "Reread value.",
+      "runtime_validation": "R7 human gate.",
+      "requires_before_first_boot": true
     },
     {
       "id": "W1-0082",
@@ -1316,7 +2288,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0083",
@@ -1332,7 +2316,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0084",
@@ -1348,7 +2344,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0085",
@@ -1364,7 +2372,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0086",
@@ -1380,7 +2400,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0087",
@@ -1396,7 +2428,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0088",
@@ -1412,7 +2456,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0089",
@@ -1428,7 +2484,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0090",
@@ -1444,7 +2512,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0091",
@@ -1460,7 +2540,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0092",
@@ -1476,7 +2568,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0093",
@@ -1492,7 +2596,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0094",
@@ -1508,7 +2624,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0095",
@@ -1524,7 +2652,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0096",
@@ -1540,7 +2680,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0097",
@@ -1556,7 +2708,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0098",
@@ -1572,7 +2736,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0099",
@@ -1588,7 +2764,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0100",
@@ -1604,7 +2792,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0101",
@@ -1620,7 +2820,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0102",
@@ -1636,7 +2848,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0103",
@@ -1652,7 +2876,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0104",
@@ -1668,7 +2904,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0105",
@@ -1684,7 +2932,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0106",
@@ -1700,7 +2960,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0107",
@@ -1716,7 +2988,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0108",
@@ -1732,7 +3016,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0109",
@@ -1748,7 +3044,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0110",
@@ -1764,7 +3072,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0111",
@@ -1780,7 +3100,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0112",
@@ -1796,7 +3128,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0113",
@@ -1812,7 +3156,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0114",
@@ -1828,7 +3184,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0115",
@@ -1844,7 +3212,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0116",
@@ -1860,7 +3240,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0117",
@@ -1876,7 +3268,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0118",
@@ -1892,7 +3296,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0119",
@@ -1908,7 +3324,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0120",
@@ -1924,7 +3352,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0121",
@@ -1940,7 +3380,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0122",
@@ -1956,7 +3408,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0123",
@@ -1972,7 +3436,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0124",
@@ -1988,7 +3464,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0125",
@@ -2004,7 +3492,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0126",
@@ -2020,7 +3520,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-AI-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable selected Windows AI/Copilot policy surfaces where a documented policy value exists.",
+      "mechanism": "SOFTWARE policy values read by the AI/Copilot components.",
+      "skip_switch": "-SkipWindowsAI",
+      "default_state": "on",
+      "impact": "Copilot/AI features unavailable where the policy is honoured.",
+      "uncovered": "Which values a given build honours is not established here; AI surfaces delivered via updates can change. Three rows use a non-standard path convention (CLAIMS WS1-CATALOGUE-PAINT-001) that the operator must confirm.",
+      "offline_validation": "Reread values only; presence is not effectiveness.",
+      "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0127",
@@ -2036,7 +3548,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-AI-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable selected Windows AI/Copilot policy surfaces where a documented policy value exists.",
+      "mechanism": "SOFTWARE policy values read by the AI/Copilot components.",
+      "skip_switch": "-SkipWindowsAI",
+      "default_state": "on",
+      "impact": "Copilot/AI features unavailable where the policy is honoured.",
+      "uncovered": "Which values a given build honours is not established here; AI surfaces delivered via updates can change. Three rows use a non-standard path convention (CLAIMS WS1-CATALOGUE-PAINT-001) that the operator must confirm.",
+      "offline_validation": "Reread values only; presence is not effectiveness.",
+      "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0128",
@@ -2052,7 +3576,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-AI-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable selected Windows AI/Copilot policy surfaces where a documented policy value exists.",
+      "mechanism": "SOFTWARE policy values read by the AI/Copilot components.",
+      "skip_switch": "-SkipWindowsAI",
+      "default_state": "on",
+      "impact": "Copilot/AI features unavailable where the policy is honoured.",
+      "uncovered": "Which values a given build honours is not established here; AI surfaces delivered via updates can change. Three rows use a non-standard path convention (CLAIMS WS1-CATALOGUE-PAINT-001) that the operator must confirm.",
+      "offline_validation": "Reread values only; presence is not effectiveness.",
+      "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0129",
@@ -2068,7 +3604,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-AI-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable selected Windows AI/Copilot policy surfaces where a documented policy value exists.",
+      "mechanism": "SOFTWARE policy values read by the AI/Copilot components.",
+      "skip_switch": "-SkipWindowsAI",
+      "default_state": "on",
+      "impact": "Copilot/AI features unavailable where the policy is honoured.",
+      "uncovered": "Which values a given build honours is not established here; AI surfaces delivered via updates can change. Three rows use a non-standard path convention (CLAIMS WS1-CATALOGUE-PAINT-001) that the operator must confirm.",
+      "offline_validation": "Reread values only; presence is not effectiveness.",
+      "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0130",
@@ -2084,7 +3632,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-UPDATE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Constrain update delivery and Store auto-update behaviour via documented policy values.",
+      "mechanism": "Windows Update / Store policy values read by the servicing stack and Store.",
+      "skip_switch": "-SkipWindowsUpdate",
+      "default_state": "on",
+      "impact": "Update and Store behaviour changes deliberately; store auto-update restriction can delay security fixes for Store apps.",
+      "uncovered": "Per-user Do/Store policy; cloud-side targeting; deferral maximums enforced by the service.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm update behaviour on a booted image before trusting deferrals.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0131",
@@ -2100,7 +3660,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-UPDATE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Constrain update delivery and Store auto-update behaviour via documented policy values.",
+      "mechanism": "Windows Update / Store policy values read by the servicing stack and Store.",
+      "skip_switch": "-SkipWindowsUpdate",
+      "default_state": "on",
+      "impact": "Update and Store behaviour changes deliberately; store auto-update restriction can delay security fixes for Store apps.",
+      "uncovered": "Per-user Do/Store policy; cloud-side targeting; deferral maximums enforced by the service.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm update behaviour on a booted image before trusting deferrals.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0132",
@@ -2116,7 +3688,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0133",
@@ -2132,7 +3716,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0134",
@@ -2148,7 +3744,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0135",
@@ -2164,7 +3772,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0136",
@@ -2180,7 +3800,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0137",
@@ -2196,7 +3828,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0138",
@@ -2212,7 +3856,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0139",
@@ -2228,7 +3884,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0140",
@@ -2244,7 +3912,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0141",
@@ -2260,7 +3940,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0142",
@@ -2276,7 +3968,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0143",
@@ -2292,7 +3996,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0144",
@@ -2308,7 +4024,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0145",
@@ -2324,7 +4052,19 @@
       "claims": [
         "C-0016"
       ],
-      "note": "C-0016 SOURCED scope: Work Folders machine setup; user policy remains relevant; see docs/antimdm-scope.md."
+      "note": "C-0016 SOURCED scope: Work Folders machine setup; user policy remains relevant; see docs/antimdm-scope.md.",
+      "goal": "G2",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Scope note for AutoProvision: it affects Work Folders machine setup; the user policy remains relevant.",
+      "mechanism": "Policy value read by Work Folders machine setup.",
+      "skip_switch": "-SkipAntiMDM",
+      "default_state": "on",
+      "impact": "Work Folders auto-provisioning disabled where honoured.",
+      "uncovered": "Per-user policy not covered by a machine write.",
+      "offline_validation": "Reread value.",
+      "runtime_validation": "R7 human gate.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0146",
@@ -2340,7 +4080,19 @@
       "claims": [
         "C-0017"
       ],
-      "note": "C-0017 SOURCED scope: additional work accounts on corporate domain/Entra/hybrid joined devices; see docs/antimdm-scope.md."
+      "note": "C-0017 SOURCED scope: additional work accounts on corporate domain/Entra/hybrid joined devices; see docs/antimdm-scope.md.",
+      "goal": "G2",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Block adding additional work accounts on corporate domain/Entra/hybrid joined devices.",
+      "mechanism": "SOFTWARE\\Policies\\Microsoft\\Windows\\WorkplaceJoin BlockAADWorkplaceJoin value.",
+      "skip_switch": "-SkipAntiMDM",
+      "default_state": "on",
+      "impact": "Users cannot add work accounts through Settings where honoured.",
+      "uncovered": "Already-registered devices are not deregistered; no vendor URL is recorded for this row (re-labelled UNVERIFIED in T112).",
+      "offline_validation": "Reread value.",
+      "runtime_validation": "R7 human gate: lab-tenant Workplace Join attempt.",
+      "requires_before_first_boot": true
     },
     {
       "id": "W1-0147",
@@ -2356,7 +4108,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0148",
@@ -2372,7 +4136,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0149",
@@ -2388,7 +4164,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0150",
@@ -2404,7 +4192,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0151",
@@ -2420,7 +4220,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0152",
@@ -2436,7 +4248,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-UPDATE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Constrain update delivery and Store auto-update behaviour via documented policy values.",
+      "mechanism": "Windows Update / Store policy values read by the servicing stack and Store.",
+      "skip_switch": "-SkipWindowsUpdate",
+      "default_state": "on",
+      "impact": "Update and Store behaviour changes deliberately; store auto-update restriction can delay security fixes for Store apps.",
+      "uncovered": "Per-user Do/Store policy; cloud-side targeting; deferral maximums enforced by the service.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm update behaviour on a booted image before trusting deferrals.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0153",
@@ -2452,7 +4276,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-UPDATE-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Constrain update delivery and Store auto-update behaviour via documented policy values.",
+      "mechanism": "Windows Update / Store policy values read by the servicing stack and Store.",
+      "skip_switch": "-SkipWindowsUpdate",
+      "default_state": "on",
+      "impact": "Update and Store behaviour changes deliberately; store auto-update restriction can delay security fixes for Store apps.",
+      "uncovered": "Per-user Do/Store policy; cloud-side targeting; deferral maximums enforced by the service.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm update behaviour on a booted image before trusting deferrals.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0154",
@@ -2468,7 +4304,19 @@
       "claims": [
         "WS1-CATALOGUE-HARDENING-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Reduce attack surface and telemetry-adjacent exposure through documented machine policy values.",
+      "mechanism": "SOFTWARE hive policy values read by the components named in each row's path.",
+      "skip_switch": "-SkipHardening",
+      "default_state": "on",
+      "impact": "May disable consumer conveniences named in the row path; verify the affected component still behaves as required (R7).",
+      "uncovered": "Per-user policy, domain GPO/MDM refresh, and runtime component behaviour are not covered by an offline write.",
+      "offline_validation": "Reread the DWORD/SZ from the mounted offline SOFTWARE hive after writing.",
+      "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0155",
@@ -2484,7 +4332,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-AI-001"
       ],
-      "note": null
+      "note": null,
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Disable selected Windows AI/Copilot policy surfaces where a documented policy value exists.",
+      "mechanism": "SOFTWARE policy values read by the AI/Copilot components.",
+      "skip_switch": "-SkipWindowsAI",
+      "default_state": "on",
+      "impact": "Copilot/AI features unavailable where the policy is honoured.",
+      "uncovered": "Which values a given build honours is not established here; AI surfaces delivered via updates can change. Three rows use a non-standard path convention (CLAIMS WS1-CATALOGUE-PAINT-001) that the operator must confirm.",
+      "offline_validation": "Reread values only; presence is not effectiveness.",
+      "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0156",
@@ -2500,7 +4360,19 @@
       "claims": [
         "WS1-CATALOGUE-PRIVACY-001"
       ],
-      "note": "v4 NEW: Turn off CEIP (completes AppCompat telemetry trio)"
+      "note": "v4 NEW: Turn off CEIP (completes AppCompat telemetry trio)",
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Limit telemetry, advertising ID, activity history and diagnostic data collection via documented policy values.",
+      "mechanism": "SOFTWARE hive policy values consumed by Windows telemetry/diagnostics components.",
+      "skip_switch": "-SkipPrivacy",
+      "default_state": "on",
+      "impact": "Diagnostic data becomes less useful for support; some consumer features that depend on it may degrade.",
+      "uncovered": "Server-side collection controlled by tenant/cloud policy; per-user overrides; values the OS version no longer honours.",
+      "offline_validation": "Reread each value from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0157",
@@ -2516,7 +4388,19 @@
       "claims": [
         "C-0018"
       ],
-      "note": "C-0018 UNVERIFIED current behavior; INFERRED legacy domain-joined registration mapping; see docs/antimdm-scope.md. | UNVERIFIED C-0018: legacy domain-joined registration policy; see docs/antimdm-sc..."
+      "note": "C-0018 UNVERIFIED current behavior; INFERRED legacy domain-joined registration mapping; see docs/antimdm-scope.md. | UNVERIFIED C-0018: legacy domain-joined registration policy; see docs/antimdm-sc...",
+      "goal": "G2",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "AntiMDM catalogue row carried from the operator-authored catalogue.",
+      "mechanism": "Registry policy value named in the row.",
+      "skip_switch": "-SkipAntiMDM",
+      "default_state": "on",
+      "impact": "Depends on the row; review path before relying on it.",
+      "uncovered": "No runtime effectiveness claim is made for this row.",
+      "offline_validation": "Reread value.",
+      "runtime_validation": "R7 human gate.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0158",
@@ -2532,7 +4416,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-UPDATE-001"
       ],
-      "note": "v4 NEW: Enable feature-update deferral policy (pairs with InDays values)"
+      "note": "v4 NEW: Enable feature-update deferral policy (pairs with InDays values)",
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Constrain update delivery and Store auto-update behaviour via documented policy values.",
+      "mechanism": "Windows Update / Store policy values read by the servicing stack and Store.",
+      "skip_switch": "-SkipWindowsUpdate",
+      "default_state": "on",
+      "impact": "Update and Store behaviour changes deliberately; store auto-update restriction can delay security fixes for Store apps.",
+      "uncovered": "Per-user Do/Store policy; cloud-side targeting; deferral maximums enforced by the service.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm update behaviour on a booted image before trusting deferrals.",
+      "requires_before_first_boot": false
     },
     {
       "id": "W1-0159",
@@ -2548,7 +4444,19 @@
       "claims": [
         "WS1-CATALOGUE-WINDOWS-UPDATE-001"
       ],
-      "note": "v4 NEW: Enable quality-update deferral policy (pairs with InDays values)"
+      "note": "v4 NEW: Enable quality-update deferral policy (pairs with InDays values)",
+      "goal": "G5",
+      "scope": "machine",
+      "role": "policy",
+      "purpose": "Constrain update delivery and Store auto-update behaviour via documented policy values.",
+      "mechanism": "Windows Update / Store policy values read by the servicing stack and Store.",
+      "skip_switch": "-SkipWindowsUpdate",
+      "default_state": "on",
+      "impact": "Update and Store behaviour changes deliberately; store auto-update restriction can delay security fixes for Store apps.",
+      "uncovered": "Per-user Do/Store policy; cloud-side targeting; deferral maximums enforced by the service.",
+      "offline_validation": "Reread values from the offline hive.",
+      "runtime_validation": "R7 human gate: confirm update behaviour on a booted image before trusting deferrals.",
+      "requires_before_first_boot": false
     }
   ]
 }
