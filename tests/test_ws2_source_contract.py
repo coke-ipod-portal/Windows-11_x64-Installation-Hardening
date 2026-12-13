@@ -775,9 +775,21 @@ class TestPesterImportContract(unittest.TestCase):
         self.helpers = read_text(ROOT / 'src' / 'HardeningHelpers.psm1')
         self.adapter = read_text(ROOT / 'src' / 'RegistryStateAdapter.psm1')
 
+    def test_import_is_its_own_describe(self):
+        # A failing shared BeforeAll marks every other test failed with an empty
+        # ErrorRecord and Executed=False, hiding the cause. The import therefore lives in
+        # its own Describe with one It, so a setup failure reports itself once.
+        self.assertIn("Describe 'WS2 HardeningHelpers module import'", self.pester)
+        import_block = self.pester.split("Describe 'WS2 HardeningHelpers module import'", 1)[1]
+        import_block = import_block.split("Describe 'WS2 HardeningHelpers pure helpers'", 1)[0]
+        self.assertIn("It 'loads both modules", import_block)
+        self.assertNotIn('Import-Module', self.pester.split(
+            "Describe 'WS2 HardeningHelpers pure helpers'", 1)[1],
+            'helpers Describe must not import modules; the import Describe owns that')
+
     def test_root_capture_precedes_describe(self):
         capture = self.pester.find('$global:WS2TestRepoRoot = $null')
-        describe = self.pester.find("Describe 'WS2 HardeningHelpers pure helpers'")
+        describe = self.pester.find("Describe 'WS2 HardeningHelpers module import'")
         self.assertGreater(capture, 0, 'global root capture missing')
         self.assertLess(capture, describe, 'root must be captured before the Describe block')
 

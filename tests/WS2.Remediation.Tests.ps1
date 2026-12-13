@@ -27,20 +27,16 @@ if ($PSScriptRoot) { $global:WS2TestRepoRoot = $PSScriptRoot }
 elseif ($PSCommandPath) { $global:WS2TestRepoRoot = Split-Path -Parent $PSCommandPath }
 else { $global:WS2TestRepoRoot = (Get-Location).Path }
 
-Describe 'WS2 HardeningHelpers pure helpers' {
-    BeforeAll {
-        # Resolve the shared helper module inside BeforeAll so the import does not
-        # depend on any script-scope scope guarantees inside Pester.
+Describe 'WS2 HardeningHelpers module import' {
+    # A dedicated test makes an import failure report ITS OWN error, once. If the
+    # import lives in the shared BeforeAll, Pester marks every other test failed with
+    # an empty ErrorRecord and 'Executed : False', which hides the real cause (exactly
+    # what CI showed before this split).
+    It 'loads both modules and exposes every required function' {
         $resolvedModule = $null
-        # The script-scope root must come FIRST. Pester 5 points the working directory at
-        # TestDrive while blocks run, so a Get-Location-only resolution silently found
-        # nothing, BeforeAll threw, and every It was reported as failed with no ErrorRecord
-        # of its own (observed in CI run 49076358192 and run 49076169108).
         $probeRoots = @()
         if ($global:WS2TestRepoRoot) { $probeRoots += $global:WS2TestRepoRoot }
         if ($env:GITHUB_WORKSPACE) { $probeRoots += $env:GITHUB_WORKSPACE }
-        # Walk up from the working directory too: under Pester 5 that is TestDrive, but
-        # the module is always reachable from some ancestor of the checkout.
         $walk = (Get-Location).Path
         for ($depth = 0; $depth -lt 5; $depth++) {
             if (-not $walk) { break }
@@ -62,18 +58,14 @@ Describe 'WS2 HardeningHelpers pure helpers' {
         if (-not $resolvedModule) {
             throw ('WS2 helper module not found. Probed: {0}' -f ($candidates -join '; '))
         }
-        # -Global is required, not stylistic. Pester 5 runs `It` bodies in a scope where
-        # functions imported into the BeforeAll scope are not visible, so without -Global
-        # every test fails as 'The term New-HardeningRunId is not recognized' even though
-        # the import succeeded. That is exactly how this file failed in CI (10 opaque
-        # CommandNotFound failures, identical on base b4c8379).
+
+        # -Global is required, not stylistic: Pester 5 runs It bodies in a scope where a
+        # module imported into the current block's scope is not visible.
         Import-Module -Name $resolvedModule -Force -Global
         $resolvedAdapter = Join-Path (Split-Path -Parent $resolvedModule) 'RegistryStateAdapter.psm1'
         if (-not (Test-Path -LiteralPath $resolvedAdapter -PathType Leaf)) { throw 'WS2 registry adapter module not found' }
         Import-Module -Name $resolvedAdapter -Force -Global
 
-        # Fail loudly and specifically if an import silently exposes nothing, instead of
-        # letting each It block fail with an anonymous CommandNotFoundException.
         $requiredCommandNames = @(
             'New-HardeningRunId', 'Get-Sha256FileHex', 'Get-Sha256StringHex', 'Add-FileLine',
             'Write-JsonEventLogLine', 'Write-HumanTranscriptLine', 'Export-EvidenceManifest',
@@ -88,7 +80,19 @@ Describe 'WS2 HardeningHelpers pure helpers' {
             -not (Get-Command -Name $_ -CommandType Function -ErrorAction SilentlyContinue)
         })
         if ($missingCommands.Count -gt 0) {
-            throw ('helper import exposed none of: {0}' -f ($missingCommands -join ', '))
+            throw ('modules did not expose: {0}' -f ($missingCommands -join ', '))
+        }
+        $resolvedModule | Should -Not -BeNullOrEmpty
+    }
+}
+
+Describe 'WS2 HardeningHelpers pure helpers' {
+    BeforeAll {
+        # Ensure the import test ran first (Pester runs Describe blocks in file order) and
+        # re-assert, so a missing import fails here with a clear message rather than
+        # cascading into 16 assertion failures.
+        if (-not (Get-Command -Name New-HardeningRunId -CommandType Function -ErrorAction SilentlyContinue)) {
+            throw 'HardeningHelpers is not imported; the import Describe block must pass first.'
         }
     }
     AfterAll {
