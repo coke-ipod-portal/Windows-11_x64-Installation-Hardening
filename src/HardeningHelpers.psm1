@@ -31,6 +31,49 @@ function New-HardeningRunId {
 # ---------------------------------------------------------------------------
 # Hashing
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# WhatIf-safe file hashing
+# ---------------------------------------------------------------------------
+#
+# Get-FileHash is a ShouldProcess cmdlet: it honours -WhatIf (including an inherited
+# $WhatIfPreference) and emits NOTHING, so `(Get-FileHash ...).Hash` throws
+# "The property 'Hash' cannot be found on this object" during a preview.
+#
+# That is not a hypothetical: it broke the WS1 preview gate on a real -WhatIf run
+# (CI run 49078609624) because a preview still has to read the source image to know
+# what it is looking at. Hashing is a READ, so it must happen even in preview;
+# -WhatIf means "write nothing", not "read nothing".
+#
+# These helpers compute the digest directly with the .NET crypto stack, so they are
+# immune to ShouldProcess state while returning the same uppercase hex as
+# Get-FileHash -Algorithm SHA256.
+function Get-FileHashSha256Hex {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Get-FileHashSha256Hex: path not found: $Path"
+    }
+    $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $digest = $sha.ComputeHash($stream)
+        }
+        finally {
+            $sha.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+    return ([System.BitConverter]::ToString($digest) -replace '-', '').ToUpperInvariant()
+}
+
 function Get-Sha256FileHex {
     [CmdletBinding()]
     param(
@@ -38,11 +81,8 @@ function Get-Sha256FileHex {
         [ValidateNotNullOrEmpty()]
         [string] $Path
     )
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "Get-Sha256FileHex: path not found: $Path"
-    }
-    $hash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
-    return $hash.ToLowerInvariant()
+    # Delegates to the WhatIf-safe implementation: a preview must be able to hash.
+    return (Get-FileHashSha256Hex -Path $Path).ToLowerInvariant()
 }
 
 function Get-Sha256StringHex {
@@ -261,6 +301,7 @@ function Get-RegistryValueRestorePlan {
 
 Export-ModuleMember -Function @(
     'New-HardeningRunId',
+    'Get-FileHashSha256Hex',
     'Get-Sha256FileHex',
     'Get-Sha256StringHex',
     'Add-FileLine',

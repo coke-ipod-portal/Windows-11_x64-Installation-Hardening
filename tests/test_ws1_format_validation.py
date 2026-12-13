@@ -164,7 +164,7 @@ class FormatValidationSourceContract(unittest.TestCase):
 
     def test_source_sha256_recorded_and_compared(self):
         self.assertIn(
-            "$script:SourceSha256 = (Get-FileHash",
+            "$script:SourceSha256 = (Get-ServicerFileHash",
             self.text,
             "Source image SHA-256 must be recorded for chain-of-custody (Part 11 step 1)",
         )
@@ -423,7 +423,7 @@ class FormatValidationSourceContract(unittest.TestCase):
         self.assertIn(marker, self.text)
         section = self.text[self.text.index(marker):self.text.index("$elapsed = (Get-Date) - $script:StartTime", self.text.index(marker))]
         self.assertIn("if (-not $WhatIfPreference)", section)
-        self.assertIn("$script:FinalImageSha256 = (Get-FileHash -LiteralPath $ImageFile", section)
+        self.assertIn("$script:FinalImageSha256 = (Get-ServicerFileHash -Path $ImageFile", section)
         self.assertIn("Write-StatusLog \"Final image SHA-256:", section)
         self.assertNotIn("ManifestPathResolved", section)
 

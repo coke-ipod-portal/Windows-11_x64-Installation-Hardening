@@ -1003,3 +1003,50 @@ class TestPreviewSwitchBinding(unittest.TestCase):
         self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
         self.assertIn('-Command switch path', ' '.join(switch_binding_issues(damaged)))
 
+def whatif_hash_issues(product_text, helpers_text):
+    """Hashing must not be suppressed by -WhatIf.
+
+    Get-FileHash is a ShouldProcess cmdlet: under -WhatIf it emits nothing, so
+    `(Get-FileHash ...).Hash` throws and a preview dies before proving anything
+    (real failure in the preview gate, CI run 49078609624). Hashing is a read, so the
+    product and the helper module must use a WhatIf-immune implementation.
+    """
+    issues = []
+    for name, text in (("WIM-Servicer-0.1.0.ps1", product_text), ("src/HardeningHelpers.psm1", helpers_text)):
+        for number, line in enumerate(text.splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            if "Get-FileHashSha256Hex" in line:
+                continue  # the WhatIf-safe helper's own (correct) call site
+            if "(Get-FileHash" in line:
+                issues.append(f"{name}:{number} calls the ShouldProcess cmdlet Get-FileHash")
+    if "function Get-ServicerFileHash {" not in product_text:
+        issues.append("product has no WhatIf-safe file hasher")
+    if "System.Security.Cryptography.SHA256" not in product_text:
+        issues.append("product hasher does not use the .NET crypto stack")
+    if "function Get-FileHashSha256Hex {" not in helpers_text:
+        issues.append("shared helper module has no WhatIf-safe file hasher")
+    return issues
+
+
+class TestWhatIfSafeHashing(unittest.TestCase):
+    def test_hashing_survives_whatif(self):
+        self.assertEqual(
+            whatif_hash_issues(read_text(PRODUCT), read_text(ROOT / 'src' / 'HardeningHelpers.psm1')),
+            [],
+        )
+
+    def test_negative_control_get_filehash_detected(self):
+        product = read_text(PRODUCT)
+        damaged = product.replace(
+            "$script:SourceSha256 = (Get-ServicerFileHash -Path $ImageFile)",
+            "$script:SourceSha256 = (Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256).Hash",
+            1,
+        )
+        self.assertNotEqual(damaged, product, 'negative control must mutate its fixture')
+        self.assertIn(
+            'Get-FileHash',
+            ' '.join(whatif_hash_issues(damaged, read_text(ROOT / 'src' / 'HardeningHelpers.psm1'))),
+        )
+

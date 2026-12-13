@@ -438,6 +438,34 @@ function Resolve-ImageIndex {
     throw 'Could not determine a valid image index after 3 attempts. Supply -Index explicitly.'
 }
 
+function Get-ServicerFileHash {
+    # Why not Get-FileHash: it is a ShouldProcess cmdlet. With -WhatIf (or an inherited
+    # $WhatIfPreference) it emits NOTHING, so `(Get-FileHash ...).Hash` throws
+    # "The property 'Hash' cannot be found on this object" and the preview dies before it
+    # can prove anything (observed in the preview gate, CI run 49078609624). Hashing is a
+    # read: -WhatIf suppresses writes, not reads.
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Get-ServicerFileHash: path not found: $Path"
+    }
+    $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { $digest = $sha.ComputeHash($stream) }
+        finally { $sha.Dispose() }
+    }
+    finally {
+        $stream.Dispose()
+    }
+    # Same casing as Get-FileHash -Algorithm SHA256 so downstream comparisons are unchanged.
+    return ([System.BitConverter]::ToString($digest) -replace '-', '').ToUpperInvariant()
+}
+
 function Test-WimContainer {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -2533,7 +2561,7 @@ try {
     Write-StatusLog "Format inspection: '$ImageFile' carries the WIM-family signature ($($wimProbe.MagicBytes)). ESD and the first split-WIM segment share this signature, so this confirms a WIM/ESD/SWM container, not a specific variant." -Level Verbose
 
     # --- Source SHA-256 (Part 11 step 1): always record for chain-of-custody ---
-    $script:SourceSha256 = (Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash
+    $script:SourceSha256 = (Get-ServicerFileHash -Path $ImageFile)
     Write-StatusLog "Source image SHA-256: $($script:SourceSha256)"
     if (-not [string]::IsNullOrEmpty($ReferenceSha256)) {
         if ($script:SourceSha256 -cne $ReferenceSha256.ToUpperInvariant()) {
@@ -2680,7 +2708,7 @@ try {
     # CreateNew semantics are provided by File.Copy(..., false); never overwrite.
     if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) {
         [System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)
-        $workingCopyHash = (Get-FileHash -LiteralPath $script:WorkingCopyPathResolved -Algorithm SHA256 -ErrorAction Stop).Hash
+        $workingCopyHash = (Get-ServicerFileHash -Path $script:WorkingCopyPathResolved)
         if ($script:SourceSha256 -cne $workingCopyHash) {
             throw "Working-copy SHA-256 mismatch for '$($script:WorkingCopyPathResolved)'. Do not mount or use this copy; preserve it for investigation."
         }
@@ -2695,7 +2723,7 @@ try {
         # if it appears between a pre-check and the copy. Never truncate it.
         [System.IO.File]::Copy($ImageFile, $backupPath, $false)
         # Compare against the source SHA-256 computed at validation time (Part 11 step 1).
-        $backupHash = (Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash
+        $backupHash = (Get-ServicerFileHash -Path $backupPath)
         if ($script:SourceSha256 -cne $backupHash) { throw "Backup hash mismatch: '$backupPath'. Do not use it; investigate before retrying." }
         Write-StatusLog "Backup created and SHA-256 matched source: '$backupPath'." -Level Success
     }
@@ -3209,7 +3237,7 @@ try {
     # --- Final image hash (Part 11 step 9): report for every completed transaction ---
     if (-not $WhatIfPreference) {
         try {
-            $script:FinalImageSha256 = (Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash
+            $script:FinalImageSha256 = (Get-ServicerFileHash -Path $ImageFile)
             Write-StatusLog "Final image SHA-256: $($script:FinalImageSha256)"
         }
         catch {
@@ -3304,7 +3332,7 @@ finally {
                 $catPath = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
                 $catHash = $null; $catSchema = $null
                 if (Test-Path -LiteralPath $catPath) {
-                    $catHash = (Get-FileHash -LiteralPath $catPath -Algorithm SHA256 -ErrorAction Stop).Hash
+                    $catHash = (Get-ServicerFileHash -Path $catPath)
                     try {
                         $catObj = Get-Content -LiteralPath $catPath -Raw -Encoding UTF8 | ConvertFrom-Json
                         $catSchema = [string]$catObj.schema_version
@@ -3314,7 +3342,7 @@ finally {
                 $dismVer = '<unknown>'
                 try { $dismVer = (Get-Item $script:DismExe).VersionInfo.FileVersion } catch { }
                 $scriptHash = '<unknown>'
-                try { $scriptHash = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256 -ErrorAction Stop).Hash } catch { }
+                try { $scriptHash = (Get-ServicerFileHash -Path $PSCommandPath) } catch { }
                 $refSha = if ([string]::IsNullOrEmpty($ReferenceSha256)) { $null } else { $ReferenceSha256.ToUpperInvariant() }
                 $operation = if ($script:ExitCode -ne 0) { 'interrupted' }
                              elseif ($WhatIfPreference) { 'whatif' }

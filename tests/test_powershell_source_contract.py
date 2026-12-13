@@ -510,8 +510,12 @@ def backup_before_mount_contract_is_valid(source: str) -> bool:
     # Safety contract (B4): apply copies/hashes backup before any mount/write.
     backup = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"
     mount = "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'"
-    backup_hash = "(Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash"
-    backup_hash_dst = "(Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash"
+    # T111: hashing goes through the servicer's WhatIf-safe helper. Get-FileHash is a
+    # ShouldProcess cmdlet, so under -WhatIf it emits nothing and `.Hash` throws - which
+    # killed the preview gate on a real run. Hashing is a read, so it must always work.
+    helper_definition = "function Get-ServicerFileHash {"
+    backup_hash = "(Get-ServicerFileHash -Path $ImageFile)"
+    backup_hash_dst = "(Get-ServicerFileHash -Path $backupPath)"
     markers = (backup, mount, backup_hash, backup_hash_dst)
     if not all(marker in source for marker in markers):
         return False
