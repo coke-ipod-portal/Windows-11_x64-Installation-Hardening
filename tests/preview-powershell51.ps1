@@ -36,6 +36,36 @@ function Invoke-ServicerChild {
     return [pscustomobject]@{ ExitCode = $exitCode; Output = ($captured -join "`n") }
 }
 
+function Invoke-ServicerCommandChild {
+    # Invoke the servicer through -Command so switches can carry an explicit value.
+    # With -File every argument is a literal string: '-Confirm:$false' arrives as the
+    # string '$false' and cannot bind to [switch]. Building a command string lets
+    # PowerShell BIND the switch, which is what makes -Confirm:$false real.
+    param(
+        [Parameter(Mandatory = $true)] [string] $Executable,
+        [Parameter(Mandatory = $true)] [string] $ScriptPath,
+        [Parameter(Mandatory = $true)] [System.Collections.IDictionary] $Parameters
+    )
+
+    $scriptLiteral = "'" + $ScriptPath.Replace("'", "''") + "'"
+    $parts = @('&', $scriptLiteral)
+    foreach ($key in $Parameters.Keys) {
+        $value = $Parameters[$key]
+        if ($value -is [bool]) {
+            # Switch: -Name:$true / -Name:$false are evaluated by the child, not passed as text.
+            $parts += ('-{0}:${1}' -f $key, $value.ToString().ToLowerInvariant())
+        }
+        else {
+            $literal = "'" + ([string]$value).Replace("'", "''") + "'"
+            $parts += ('-{0} {1}' -f $key, $literal)
+        }
+    }
+    $command = $parts -join ' '
+    return Invoke-ServicerChild -Executable $Executable -Arguments @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $command
+    )
+}
+
 function Assert-ForceRejected {
     param(
         [int] $ExitCode,
@@ -153,10 +183,9 @@ try {
     # Exercise parent-reparse refusals on disposable junctions. These apply-mode
     # runs use only the synthetic WIM under this unique temp root and -Discard;
     # Confirm:$false is scoped to the child invocation, not to any real image.
-    # With -File, arguments are literal strings, so a single token '-Confirm:$false'
-    # reaches the child as the STRING '$false' for a [switch] parameter and fails to bind
-    # ("Cannot convert 'System.String' to ... SwitchParameter"). Pass two tokens instead:
-    # '-Confirm' then '$false'.
+    # These calls go through -Command (see Invoke-ServicerCommandChild) because -File
+    # cannot express a switch value at all: '-Confirm:$false' arrives as the string
+    # '$false' and two tokens make it positional. Both were observed failing in CI.
     $junctionTarget = Join-Path $workRoot 'junction target'
     $junctionPath = Join-Path $workRoot 'junction parent'
     $mountViaJunction = Join-Path $junctionPath 'mount target'
@@ -166,12 +195,9 @@ try {
     New-Item -ItemType Directory -Path $scratchGuardMount | Out-Null
     New-Item -ItemType Junction -Path $junctionPath -Target $junctionTarget | Out-Null
 
-    $mountGuardArguments = @(
-        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm', '$false',
-        '-MountDir', $mountViaJunction
-    )
-    $mountGuardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $mountGuardArguments
+    $mountGuardResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false; MountDir = $mountViaJunction
+    })
     if ($mountGuardResult.ExitCode -eq 0 -or
         $mountGuardResult.Output.IndexOf('MountDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
         (Test-Path -LiteralPath $mountViaJunction)) {
@@ -179,12 +205,10 @@ try {
     }
     Write-Host 'MountDir reparse-parent guard passed: rejected before creating redirected destination.'
 
-    $scratchGuardArguments = @(
-        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm', '$false',
-        '-MountDir', $scratchGuardMount, '-ScratchDir', $scratchViaJunction
-    )
-    $scratchGuardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $scratchGuardArguments
+    $scratchGuardResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
+        MountDir = $scratchGuardMount; ScratchDir = $scratchViaJunction
+    })
     if ($scratchGuardResult.ExitCode -eq 0 -or
         $scratchGuardResult.Output.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
         (Test-Path -LiteralPath $scratchViaJunction)) {
@@ -195,12 +219,10 @@ try {
     # If scratch validation fails after the script creates an explicit mount
     # directory, finally must remove that newly-created empty directory.
     $createdMountOnScratchFailure = Join-Path $workRoot 'created mount cleaned after scratch refusal'
-    $scratchCleanupArguments = @(
-        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm', '$false',
-        '-MountDir', $createdMountOnScratchFailure, '-ScratchDir', $scratchViaJunction
-    )
-    $scratchCleanupResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $scratchCleanupArguments
+    $scratchCleanupResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
+        MountDir = $createdMountOnScratchFailure; ScratchDir = $scratchViaJunction
+    })
     if ($scratchCleanupResult.ExitCode -eq 0 -or
         $scratchCleanupResult.Output.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
         (Test-Path -LiteralPath $createdMountOnScratchFailure)) {
@@ -296,13 +318,11 @@ try {
     $backupCollisionManifest = Join-Path $workRoot 'backup collision manifest.jsonl'
     [System.IO.File]::WriteAllText($backupCollisionPath, 'preserve existing backup')
     $backupCollisionHash = (Get-FileHash -LiteralPath $backupCollisionPath -Algorithm SHA256 -ErrorAction Stop).Hash
-    $backupCollisionArguments = @(
-        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Backup', '-Confirm', '$false',
-        '-WorkingCopyPath', $backupCollisionCopy, '-LogPath', $backupCollisionLog,
-        '-EvidenceManifestPath', $backupCollisionManifest
-    )
-    $backupCollisionResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $backupCollisionArguments
+    $backupCollisionResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; Backup = $true; Confirm = $false
+        WorkingCopyPath = $backupCollisionCopy; LogPath = $backupCollisionLog
+        EvidenceManifestPath = $backupCollisionManifest
+    })
     if ($backupCollisionResult.ExitCode -eq 0 -or $backupCollisionResult.Output.IndexOf('Backup destination already exists', [System.StringComparison]::Ordinal) -lt 0) {
         throw "Existing backup destination was not refused by preflight: $($backupCollisionResult.Output)"
     }
@@ -317,14 +337,10 @@ try {
     # Windows registry hives, so the product must fail after mount and discard.
     $discardMountPath = Join-Path $workRoot 'discard mount'
     $discardLogPath = Join-Path $workRoot 'discard log.txt'
-    $quoteForPowerShell = { param([string] $Value) "'" + $Value.Replace("'", "''") + "'" }
-    $discardCommand = '& ' + (& $quoteForPowerShell $scriptPath) +
-        ' -ImageFile ' + (& $quoteForPowerShell $wimPath) +
-        ' -Index 1 -Discard -Backup -WorkingCopyPath ' + (& $quoteForPowerShell $workingCopyPath) +
-        ' -Confirm:`$false -LogPath ' + (& $quoteForPowerShell $discardLogPath) +
-        ' -MountDir ' + (& $quoteForPowerShell $discardMountPath)
-    $discardArguments = @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $discardCommand)
-    $discardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $discardArguments
+    $discardResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; Discard = $true; Backup = $true; Confirm = $false
+        WorkingCopyPath = $workingCopyPath; LogPath = $discardLogPath; MountDir = $discardMountPath
+    })
     $discardOutput = $discardResult.Output
     if ($discardResult.ExitCode -eq 0) { throw "Synthetic image unexpectedly serviced successfully. Output: $discardOutput" }
     if ($discardOutput.IndexOf('Mounted image is missing', [System.StringComparison]::Ordinal) -lt 0) {
@@ -355,12 +371,11 @@ try {
     $manifestPath = Join-Path $workRoot 'evidence manifest.jsonl'
     $manifestWorkingCopyPath = Join-Path $workRoot 'manifest working copy.wim'
     $manifestMountPath = Join-Path $workRoot 'manifest mount'
-    $manifestCommand = '& ' + (& $quoteForPowerShell $scriptPath) +
-        ' -ImageFile ' + (& $quoteForPowerShell $wimPath) +
-        ' -Index 1 -Discard -WorkingCopyPath ' + (& $quoteForPowerShell $manifestWorkingCopyPath) +
-        ' -Confirm:`$false -EvidenceManifestPath ' + (& $quoteForPowerShell $manifestPath) +
-        ' -MountDir ' + (& $quoteForPowerShell $manifestMountPath)
-    $manifestResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $manifestCommand)
+    $manifestResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
+        WorkingCopyPath = $manifestWorkingCopyPath; EvidenceManifestPath = $manifestPath
+        MountDir = $manifestMountPath
+    })
     $manifestOutput = $manifestResult.Output
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Evidence manifest was not written on a real run (finally emission failed).' }
     $manifestLines = @(Get-Content -LiteralPath $manifestPath -Encoding UTF8)

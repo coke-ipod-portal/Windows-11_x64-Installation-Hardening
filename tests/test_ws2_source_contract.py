@@ -955,6 +955,16 @@ def switch_binding_issues(preview_text):
             issues.append(
                 f"line {number}: -Command string must escape the variable (-Confirm:`$false)"
             )
+        # Two literal tokens ('-Confirm', '$false') are also wrong: the child treats
+        # '$false' as a positional argument ("A positional parameter cannot be found
+        # that accepts argument '$false'"). Switches must go through -Command.
+        if re.search(r"'-Confirm',\s*'\$false'", line):
+            issues.append(
+                f"line {number}: '-Confirm' '$false' as separate -File tokens is positional, not a switch"
+            )
+    for required in ('function Invoke-ServicerCommandChild', 'Confirm = $false'):
+        if required not in preview_text:
+            issues.append(f"preview harness is missing the -Command switch path: {required}")
     return issues
 
 
@@ -970,14 +980,26 @@ class TestPreviewSwitchBinding(unittest.TestCase):
         )
 
     def test_negative_control_file_style_detected(self):
+        # Single-token switch-with-value is the invalid form the harness used first.
         damaged = self.preview.replace(
-            "'-Discard', '-Confirm', '$false',", "'-Discard', '-Confirm:$false',", 1
+            "Confirm = $false; MountDir = $mountViaJunction",
+            "Confirm = $false; MountDir = $mountViaJunction\n    $null = @('-Discard', '-Confirm:$false')",
+            1,
         )
         self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
         self.assertIn('-File token', ' '.join(switch_binding_issues(damaged)))
 
-    def test_negative_control_command_style_detected(self):
-        damaged = self.preview.replace(' -Confirm:`$false -LogPath ', ' -Confirm:$false -LogPath ', 1)
+    def test_negative_control_positional_pair_detected(self):
+        damaged = self.preview.replace(
+            "Confirm = $false; MountDir = $mountViaJunction",
+            "Confirm = $false; MountDir = $mountViaJunction\n    $null = @('-Confirm', '$false')",
+            1,
+        )
         self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
-        self.assertIn('-Command string', ' '.join(switch_binding_issues(damaged)))
+        self.assertIn('positional', ' '.join(switch_binding_issues(damaged)))
+
+    def test_negative_control_missing_command_path_detected(self):
+        damaged = self.preview.replace('function Invoke-ServicerCommandChild', 'function InvokeSomethingElse', 1)
+        self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
+        self.assertIn('-Command switch path', ' '.join(switch_binding_issues(damaged)))
 
