@@ -2,18 +2,18 @@ name: Windows PowerShell 5.1 parse
 
 on:
   push:
+    # `paths-ignore` is only valid INSIDE an event trigger. At the top level of the file
+    # GitHub rejects the whole workflow ("Invalid workflow file") and every push fails in
+    # 0s with no jobs - which is exactly what run 49075461297 observed on this branch.
+    # The tracked Administrative Template corpus is 4.6 MB of vendor data that no gate
+    # reads, so skip those pushes entirely.
+    paths-ignore:
+      - 'Administrative Templates (.admx) for Windows 11 Sep 2026 Update/**'
   pull_request:
 
 # Least privilege: this workflow only reads the repository.
 permissions:
   contents: read
-
-# The tracked Administrative Template corpus is 4.6 MB of vendor data that no gate
-# reads, and docs/state-only edits cannot change PowerShell behaviour. Do not spend a
-# windows-latest matrix on either.
-paths-ignore:
-  - 'Administrative Templates (.admx) for Windows 11 Sep 2026 Update/**'
-  - 'state/**'
 
 # Serialise per ref: the preview harness creates unique temp fixtures per run, but two
 # concurrent windows-latest jobs competing for the same DISM mount table is avoidable.

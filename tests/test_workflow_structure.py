@@ -140,3 +140,105 @@ class TestWorkflowStructure(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Top-level keys GitHub Actions accepts. `paths`, `paths-ignore`, `branches`,
+# `tags`, and `schedule` are event-trigger sub-keys ONLY: at the top level GitHub
+# rejects the entire workflow with "Invalid workflow file", every push fails in
+# 0s with zero jobs, and no annotation explains why. That happened on this repo
+# (run 49075461297) when a top-level `paths-ignore:` was added by hand.
+VALID_TOP_LEVEL_KEYS = {
+    "name", "on", "permissions", "env", "defaults", "concurrency", "jobs", "run-name",
+}
+TRIGGER_ONLY_KEYS = {"paths", "paths-ignore", "branches", "branches-ignore", "tags", "tags-ignore", "schedule", "types", "cron"}
+
+
+def top_level_keys(text):
+    keys = []
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if _indent(line) == 0 and ":" in line:
+            keys.append(line.split(":", 1)[0].strip().strip('"\''))
+    return keys
+
+
+class TestWorkflowFileSchema(unittest.TestCase):
+    """Reject structurally invalid workflow files before GitHub does.
+
+    GitHub's own validation is authoritative but invisible: it reports a failure
+    with an empty job list. These are the two mistake classes that actually cost
+    runs on this repository.
+    """
+
+    def setUp(self):
+        self.path = WORKFLOWS_DIR / "windows-powershell51-parse.yml"
+        self.text = self.path.read_text(encoding="utf-8")
+
+    def test_top_level_keys_are_all_valid(self):
+        unknown = [k for k in top_level_keys(self.text) if k not in VALID_TOP_LEVEL_KEYS]
+        self.assertEqual(
+            unknown, [],
+            "invalid top-level workflow key(s): GitHub rejects the whole file and every "
+            "push fails in 0s with no jobs",
+        )
+
+    def test_trigger_only_keys_are_nested_under_an_event(self):
+        offenders = []
+        for line in self.text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#") or not stripped:
+                continue
+            if ":" not in stripped:
+                continue
+            key = stripped.split(":", 1)[0].strip()
+            if key in TRIGGER_ONLY_KEYS and _indent(line) <= 2:
+                offenders.append(stripped)
+        self.assertEqual(
+            offenders, [],
+            "trigger-only key(s) must sit under an event in `on:` (indented), never at the "
+            "top level or directly under `on:`",
+        )
+
+    def test_negative_control_top_level_paths_ignore_detected(self):
+        damaged = self.text.replace(
+            "on:\n  push:\n",
+            "paths-ignore:\n  - 'state/**'\n\non:\n  push:\n",
+            1,
+        )
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        unknown = [k for k in top_level_keys(damaged) if k not in VALID_TOP_LEVEL_KEYS]
+        self.assertIn("paths-ignore", unknown)
+
+    def test_negative_control_trigger_key_after_on_detected(self):
+        damaged = self.text.replace("on:\n  push:\n", "on:\n  paths-ignore:\n  - 'state/**'\n  push:\n", 1)
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        offenders = [
+            ln.strip() for ln in damaged.splitlines()
+            if ln.strip().startswith("paths-ignore") and _indent(ln) <= 2
+        ]
+        self.assertEqual(offenders, ["paths-ignore:"], "guard must flag a misplaced key")
+
+    def test_guard_steps_are_well_formed(self):
+        steps = workflow_steps(self.path)
+        self.assertGreater(len(steps), 5, "workflow should still contain its steps")
+        for step in steps:
+            self.assertTrue(any(k in step for k in VALID_STEP_KEYS), step)
+
+    def test_every_job_has_runs_on_and_steps(self):
+        lines = self.text.splitlines()
+        start = next(i for i, ln in enumerate(lines) if ln.strip() == "jobs:")
+        current = None
+        jobs = {}
+        for line in lines[start + 1:]:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            if _indent(line) == 2 and line.rstrip().endswith(":"):
+                current = line.strip().rstrip(":")
+                jobs[current] = []
+            elif current:
+                jobs[current].append(line.strip())
+        self.assertTrue(jobs, "no jobs parsed")
+        for name, body in jobs.items():
+            joined = " ".join(body)
+            self.assertIn("runs-on:", joined, f"job {name} has no runs-on")
+            self.assertIn("steps:", joined, f"job {name} has no steps")
