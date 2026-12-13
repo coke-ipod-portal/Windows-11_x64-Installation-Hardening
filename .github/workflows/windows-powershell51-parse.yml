@@ -141,23 +141,49 @@ jobs:
       - name: Verify preview leaves synthetic fixture unchanged
         shell: powershell
         run: |
+          # Capture a transcript unconditionally. A bare `throw` inside a helper sometimes
+          # reaches the step as an empty diagnostic, and GitHub then reports "Process
+          # completed with exit code 1" with no message at all (runs 49127296771 and
+          # 49127663760), making the failure undiagnosable. The transcript is the fallback.
+          $transcriptPath = Join-Path $env:TEMP ('preview-' + [guid]::NewGuid().ToString('N') + '.log')
+          $diagnostic = ''
+          $exitCode = 0
           try {
-            .\tests\preview-powershell51.ps1
+            Start-Transcript -LiteralPath $transcriptPath -Force | Out-Null
+            try {
+              .\tests\preview-powershell51.ps1
+            }
+            catch {
+              $diagnostic = ($_ | Out-String)
+              $exitCode = 1
+            }
           }
           catch {
             $diagnostic = ($_ | Out-String)
-            $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
-            Write-Host $diagnostic
-            # GitHub drops an annotation whose message exceeds its size limit, which made a
-            # red run completely opaque (run 49127296771: failure with no message at all).
-            # Emit bounded chunks instead so the cause always reaches the check run.
-            $flat = $diagnostic.Replace("`r", ' ').Replace("`n", ' | ')
+            $exitCode = 1
+          }
+          finally {
+            try { Stop-Transcript | Out-Null } catch { }
+          }
+
+          $full = $diagnostic
+          if ([string]::IsNullOrWhiteSpace($full)) {
+            $full = 'no exception text captured; transcript tail follows'
+          }
+          if (Test-Path -LiteralPath $transcriptPath) {
+            $tail = @(Get-Content -LiteralPath $transcriptPath -Tail 200) -join "`n"
+            $full = $full + "`n--- transcript tail ---`n" + $tail
+            $full | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          }
+          Write-Host $full
+
+          if ($exitCode -ne 0) {
+            $flat = $full.Replace("`r", ' ').Replace("`n", ' | ')
             $chunkSize = 3000
             $index = 1
             for ($offset = 0; $offset -lt $flat.Length; $offset += $chunkSize) {
               $length = [Math]::Min($chunkSize, $flat.Length - $offset)
-              $chunk = $flat.Substring($offset, $length)
-              Write-Output ("::error title=Preview/discard failure ({0})::{1}" -f $index, $chunk)
+              Write-Output ("::error title=Preview/discard failure ({0})::{1}" -f $index, $flat.Substring($offset, $length))
               $index++
             }
             exit 1
