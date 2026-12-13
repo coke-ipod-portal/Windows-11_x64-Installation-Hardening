@@ -1131,7 +1131,9 @@ def exit_code_leak_issues(harness_text):
     that (49127296771, 49127663760, 49128021171, 49128436211).
     """
     issues = []
-    if "LASTEXITCODE" not in harness_text:
+    # Must be an explicit RESET, not merely a mention: both harnesses also READ
+    # $LASTEXITCODE to inspect native results, which is correct and must not satisfy this.
+    if "$global:LASTEXITCODE = 0" not in harness_text:
         issues.append("harness never resets $LASTEXITCODE on its success path")
     return issues
 
