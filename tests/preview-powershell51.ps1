@@ -7,10 +7,11 @@ if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
 $workRoot = Join-Path $env:TEMP ('WIM Servicer Preview ' + [guid]::NewGuid().ToString('N'))
 $sourceRoot = Join-Path $workRoot 'source files'
 $wimPath = Join-Path $workRoot 'fixture image.wim'
+$workingCopyPath = Join-Path $workRoot 'serviced working copy.wim'
 $logPath = Join-Path $workRoot 'preview log.txt'
 $mountPath = Join-Path $workRoot 'mount directory'
 $scratchPath = Join-Path $workRoot 'scratch directory'
-$backupPath = "$wimPath.bak"
+$backupPath = "$workingCopyPath.bak"
 if (Test-Path -LiteralPath $workRoot) {
     throw "Refusing to reuse non-unique test fixture directory: $workRoot"
 }
@@ -123,10 +124,65 @@ try {
         throw "DISM fixture capture failed (exit $LASTEXITCODE)."
     }
 
+    $childPowerShell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+
+    # Exercise parent-reparse refusals on disposable junctions. These apply-mode
+    # runs use only the synthetic WIM under this unique temp root and -Discard;
+    # Confirm:$false is scoped to the child invocation, not to any real image.
+    $junctionTarget = Join-Path $workRoot 'junction target'
+    $junctionPath = Join-Path $workRoot 'junction parent'
+    $mountViaJunction = Join-Path $junctionPath 'mount target'
+    $scratchViaJunction = Join-Path $junctionPath 'scratch target'
+    $scratchGuardMount = Join-Path $workRoot 'scratch guard mount'
+    New-Item -ItemType Directory -Path $junctionTarget | Out-Null
+    New-Item -ItemType Directory -Path $scratchGuardMount | Out-Null
+    New-Item -ItemType Junction -Path $junctionPath -Target $junctionTarget | Out-Null
+
+    $mountGuardArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm:$false',
+        '-MountDir', $mountViaJunction
+    )
+    $mountGuardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $mountGuardArguments
+    if ($mountGuardResult.ExitCode -eq 0 -or
+        $mountGuardResult.Output.IndexOf('MountDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
+        (Test-Path -LiteralPath $mountViaJunction)) {
+        throw "MountDir reparse-parent guard failed or created its target. Output: $($mountGuardResult.Output)"
+    }
+    Write-Host 'MountDir reparse-parent guard passed: rejected before creating redirected destination.'
+
+    $scratchGuardArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm:$false',
+        '-MountDir', $scratchGuardMount, '-ScratchDir', $scratchViaJunction
+    )
+    $scratchGuardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $scratchGuardArguments
+    if ($scratchGuardResult.ExitCode -eq 0 -or
+        $scratchGuardResult.Output.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
+        (Test-Path -LiteralPath $scratchViaJunction)) {
+        throw "ScratchDir reparse-parent guard failed or created its target. Output: $($scratchGuardResult.Output)"
+    }
+    Write-Host 'ScratchDir reparse-parent guard passed: rejected before creating redirected destination.'
+
+    # If scratch validation fails after the script creates an explicit mount
+    # directory, finally must remove that newly-created empty directory.
+    $createdMountOnScratchFailure = Join-Path $workRoot 'created mount cleaned after scratch refusal'
+    $scratchCleanupArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm:$false',
+        '-MountDir', $createdMountOnScratchFailure, '-ScratchDir', $scratchViaJunction
+    )
+    $scratchCleanupResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $scratchCleanupArguments
+    if ($scratchCleanupResult.ExitCode -eq 0 -or
+        $scratchCleanupResult.Output.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
+        (Test-Path -LiteralPath $createdMountOnScratchFailure)) {
+        throw "Created MountDir was not cleaned after scratch validation refusal. Output: $($scratchCleanupResult.Output)"
+    }
+    Write-Host 'Explicit MountDir cleanup passed: newly-created empty directory removed after scratch refusal.'
+
     $wimHashBefore = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
     $fixturePath = Join-Path $sourceRoot 'fixture.txt'
     $fixtureHashBefore = (Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256 -ErrorAction Stop).Hash
-    $childPowerShell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
     $forceWimPath = Join-Path $workRoot 'force rejection.wim'
     $forceLogPath = Join-Path $workRoot 'force rejection log.txt'
@@ -163,6 +219,68 @@ try {
         -PreviewOutput $output -UnexpectedPaths @($backupPath, $logPath, $mountPath, $scratchPath)
     Write-Host 'Preview no-write contract passed: WIM/source hashes unchanged; backup, log, mount, and scratch outputs absent.'
 
+    # Working-copy WhatIf: planned target is displayed, but no destination or other artifact is created.
+    $workingCopyPreviewLog = Join-Path $workRoot 'working-copy preview log.txt'
+    $workingCopyPreviewMount = Join-Path $workRoot 'working-copy preview mount'
+    $workingCopyPreviewScratch = Join-Path $workRoot 'working-copy preview scratch'
+    $workingCopyPreviewArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $wimPath, '-Index', '1', '-WhatIf', '-WorkingCopyPath', $workingCopyPath,
+        '-LogPath', $workingCopyPreviewLog, '-MountDir', $workingCopyPreviewMount,
+        '-ScratchDir', $workingCopyPreviewScratch
+    )
+    $workingCopyPreview = Invoke-ServicerChild -Executable $childPowerShell -Arguments $workingCopyPreviewArguments
+    if ($workingCopyPreview.ExitCode -ne 0) { throw "Working-copy WhatIf failed: $($workingCopyPreview.Output)" }
+    if ($workingCopyPreview.Output.IndexOf($workingCopyPath, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        throw 'Working-copy WhatIf did not display the planned destination.'
+    }
+    $wimHashAfterWorkingCopyPreview = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual $wimHashAfterWorkingCopyPreview -Context 'Source after working-copy WhatIf'
+    Assert-PreviewNoWrites -BeforeWimHash $wimHashBefore -AfterWimHash $wimHashAfterWorkingCopyPreview `
+        -BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashBefore -PreviewOutput $workingCopyPreview.Output `
+        -UnexpectedPaths @($workingCopyPath, $backupPath, $workingCopyPreviewLog, $workingCopyPreviewMount, $workingCopyPreviewScratch)
+    Write-Host 'Working-copy WhatIf passed: source hash unchanged and destination/log/backup/mount/scratch absent.'
+
+    # Existing output paths must be rejected without clobbering the caller's file.
+    $collisionPath = Join-Path $workRoot 'existing destination.wim'
+    [System.IO.File]::WriteAllText($collisionPath, 'do not overwrite')
+    $collisionHash = (Get-FileHash -LiteralPath $collisionPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $collisionArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $wimPath, '-Index', '1', '-WhatIf', '-WorkingCopyPath', $collisionPath
+    )
+    $collisionResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $collisionArguments
+    if ($collisionResult.ExitCode -eq 0 -or $collisionResult.Output.IndexOf('WorkingCopyPath already exists', [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Existing working-copy destination was not refused: $($collisionResult.Output)"
+    }
+    Assert-EqualSha256 -Expected $collisionHash -Actual (Get-FileHash -LiteralPath $collisionPath -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Existing destination after refusal'
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Source after destination collision'
+    Write-Host 'Working-copy collision guard passed: existing destination and source hashes unchanged.'
+
+    # A known-existing backup target must be detected before any working copy/log/manifest write.
+    $backupCollisionCopy = Join-Path $workRoot 'backup collision copy.wim'
+    $backupCollisionPath = "$backupCollisionCopy.bak"
+    $backupCollisionLog = Join-Path $workRoot 'backup collision log.txt'
+    $backupCollisionManifest = Join-Path $workRoot 'backup collision manifest.jsonl'
+    [System.IO.File]::WriteAllText($backupCollisionPath, 'preserve existing backup')
+    $backupCollisionHash = (Get-FileHash -LiteralPath $backupCollisionPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $backupCollisionArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $wimPath, '-Index', '1', '-Backup', '-Confirm:$false',
+        '-WorkingCopyPath', $backupCollisionCopy, '-LogPath', $backupCollisionLog,
+        '-EvidenceManifestPath', $backupCollisionManifest
+    )
+    $backupCollisionResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $backupCollisionArguments
+    if ($backupCollisionResult.ExitCode -eq 0 -or $backupCollisionResult.Output.IndexOf('Backup destination already exists', [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Existing backup destination was not refused by preflight: $($backupCollisionResult.Output)"
+    }
+    foreach ($unexpected in @($backupCollisionCopy, $backupCollisionLog, $backupCollisionManifest)) {
+        if (Test-Path -LiteralPath $unexpected) { throw "Backup collision preflight created an unexpected output: $unexpected" }
+    }
+    Assert-EqualSha256 -Expected $backupCollisionHash -Actual (Get-FileHash -LiteralPath $backupCollisionPath -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Existing backup after refusal'
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Source after backup collision'
+    Write-Host 'Working-copy backup preflight passed: existing backup preserved; no copy/log/manifest created.'
+
     # Exercise the real discard cleanup using only the synthetic WIM. It has no
     # Windows registry hives, so the product must fail after mount and discard.
     $discardMountPath = Join-Path $workRoot 'discard mount'
@@ -170,7 +288,8 @@ try {
     $quoteForPowerShell = { param([string] $Value) "'" + $Value.Replace("'", "''") + "'" }
     $discardCommand = '& ' + (& $quoteForPowerShell $scriptPath) +
         ' -ImageFile ' + (& $quoteForPowerShell $wimPath) +
-        ' -Index 1 -Discard -Backup -Confirm:$false -LogPath ' + (& $quoteForPowerShell $discardLogPath) +
+        ' -Index 1 -Discard -Backup -WorkingCopyPath ' + (& $quoteForPowerShell $workingCopyPath) +
+        ' -Confirm:$false -LogPath ' + (& $quoteForPowerShell $discardLogPath) +
         ' -MountDir ' + (& $quoteForPowerShell $discardMountPath)
     $discardArguments = @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $discardCommand)
     $discardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $discardArguments
@@ -185,9 +304,11 @@ try {
     if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { throw 'Expected independent backup was not created.' }
     if (-not (Test-Path -LiteralPath $discardLogPath -PathType Leaf)) { throw 'Expected isolated failure log was not created.' }
     $wimHashAfterDiscard = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $workingCopyHashAfterDiscard = (Get-FileHash -LiteralPath $workingCopyPath -Algorithm SHA256 -ErrorAction Stop).Hash
     $backupHash = (Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash
-    Assert-EqualSha256 -Expected $wimHashBefore -Actual $wimHashAfterDiscard -Context 'Discarded WIM'
-    Assert-EqualSha256 -Expected $wimHashBefore -Actual $backupHash -Context 'Independent backup'
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual $wimHashAfterDiscard -Context 'Original source after working-copy discard'
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual $workingCopyHashAfterDiscard -Context 'Discarded working copy'
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual $backupHash -Context 'Working-copy backup'
     if (-not (Test-Path -LiteralPath $discardMountPath -PathType Container)) { throw 'Expected explicit mount directory was not retained for inspection.' }
     if (@(Get-ChildItem -LiteralPath $discardMountPath -Force -ErrorAction Stop).Count -ne 0) { throw 'Mount directory is not empty after discard cleanup.' }
     $mountedInfo = @(& $dismExe '/Get-MountedImageInfo' 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
@@ -200,10 +321,12 @@ try {
 
     # --- Evidence manifest emission (R5 / Part 11 step 9) ---
     $manifestPath = Join-Path $workRoot 'evidence manifest.jsonl'
+    $manifestWorkingCopyPath = Join-Path $workRoot 'manifest working copy.wim'
     $manifestMountPath = Join-Path $workRoot 'manifest mount'
     $manifestCommand = '& ' + (& $quoteForPowerShell $scriptPath) +
         ' -ImageFile ' + (& $quoteForPowerShell $wimPath) +
-        ' -Index 1 -Discard -Confirm:$false -EvidenceManifestPath ' + (& $quoteForPowerShell $manifestPath) +
+        ' -Index 1 -Discard -WorkingCopyPath ' + (& $quoteForPowerShell $manifestWorkingCopyPath) +
+        ' -Confirm:$false -EvidenceManifestPath ' + (& $quoteForPowerShell $manifestPath) +
         ' -MountDir ' + (& $quoteForPowerShell $manifestMountPath)
     $manifestResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $manifestCommand)
     $manifestOutput = $manifestResult.Output
@@ -213,7 +336,8 @@ try {
     $envelope = $manifestLines[0] | ConvertFrom-Json
     if ($envelope.schema -ne 'ws1-evidence-manifest/1') { throw "Manifest schema unexpected: $($envelope.schema)" }
     if ($envelope.source_sha256 -cne $wimHashBefore) { throw 'Manifest source_sha256 does not match the WIM source hash.' }
-    if ($envelope.image_file -cne $wimPath) { throw 'Manifest image_file does not match the serviced WIM.' }
+    if ($envelope.source_image_file -cne $wimPath) { throw 'Manifest source_image_file does not match the original input WIM.' }
+    if ($envelope.image_file -cne $manifestWorkingCopyPath) { throw 'Manifest image_file does not match the working-copy target.' }
     for ($li = 1; $li -lt $manifestLines.Count; $li++) {
         $null = $manifestLines[$li] | ConvertFrom-Json
     }

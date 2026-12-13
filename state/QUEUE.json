@@ -138,5 +138,27 @@
     "evidence": [
       "Implemented Write-EvidenceManifest (JSON-lines, UTF-8 no BOM, LF). -EvidenceManifestPath param (CreateNew reservation, never overwrite, gated away from WhatIf). Run envelope + per-setting desired/before/after/passed records. Emitted from finally on every exit path; validated by tests/test_ws1_format_validation.py + tests/preview-powershell51.ps1 (R5: real run emits valid manifest; reused path refused). Source SHA-256 + DISM/PS versions + catalogue hash/schema included."
     ]
+  },
+  {
+    "id": "WS1-WS2-SINGLE-FILE-MIGRATION-103",
+    "title": "Migrate production WS2 behavior into the WIM single-file operation safely",
+    "goal": "WS1+WS2",
+    "dependencies": [
+      "WS2-REENROLL-POLICY-IMPLEMENT-098"
+    ],
+    "status": "todo",
+    "done_when": [
+      "Design non-crossing operation parameter sets in WIM-Servicer-0.1.0.ps1",
+      "Port WS2 inventory/plan/risk/apply/verify/rollback logic into functions in the WIM script without executing on dot-source",
+      "Retain live/offline distinctions and guarded offline refusals; add phase outcomes for every nested WS2 phase",
+      "Retire separate production entry/module only after contracts, Windows Pester, parser, and docs prove equivalence",
+      "Run portable suite and Windows validation before claiming completion"
+    ],
+    "evidence": [
+      "Current repository has WS1 production logic in WIM-Servicer-0.1.0.ps1, WS2 production logic in Invoke-EnrollmentRemediation.ps1, and registry adapter in src/RegistryStateAdapter.psm1. T103 adds dot-source dispatch/exit guard only; it does not complete single-file migration. Broad migration is not safe to pretend complete without Windows runtime tests.",
+      "T104 adds structured offline nested-phase outcomes to the WIM evidence manifest; this is partial convergence only and does not migrate live WS2 production logic.",
+      "T105 adds the seven-phase live/offline path, convergence, and limitation matrix; WS2 production remains outside WIM pending staged migration.",
+      "T106 ensures offline nested-phase adapters are invoked/logged for actual servicing runs even when no manifest path is requested; WhatIf remains excluded."
+    ]
   }
 ]

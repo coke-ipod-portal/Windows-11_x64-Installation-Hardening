@@ -1,9 +1,13 @@
-# HANDOFF (overwrite each turn, <=25 lines)
+# HANDOFF
 
-- Branch: `arena/2f11f417-windows-11-x64-installation-ha` @ 30002ea. Working tree clean before this turn.
-- Last verified (T77): `python3 -m unittest discover -s tests` PASS (161 tests, +3 WS1 evidence-manifest); `python3 tools/turn_check.py --fast` PASS; BOM intact on both touched .ps1 (restored after edit_file stripped it twice); git diff --check clean.
-- T77 (WS1-EVIDENCE-MANIFEST-077, DONE): WIM-Servicer-0.1.0.ps1 now emits a JSON-lines evidence manifest (Part 11 step 9) when `-EvidenceManifestPath` is supplied. `Write-EvidenceManifest` writes a run envelope + one record per setting (desired/before/after/passed), UTF-8 no BOM, LF. Path reserved with CreateNew (never overwritten), emitted from `finally` on every exit path, never during -WhatIf. Captures source SHA-256, final image SHA-256, DISM/PS versions, catalogue hash+schema, verification summary, operation, exit code.
-- Verification: +3 R0 Python contract tests (param/function present, CreateNew never-overwrite, WhatIf-ordering negative control). CI preview harness extended (R5): real (failed synthetic) run emits a valid manifest whose source_sha256 matches the WIM hash; reusing the path is refused and the original is intact.
-- Honest limits preserved: manifest records bytes written, not runtime/boot/firmware behavior (R7). WPBT/MDM claims unchanged (UNVERIFIED/readback!=behavior). PS 5.1 parse/analyzer/Pester run only in CI (no local pwsh); added code is 5.1-compatible (manual banned-syntax self-check clean).
-- Next concrete action: operator selects next queue item — WS2-RISKGATE-ENFORCE-076 (WS2 Apply risk-gate; touches Invoke-EnrollmentRemediation.ps1) or a new WS1 slice (e.g., stale-mount preflight, working-copy-to-dedicated-dir). All current WS1 core gaps (format, source hash, manifest) are now closed.
-- Blocked: SEC-MDM-AUTOENROLL-DIRECTPATH-004 (evidence-exhausted, preserved).
+- Current branch: `arena/5f47ef2e-windows-11-x64-installation-ha`; preserve all uncommitted operator work.
+- T109 completed: consolidated R7 checklist is ordered and includes Windows checks, disposable WS1 servicing, enrollment observations, regression, gated WS2 phases, recovery, evidence, timeouts, aborts, and rollback.
+- T110 audited shared-helper references after a combined grep misattributed WS2 hits to WS1. A scoped WIM scan found no `Get-Sha256FileHex` call; no WS1 defect or helper migration was justified. No lasting T110 product/test change.
+- T110 lesson recorded as `3c43b952c288`; use filename-scoped source searches before attributing hits.
+- Verification: portable suite 215 passed; `python3 tools/turn_check.py --fast`, state validation, and `git diff --check` passed.
+- Windows PowerShell 5.1, PSScriptAnalyzer on Windows, Pester, DISM/WIM servicing, boot/OOBE, firmware, and live lab phases remain unrun/unverified.
+- No image, registry, endpoint, tenant, firmware, or external service was modified/contacted.
+- Unfinished architecture: WS2 production remains in `Invoke-EnrollmentRemediation.ps1`; helper/adapter code remains under `src/`. Full single-file consolidation remains unfinished and requires a scoped migration plan/test design.
+- Current WS2 Apply/Verify/Rollback validation is gated in `docs/human-validation-checklist.md`; do not treat current WS2 as runtime-validated.
+- Open blocker: direct non-Policies `AutoEnrollMDM` contract remains evidence-exhausted; do not implement that path.
+- Next safe action: choose one small pure helper used by WS2, identify exact callsites and tests, then migrate that helper into WIM with explicit-context tests; do not alter operational dispatch until coverage supports it.

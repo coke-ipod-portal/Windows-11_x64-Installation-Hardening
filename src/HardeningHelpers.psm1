@@ -160,6 +160,93 @@ function Import-SettingsCatalogue {
 }
 
 # ---------------------------------------------------------------------------
+# Reversible registry-value snapshot planning (pure; performs no registry I/O)
+# ---------------------------------------------------------------------------
+function ConvertTo-RegistryValueSnapshot {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][bool] $KeyExisted,
+        [Parameter(Mandatory = $true)][bool] $ValueExisted,
+        [string] $Kind,
+        [object] $Data
+    )
+
+    $supportedKinds = @('String', 'ExpandString', 'Binary', 'DWord', 'MultiString', 'QWord')
+    if ($ValueExisted -and -not $KeyExisted) { throw 'An existing registry value requires an existing key.' }
+    if ($ValueExisted) {
+        if ($Kind -notin $supportedKinds) { throw "Unsupported registry value kind for reversible snapshot: '$Kind'." }
+        switch ($Kind) {
+            'String' { if ($Data -isnot [string]) { throw 'String registry data must be a string.' } }
+            'ExpandString' { if ($Data -isnot [string]) { throw 'ExpandString registry data must be a string.' } }
+            'Binary' {
+                if ($Data -is [byte[]]) { $Data = [Convert]::ToBase64String($Data) }
+                if ($Data -isnot [string]) { throw 'Binary registry data must be byte[] or base64 text.' }
+                try { $null = [Convert]::FromBase64String($Data) } catch { throw 'Binary registry data is not valid base64.' }
+            }
+            'DWord' { if ($Data -isnot [int] -and $Data -isnot [long]) { throw 'DWord registry data must be an integer.' }; if ([long]$Data -lt 0 -or [long]$Data -gt 4294967295) { throw 'DWord registry data is out of range.' }; $Data = [long]$Data }
+            'QWord' { if ($Data -isnot [long] -and $Data -isnot [int]) { throw 'QWord registry data must be an integer.' }; $Data = [long]$Data }
+            'MultiString' { if ($Data -isnot [string[]] -and $Data -isnot [object[]]) { throw 'MultiString registry data must be a string array.' }; foreach ($entry in $Data) { if ($entry -isnot [string]) { throw 'MultiString registry entries must be strings.' } }; $Data = @($Data) }
+        }
+    }
+    else {
+        if ($null -ne $Kind -or $null -ne $Data) { throw 'Absent registry values must not specify Kind or Data.' }
+    }
+
+    return @{
+        schema = 1
+        key_existed = $KeyExisted
+        value_existed = $ValueExisted
+        kind = if ($ValueExisted) { $Kind } else { $null }
+        data = if ($ValueExisted) { $Data } else { $null }
+    }
+}
+
+function Get-RegistryValueRestorePlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][hashtable] $Snapshot,
+        [Parameter(Mandatory = $true)][hashtable] $CurrentState
+    )
+
+    if ($Snapshot.schema -ne 1 -or $null -eq $Snapshot.key_existed -or $null -eq $Snapshot.value_existed) {
+        throw 'Registry snapshot schema is invalid.'
+    }
+    if ($Snapshot.value_existed -and $Snapshot.kind -notin @('String', 'ExpandString', 'Binary', 'DWord', 'MultiString', 'QWord')) {
+        throw 'Registry snapshot has an unsupported value kind.'
+    }
+
+    $valueMatches = $false
+    if ($Snapshot.value_existed -and $CurrentState.value_existed -and $Snapshot.kind -eq $CurrentState.kind) {
+        $snapshotData = $Snapshot.data
+        $currentData = $CurrentState.data
+        if ($Snapshot.kind -eq 'Binary') {
+            if ($snapshotData -is [byte[]]) { $snapshotData = [Convert]::ToBase64String($snapshotData) }
+            if ($currentData -is [byte[]]) { $currentData = [Convert]::ToBase64String($currentData) }
+        }
+        $snapshotJson = ConvertTo-Json -InputObject $snapshotData -Compress -Depth 6
+        $currentJson = ConvertTo-Json -InputObject $currentData -Compress -Depth 6
+        $valueMatches = $snapshotJson -ceq $currentJson
+    }
+    elseif (-not $Snapshot.value_existed -and -not $CurrentState.value_existed) {
+        $valueMatches = $true
+    }
+
+    if ($valueMatches) {
+        $removeEmptyNewKey = [bool](-not $Snapshot.key_existed -and $CurrentState.key_existed -and -not $Snapshot.value_existed)
+        return [ordered]@{ operation = 'NoOp'; remove_key_if_empty = $removeEmptyNewKey; kind = $null; data = $null }
+    }
+    if ($Snapshot.value_existed) {
+        return [ordered]@{ operation = 'RestoreValue'; remove_key_if_empty = $false; kind = $Snapshot.kind; data = $Snapshot.data }
+    }
+    return [ordered]@{
+        operation = if ($CurrentState.value_existed) { 'RemoveValue' } else { 'NoOp' }
+        remove_key_if_empty = [bool](-not $Snapshot.key_existed -and $CurrentState.key_existed)
+        kind = $null
+        data = $null
+    }
+}
+
+# ---------------------------------------------------------------------------
 # Module scope: pure helpers only (no WS-context guards). The WS2 context guards
 # (Assert-NotWs1Parameters / Assert-NotMountedImagePath) live inline in
 # Invoke-EnrollmentRemediation.ps1 so the script is self-contained and its
@@ -174,5 +261,7 @@ Export-ModuleMember -Function @(
     'Write-JsonEventLogLine',
     'Write-HumanTranscriptLine',
     'Export-EvidenceManifest',
-    'Import-SettingsCatalogue'
+    'Import-SettingsCatalogue',
+    'ConvertTo-RegistryValueSnapshot',
+    'Get-RegistryValueRestorePlan'
 )

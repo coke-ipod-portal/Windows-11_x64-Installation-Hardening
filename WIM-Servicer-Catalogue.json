@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "WIM-Servicer offline policy catalogue (static rows)",
-  "description": "Static rows of the WS1 servicer catalogue (Get-PolicyCatalog, WIM-Servicer-0.1.0.ps1). Hive/path/name/type/data/category/original_line are unchanged from the operator-authored inline catalogue; every row carries a source label and a CLAIMS.csv id mapping. Param-driven rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays, DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain code-side because their data is parameter-driven. WPBT (DisableWpbtExecution, SYSTEM hive) is NOT in this file: it stays in main as the Core-category non-catalogue write (see docs/wpbt-evidence.md and C-0012).",
+  "description": "Static rows of the WS1 servicer catalogue (Get-PolicyCatalog, WIM-Servicer-0.1.0.ps1). Hive/path/name/type/data/category/original_line are unchanged from the operator-authored inline catalogue; every row carries a source label and a CLAIMS.csv id mapping. Param-driven rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays, DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain code-side because their data is parameter-driven. WPBT (DisableWpbtExecution, SYSTEM hive) is NOT in this file: the separate Core-category write is available only with -EnableUnverifiedWpbtValue and is off by default (see docs/wpbt-evidence.md and C-0012).",
   "settings": [
     {
       "id": "W1-0001",

@@ -49,6 +49,189 @@ def read_text(path):
     return raw.decode("utf-8", errors="replace")
 
 
+def artifact_crosswalk_issues(matrix, offline_source, live_source):
+    issues = []
+    rows = [line for line in matrix.splitlines() if re.match(r"\| (?:[1-9]|10|11) \|", line)]
+    if len(rows) != 11:
+        issues.append("matrix must retain all 11 artifact rows")
+    for marker in (
+        "Get-OfflineEnrollmentInventory",
+        "Get-OfflineScheduledTaskInventory",
+        "Get-OfflineCertificateInventory",
+        "Get-OfflineServiceInventory",
+    ):
+        if marker in matrix and not re.search(r"function\s+" + re.escape(marker) + r"\b", offline_source, re.IGNORECASE):
+            issues.append("offline function missing from WIM source: " + marker)
+    for marker in (
+        "Get-MdmEnrollmentInventory",
+        "Get-OmadmAccountInventory",
+        "Get-EnrollmentScheduledTaskInventory",
+        "Get-EnrollmentCertificateInventory",
+        "Get-ManagementAgentInventory",
+        "Get-PushedPolicyInventory",
+        "Get-PerUserArtifactInventory",
+        "Get-ProvisioningPackageInventory",
+        "Get-EnrollmentEventLogInventory",
+    ):
+        if marker not in live_source:
+            issues.append("live inventory marker missing from WS2 source: " + marker)
+    return issues
+
+
+def ws2_wpbt_context_guard_present(ws2_text):
+    start = ws2_text.find('function Assert-NotWs1Parameters')
+    end = ws2_text.find('\nfunction ', start + 1)
+    if start < 0 or end < 0:
+        return False
+    return "'EnableUnverifiedWpbtValue'" in ws2_text[start:end]
+
+
+def human_checklist_claim_issues(checklist_text):
+    issues = []
+    unsupported = ("Expect reduced via `BlockAADWorkplaceJoin=1`", "`AutoEnrollMDM=0`, `DisableRegistration=1` present")
+    for phrase in unsupported:
+        if phrase in checklist_text:
+            issues.append("unsupported enrollment effect claim: " + phrase)
+    for phrase in ("Neither `AutoEnrollMDM` nor `DisableRegistration` is currently written", "`BlockAADWorkplaceJoin` is not written"):
+        if phrase not in checklist_text:
+            issues.append("missing implementation-limit statement: " + phrase)
+    return issues
+
+
+def registry_adapter_issues(adapter_text):
+    required = (
+        "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM",
+        "AutoEnrollMDM",
+        "DisableRegistration",
+        "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WorkplaceJoin",
+        "BlockAADWorkplaceJoin",
+        "FileMode]::CreateNew",
+        "SupportsShouldProcess = $true",
+        "Registry snapshot hash mismatch; refusing restore.",
+        "ReadAllBytes($SnapshotPath)",
+        "Registry snapshot existence fields must be JSON booleans.",
+        "ConvertTo-RegistryValueSnapshot -KeyExisted",
+    )
+    return [marker for marker in required if marker not in adapter_text]
+
+
+def registry_mutator_gate_issues(adapter_text):
+    issues = []
+    for name in ("Set-RegistryPolicyValueState", "Remove-RegistryPolicyValueState", "Remove-NewEmptyRegistryPolicyKey"):
+        match = re.search(r"function\s+" + re.escape(name) + r"\s*\{([\s\S]*?)(?=\nfunction\s+|\nExport-ModuleMember)", adapter_text)
+        if not match or "SupportsShouldProcess = $true" not in match.group(1) or "$PSCmdlet.ShouldProcess(" not in match.group(1):
+            issues.append(name)
+    return issues
+
+
+def registry_snapshot_helper_issues(module_text):
+    required = ('ConvertTo-RegistryValueSnapshot', 'Get-RegistryValueRestorePlan')
+    issues = []
+    for name in required:
+        if not re.search(r"function\s+" + re.escape(name) + r"\b", module_text):
+            issues.append("missing helper definition: " + name)
+        export_block = module_text.split('Export-ModuleMember -Function @(', 1)
+        if len(export_block) != 2 or ("'" + name + "'") not in export_block[1]:
+            issues.append("helper is not exported: " + name)
+    return issues
+
+
+class TestWs2RegistryAdapterContract(unittest.TestCase):
+    def setUp(self):
+        self.adapter_text = read_text(ROOT / "src" / "RegistryStateAdapter.psm1")
+
+    def test_adapter_is_allow_listed_hashed_and_shouldprocess_gated(self):
+        self.assertEqual(registry_adapter_issues(self.adapter_text), [])
+        for function_name in ("Save-RegistryPolicyValueSnapshot", "Restore-RegistryPolicyValueSnapshot"):
+            pattern = r"function\s+" + re.escape(function_name) + r"\s*\{[\s\S]{0,100}\[CmdletBinding\(SupportsShouldProcess = \$true"
+            self.assertRegex(self.adapter_text, pattern)
+
+    def test_every_exported_registry_mutator_has_shouldprocess_gate(self):
+        self.assertEqual(registry_mutator_gate_issues(self.adapter_text), [])
+
+    def test_missing_remove_gate_negative_control(self):
+        start = self.adapter_text.index('function Remove-RegistryPolicyValueState')
+        end = self.adapter_text.index('\nfunction Remove-NewEmptyRegistryPolicyKey', start)
+        block = self.adapter_text[start:end]
+        damaged_block = block.replace('SupportsShouldProcess = $true, ConfirmImpact = \'High\'', 'ConfirmImpact = \'High\'', 1)
+        damaged_block = damaged_block.replace('    if (-not $PSCmdlet.ShouldProcess("$Path\\\\$Name", \'Remove allow-listed registry policy value\')) { return }\n', '', 1)
+        damaged = self.adapter_text[:start] + damaged_block + self.adapter_text[end:]
+        self.assertNotEqual(damaged, self.adapter_text, "negative control must mutate its fixture")
+        self.assertIn('Remove-RegistryPolicyValueState', registry_mutator_gate_issues(damaged))
+
+    def test_snapshot_schema_guard_negative_control(self):
+        damaged = self.adapter_text.replace("Registry snapshot existence fields must be JSON booleans.", "Ignored malformed existence fields.", 1)
+        self.assertNotEqual(damaged, self.adapter_text, "negative control must mutate its fixture")
+        self.assertIn("Registry snapshot existence fields must be JSON booleans.", registry_adapter_issues(damaged))
+
+    def test_workplace_join_allowlist_negative_control(self):
+        damaged = self.adapter_text.replace("'BlockAADWorkplaceJoin'", "'WrongValue'", 1)
+        self.assertNotEqual(damaged, self.adapter_text, "negative control must mutate its fixture")
+        self.assertIn("BlockAADWorkplaceJoin", registry_adapter_issues(damaged))
+
+
+class TestWs2RegistrySnapshotContract(unittest.TestCase):
+    def setUp(self):
+        self.module_text = read_text(MODULE)
+
+    def test_snapshot_helpers_are_defined_and_exported(self):
+        self.assertEqual(registry_snapshot_helper_issues(self.module_text), [])
+        self.assertIn("Unsupported registry value kind", self.module_text)
+        self.assertIn("remove_key_if_empty", self.module_text)
+
+    def test_missing_export_negative_control(self):
+        damaged = self.module_text.replace("    'Get-RegistryValueRestorePlan'", "    'RemovedRestorePlan'", 1)
+        self.assertNotEqual(damaged, self.module_text, "negative control must mutate its fixture")
+        issues = registry_snapshot_helper_issues(damaged)
+        self.assertTrue(any("not exported: Get-RegistryValueRestorePlan" in item for item in issues))
+
+
+class TestWs2ArtifactCrosswalk(unittest.TestCase):
+    def setUp(self):
+        self.matrix = read_text(ROOT / "docs" / "ws2-artifact-matrix.md")
+        self.offline = read_text(PRODUCT)
+        self.live = read_text(WS2)
+
+    def test_human_checklist_does_not_claim_unimplemented_enrollment_controls(self):
+        checklist = read_text(ROOT / "docs" / "human-validation-checklist.md")
+        self.assertEqual(human_checklist_claim_issues(checklist), [])
+        self.assertIn("unimplemented enrollment policies remain explicitly untested/not implemented", checklist)
+
+    def test_checklist_unsupported_claim_negative_control(self):
+        checklist = read_text(ROOT / "docs" / "human-validation-checklist.md")
+        damaged = checklist.replace("`BlockAADWorkplaceJoin` is not written", "Expect reduced via `BlockAADWorkplaceJoin=1`", 1)
+        self.assertNotEqual(damaged, checklist, "negative control must mutate its fixture")
+        self.assertTrue(any("unsupported enrollment effect claim" in issue for issue in human_checklist_claim_issues(damaged)))
+
+    def test_all_artifact_rows_reference_current_code_surfaces(self):
+        self.assertEqual(artifact_crosswalk_issues(self.matrix, self.offline, self.live), [])
+
+    def test_all_ws2_phases_have_live_offline_convergence_table(self):
+        table = self.matrix.split('## Nested phase crosswalk:', 1)[-1].split('## IR boundaries', 1)[0]
+        required = ('Inventory', 'Plan', 'Risk gate', 'Apply', 'Re-enrollment reduction', 'Verify', 'Rollback')
+        missing = [phase for phase in required if phase not in table]
+        self.assertEqual(missing, [])
+        for marker in ('Live-machine path', 'Offline-image path', 'Shared functions / convergence', 'Cannot be done offline'):
+            self.assertIn(marker, table)
+        self.assertIn('`ArtifactRemoval` outcome is always `Blocked`', table)
+
+    def test_phase_crosswalk_negative_control_rejects_claimed_offline_removal(self):
+        table = self.matrix.split('## Nested phase crosswalk:', 1)[-1].split('## IR boundaries', 1)[0]
+        damaged = table.replace('`ArtifactRemoval` outcome is always `Blocked`', '`ArtifactRemoval` outcome is `Applied`', 1)
+        self.assertNotEqual(damaged, table, "negative control must mutate its fixture")
+        self.assertNotIn('`ArtifactRemoval` outcome is always `Blocked`', damaged)
+
+    def test_crosswalk_drift_negative_control(self):
+        damaged = self.offline.replace(
+            "function Get-OfflineEnrollmentInventory",
+            "function RemovedOfflineEnrollmentInventory",
+            1,
+        )
+        self.assertNotEqual(damaged, self.offline, "negative control must mutate its fixture")
+        issues = artifact_crosswalk_issues(self.matrix, damaged, self.live)
+        self.assertTrue(any("Get-OfflineEnrollmentInventory" in item for item in issues))
+
+
 class TestWs2Bom(unittest.TestCase):
     def test_ws2_script_preserves_utf8_bom(self):
         raw = WS2.read_bytes()
@@ -118,6 +301,15 @@ class TestWs2GuardMarkers(unittest.TestCase):
         self.assertIn("WS2 refuses WS1 parameter", self.text)
         self.assertIn("function Assert-NotWs1Parameters", self.text)
 
+    def test_wpbt_optin_switch_is_rejected_in_live_context(self):
+        self.assertTrue(ws2_wpbt_context_guard_present(self.text))
+
+    def test_wpbt_context_guard_negative_control(self):
+        marker = "'EnableUnverifiedWpbtValue'"
+        damaged = self.text.replace(marker, "'DifferentSwitch'", 1)
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertFalse(ws2_wpbt_context_guard_present(damaged))
+
     def test_mounted_image_refusal_present(self):
         self.assertIn("WS2 refuses to operate on", self.text)
         self.assertIn("function Assert-NotMountedImagePath", self.text)
@@ -131,6 +323,25 @@ class TestWs2GuardMarkers(unittest.TestCase):
     def test_phase_gate_markers_present(self):
         self.assertIn("Apply requires -PlanPath", self.text)
         self.assertIn("Plan requires an inventory file", self.text)
+
+    def test_apply_risk_gate_enforced_before_output_creation(self):
+        gate = self.text.index("Get-ApplyRiskGateSummary `", self.text.index("$script:RiskGateSummary = $null"))
+        output_creation = self.text.index("New-Item -ItemType Directory", gate)
+        self.assertLess(gate, output_creation)
+        self.assertIn("Apply blocked by risk gate", self.text)
+        self.assertIn("BreakGlassLocalAdminAvailable", self.text)
+        self.assertIn("BitLockerRecoveryKeyAvailable", self.text)
+        self.assertIn("override_reason_category", self.text)
+        self.assertIn("secret_material_collected = $false", self.text)
+
+    def test_apply_risk_summary_written_to_local_evidence(self):
+        self.assertIn("riskGate = $script:RiskGateSummary", self.text)
+        self.assertIn("RiskGate = $script:RiskGateSummary", self.text)
+
+    def test_risk_gate_negative_control_requires_override_reason(self):
+        self.assertIn("if ($RiskGateOverride -and [string]::IsNullOrWhiteSpace($RiskGateOverrideReason))", self.text)
+        self.assertIn("RiskGateOverride requires -RiskGateOverrideReason", self.text)
+        self.assertIn("AuthorizedIRPlan", self.text)
 
     def test_ir_warning_banner_present(self):
         self.assertIn("NOT a complete APT response", self.text)

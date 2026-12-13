@@ -33,8 +33,12 @@ Describe 'WS2 HardeningHelpers pure helpers' {
         }
         if (-not $resolvedModule) { throw 'WS2 helper module not found' }
         Import-Module -Name $resolvedModule -Force
+        $resolvedAdapter = Join-Path (Split-Path -Parent $resolvedModule) 'RegistryStateAdapter.psm1'
+        if (-not (Test-Path -LiteralPath $resolvedAdapter -PathType Leaf)) { throw 'WS2 registry adapter module not found' }
+        Import-Module -Name $resolvedAdapter -Force
     }
     AfterAll {
+        Remove-Module -Name RegistryStateAdapter -ErrorAction SilentlyContinue
         Remove-Module -Name HardeningHelpers -ErrorAction SilentlyContinue
     }
 
@@ -76,5 +80,119 @@ Describe 'WS2 HardeningHelpers pure helpers' {
         $cat = Import-SettingsCatalogue -Path $tmp
         $cat.settings.Count | Should -Be 1
         Remove-Item -LiteralPath $tmp -Force
+    }
+
+    It 'plans restoring an existing DWORD value' {
+        $snapshot = ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $true -Kind DWord -Data 0
+        $current = @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 }
+        $plan = Get-RegistryValueRestorePlan -Snapshot $snapshot -CurrentState $current
+        $plan.operation | Should -Be 'RestoreValue'
+        $plan.kind | Should -Be 'DWord'
+        $plan.data | Should -Be 0
+    }
+
+    It 'plans removal of a newly introduced value and newly created empty key' {
+        $snapshot = ConvertTo-RegistryValueSnapshot -KeyExisted $false -ValueExisted $false
+        $current = @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 }
+        $plan = Get-RegistryValueRestorePlan -Snapshot $snapshot -CurrentState $current
+        $plan.operation | Should -Be 'RemoveValue'
+        $plan.remove_key_if_empty | Should -BeTrue
+    }
+
+    It 'preserves an existing key when its prior value was absent' {
+        $snapshot = ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $false
+        $current = @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 }
+        $plan = Get-RegistryValueRestorePlan -Snapshot $snapshot -CurrentState $current
+        $plan.operation | Should -Be 'RemoveValue'
+        $plan.remove_key_if_empty | Should -BeFalse
+    }
+
+    It 'plans removal of a newly created but still empty policy key' {
+        $snapshot = ConvertTo-RegistryValueSnapshot -KeyExisted $false -ValueExisted $false
+        $current = @{ key_existed = $true; value_existed = $false; kind = $null; data = $null }
+        $plan = Get-RegistryValueRestorePlan -Snapshot $snapshot -CurrentState $current
+        $plan.operation | Should -Be 'NoOp'
+        $plan.remove_key_if_empty | Should -BeTrue
+    }
+
+    It 'compares binary snapshot data after normalization' {
+        $snapshot = ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $true -Kind Binary -Data ([byte[]](1, 2, 3))
+        $current = @{ key_existed = $true; value_existed = $true; kind = 'Binary'; data = [byte[]](1, 2, 3) }
+        $plan = Get-RegistryValueRestorePlan -Snapshot $snapshot -CurrentState $current
+        $plan.operation | Should -Be 'NoOp'
+    }
+
+    It 'uses negative controls to reject unsupported kinds and inconsistent key state' {
+        { ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $true -Kind Unknown -Data 'x' } | Should -Throw
+        { ConvertTo-RegistryValueSnapshot -KeyExisted $false -ValueExisted $true -Kind DWord -Data 1 } | Should -Throw
+    }
+
+    It 'refuses a path outside the registry adapter allow-list' {
+        { Assert-AllowListedPolicyValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name 'Shell' } | Should -Throw
+    }
+
+    It 'rejects a hash-matching snapshot with malformed JSON existence fields before registry access' {
+        $dir = Join-Path $env:TEMP ('ws2-reginvalid-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        try {
+            $path = Join-Path $dir 'malformed.json'
+            $json = '{"schema":1,"path":"HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM","name":"DisableRegistration","state":{"schema":1,"key_existed":"false","value_existed":false,"kind":null,"data":null}}'
+            [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
+            $hash = Get-Sha256FileHex -Path $path
+            { Restore-RegistryPolicyValueSnapshot -SnapshotPath $path -ExpectedSha256 $hash -Confirm:$false } | Should -Throw
+            Should -Invoke Read-RegistryPolicyValueState -Times 0 -Exactly -ModuleName RegistryStateAdapter
+        }
+        finally { Remove-Item -LiteralPath $dir -Recurse -Force }
+    }
+
+    It 'writes a create-new snapshot for an absent policy value and returns its hash' {
+        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } } -ModuleName RegistryStateAdapter
+        $dir = Join-Path $env:TEMP ('ws2-regsnap-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        try {
+            $path = Join-Path $dir 'before.json'
+            $saved = Save-RegistryPolicyValueSnapshot -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM' -Name DisableRegistration -SnapshotPath $path -Confirm:$false
+            $saved.Outcome | Should -Be 'Saved'
+            $saved.Sha256 | Should -Match '^[0-9a-f]{64}$'
+            (Get-Sha256FileHex -Path $path) | Should -Be $saved.Sha256
+            { Save-RegistryPolicyValueSnapshot -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM' -Name DisableRegistration -SnapshotPath $path -Confirm:$false } | Should -Throw
+        }
+        finally { Remove-Item -LiteralPath $dir -Recurse -Force }
+    }
+
+    It 'restores an existing DWORD using a verified snapshot while leaving registry I/O mocked' {
+        Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 0 } } -ModuleName RegistryStateAdapter
+        $dir = Join-Path $env:TEMP ('ws2-regrestore-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        try {
+            $path = Join-Path $dir 'before.json'
+            $saved = Save-RegistryPolicyValueSnapshot -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM' -Name DisableRegistration -SnapshotPath $path -Confirm:$false
+            Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 } } -ModuleName RegistryStateAdapter
+            Mock Set-RegistryPolicyValueState {} -ModuleName RegistryStateAdapter
+            $restored = Restore-RegistryPolicyValueSnapshot -SnapshotPath $path -ExpectedSha256 $saved.Sha256 -Confirm:$false
+            $restored.Outcome | Should -Be 'Restored'
+            $restored.Operation | Should -Be 'RestoreValue'
+            Should -Invoke Set-RegistryPolicyValueState -Times 1 -Exactly -ModuleName RegistryStateAdapter
+        }
+        finally { Remove-Item -LiteralPath $dir -Recurse -Force }
+    }
+
+    It 'removes only a new value and asks the adapter to remove only an empty newly created key' {
+        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } } -ModuleName RegistryStateAdapter
+        $dir = Join-Path $env:TEMP ('ws2-regabsent-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        try {
+            $path = Join-Path $dir 'before.json'
+            $saved = Save-RegistryPolicyValueSnapshot -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin' -Name BlockAADWorkplaceJoin -SnapshotPath $path -Confirm:$false
+            Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 } } -ModuleName RegistryStateAdapter
+            Mock Remove-RegistryPolicyValueState {} -ModuleName RegistryStateAdapter
+            Mock Remove-NewEmptyRegistryPolicyKey { return $true } -ModuleName RegistryStateAdapter
+            $restored = Restore-RegistryPolicyValueSnapshot -SnapshotPath $path -ExpectedSha256 $saved.Sha256 -Confirm:$false
+            $restored.Operation | Should -Be 'RemoveValue'
+            $restored.RemovedEmptyKey | Should -BeTrue
+            Should -Invoke Remove-RegistryPolicyValueState -Times 1 -Exactly -ModuleName RegistryStateAdapter
+            Should -Invoke Remove-NewEmptyRegistryPolicyKey -Times 1 -Exactly -ModuleName RegistryStateAdapter
+        }
+        finally { Remove-Item -LiteralPath $dir -Recurse -Force }
     }
 }

@@ -4,7 +4,7 @@ Defensive, research-backed hardening for Windows 11 x64, in two strictly separat
 workstreams:
 
 - **WS1 — OfflineImage** (`WIM-Servicer-0.1.0.ps1`): service one index of a Windows 11 x64
-  install image on a trusted host before first boot — WPBT execution control, MDM / Entra /
+  install image on a trusted host before first boot — optional unverified WPBT registry value, MDM / Entra /
   Workplace-Join enrollment controls, and a justified privacy/hardening catalogue. See
   `docs/operator-runbook.md`.
 - **WS2 — LiveRemediation** (`Invoke-EnrollmentRemediation.ps1` + `src/HardeningHelpers.psm1`):
@@ -56,18 +56,21 @@ WS2 (inventory first, always read-only):
 .\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -WhatIf
 .\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -OutputDirectory C:\evidence
 .\Invoke-EnrollmentRemediation.ps1 -Phase Plan    -OutputDirectory C:\evidence
-.\Invoke-EnrollmentRemediation.ps1 -Phase Apply   -PlanPath C:\evidence\plan.json -PlanHash <sha256> -Confirm
+.\Invoke-EnrollmentRemediation.ps1 -Phase Apply   -PlanPath C:\evidence\plan.json -PlanHash <sha256> -BreakGlassLocalAdminAvailable -BitLockerRecoveryKeyAvailable -Confirm
 ```
 
 ## Safety contracts (both workstreams)
 
 - `-WhatIf` performs **no** log, backup, mount, directory, or registry writes; only a plan to stdout.
 - `-Force` is **rejected** (backups are never overwritten).
+- A commit-capable run requires `-Backup`: the servicing target gets a non-overwriting `.bak` copy whose SHA-256 is verified before mounting. `-WhatIf` and `-Discard` do not require a backup because they do not commit image changes.
+- Use optional `-WorkingCopyPath C:\work\serviced.wim` to preserve the source image: after `ShouldProcess` approval, the script copies the source to a new `.wim` path (existing destinations are refused), verifies its SHA-256 against the source, then mounts/commits the copy. `-WhatIf` only reports the planned copy and makes no filesystem changes. Before approval, it checks the destination volume has at least the source WIM's current byte length free; that minimum covers copy capacity only, not DISM mount/scratch space. The manifest identifies `source_image_file` separately from the servicing `image_file`. Without `-WorkingCopyPath`, legacy in-place servicing remains available and therefore changes the supplied WIM on commit. The script rejects reparse-point directories in the working-copy destination's existing ancestor chain, but does not prove physical-volume identity or resolve all aliases (for example mapped drives). Use distinct normal local paths and retain independent recovery media.
 - Every destructive change is backed up first and is idempotent where feasible.
 - WS1 refuses to write the live `HKLM/HKCU`; it writes only under uniquely named offline mount points.
 - WS2 refuses WS1 parameters (`-ImageFile`, `-Index`, ...) and refuses mounted-image/image-file paths.
 - Apply is gated by an explicit plan **and** its SHA-256 (`-PlanHash`); only artifacts linked to a
   selected enrollment are removed. `unknown` attribution is retained and reported.
+- Before Apply creates its output directory or event log, it requires `-BreakGlassLocalAdminAvailable` and `-BitLockerRecoveryKeyAvailable`, or explicit `-RiskGateOverride -RiskGateOverrideReason <AuthorizedIRPlan|DisposableLab|OtherDocumentedReason>`. These switches record availability acknowledgments only: never pass a password, recovery key, account name, or other secret. Apply risk summary is included in the local event log and `apply-results.json`; `-WhatIf` previews the summary without enforcing acknowledgments or writing.
 
 ## Exit codes (WS2)
 
@@ -134,9 +137,7 @@ inline catalogue. Each row carries a source label (`VERIFIED-LOCAL` / `SOURCED` 
 `UNVERIFIED`) and a `claims` array mapping to `state/CLAIMS.csv` ids. The four param-driven
 rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays,
 DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain in
-`Get-PolicyCatalog` because their data is parameter-driven. WPBT (`DisableWpbtExecution`,
-SYSTEM hive) is intentionally NOT in this file: it stays in main as the Core-category
-non-catalogue write, and is UNVERIFIED as OS behavior (see R7/human gate).
+`Get-PolicyCatalog` because their data is parameter-driven. WPBT (`DisableWpbtExecution`, SYSTEM hive) is intentionally NOT in this file: the value is written only when `-EnableUnverifiedWpbtValue` is explicitly supplied. It is UNVERIFIED as OS behavior; default runs leave it unchanged (see R7/human gate).
 
 Tests: `tests/test_ws1_catalogue_contract.py` proves equivalence with the committed
 pre-refactor snapshot (`tests/ws1-catalogue-golden.json`), validates the schema (ids,
@@ -180,14 +181,8 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 
 ## Honest residual risk
 
-- **WPBT `DisableWpbtExecution` is UNVERIFIED** as OS behavior (community-consistent). Registry
-  readback proves bytes only; it does not prove WPBT suppression, and cannot remove firmware/ESP/SPI
-  payloads.
-- **MDM enrollment control is local and partial.** Only the documented GPO/Policies
-  `AutoEnrollMDM=0` + `DisableRegistration=1` path is SOURCED. The direct non-`Policies`
-  `AutoEnrollMDM` path is **blocked (evidence-exhausted)**. Offline/WS2 edits cannot guarantee a
-  device will not later enroll via tenant, user, provisioning package, domain GPO, firmware, or
-  online workflow.
+- **WPBT `DisableWpbtExecution` is opt-in and UNVERIFIED** as OS behavior (community-consistent). Without `-EnableUnverifiedWpbtValue`, the script leaves it unchanged. Readback proves bytes only; it does not prove WPBT suppression, and cannot remove firmware/ESP/SPI payloads.
+- **MDM/Workplace Join policy writes are not implemented in current WS1/WS2 code.** `AutoEnrollMDM`, `DisableRegistration`, and `BlockAADWorkplaceJoin` are absent from the WIM catalogue and WS2 setters. Existing source claims establish policy mappings only where stated; they do not imply code applies them. Offline/WS2 edits cannot guarantee a device will not later enroll via tenant, user, provisioning package, domain GPO, firmware, or online workflow.
 - **WS2 Apply is destructive and UNVERIFIED at runtime** (no Windows host in this sandbox). It is
   gated, backed-up, and idempotent by design, but full validation is a human/Windows gate (R7).
 - **No automatic network blocks.** Per Part 13, attacker-tenant traffic may share Microsoft

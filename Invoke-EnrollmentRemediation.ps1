@@ -68,6 +68,19 @@ param(
     [ValidatePattern('^[0-9a-fA-F]{64}$')]
     [string] $PlanHash,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Acknowledge that a break-glass local administrator is available before Apply; does not collect account credentials.')]
+    [switch] $BreakGlassLocalAdminAvailable,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Acknowledge that the BitLocker recovery key is available before Apply; never supply the key itself.')]
+    [switch] $BitLockerRecoveryKeyAvailable,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Explicitly override missing risk-gate prerequisites; requires a categorized reason and is recorded in local evidence.')]
+    [switch] $RiskGateOverride,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Non-sensitive reason category recorded for an explicit risk-gate override.')]
+    [ValidateSet('AuthorizedIRPlan', 'DisposableLab', 'OtherDocumentedReason')]
+    [string] $RiskGateOverrideReason,
+
     [Parameter(Mandatory = $false, HelpMessage = 'Operator-selected enrollment identifiers (GUIDs / UPNs). Optional narrowing hint; never widens scope.')]
     [ValidateNotNullOrEmpty()]
     [string[]] $Selection,
@@ -107,6 +120,7 @@ param(
     [Parameter()] [int] $DeferQualityDays,
     [Parameter()] [string] $TargetReleaseVersionInfo,
     [Parameter()] [switch] $SkipVerification,
+    [Parameter()] [switch] $EnableUnverifiedWpbtValue,
 
     [Parameter(Mandatory = $false, HelpMessage = 'No longer supported: backups are never overwritten; Apply is gated by plan + hash.')]
     [switch] $Force
@@ -157,7 +171,7 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
@@ -240,6 +254,39 @@ function Assert-Preconditions {
     $elevated = $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $elevated) {
         throw "WS2 requires elevation (Run as Administrator). Apply/Plan require it; Inventory is read-only but still expects admin for full coverage."
+    }
+}
+
+function Get-ApplyRiskGateSummary {
+    [CmdletBinding()]
+    param(
+        [switch] $BreakGlassLocalAdminAvailable,
+        [switch] $BitLockerRecoveryKeyAvailable,
+        [switch] $RiskGateOverride,
+        [string] $RiskGateOverrideReason,
+        [switch] $Enforce
+    )
+
+    if ($RiskGateOverride -and [string]::IsNullOrWhiteSpace($RiskGateOverrideReason)) {
+        throw 'RiskGateOverride requires -RiskGateOverrideReason from the supported reason categories.'
+    }
+    $prerequisitesAcknowledged = [bool]$BreakGlassLocalAdminAvailable -and [bool]$BitLockerRecoveryKeyAvailable
+    $overrideAcknowledged = [bool]$RiskGateOverride -and -not [string]::IsNullOrWhiteSpace($RiskGateOverrideReason)
+    if ($Enforce -and -not ($prerequisitesAcknowledged -or $overrideAcknowledged)) {
+        throw 'Apply blocked by risk gate: confirm -BreakGlassLocalAdminAvailable and -BitLockerRecoveryKeyAvailable, or use an explicit -RiskGateOverride with a reason category. Do not provide credentials or the recovery key itself.'
+    }
+
+    $state = 'preview-unacknowledged'
+    if ($prerequisitesAcknowledged) { $state = 'prerequisites-acknowledged' }
+    elseif ($overrideAcknowledged) { $state = 'operator-override' }
+    return [ordered]@{
+        state = $state
+        break_glass_local_admin_available = [bool]$BreakGlassLocalAdminAvailable
+        bitlocker_recovery_key_available = [bool]$BitLockerRecoveryKeyAvailable
+        override_acknowledged = $overrideAcknowledged
+        override_reason_category = if ($overrideAcknowledged) { $RiskGateOverrideReason } else { $null }
+        operator_must_assess = @('account lockout', 'loss of legitimate management', 'Windows Update', 'sign-in', 'BitLocker recovery', 'VPN/network connectivity', 'EDR coverage')
+        secret_material_collected = $false
     }
 }
 
@@ -824,6 +871,17 @@ Assert-NotMountedImagePath -Path $OutputDirectory
 Assert-NotMountedImagePath -Path $PlanPath
 Assert-NotMountedImagePath -Path $InventoryPath
 
+$script:RiskGateSummary = $null
+if ($Phase -eq 'Apply') {
+    $script:RiskGateSummary = Get-ApplyRiskGateSummary `
+        -BreakGlassLocalAdminAvailable:$BreakGlassLocalAdminAvailable `
+        -BitLockerRecoveryKeyAvailable:$BitLockerRecoveryKeyAvailable `
+        -RiskGateOverride:$RiskGateOverride `
+        -RiskGateOverrideReason $RiskGateOverrideReason `
+        -Enforce:(-not $WhatIfPreference)
+    Write-Host ("Apply risk gate: " + (ConvertTo-Json -InputObject $script:RiskGateSummary -Compress -Depth 5))
+}
+
 # -WhatIf performs no log, manifest, or system writes; only a plan goes to stdout.
 if ($WhatIfPreference) {
     Write-Host 'WS2 preview: no log, manifest, or system writes performed.'
@@ -848,7 +906,7 @@ if (-not $WhatIfPreference) {
         $LogPath = Join-Path $resolvedOutput 'ws2-eventlog.jsonl'
     }
     $resolvedEventLog = $LogPath
-    Write-JsonEventLogLine -LogPath $resolvedEventLog -Event @{ event = 'start'; phase = $Phase; runId = $script:RunId }
+    Write-JsonEventLogLine -LogPath $resolvedEventLog -Event @{ event = 'start'; phase = $Phase; runId = $script:RunId; riskGate = $script:RiskGateSummary }
 }
 
 try {
@@ -901,7 +959,7 @@ try {
             $plan = [System.IO.File]::ReadAllText($PlanPath) | ConvertFrom-Json
             $results = Invoke-Apply -Plan $plan -OutputDirectory $resolvedOutput -LogPath $resolvedEventLog
             $resPath = Join-Path $resolvedOutput 'apply-results.json'
-            Export-EvidenceManifest -ManifestPath $resPath -Manifest @{ RunId = $script:RunId; Results = $results }
+            Export-EvidenceManifest -ManifestPath $resPath -Manifest @{ RunId = $script:RunId; RiskGate = $script:RiskGateSummary; Results = $results }
             Write-Host "Apply results written: $resPath"
         }
         'Verify' {
