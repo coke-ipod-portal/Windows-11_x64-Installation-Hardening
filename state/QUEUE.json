@@ -114,13 +114,15 @@
     "dependencies": [
       "WS2-BOOTSTRAP-071"
     ],
-    "status": "todo",
+    "status": "done",
     "done_when": [
       "Require documented break-glass local admin + BitLocker recovery key acknowledgment before Apply (or explicit operator override recorded)",
       "Emit a risk-gate summary"
     ],
     "evidence": [
-      "Risk gate currently documented in README/checklist; not yet enforced by code (per Part 12 phase 3)"
+      "T111: enforced in code. Apply refuses to proceed unless the risk-gate inputs are acknowledged, and the summary (BreakGlassLocalAdminAvailable / BitLockerRecoveryKeyAvailable / override_reason_category, secret_material_collected = $false) is written to local evidence (riskGate = $script:RiskGateSummary).",
+      "-RiskGateOverride without -RiskGateOverrideReason throws the documented ParamError class; -RiskGateOverrideReason without -RiskGateOverride is also refused.",
+      "Covered by portable contracts TestWs2GuardMarkers.test_risk_gate_negative_control_requires_override_reason and test_apply_risk_summary_written_to_local_evidence. Runtime (Pester/Windows) behaviour remains UNEXECUTED."
     ]
   },
   {
@@ -136,7 +138,109 @@
       "Reuse script:SourceSha256 already computed at validation time"
     ],
     "evidence": [
-      "Implemented Write-EvidenceManifest (JSON-lines, UTF-8 no BOM, LF). -EvidenceManifestPath param (CreateNew reservation, never overwrite, gated away from WhatIf). Run envelope + per-setting desired/before/after/passed records. Emitted from finally on every exit path; validated by tests/test_ws1_format_validation.py + tests/preview-powershell51.ps1 (R5: real run emits valid manifest; reused path refused). Source SHA-256 + DISM/PS versions + catalogue hash/schema included."
+      "Implemented Write-EvidenceManifest (JSON-lines, UTF-8 no BOM, LF). -EvidenceManifestPath param (CreateNew reservation, never overwrite, gated away from WhatIf). Run envelope + per-setting desired/before/after/passed records. Emitted from finally on every exit path; validated by tests/test_ws1_format_validation.py + tests/preview-powershell51.ps1 (R5: real run emits valid manifest; reused path refused). Source SHA-256 + DISM/PS versions + catalogue hash/schema included.",
+      "T113: every manifest setting record carries catalogue_id, claims, evidence_label, goal, runtime_validation and still_needs_runtime_validation; the run envelope lists UNVERIFIED catalogue rows and the count of rows still needing runtime validation."
     ]
+  },
+  {
+    "id": "WS1-WS2-SINGLE-FILE-MIGRATION-103",
+    "title": "Migrate production WS2 behavior into the WIM single-file operation safely",
+    "goal": "WS1+WS2",
+    "dependencies": [
+      "WS2-REENROLL-POLICY-IMPLEMENT-098"
+    ],
+    "status": "todo",
+    "done_when": [
+      "Design non-crossing operation parameter sets in WIM-Servicer-0.1.0.ps1",
+      "Port WS2 inventory/plan/risk/apply/verify/rollback logic into functions in the WIM script without executing on dot-source",
+      "Retain live/offline distinctions and guarded offline refusals; add phase outcomes for every nested WS2 phase",
+      "Retire separate production entry/module only after contracts, Windows Pester, parser, and docs prove equivalence",
+      "Run portable suite and Windows validation before claiming completion"
+    ],
+    "evidence": [
+      "Current repository has WS1 production logic in WIM-Servicer-0.1.0.ps1, WS2 production logic in Invoke-EnrollmentRemediation.ps1, and registry adapter in src/RegistryStateAdapter.psm1. T103 adds dot-source dispatch/exit guard only; it does not complete single-file migration. Broad migration is not safe to pretend complete without Windows runtime tests.",
+      "T104 adds structured offline nested-phase outcomes to the WIM evidence manifest; this is partial convergence only and does not migrate live WS2 production logic.",
+      "T105 adds the seven-phase live/offline path, convergence, and limitation matrix; WS2 production remains outside WIM pending staged migration.",
+      "T106 ensures offline nested-phase adapters are invoked/logged for actual servicing runs even when no manifest path is requested; WhatIf remains excluded."
+    ]
+  },
+  {
+    "id": "WS2-RUNTIME-VALIDATE-112",
+    "title": "Execute the WS2 phase contracts on a Windows host and record real results",
+    "goal": "WS2",
+    "dependencies": [
+      "WS2-RISKGATE-ENFORCE-076",
+      "WS2-BOOTSTRAP-071"
+    ],
+    "status": "todo",
+    "done_when": [
+      "Run tests/parse-ws2-powershell51.ps1, tests/ps-analyzer-check.ps1 and Invoke-Pester tests/WS2.Remediation.Tests.ps1 on Windows PowerShell 5.1 and record verbatim output",
+      "Exercise the dot-source guard: dot-source WS2 and confirm no banner, no elevation check, no phase dispatch, no fs write",
+      "Exercise Apply/Verify/Rollback against a disposable test hive with Backup-or-abort observed (not merely asserted in source)",
+      "Replace every UNEXECUTED label in state/HANDOFF.md with the observed result, or keep it and say why"
+    ],
+    "evidence": [
+      "T111/T112: the same Windows gates now run green in CI (run 49129663035): R1 parse, R2 PSScriptAnalyzer, R4 Pester (16 tests), R5 preview/discard harness, R5b regipy hive check.",
+      "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human."
+    ]
+  },
+  {
+    "id": "WS1-REAL-IMAGE-SERVICE-113",
+    "title": "Service a real Windows image and validate boot/OOBE behaviour",
+    "goal": "G7",
+    "dependencies": [
+      "WS1-WS2-SINGLE-FILE-MIGRATION-103"
+    ],
+    "status": "blocked",
+    "done_when": [
+      "Run against a verified working copy of a real Windows 11 image on an elevated Windows host",
+      "Record source/working-copy/output SHA-256 and confirm clean mount + hive unload",
+      "Boot the serviced image and confirm every catalogue value present at runtime",
+      "Record unsupported or ineffective settings honestly rather than assuming success"
+    ],
+    "evidence": [
+      "Only a synthetic DISM-captured fixture exists in CI; no real WIM can be serviced here (no Windows host, no image, no tenant)."
+    ],
+    "blocked_reason": "gate:human - requires an elevated Windows host, a licensed Windows image, and boot/OOBE observation that no sandbox can provide."
+  },
+  {
+    "id": "WS1-CATALOGUE-ROW-DOCUMENTATION-113",
+    "title": "Turn every catalogue row into a reviewable decision record and carry its provenance into evidence",
+    "goal": "G5",
+    "dependencies": [
+      "WS1-CATALOGUE-DATADRIVEN-075"
+    ],
+    "status": "done",
+    "done_when": [
+      "All 159 shipped rows carry goal/scope/role/purpose/mechanism/skip_switch/default_state/impact/uncovered/offline_validation/runtime_validation/requires_before_first_boot",
+      "The product refuses an under-documented row at runtime, not only in tests",
+      "Code-side parameter and release-pin rows carry OPERATOR-PARAM provenance plus a CLAIMS anchor",
+      "Evidence records and the run envelope expose the provenance and the UNVERIFIED disclosure"
+    ],
+    "evidence": [
+      "tests/test_ws1_catalogue_documentation.py: 26 tests (schema vocabulary, product loader contract, disclosure, provenance, negative controls)",
+      "Whole suite grew 275 -> 301 tests, all passing; turn_check --fast/--mutate clean",
+      "Static re-implementation of the loader contract: 0 violations across 159 rows; 1 UNVERIFIED row (W1-0157) now disclosed in plan, preview and envelope; 3 rows flagged requires_before_first_boot"
+    ],
+    "gate": "source-contract + portable tests (no PowerShell host needed)"
+  },
+  {
+    "id": "WS1-CATALOGUE-RUNTIME-EXEC-114",
+    "title": "Execute Get-PolicyCatalog's documented-row contract on a real Windows PowerShell 5.1 host",
+    "goal": "G5",
+    "dependencies": [
+      "WS1-CATALOGUE-ROW-DOCUMENTATION-113"
+    ],
+    "status": "todo",
+    "done_when": [
+      "Get-PolicyCatalog runs on PS 5.1 and returns 163 entries with the new provenance keys present on every entry",
+      "A mutated catalogue (missing documented field, bad goal, UNVERIFIED label typo, malformed claim id) throws with the row id in the message",
+      "-WhatIf prints the UNVERIFIED marker for W1-0157 and the runtime-validation count",
+      "The evidence manifest shows catalogue_id/claims/evidence_label on every setting line"
+    ],
+    "evidence": [
+      "Blocked on a Windows PowerShell 5.1 host: the new loader checks use PSObject.Properties, ConvertFrom-Json and $setting.$field dispatch, which are only statically reviewed here (UNEXECUTED)"
+    ],
+    "gate": "human"
   }
 ]

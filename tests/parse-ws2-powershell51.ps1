@@ -11,7 +11,10 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
 $files = @(
     (Join-Path $repoRoot 'Invoke-EnrollmentRemediation.ps1'),
-    (Join-Path $repoRoot 'src\HardeningHelpers.psm1')
+    (Join-Path $repoRoot 'src\HardeningHelpers.psm1'),
+    # The registry adapter performs the only guarded live registry mutations, so it must
+    # be inside the same parse + BOM gate as the entry point. It was previously outside.
+    (Join-Path $repoRoot 'src\RegistryStateAdapter.psm1')
 )
 
 function Test-BomPresent {
@@ -68,8 +71,18 @@ $moduleMarkers = @(
     'Export-ModuleMember'
 )
 
+$adapterMarkers = @(
+    'function Assert-AllowListedPolicyValue'
+    'function Read-RegistryPolicyValueState'
+    'function Save-RegistryPolicyValueSnapshot'
+    'function Restore-RegistryPolicyValueSnapshot'
+    'Registry snapshot hash mismatch; refusing restore.'
+    'Export-ModuleMember'
+)
+
 Test-ParseAndContracts -Path $files[0] -RequiredMarkers $ws2Markers
 Test-ParseAndContracts -Path $files[1] -RequiredMarkers $moduleMarkers
+Test-ParseAndContracts -Path $files[2] -RequiredMarkers $adapterMarkers
 
 # Negative control: a deliberately malformed script body must be rejected by the parser.
 $negTokens = $null

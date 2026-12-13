@@ -510,8 +510,12 @@ def backup_before_mount_contract_is_valid(source: str) -> bool:
     # Safety contract (B4): apply copies/hashes backup before any mount/write.
     backup = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"
     mount = "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'"
-    backup_hash = "(Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash"
-    backup_hash_dst = "(Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash"
+    # T111: hashing goes through the servicer's WhatIf-safe helper. Get-FileHash is a
+    # ShouldProcess cmdlet, so under -WhatIf it emits nothing and `.Hash` throws - which
+    # killed the preview gate on a real run. Hashing is a read, so it must always work.
+    helper_definition = "function Get-ServicerFileHash {"
+    backup_hash = "(Get-ServicerFileHash -Path $ImageFile)"
+    backup_hash_dst = "(Get-ServicerFileHash -Path $backupPath)"
     markers = (backup, mount, backup_hash, backup_hash_dst)
     if not all(marker in source for marker in markers):
         return False
@@ -1202,7 +1206,8 @@ class PowerShellSourceContractTests(unittest.TestCase):
         required = (
             "Registry readback confirmed DisableWpbtExecution=1 (value present only; WPBT suppression is UNVERIFIED/community-consistent, readback!=behavior).",
             "Registry readback verification failed for DisableWpbtExecution (actual: $($check.Actual) [$($check.ActualKind)], expected: 1 [REG_DWORD]; value mismatch, not a behavior claim). Refusing to commit.",
-            "Registry readback passed for all $($catalog.Count) SOFTWARE values (+ DisableWpbtExecution value present; WPBT suppression UNVERIFIED/readback!=behavior).",
+            "Registry readback passed for all $($catalog.Count) SOFTWARE values and the opt-in DisableWpbtExecution value (presence only; WPBT behavior UNVERIFIED).",
+            "Registry readback passed for all $($catalog.Count) SOFTWARE values; DisableWpbtExecution was not requested and was left unchanged.",
         )
         for marker in required:
             with self.subTest(marker=marker[:80]):

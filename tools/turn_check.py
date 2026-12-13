@@ -34,15 +34,26 @@ def mutation_check():
         state.mkdir()
         (state / "QUEUE.json").write_text("[]", encoding="utf-8")
         (state / "INTENT.json").write_text("{}", encoding="utf-8")
+        # validate() also enforces the HANDOFF/GUARDS line budgets, so the fixture must
+        # carry both documents; otherwise it fails on a missing file before it ever reaches
+        # the malformed CSV row this control exists to prove.
+        (state / "HANDOFF.md").write_text("# HANDOFF\n\n- line\n", encoding="utf-8")
+        (state / "GUARDS.md").write_text("# GUARDS\n\n- G-ONE: line\n", encoding="utf-8")
         with (state / "CLAIMS.csv").open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
-            writer.writerow(["id", "date", "label", "claim", "evidence", "limits"])
-            writer.writerow(["NEG", "2026-12-10", "UNVERIFIED", "claim", "evidence", "limits", "extra"])
+            # Header must be the real 11-field schema, otherwise validate() rejects the
+            # HEADER (not the malformed row) and the negative control proves nothing.
+            writer.writerow([
+                "id", "date", "label", "claim", "source_url", "publisher",
+                "published_or_updated", "accessed", "supporting_excerpt", "limits",
+                "recheck_by",
+            ])
+            writer.writerow(["NEG", "2026-12-10", "UNVERIFIED", "claim", "", "", "", "2026-12-10", "", "limits", "", "extra"])
         try:
             validate(root)
         except ValueError as error:
-            if "has 7 fields; expected 6" in str(error):
-                print("mutation check passed: malformed seven-field row rejected")
+            if "has 12 fields; expected 11" in str(error):
+                print("mutation check passed: malformed twelve-field row rejected")
                 return 0
             raise
         print("mutation check failed: malformed row was accepted", file=sys.stderr)

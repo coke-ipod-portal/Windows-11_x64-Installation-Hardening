@@ -2,11 +2,43 @@ name: Windows PowerShell 5.1 parse
 
 on:
   push:
+    # `paths-ignore` is only valid INSIDE an event trigger. At the top level of the file
+    # GitHub rejects the whole workflow ("Invalid workflow file") and every push fails in
+    # 0s with no jobs - which is exactly what run 49075461297 observed on this branch.
+    # The tracked Administrative Template corpus is 4.6 MB of vendor data that no gate
+    # reads, so skip those pushes entirely.
+    paths-ignore:
+      - 'Administrative Templates (.admx) for Windows 11 Sep 2026 Update/**'
   pull_request:
 
+# Least privilege: this workflow only reads the repository.
+permissions:
+  contents: read
+
+# Serialise per ref: the preview harness creates unique temp fixtures per run, but two
+# concurrent windows-latest jobs competing for the same DISM mount table is avoidable.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # The states the runbook calls mandatory (checklist A3) but which previously ran only
+  # on a developer machine. Cheap, fast, and it fails loudly on state/CSV drift.
+  state:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate durable state and claims CSV
+        run: python3 tools/validate_state.py
+      - name: Run the repository gate (state + portable suite)
+        run: python3 tools/turn_check.py --fast
+      - name: Run the malformed-state negative controls
+        run: python3 tools/turn_check.py --mutate
+
   portable-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Run portable state and source-contract tests
@@ -14,6 +46,7 @@ jobs:
 
   parse:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Parse product script and run malformed-syntax negative control
@@ -39,29 +72,63 @@ jobs:
       - name: Run Pester tests for WS2 helpers (mocked, R4)
         shell: powershell
         run: |
-          # Pinned install; do not hide install failures. Capture Pester output and
-          # surface the failure region as a check-run annotation (raw logs EOFe in
-          # this environment).
+          # Pinned install; do not hide install failures.
+          #
+          # Report failures from the Pester 5 result object, not from the rendered
+          # console text. Scraping '[\-]' worked (it did fail this job correctly) but
+          # only ever published the rendered header line, losing the actual error, so a
+          # red run could not be diagnosed from the check-run annotation alone - and the
+          # raw job logs are not always retrievable.
           try {
             $null = Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck
             if (-not (Get-Module -ListAvailable Pester)) { throw 'Pester was not available after installation.' }
-            $result = Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -Output Detailed
-            $text = [string]$result
-            Write-Host $text
-            if ($text -match '\[-\]') {
-              $lines = $text -split "`n"
-              $detailLines = @()
-              $inFailure = $false
-              $count = 0
-              foreach ($ln in $lines) {
-                if ($ln -match '\[-\]') { $inFailure = $true }
-                if ($inFailure) {
-                  $detailLines += $ln
-                  $count++
-                  if ($count -ge 30) { break }
+            # Pester 5 emits its own GitHub annotations (one truncated header per failed
+            # test). GitHub caps annotations per check run and those headers were consuming
+            # the budget, hiding the single structured annotation below. Suppress Pester's
+            # reporter for this invocation so the real assertion text is what gets published.
+            $hadActionsMarker = Test-Path env:GITHUB_ACTIONS
+            if ($hadActionsMarker) { Remove-Item env:GITHUB_ACTIONS }
+            try {
+              $result = Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -Output Detailed -PassThru
+            }
+            finally {
+              if ($hadActionsMarker) { $env:GITHUB_ACTIONS = 'true' }
+            }
+            $failed = @($result.Failed)
+            Write-Host ('Pester: {0} passed, {1} failed, {2} skipped.' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount)
+            if ($result.FailedCount -gt 0 -or $failed.Count -gt 0) {
+              # A BeforeAll/BeforeEach failure is reported as every test failing with no
+              # ErrorRecord of its own; the real cause lives on the container/block. Emit
+              # those first so the annotation is diagnostic instead of 16 identical lines.
+              # Pester 5 keeps containers/blocks in dictionaries; iterate .Values or the
+              # error (and the whole diagnosis) is silently skipped.
+              $scopeDetails = @()
+              foreach ($container in @($result.Containers.Values)) {
+                if ($container.ErrorRecord) {
+                  $scopeDetails += 'CONTAINER {0} => {1}' -f $container.Item, ($container.ErrorRecord | Out-String).Trim()
+                }
+                foreach ($block in @($container.Blocks.Values)) {
+                  if ($block.ErrorRecord) {
+                    $scopeDetails += 'BLOCK {0} => {1}' -f $block.Name, ($block.ErrorRecord | Out-String).Trim()
+                  }
                 }
               }
-              $annotation = ($detailLines -join ' | ').Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              $details = @($scopeDetails)
+              if ($details.Count -eq 0) {
+                $details = @(foreach ($f in $failed) {
+                  $message = ($f.ErrorRecord | Out-String).Trim()
+                  if (-not $message) {
+                    # No ErrorRecord: dump the result's own shape so the cause is visible
+                    # rather than guessing. Compacted to fit the annotation budget.
+                    $shape = ($f | Format-List * | Out-String) -replace '\s+', ' '
+                    if ($shape.Length -gt 1200) { $shape = $shape.Substring(0, 1200) }
+                    $message = 'no ErrorRecord captured; result shape: ' + $shape
+                  }
+                  '{0} => {1}' -f $f.ExpandedPath, $message
+                })
+              }
+              $annotation = (@($details) -join ' || ').Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              if ($annotation.Length -gt 60000) { $annotation = $annotation.Substring(0, 60000) }
               Write-Output "::error title=Windows Pester (R4) failed::$annotation"
               exit 1
             }
@@ -74,30 +141,109 @@ jobs:
       - name: Verify preview leaves synthetic fixture unchanged
         shell: powershell
         run: |
+          # Capture a transcript unconditionally. A bare `throw` inside a helper sometimes
+          # reaches the step as an empty diagnostic, and GitHub then reports "Process
+          # completed with exit code 1" with no message at all (runs 49127296771 and
+          # 49127663760), making the failure undiagnosable. The transcript is the fallback.
+          $transcriptPath = Join-Path $env:TEMP ('preview-' + [guid]::NewGuid().ToString('N') + '.log')
+          $diagnostic = ''
+          $exitCode = 0
           try {
-            .\tests\preview-powershell51.ps1
+            Start-Transcript -LiteralPath $transcriptPath -Force | Out-Null
+            try {
+              .\tests\preview-powershell51.ps1
+              # Expected refusals leave a nonzero native exit code behind; it is not a failure.
+              $global:LASTEXITCODE = 0
+            }
+            catch {
+              $diagnostic = ($_ | Out-String)
+              $exitCode = 1
+            }
           }
           catch {
-            $diagnostic = $_ | Out-String
-            $diagnostic | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
-            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-            Write-Output "::error title=Windows preview/discard integration failure::$annotation"
+            $diagnostic = ($_ | Out-String)
+            $exitCode = 1
+          }
+          finally {
+            try { Stop-Transcript | Out-Null } catch { }
+          }
+
+          $full = $diagnostic
+          if ([string]::IsNullOrWhiteSpace($full)) {
+            $full = 'no exception text captured; transcript tail follows'
+          }
+          if (Test-Path -LiteralPath $transcriptPath) {
+            $tail = @(Get-Content -LiteralPath $transcriptPath -Tail 200) -join "`n"
+            $full = $full + "`n--- transcript tail ---`n" + $tail
+            $full | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          }
+          Write-Host $full
+
+          if ($exitCode -ne 0) {
+            $flat = $full.Replace("`r", ' ').Replace("`n", ' | ')
+            $chunkSize = 3000
+            $index = 1
+            for ($offset = 0; $offset -lt $flat.Length; $offset += $chunkSize) {
+              $length = [Math]::Min($chunkSize, $flat.Length - $offset)
+              Write-Output ("::error title=Preview/discard failure ({0})::{1}" -f $index, $flat.Substring($offset, $length))
+              $index++
+            }
             exit 1
           }
+          exit 0
 
   r5b:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: R5b independent hive verification (regipy parses a reg.exe-exported .hiv)
         shell: powershell
         run: |
+          # Transcript-backed reporting: this step previously failed with exit code 1 and
+          # NO message, which is undiagnosable. The harness throws a precise message; make
+          # sure it always reaches the check run, and never let a leftover native exit code
+          # from a deliberate negative control decide the step result.
+          $transcriptPath = Join-Path $env:TEMP ('r5b-' + [guid]::NewGuid().ToString('N') + '.log')
+          $diagnostic = ''
+          $exitCode = 0
           try {
-            .\tests\r5b-hive-verify.ps1
+            Start-Transcript -LiteralPath $transcriptPath -Force | Out-Null
+            try {
+              .\tests\r5b-hive-verify.ps1
+              $global:LASTEXITCODE = 0
+            }
+            catch {
+              $diagnostic = ($_ | Out-String)
+              $exitCode = 1
+            }
           }
           catch {
-            $diagnostic = $_ | Out-String
-            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-            Write-Output "::error title=R5b independent hive verification failure::$annotation"
+            $diagnostic = ($_ | Out-String)
+            $exitCode = 1
+          }
+          finally {
+            try { Stop-Transcript | Out-Null } catch { }
+          }
+
+          $full = $diagnostic
+          if (Test-Path -LiteralPath $transcriptPath) {
+            $tail = @(Get-Content -LiteralPath $transcriptPath -Tail 150) -join "`n"
+            $full = $full + "`n--- transcript tail ---`n" + $tail
+            $full | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          }
+          Write-Host $full
+
+          if ($exitCode -ne 0) {
+            # A for-init is a single statement: ", " separated assignments are a PARSE
+            # error that kills the whole step with no annotation at all.
+            $flat = $full.Replace("`r", ' ').Replace("`n", ' | ')
+            $index = 1
+            for ($offset = 0; $offset -lt $flat.Length; $offset += 3000) {
+              $length = [Math]::Min(3000, $flat.Length - $offset)
+              Write-Output ("::error title=R5b hive verification failure ({0})::{1}" -f $index, $flat.Substring($offset, $length))
+              $index++
+            }
             exit 1
           }
+          exit 0

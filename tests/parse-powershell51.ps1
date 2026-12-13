@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $scriptPath = Join-Path $PSScriptRoot '..\WIM-Servicer-0.1.0.ps1'
 $resolvedScriptPath = [System.IO.Path]::GetFullPath($scriptPath)
 if (-not (Test-Path -LiteralPath $resolvedScriptPath -PathType Leaf)) {
@@ -17,6 +17,23 @@ if ($parseErrors.Count -ne 0) {
     throw "Product script failed Windows PowerShell parsing: $details"
 }
 Write-Host 'Product script parsed successfully with Windows PowerShell parser.'
+
+$previewHarnessPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'preview-powershell51.ps1'))
+if (-not (Test-Path -LiteralPath $previewHarnessPath -PathType Leaf)) {
+    throw "Preview harness not found: $previewHarnessPath"
+}
+$previewTokens = $null
+$previewParseErrors = $null
+$previewAst = [System.Management.Automation.Language.Parser]::ParseFile(
+    $previewHarnessPath,
+    [ref] $previewTokens,
+    [ref] $previewParseErrors
+)
+if ($previewParseErrors.Count -ne 0) {
+    $previewDetails = ($previewParseErrors | ForEach-Object { $_.Message }) -join '; '
+    throw "Windows preview harness failed Windows PowerShell parsing: $previewDetails"
+}
+Write-Host 'Windows preview harness parsed successfully with Windows PowerShell parser.'
 
 # Source-contract checks only: these assertions do not execute the script or prove
 # that Windows, DISM, or registry behavior is safe at runtime.

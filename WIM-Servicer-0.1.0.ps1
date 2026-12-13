@@ -14,17 +14,22 @@ PSScriptInfo
 .SYNOPSIS
     Service one offline Windows installation WIM index.
 .DESCRIPTION
-    Writes the experimental DisableWpbtExecution value and a collection of
-    machine policy registry values. This does not create local Group Policy
+    By explicit opt-in only, writes the UNVERIFIED DisableWpbtExecution value;
+    otherwise leaves it unchanged. Also writes selected machine policy values.
+    This does not create local Group Policy
     objects, guarantee policy enforcement, or block every enrollment or AI path.
     Review README.md and the policy catalog before use. Test a disposable image.
-    A commit modifies the source WIM; an independent backup is strongly advised.
-    -WhatIf previews without creating a log, backup, mount, or registry changes.
+    By default, a commit modifies the supplied WIM in place; commit requires
+    -Backup. With -WorkingCopyPath, the source is copied to a new WIM and hash-
+    verified before servicing, so DISM commits to that working copy instead.
+    -WhatIf previews without creating a log, backup, copy, mount, or registry changes.
     -Discard performs real servicing but discards the mounted changes.
 .EXAMPLE
-    .\Disable-WpbtExecution_via_WIM_MDM_v4.ps1 -ImageFile C:\images\install.wim -Index 1 -WhatIf
+    .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\Disable-WpbtExecution_via_WIM_MDM_v4.ps1 -ImageFile C:\images\install.wim -Index 1 -Backup -Discard
+    .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+.EXAMPLE
+    .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -33,10 +38,13 @@ PSScriptInfo
 #>
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param(
-    [Parameter(Mandatory = $true, Position = 0, HelpMessage = 'Specify the .wim file to mount')]
+    [Parameter(Mandatory = $false, Position = 0, HelpMessage = 'Specify the .wim file to mount when invoking the servicing operation')]
     [ValidateNotNullOrEmpty()]
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
     [string] $ImageFile,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional new WIM path to copy the source to and service; destination must not exist.')]
+    [string] $WorkingCopyPath,
 
     [Parameter(Mandatory = $false, Position = 1, HelpMessage = 'Image index to service (1-based). 0 = list and prompt.')]
     [ValidateRange(0, 2147483647)]
@@ -63,8 +71,11 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Skip privacy/telemetry policies.')]
     [switch] $SkipPrivacy,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Skip anti-MDM policies (WPBT unaffected).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Skip anti-MDM policies.')]
     [switch] $SkipAntiMDM,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing the UNVERIFIED DisableWpbtExecution DWORD value; presence does not prove WPBT suppression.')]
+    [switch] $EnableUnverifiedWpbtValue,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip hardening policies.')]
     [switch] $SkipHardening,
@@ -124,6 +135,7 @@ $script:MountDirCreatedByScript = $false
 $script:ScratchDirPath = $null
 $script:Mounted = $false
 $script:MountAttempted = $false
+$script:MountResidueDetected = $false
 $script:SystemHiveLoaded = $false
 $script:SoftwareHiveLoaded = $false
 $script:Committed = $false
@@ -131,8 +143,16 @@ $script:CommitAttempted = $false
 $script:DiscardAttempted = $false
 $script:ExitCode = 0
 $script:SourceSha256 = $null
+$script:SourceImageFile = $null
+$script:WorkingCopyPathResolved = $null
 $script:EvidenceRows = [System.Collections.ArrayList]::new()
+$script:NestedWs2PhaseResults = [System.Collections.ArrayList]::new()
 $script:WpbtEvidence = $null
+# Rows whose catalogue label is UNVERIFIED. Populated by Get-PolicyCatalog and
+# disclosed in the plan/preview, the log and the evidence envelope so an operator
+# cannot write an unverified value without being told.
+$script:CatalogueUnverifiedRows = [System.Collections.ArrayList]::new()
+$script:CatalogueRowsRequiringRuntimeValidation = 0
 $script:FinalImageSha256 = $null
 $script:ManifestPathResolved = $null
 $script:EvidenceManifestWritten = $false
@@ -423,6 +443,34 @@ function Resolve-ImageIndex {
     throw 'Could not determine a valid image index after 3 attempts. Supply -Index explicitly.'
 }
 
+function Get-ServicerFileHash {
+    # Why not Get-FileHash: it is a ShouldProcess cmdlet. With -WhatIf (or an inherited
+    # $WhatIfPreference) it emits NOTHING, so `(Get-FileHash ...).Hash` throws
+    # "The property 'Hash' cannot be found on this object" and the preview dies before it
+    # can prove anything (observed in the preview gate, CI run 49078609624). Hashing is a
+    # read: -WhatIf suppresses writes, not reads.
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Get-ServicerFileHash: path not found: $Path"
+    }
+    $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { $digest = $sha.ComputeHash($stream) }
+        finally { $sha.Dispose() }
+    }
+    finally {
+        $stream.Dispose()
+    }
+    # Same casing as Get-FileHash -Algorithm SHA256 so downstream comparisons are unchanged.
+    return ([System.BitConverter]::ToString($digest) -replace '-', '').ToUpperInvariant()
+}
+
 function Test-WimContainer {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -482,6 +530,31 @@ function Test-WimContainer {
     }
 }
 
+function Get-OfflineNestedWs2PhaseResults {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][bool] $RunCompleted,
+        [Parameter(Mandatory = $true)][bool] $Committed,
+        [Parameter(Mandatory = $true)][bool] $Discarded,
+        [Parameter(Mandatory = $true)][bool] $VerificationEnabled,
+        [Parameter(Mandatory = $true)][bool] $VerificationPassed
+    )
+    $inventoryStatus = if ($RunCompleted) { 'Inventoried' } else { 'Blocked' }
+    $planStatus = if ($RunCompleted) { 'Planned' } else { 'Blocked' }
+    $configurationStatus = if ($Committed) { 'Applied' } elseif ($Discarded) { 'NotApplicable' } else { 'Blocked' }
+    $verifyStatus = if (-not $VerificationEnabled) { 'Blocked' } elseif ($VerificationPassed) { 'Verified' } else { 'Blocked' }
+    $rollbackStatus = if ($Discarded) { 'Applied' } elseif ($Committed) { 'NotApplicable' } else { 'Blocked' }
+    return @(
+        [pscustomobject]@{ phase = 'Inventory'; status = $inventoryStatus; reason = if ($RunCompleted) { 'Finite offline file and hive inventories ran; no live join, service, current-user, or token state was simulated.' } else { 'Servicing did not complete; inventory completeness is unknown.' } },
+        [pscustomobject]@{ phase = 'Plan'; status = $planStatus; reason = if ($RunCompleted) { 'Image policy catalogue was selected for this offline image; no incident-specific enrollment was selected.' } else { 'No complete offline plan result is available because servicing did not complete.' } },
+        [pscustomobject]@{ phase = 'RiskGate'; status = 'NotApplicable'; reason = 'Live sign-in, management, BitLocker recovery, network, and EDR risks cannot be assessed from an offline image; WS1 host/image preflight is separate.' },
+        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, enrollment leftovers, certificates, or persistence findings; no live enrollment linkage exists offline.' },
+        [pscustomobject]@{ phase = 'ReEnrollmentReduction'; status = $configurationStatus; reason = if ($Committed) { 'Only the configured offline policy catalogue was committed; it does not guarantee future enrollment prevention.' } elseif ($Discarded) { 'Policy writes were made only in the temporary mount and then discarded; no serviced-image policy state remains.' } else { 'No committed configuration result is available.' } },
+        [pscustomobject]@{ phase = 'Verify'; status = $verifyStatus; reason = if ($VerificationPassed) { 'Configured values were reread before unload; runtime/OOBE behavior remains unverified.' } elseif (-not $VerificationEnabled) { 'Value verification was explicitly skipped.' } else { 'Verification did not pass or the run did not complete.' } },
+        [pscustomobject]@{ phase = 'Rollback'; status = $rollbackStatus; reason = if ($Discarded) { 'Mounted changes were discarded; this does not restore any live endpoint state.' } elseif ($Committed) { 'No rollback was performed; use the verified backup/working copy recovery procedure if needed.' } else { 'Rollback outcome is unknown because servicing did not complete.' } }
+    )
+}
+
 function Write-EvidenceManifest {
     [CmdletBinding()]
     param(
@@ -510,6 +583,25 @@ function Write-EvidenceManifest {
             after       = $row.After
             after_kind  = $row.AfterKind
             passed      = $row.Passed
+            # Reviewable origin for the written value: catalogue id, CLAIMS.csv anchors,
+            # evidence label and the runtime validation still owed. Without these the
+            # manifest would record bytes with no traceable justification.
+            catalogue_id      = $row.CatalogueId
+            claims            = $row.Claims
+            evidence_label    = $row.Label
+            goal              = $row.Goal
+            runtime_validation = $row.RuntimeValidation
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    foreach ($phaseResult in $script:NestedWs2PhaseResults) {
+        $record = [ordered]@{
+            kind = 'nested_ws2_phase'
+            phase = $phaseResult.phase
+            status = $phaseResult.status
+            reason = $phaseResult.reason
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
     }
@@ -528,7 +620,13 @@ function Write-EvidenceManifest {
             after       = $w.After
             after_kind  = $w.AfterKind
             passed      = $w.Passed
-            note        = 'WPBT DisableWpbtExecution: value-present-only; WPBT suppression UNVERIFIED/readback!=behavior'
+            note        = $w.Note
+            catalogue_id       = 'WPBT-DISABLEWPBTEXECUTION'
+            claims             = @('C-0012')
+            evidence_label     = 'UNVERIFIED'
+            goal               = 'G5'
+            runtime_validation = 'R7 human gate: value presence only; WPBT suppression is not proven by any readback.'
+            still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
     }
@@ -2193,6 +2291,42 @@ function Test-OfflinePolicyValue {
     finally { $key.Dispose() }
 }
 
+function Get-DismMountedImageInfoText {
+    [CmdletBinding()]
+    param()
+
+    $savedPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $mountedInfoLines = @(& $script:DismExe '/Get-MountedImageInfo' 2>&1 | ForEach-Object { $_.ToString() })
+        $mountedInfoExitCode = $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $savedPreference }
+    if ($null -eq $mountedInfoExitCode -or $mountedInfoExitCode -ne 0) {
+        throw "DISM /Get-MountedImageInfo failed (exit $mountedInfoExitCode): $($mountedInfoLines -join "`n")"
+    }
+    return ($mountedInfoLines -join "`n")
+}
+
+function Assert-NoReparsePointPath {
+    param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $Label)
+
+    $pathCursor = [System.IO.Path]::GetFullPath($Path)
+    $pathRoot = [System.IO.Path]::GetPathRoot($pathCursor)
+    while (-not [string]::IsNullOrEmpty($pathCursor)) {
+        if (Test-Path -LiteralPath $pathCursor) {
+            $pathItem = Get-Item -LiteralPath $pathCursor -Force -ErrorAction Stop
+            if (($pathItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "$Label path contains a reparse-point directory: '$pathCursor'. Choose a normal directory path; redirected paths are refused."
+            }
+        }
+        if ([string]::Equals($pathCursor, $pathRoot, [System.StringComparison]::OrdinalIgnoreCase)) { break }
+        $nextPathCursor = Split-Path -Parent $pathCursor
+        if ([string]::IsNullOrEmpty($nextPathCursor) -or [string]::Equals($nextPathCursor, $pathCursor, [System.StringComparison]::OrdinalIgnoreCase)) { break }
+        $pathCursor = $nextPathCursor
+    }
+}
+
 function Get-PolicyCatalog {
     [CmdletBinding()]
     param()
@@ -2203,6 +2337,10 @@ function Get-PolicyCatalog {
     # and the optional TargetReleaseVersion pin remain code-side because their data
     # depends on operator-supplied parameters. WPBT (SYSTEM hive) is handled separately
     # in main; it is NOT part of this catalogue.
+    # This function is called more than once per run (plan/preview, then the SOFTWARE-hive
+    # section). Reset the accumulators first, otherwise the disclosure counts would double.
+    $script:CatalogueUnverifiedRows.Clear()
+    $script:CatalogueRowsRequiringRuntimeValidation = 0
     $catalogueFile = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
     if (-not (Test-Path -LiteralPath $catalogueFile)) {
         throw "Offline-policy catalogue not found: $catalogueFile (expected next to WIM-Servicer-0.1.0.ps1). Refusing to apply a partially-populated catalogue."
@@ -2212,19 +2350,50 @@ function Get-PolicyCatalog {
     if ($catalogueRows.Count -lt 1) {
         throw "Offline-policy catalogue '$catalogueFile' has no 'settings' rows."
     }
+    # Schema pin. The Python contract test asserts schema_version 1, but the product must
+    # refuse an older/newer document at runtime too, otherwise a hand-edited catalogue
+    # could be applied under semantics this script does not implement.
+    if ($null -eq (Get-Member -InputObject $catalogueJson -Name 'schema_version' -MemberType Properties)) {
+        throw "Offline-policy catalogue '$catalogueFile' is missing 'schema_version'."
+    }
+    if ([int]$catalogueJson.schema_version -ne 1) {
+        throw "Offline-policy catalogue '$catalogueFile' declares schema_version $($catalogueJson.schema_version); this script implements schema_version 1 only."
+    }
 
     # Param-driven rows, merged at their exact original positions (0-based original
     # index in the pre-refactor catalog array).
+    # These rows stay in code because their value is a parameter, not catalogue data. They
+    # still carry the same provenance shape as catalogue rows so the evidence manifest never
+    # shows a written value with no reviewable origin: the label states that the VALUE is an
+    # operator parameter and only the path/policy identity is the documented part.
+    $paramProvenance = @{ Label = 'OPERATOR-PARAM'; Goal = 'G5'; Scope = 'machine'; DefaultState = 'on'; RequiresBeforeFirstBoot = $false }
     $paramByPosition = @{
-        81  = @{ Name = 'AllowTelemetry'; Path = 'Policies\Microsoft\Windows\DataCollection'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135 }
-        87  = @{ Name = 'DODownloadMode'; Path = 'Policies\Microsoft\Windows\DeliveryOptimization'; Data = $DODownloadMode; Category = 'Privacy'; OriginalLine = 141 }
-        159 = @{ Name = 'DeferFeatureUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferFeatureDays; Category = 'WindowsUpdate'; OriginalLine = 0 }
-        160 = @{ Name = 'DeferQualityUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferQualityDays; Category = 'WindowsUpdate'; OriginalLine = 0 }
+        81  = @{ Name = 'AllowTelemetry'; Path = 'Policies\Microsoft\Windows\DataCollection'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135; CatalogueId = 'PARAM-ALLOWTELEMETRY'; Claims = @('WS1-CATALOGUE-PRIVACY-001'); RuntimeValidation = 'R7 human gate: confirm effective diagnostic level on a booted image; the OS may ignore 0.' }
+        87  = @{ Name = 'DODownloadMode'; Path = 'Policies\Microsoft\Windows\DeliveryOptimization'; Data = $DODownloadMode; Category = 'Privacy'; OriginalLine = 141; CatalogueId = 'PARAM-DODOWNLOADMODE'; Claims = @('WS1-CATALOGUE-PRIVACY-001'); RuntimeValidation = 'R7 human gate: confirm Delivery Optimization behavior on a booted image.' }
+        159 = @{ Name = 'DeferFeatureUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferFeatureDays; Category = 'WindowsUpdate'; OriginalLine = 0; CatalogueId = 'PARAM-DEFERFEATURE'; Claims = @('WS1-CATALOGUE-WINDOWS-UPDATE-001'); RuntimeValidation = 'R7 human gate: confirm deferral behavior; the service enforces its own maximum.' }
+        160 = @{ Name = 'DeferQualityUpdatesPeriodInDays'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Data = $DeferQualityDays; Category = 'WindowsUpdate'; OriginalLine = 0; CatalogueId = 'PARAM-DEFERQUALITY'; Claims = @('WS1-CATALOGUE-WINDOWS-UPDATE-001'); RuntimeValidation = 'R7 human gate: confirm deferral behavior; the service enforces its own maximum.' }
     }
 
     # Static rows carry their original position; the merged catalog must be contiguous
     # (0..count-1) so the applied order matches the pre-refactor script.
+    # Documented-row contract. Every row must state the goal it serves, the scope and
+    # registry role it occupies, the mechanism, the impact, the paths it does NOT cover,
+    # how it is validated offline and at runtime, whether it must land before first boot,
+    # and its default. The Python schema test enforces the same shape, but the product must
+    # refuse an under-documented row at runtime too: an undocumented row cannot be reviewed,
+    # and silently applying it would make the catalogue the single unreviewable authority.
+    $documentedFields = @('goal', 'scope', 'role', 'purpose', 'mechanism', 'skip_switch', 'default_state', 'impact', 'uncovered', 'offline_validation', 'runtime_validation', 'requires_before_first_boot')
+    $documentedGoals = @('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9')
+    $documentedDefaults = @('on', 'off', 'opt-in')
+    # Longest prefixes are listed first so a specific label cannot be shadowed. OPERATOR-PARAM
+    # is reserved for the code-side rows whose VALUE comes from a parameter (not catalogue data).
+    $documentedLabels = @('SOURCED-THIRD-PARTY', 'VERIFIED-LOCAL', 'OPERATOR-PARAM', 'CONFIRMED', 'UNVERIFIED', 'SOURCED', 'INFERRED')
     $staticByPosition = @{}
+    # Unique hive+path+value-name. The Python schema validator enforces this and the
+    # operator runbook documents it, so the product must enforce it at runtime as well:
+    # two rows targeting the same value would otherwise write it twice and make the
+    # evidence manifest ambiguous about which desired value actually won.
+    $seenTargets = @{}
     foreach ($setting in $catalogueRows) {
         if ($null -eq $setting.position) {
             throw "Offline-policy catalogue row '$([string]$setting.id)' is missing 'position'."
@@ -2233,7 +2402,62 @@ function Get-PolicyCatalog {
         if ($staticByPosition.ContainsKey($pos)) {
             throw "Offline-policy catalogue has a duplicate position $pos."
         }
+        $rowId = [string]$setting.id
+        foreach ($field in $documentedFields) {
+            if ($setting.PSObject.Properties.Name -notcontains $field) {
+                throw "Offline-policy catalogue row '$rowId' is missing documented field '$field'. Every row must state its goal, scope, mechanism, impact, uncovered paths and validation so it can be reviewed."
+            }
+            if ($field -ne 'requires_before_first_boot' -and [string]::IsNullOrWhiteSpace([string]$setting.$field)) {
+                throw "Offline-policy catalogue row '$rowId' has an empty documented field '$field'."
+            }
+        }
+        $requiresFirstBoot = $setting.requires_before_first_boot
+        if ($requiresFirstBoot -isnot [bool]) {
+            throw "Offline-policy catalogue row '$rowId' has a non-boolean 'requires_before_first_boot'."
+        }
+        if ($documentedGoals -notcontains [string]$setting.goal) {
+            throw "Offline-policy catalogue row '$rowId' declares goal '$([string]$setting.goal)'; expected G1-G9."
+        }
+        if ($documentedDefaults -notcontains [string]$setting.default_state) {
+            throw "Offline-policy catalogue row '$rowId' declares default_state '$([string]$setting.default_state)'; expected on, off or opt-in."
+        }
+        $rowLabel = [string]$setting.label
+        $labelRecognised = $false
+        foreach ($knownLabel in $documentedLabels) {
+            if ($rowLabel.StartsWith($knownLabel, [System.StringComparison]::Ordinal)) { $labelRecognised = $true; break }
+        }
+        if (-not $labelRecognised) {
+            throw "Offline-policy catalogue row '$rowId' carries evidence label '$rowLabel'; expected one of $($documentedLabels -join ', ')."
+        }
+        if ($rowLabel.StartsWith('UNVERIFIED', [System.StringComparison]::Ordinal)) {
+            # Not a refusal: the operator-authored catalogue legitimately carries one legacy
+            # value. It is recorded here so the plan, the log and the evidence envelope name
+            # the row instead of applying it silently as if it were sourced.
+            $null = $script:CatalogueUnverifiedRows.Add([pscustomobject]@{ Id = $rowId; Category = [string]$setting.category; Path = [string]$setting.path; Name = [string]$setting.name; Uncovered = [string]$setting.uncovered })
+        }
+        # Every row must carry at least one claim anchor. The script cannot read
+        # state/CLAIMS.csv at an operator site (the state directory is repository
+        # documentation, not a shipped artifact), so it validates the SHAPE here; the
+        # repository test suite proves each id actually resolves to a provenance row.
+        $rowClaims = @($setting.claims)
+        if ($rowClaims.Count -lt 1) {
+            throw "Offline-policy catalogue row '$rowId' carries no claim anchor; every row must name at least one state/CLAIMS.csv id."
+        }
+        foreach ($claimId in $rowClaims) {
+            if ([string]$claimId -notmatch '^[A-Z0-9][A-Za-z0-9-]+$') {
+                throw "Offline-policy catalogue row '$rowId' carries a malformed claim id '$([string]$claimId)'."
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace([string]$setting.runtime_validation) -or [string]$setting.runtime_validation -notmatch 'R7|human gate|booted') {
+            throw "Offline-policy catalogue row '$rowId' must state runtime validation (the R7 human gate); an offline write never proves enforced behaviour."
+        }
+        if ($requiresFirstBoot) { $script:CatalogueRowsRequiringRuntimeValidation++ }
         $staticByPosition[$pos] = $setting
+        $targetKey = ([string]$setting.hive) + '|' + ([string]$setting.path) + '|' + ([string]$setting.name)
+        if ($seenTargets.ContainsKey($targetKey)) {
+            throw "Offline-policy catalogue has a duplicate hive+path+name target: $targetKey (rows '$($seenTargets[$targetKey])' and '$([string]$setting.id)')."
+        }
+        $seenTargets[$targetKey] = [string]$setting.id
     }
     foreach ($key in $paramByPosition.Keys) {
         if ($staticByPosition.ContainsKey($key)) {
@@ -2262,6 +2486,14 @@ function Get-PolicyCatalog {
                 Data = $row.Data
                 Category = $row.Category
                 OriginalLine = $row.OriginalLine
+                CatalogueId = $row.CatalogueId
+                Claims = @($row.Claims)
+                Label = $paramProvenance.Label
+                Goal = $paramProvenance.Goal
+                Scope = $paramProvenance.Scope
+                DefaultState = $paramProvenance.DefaultState
+                RuntimeValidation = $row.RuntimeValidation
+                RequiresBeforeFirstBoot = $paramProvenance.RequiresBeforeFirstBoot
             })
             continue
         }
@@ -2291,16 +2523,37 @@ function Get-PolicyCatalog {
             Data = $data
             Category = [string]$setting.category
             OriginalLine = [int]$setting.original_line
+            # Provenance travels with the value so every written byte can be traced to a
+            # catalogue id, a CLAIMS.csv claim and an evidence label in the manifest.
+            CatalogueId = [string]$setting.id
+            Claims = @($setting.claims)
+            Label = [string]$setting.label
+            Goal = [string]$setting.goal
+            Scope = [string]$setting.scope
+            DefaultState = [string]$setting.default_state
+            RuntimeValidation = [string]$setting.runtime_validation
+            RequiresBeforeFirstBoot = [bool]$setting.requires_before_first_boot
         })
     }
 
     # Optional TargetReleaseVersion pin (opt-in only; never hardcode into a reference image blindly).
     if (-not [string]::IsNullOrEmpty($TargetReleaseVersionInfo)) {
-        $catalog += @(
-            @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'ProductVersion'; Type = 'REG_SZ'; Data = 'Windows 11'; Category = 'WindowsUpdate'; OriginalLine = 0 },
-            @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'TargetReleaseVersion'; Type = 'REG_DWORD'; Data = 1; Category = 'WindowsUpdate'; OriginalLine = 0 },
-            @{ Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; Name = 'TargetReleaseVersionInfo'; Type = 'REG_SZ'; Data = $TargetReleaseVersionInfo; Category = 'WindowsUpdate'; OriginalLine = 0 }
-        )
+        $releasePinProvenance = @{ Label = 'OPERATOR-PARAM'; Goal = 'G5'; Scope = 'machine'; DefaultState = 'opt-in'; RequiresBeforeFirstBoot = $false; Claims = @('WS1-CATALOGUE-WINDOWS-UPDATE-001'); RuntimeValidation = 'R7 human gate: confirm the pinned release is installed and the pin blocks an unwanted feature update.' }
+        foreach ($releasePinRow in @(
+            @{ Name = 'ProductVersion'; Type = 'REG_SZ'; Data = 'Windows 11'; CatalogueId = 'PARAM-TRV-PRODUCTVERSION' },
+            @{ Name = 'TargetReleaseVersion'; Type = 'REG_DWORD'; Data = 1; CatalogueId = 'PARAM-TRV-TARGETRELEASEVERSION' },
+            @{ Name = 'TargetReleaseVersionInfo'; Type = 'REG_SZ'; Data = $TargetReleaseVersionInfo; CatalogueId = 'PARAM-TRV-INFO' }
+        )) {
+            # $catalog is an ArrayList here; Add() keeps its element semantics (the +=
+            # operator would rebind it to an Object[] and mix element containers).
+            $null = $catalog.Add(@{
+                Hive = 'SOFTWARE'; Path = 'Policies\Microsoft\Windows\WindowsUpdate'; OriginalLine = 0; Category = 'WindowsUpdate'
+                Name = $releasePinRow.Name; Type = $releasePinRow.Type; Data = $releasePinRow.Data; CatalogueId = $releasePinRow.CatalogueId
+                Claims = @($releasePinProvenance.Claims); Label = $releasePinProvenance.Label; Goal = $releasePinProvenance.Goal
+                Scope = $releasePinProvenance.Scope; DefaultState = $releasePinProvenance.DefaultState
+                RuntimeValidation = $releasePinProvenance.RuntimeValidation; RequiresBeforeFirstBoot = $releasePinProvenance.RequiresBeforeFirstBoot
+            })
+        }
     }
 
     # Apply -Skip* filters (default: apply everything, preserving v3 behavior).
@@ -2328,7 +2581,11 @@ function Get-PolicyCatalog {
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+# Dot-sourcing exposes the helper functions for tests and performs no operation.
+# Keep dispatch and its exit statement out of the caller's session.
+if ($MyInvocation.InvocationName -ne '.') {
 try {
+    if ([string]::IsNullOrEmpty($ImageFile)) { throw 'ImageFile is required when invoking offline servicing.' }
     Write-StatusLog 'Disable-WpbtExecution v4 — offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt)"
@@ -2368,6 +2625,38 @@ try {
     $resolvedImage = Resolve-Path -LiteralPath $imageProviderPath -ErrorAction Stop
     if ($resolvedImage.Provider.Name -ne 'FileSystem') { throw 'ImageFile must resolve to the FileSystem provider.' }
     $ImageFile = $resolvedImage.ProviderPath
+    $script:SourceImageFile = $ImageFile
+    if (-not [string]::IsNullOrEmpty($WorkingCopyPath)) {
+        $workingCopyFull = Get-FileSystemProviderPath -Path $WorkingCopyPath
+        if ([System.IO.Path]::GetExtension($workingCopyFull).ToLowerInvariant() -ne '.wim') {
+            throw 'WorkingCopyPath must name a .wim output file.'
+        }
+        if ([string]::Equals($workingCopyFull, $ImageFile, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw 'WorkingCopyPath must differ from the source ImageFile.'
+        }
+        if (Test-Path -LiteralPath $workingCopyFull) {
+            throw "WorkingCopyPath already exists: '$workingCopyFull'. The script never overwrites an existing destination."
+        }
+        $workingCopyParent = Split-Path -Parent $workingCopyFull
+        if (-not (Test-Path -LiteralPath $workingCopyParent -PathType Container)) {
+            throw "WorkingCopyPath parent directory does not exist: '$workingCopyParent'."
+        }
+        # Refuse redirected output locations. Check each existing ancestor,
+        # including the parent, without creating directories or following links.
+        $pathCursor = [System.IO.Path]::GetFullPath($workingCopyParent)
+        $pathRoot = [System.IO.Path]::GetPathRoot($pathCursor)
+        while (-not [string]::IsNullOrEmpty($pathCursor)) {
+            $pathItem = Get-Item -LiteralPath $pathCursor -Force -ErrorAction Stop
+            if (($pathItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "WorkingCopyPath parent contains a reparse-point directory: '$pathCursor'. Choose a normal directory path; redirected output locations are refused."
+            }
+            if ([string]::Equals($pathCursor, $pathRoot, [System.StringComparison]::OrdinalIgnoreCase)) { break }
+            $nextPathCursor = Split-Path -Parent $pathCursor
+            if ([string]::IsNullOrEmpty($nextPathCursor) -or [string]::Equals($nextPathCursor, $pathCursor, [System.StringComparison]::OrdinalIgnoreCase)) { break }
+            $pathCursor = $nextPathCursor
+        }
+        $script:WorkingCopyPathResolved = $workingCopyFull
+    }
 
     # Split WIM (.swm) is out of scope by default: detect and reject explicitly
     # (Part 11 step 2). The first .swm segment shares the WIM signature, so the
@@ -2392,7 +2681,7 @@ try {
     Write-StatusLog "Format inspection: '$ImageFile' carries the WIM-family signature ($($wimProbe.MagicBytes)). ESD and the first split-WIM segment share this signature, so this confirms a WIM/ESD/SWM container, not a specific variant." -Level Verbose
 
     # --- Source SHA-256 (Part 11 step 1): always record for chain-of-custody ---
-    $script:SourceSha256 = (Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash
+    $script:SourceSha256 = (Get-ServicerFileHash -Path $ImageFile)
     Write-StatusLog "Source image SHA-256: $($script:SourceSha256)"
     if (-not [string]::IsNullOrEmpty($ReferenceSha256)) {
         if ($script:SourceSha256 -cne $ReferenceSha256.ToUpperInvariant()) {
@@ -2414,7 +2703,10 @@ try {
     # Preview is deliberately before every filesystem or registry write, including logging.
     $catalog = @(Get-PolicyCatalog)
     Write-StatusLog "Temporary hive names: HKLM\$($script:SystemHiveName) and HKLM\$($script:SoftwareHiveName)."
-    Write-StatusLog "Plan: image '$ImageFile', index $resolvedIndex; WPBT in next default control set and $($catalog.Count) SOFTWARE values; discard=$Discard; backup=$Backup; backup overwrite=never; verification=$(-not $SkipVerification)."
+    $plannedImage = $ImageFile
+    if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) { $plannedImage = $script:WorkingCopyPathResolved }
+    $wpbtPlan = if ($EnableUnverifiedWpbtValue) { 'opt-in write of unverified DisableWpbtExecution value' } else { 'WPBT value unchanged (opt-in not selected)' }
+    Write-StatusLog "Plan: source '$ImageFile'; servicing target '$plannedImage', index $resolvedIndex; $wpbtPlan; $($catalog.Count) SOFTWARE values; discard=$Discard; backup=$Backup; backup overwrite=never; verification=$(-not $SkipVerification)."
     $plannedMount = if ([string]::IsNullOrEmpty($MountDir)) { '<automatic path under system temporary directory, chosen after approval>' } else { $MountDir }
     $plannedScratch = if ([string]::IsNullOrEmpty($ScratchDir)) { '<DISM default>' } else { $ScratchDir }
     $plannedLog = if ([string]::IsNullOrEmpty($LogPath)) { '<none>' } else { $LogPath }
@@ -2422,21 +2714,83 @@ try {
     Write-StatusLog 'Explicit paths above are caller inputs, not proof of locality, uniqueness, accessibility or validity. Scratch applies to DISM mount only; other DISM calls use their defaults.' -Level Warning
     Write-StatusLog 'Use a local WIM and an empty local NTFS mount directory; if specifying scratch, use a separate empty local directory. DISM may delete scratch contents. Physical locality, filesystem type and path aliases are not fully verified.' -Level Warning
     Write-StatusLog "Omissions: Edge=$SkipEdge; WindowsAI=$SkipWindowsAI; Privacy=$SkipPrivacy; AntiMDM=$SkipAntiMDM; Hardening=$SkipHardening; WindowsUpdate=$SkipWindowsUpdate; StoreAutoUpdate=$SkipStoreAutoUpdate. Existing values are not cleared."
-    if ($Backup) { Write-StatusLog "Planned backup: $ImageFile.bak" }
+    # Disclose, before any write, every row whose evidence label is UNVERIFIED and every row
+    # whose effect must be confirmed on a booted image. This is what makes the documented
+    # per-row fields operator-visible instead of schema decoration.
+    if ($script:CatalogueUnverifiedRows.Count -gt 0) {
+        Write-StatusLog "UNVERIFIED catalogue rows in this plan ($($script:CatalogueUnverifiedRows.Count)): existing behaviour is unproven; the values are still written unless you skip the category." -Level Warning
+        foreach ($unverifiedRow in $script:CatalogueUnverifiedRows) {
+            Write-StatusLog ("  Unverified row: " + ($unverifiedRow | ConvertTo-Json -Compress -Depth 3)) -Level Warning
+        }
+    }
+    Write-StatusLog "Catalogue rows requiring runtime validation on a booted image (R7 human gate): $($script:CatalogueRowsRequiringRuntimeValidation). Readback proves bytes, not enforced behaviour." -Level Warning
+    if ($Backup) { Write-StatusLog "Planned backup: $plannedImage.bak" }
     Write-StatusLog 'Policy registry writes are not GPOs and may be ignored or overridden. Review README and catalog; restore the WIM backup to undo a commit.' -Level Warning
     if ($WhatIfPreference) {
+        if ($EnableUnverifiedWpbtValue) {
+            Write-StatusLog 'Would write DisableWpbtExecution=1 (UNVERIFIED/community-consistent; value presence only, not proof of WPBT suppression).'
+        }
+        else {
+            Write-StatusLog 'Would leave DisableWpbtExecution unchanged; opt-in switch not selected.'
+        }
         foreach ($item in $catalog) {
-            Write-StatusLog "Would set HKLM\SOFTWARE\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]"
+            $unverifiedSuffix = if ([string]$item.Label -like 'UNVERIFIED*') { ' [UNVERIFIED: ' + [string]$item.CatalogueId + ']' } else { '' }
+            Write-StatusLog "Would set HKLM\SOFTWARE\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]$unverifiedSuffix"
         }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
     }
-    $operation = if ($Discard) { 'Mount, modify and discard image changes' } else { 'Mount, modify and COMMIT to source WIM' }
+    # A commit changes the selected servicing target. When a working-copy path
+    # is supplied, the source remains untouched; otherwise legacy mode is in-place.
+    # Require a verified backup before any stateful activity; discard and
+    # WhatIf remain available without creating that backup.
+    if (-not $Discard -and -not $Backup) {
+        throw 'A commit-capable run requires -Backup. The servicing target will be modified; use -Backup to create and hash-verify a non-overwriting .bak copy, or use -Discard for a non-committing run.'
+    }
+    if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak")) {
+        throw "Backup destination already exists: '$plannedImage.bak'. Refusing before creating a working copy, log, or manifest; select a new servicing target or preserve the existing backup."
+    }
+    if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) {
+        $sourceBytes = (Get-Item -LiteralPath $script:SourceImageFile -Force -ErrorAction Stop).Length
+        $workingCopyRoot = [System.IO.Path]::GetPathRoot($script:WorkingCopyPathResolved)
+        $workingCopyDrive = New-Object -TypeName System.IO.DriveInfo -ArgumentList $workingCopyRoot
+        if (-not $workingCopyDrive.IsReady) {
+            throw "WorkingCopyPath volume is not ready: '$workingCopyRoot'. Refusing before any output creation."
+        }
+        if ($workingCopyDrive.AvailableFreeSpace -lt $sourceBytes) {
+            throw "Insufficient free space for working-copy bytes: need at least $sourceBytes bytes at '$workingCopyRoot', have $($workingCopyDrive.AvailableFreeSpace). Refusing before any output creation."
+        }
+        Write-StatusLog "Working-copy volume preflight: $($workingCopyDrive.AvailableFreeSpace) bytes free; source size $sourceBytes bytes. This checks copy capacity only, not DISM mount/scratch space."
+    }
+
+    $operation = if ($Discard) { 'Mount, modify and discard image changes' } else { "Mount, modify and COMMIT to '$plannedImage'" }
     $operation += "; backup=$Backup; verification=$(-not $SkipVerification)"
-    if (-not $PSCmdlet.ShouldProcess("$ImageFile (index $resolvedIndex)", $operation)) {
+    if (-not $PSCmdlet.ShouldProcess("source '$ImageFile'; target '$plannedImage' (index $resolvedIndex)", $operation)) {
         Write-StatusLog 'Operation declined; no script changes made. DISM may have written image-info diagnostic logs.' -Level Warning
         return
     }
+    # Choose a unique mount path in memory and refuse a stale DISM mount before
+    # creating any log, manifest, working copy, backup, or directory.
+    if (-not [string]::IsNullOrEmpty($MountDir)) {
+        $script:MountDirPath = (Get-FileSystemProviderPath -Path $MountDir).TrimEnd('\')
+    }
+    else {
+        $tempRoot = [System.IO.Path]::GetTempPath()
+        $script:MountDirPath = Join-Path $tempRoot ([System.Guid]::NewGuid().ToString())
+    }
+    Assert-NoReparsePointPath -Path $script:MountDirPath -Label 'MountDir'
+    if ([string]::Equals($script:MountDirPath.TrimEnd('\'), [System.IO.Path]::GetPathRoot($script:MountDirPath).TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'A filesystem root cannot be used as MountDir.' }
+    if (Test-Path -LiteralPath $script:MountDirPath) {
+        $preflightMountItem = Get-Item -LiteralPath $script:MountDirPath -Force -ErrorAction Stop
+        if (-not $preflightMountItem.PSIsContainer -or ($preflightMountItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { throw 'MountDir must be a normal directory, not a file or reparse point.' }
+        if (@(Get-ChildItem -LiteralPath $script:MountDirPath -Force -ErrorAction Stop).Count -gt 0) { throw "MountDir '$script:MountDirPath' is not empty (DISM requires an empty mount directory). Empty it or supply a different directory." }
+    }
+    $mountedInfoPreflight = Get-DismMountedImageInfoText
+    if ($mountedInfoPreflight.IndexOf($script:MountDirPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        throw "MountDir '$($script:MountDirPath)' is already listed by DISM as mounted. Inspect and recover that specific mount before retrying; no script outputs were created."
+    }
+    Write-StatusLog 'DISM mounted-image preflight passed for the selected MountDir.' -Level Success
+
     # All remaining operations are part of the one approved transaction. Cleanup
     # must not prompt because leaving a hive or mount behind is unsafe.
     $ConfirmPreference = 'None'
@@ -2444,7 +2798,10 @@ try {
         $logFull = (Get-FileSystemProviderPath -Path $LogPath)
         if (Test-Path -LiteralPath $logFull) { throw "LogPath already exists: '$logFull'. Choose a new log file." }
         if ([string]::Equals($logFull, $ImageFile, [System.StringComparison]::OrdinalIgnoreCase) -or
-            [string]::Equals($logFull, "$ImageFile.bak", [System.StringComparison]::OrdinalIgnoreCase)) {
+            [string]::Equals($logFull, $script:SourceImageFile, [System.StringComparison]::OrdinalIgnoreCase) -or
+            [string]::Equals($logFull, "$ImageFile.bak", [System.StringComparison]::OrdinalIgnoreCase) -or
+            [string]::Equals($logFull, "$($script:SourceImageFile).bak", [System.StringComparison]::OrdinalIgnoreCase) -or
+            (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved) -and ([string]::Equals($logFull, $script:WorkingCopyPathResolved, [System.StringComparison]::OrdinalIgnoreCase) -or [string]::Equals($logFull, "$($script:WorkingCopyPathResolved).bak", [System.StringComparison]::OrdinalIgnoreCase)))) {
             throw 'LogPath must not be the image or its backup.'
         }
         $logDir = Split-Path -Parent $logFull
@@ -2461,7 +2818,10 @@ try {
         $manifestFull = (Get-FileSystemProviderPath -Path $EvidenceManifestPath)
         if (Test-Path -LiteralPath $manifestFull) { throw "EvidenceManifestPath already exists: '$manifestFull'. Choose a new path; the manifest is never overwritten." }
         if ([string]::Equals($manifestFull, $ImageFile, [System.StringComparison]::OrdinalIgnoreCase) -or
+            [string]::Equals($manifestFull, $script:SourceImageFile, [System.StringComparison]::OrdinalIgnoreCase) -or
             [string]::Equals($manifestFull, "$ImageFile.bak", [System.StringComparison]::OrdinalIgnoreCase) -or
+            [string]::Equals($manifestFull, "$($script:SourceImageFile).bak", [System.StringComparison]::OrdinalIgnoreCase) -or
+            (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved) -and ([string]::Equals($manifestFull, $script:WorkingCopyPathResolved, [System.StringComparison]::OrdinalIgnoreCase) -or [string]::Equals($manifestFull, "$($script:WorkingCopyPathResolved).bak", [System.StringComparison]::OrdinalIgnoreCase))) -or
             (-not [string]::IsNullOrEmpty($LogPath) -and [string]::Equals($manifestFull, (Get-FileSystemProviderPath -Path $LogPath), [System.StringComparison]::OrdinalIgnoreCase))) {
             throw 'EvidenceManifestPath must not be the image, its backup, or the log file.'
         }
@@ -2475,6 +2835,18 @@ try {
         Write-StatusLog "Evidence manifest reserved: $manifestFull (written at end of run)."
     }
 
+    # Copy only after output/log/manifest paths have been validated and reserved.
+    # CreateNew semantics are provided by File.Copy(..., false); never overwrite.
+    if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) {
+        [System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)
+        $workingCopyHash = (Get-ServicerFileHash -Path $script:WorkingCopyPathResolved)
+        if ($script:SourceSha256 -cne $workingCopyHash) {
+            throw "Working-copy SHA-256 mismatch for '$($script:WorkingCopyPathResolved)'. Do not mount or use this copy; preserve it for investigation."
+        }
+        $ImageFile = $script:WorkingCopyPathResolved
+        Write-StatusLog "Working copy created and hash-verified against source: '$ImageFile'."
+    }
+
     # --- Backup (before any mount) ---
     if ($Backup) {
         $backupPath = "$ImageFile.bak"
@@ -2482,14 +2854,15 @@ try {
         # if it appears between a pre-check and the copy. Never truncate it.
         [System.IO.File]::Copy($ImageFile, $backupPath, $false)
         # Compare against the source SHA-256 computed at validation time (Part 11 step 1).
-        $backupHash = (Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash
+        $backupHash = (Get-ServicerFileHash -Path $backupPath)
         if ($script:SourceSha256 -cne $backupHash) { throw "Backup hash mismatch: '$backupPath'. Do not use it; investigate before retrying." }
         Write-StatusLog "Backup created and SHA-256 matched source: '$backupPath'." -Level Success
     }
 
     # --- Mount directory ---
     if (-not [string]::IsNullOrEmpty($MountDir)) {
-        $script:MountDirPath = (Get-FileSystemProviderPath -Path $MountDir).TrimEnd('\')
+        # Recheck ancestors immediately before directory use to narrow path races.
+        Assert-NoReparsePointPath -Path $script:MountDirPath -Label 'MountDir'
         if ([string]::Equals($script:MountDirPath.TrimEnd('\'), [System.IO.Path]::GetPathRoot($script:MountDirPath).TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'A filesystem root cannot be used as MountDir.' }
         if (Test-Path -LiteralPath $script:MountDirPath) {
             $mountItem = Get-Item -LiteralPath $script:MountDirPath -Force -ErrorAction Stop
@@ -2500,14 +2873,11 @@ try {
             }
         }
         else {
-            if ($true) {
-                [System.IO.Directory]::CreateDirectory($script:MountDirPath) | Out-Null
-            }
+            [System.IO.Directory]::CreateDirectory($script:MountDirPath) | Out-Null
+            $script:MountDirCreatedByScript = $true
         }
     }
     else {
-        $tempRoot = [System.IO.Path]::GetTempPath()
-        $script:MountDirPath = Join-Path $tempRoot ([System.Guid]::NewGuid().ToString())
         if (Test-Path -LiteralPath $script:MountDirPath) { throw 'Generated mount directory already exists; retry.' }
         [System.IO.Directory]::CreateDirectory($script:MountDirPath) | Out-Null
         $script:MountDirCreatedByScript = $true
@@ -2517,6 +2887,7 @@ try {
     # --- Scratch directory (optional) ---
     if (-not [string]::IsNullOrEmpty($ScratchDir)) {
         $script:ScratchDirPath = (Get-FileSystemProviderPath -Path $ScratchDir).TrimEnd('\')
+        Assert-NoReparsePointPath -Path $script:ScratchDirPath -Label 'ScratchDir'
         # DISM requires local scratch. Reject UNC/device paths and network/unknown
         # drive roots. DriveInfo checks the root only, not mounted-folder targets.
         $scratchRoot = [System.IO.Path]::GetPathRoot($script:ScratchDirPath)
@@ -2535,28 +2906,36 @@ try {
             if (@(Get-ChildItem -LiteralPath $script:ScratchDirPath -Force -ErrorAction Stop).Count -gt 0) { throw 'ScratchDir must be empty; DISM may delete scratch contents.' }
         }
         else {
-            if ($true) {
-                [System.IO.Directory]::CreateDirectory($script:ScratchDirPath) | Out-Null
-            }
+            [System.IO.Directory]::CreateDirectory($script:ScratchDirPath) | Out-Null
         }
         Write-StatusLog "ScratchDir: $($script:ScratchDirPath)"
     }
 
-    # --- Free-space warning (mount needs ~10-25 GB expanded) ---
-    try {
-        $driveName = (Split-Path -Qualifier $script:MountDirPath)
-        if (-not [string]::IsNullOrEmpty($driveName)) {
-            $drive = Get-PSDrive -Name ($driveName.TrimEnd(':')) -ErrorAction Stop
-            $freeGB = [math]::Round($drive.Free / 1GB, 1)
-            Write-StatusLog "Free space on mount drive: $freeGB GB."
-            if ($freeGB -lt 10) {
-                Write-StatusLog 'Less than 10 GB free on the mount drive. Mounting a Windows image typically needs 10-25 GB. Free space or use a different drive.' -Level Warning
+    # --- Free-space observations (no universal threshold asserted) ---
+    $spaceChecks = @(@{ Label = 'mount'; Path = $script:MountDirPath })
+    if (-not [string]::IsNullOrEmpty($script:ScratchDirPath)) {
+        $spaceChecks += @{ Label = 'scratch'; Path = $script:ScratchDirPath }
+    }
+    foreach ($spaceCheck in $spaceChecks) {
+        try {
+            $driveName = (Split-Path -Qualifier $spaceCheck.Path)
+            if ([string]::IsNullOrEmpty($driveName)) {
+                Write-StatusLog "Could not identify a drive for $($spaceCheck.Label) path '$($spaceCheck.Path)'; verify free space manually." -Level Warning
+                continue
             }
+            $drive = Get-PSDrive -Name ($driveName.TrimEnd(':')) -ErrorAction Stop
+            if ($null -eq $drive.Free) {
+                Write-StatusLog "Free space is not exposed for $($spaceCheck.Label) drive '$driveName'; verify capacity manually." -Level Warning
+                continue
+            }
+            $freeGB = [math]::Round($drive.Free / 1GB, 1)
+            Write-StatusLog "Available free space on $($spaceCheck.Label) drive '$driveName': $freeGB GB."
+        }
+        catch {
+            Write-StatusLog "Could not check free space for $($spaceCheck.Label) path '$($spaceCheck.Path)': $($_.Exception.Message)" -Level Warning
         }
     }
-    catch {
-        Write-StatusLog "Could not check free space: $($_.Exception.Message)" -Level Warning
-    }
+    Write-StatusLog 'Microsoft documents that image servicing requires additional temporary storage, but the inspected guidance gives no general free-space threshold. No universal mount/scratch threshold is enforced; operator must assess capacity for the intended operation (see MS-DISM-TEMP-SPACE-087-CORR).' -Level Warning
 
     # --- Mount ---
     $mountArgs = @('/Mount-Image', "/ImageFile:`"$ImageFile`"", "/Index:$resolvedIndex", "/MountDir:`"$($script:MountDirPath)`"", '/Optimize', '/CheckIntegrity')
@@ -2716,13 +3095,19 @@ try {
         }
 
         # UNVERIFIED C-0012: community recipe, not a supported behavior contract.
-        # See docs/wpbt-evidence.md. Readback proves bytes, not WPBT suppression;
+        # See docs/live-lab-validation-plan.md and docs/antimdm-scope.md. Readback proves
+        # bytes, not WPBT suppression;
         # this does not remediate firmware persistence or previously run payloads.
         $wpbtPolicy = @{ Hive = 'SYSTEM'; Path = "$controlSet\Control\Session Manager"; Name = 'DisableWpbtExecution'; Type = 'REG_DWORD'; Data = 1; Category = 'Core'; OriginalLine = 36 }
         $wpbtBefore = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
-        Add-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
+        if ($EnableUnverifiedWpbtValue) {
+            Add-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
+        }
+        else {
+            Write-StatusLog 'WPBT value write skipped: opt-in switch not selected; existing value remains unchanged.'
+        }
 
-        if (-not $SkipVerification -and -not $WhatIfPreference) {
+        if ($EnableUnverifiedWpbtValue -and -not $SkipVerification -and -not $WhatIfPreference) {
             $check = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $wpbtPolicy
             if ($check.Passed) {
                 $script:VerifyPassed++
@@ -2736,14 +3121,24 @@ try {
                 Hive = 'SYSTEM'; Path = $wpbtPolicy.Path; Name = $wpbtPolicy.Name; Type = $wpbtPolicy.Type
                 Desired = $wpbtPolicy.Data; Before = $wpbtBefore.Actual; BeforeKind = $wpbtBefore.ActualKind
                 After = $check.Actual; AfterKind = $check.ActualKind; Passed = $check.Passed
+                Note = 'Opt-in requested; registry readback confirms value presence only, not WPBT behavior.'
             }
         }
-        else {
-            # WhatIf/SkipVerification: do not assert behavior; record only what was read.
+        elseif ($EnableUnverifiedWpbtValue) {
+            # SkipVerification: record the requested value and prior state without claiming behavior.
             $script:WpbtEvidence = @{
                 Hive = 'SYSTEM'; Path = $wpbtPolicy.Path; Name = $wpbtPolicy.Name; Type = $wpbtPolicy.Type
                 Desired = $wpbtPolicy.Data; Before = $wpbtBefore.Actual; BeforeKind = $wpbtBefore.ActualKind
                 After = '<verification skipped>'; AfterKind = $null; Passed = $null
+                Note = 'Opt-in requested; value write attempted. Verification skipped; WPBT behavior UNVERIFIED.'
+            }
+        }
+        else {
+            $script:WpbtEvidence = @{
+                Hive = 'SYSTEM'; Path = $wpbtPolicy.Path; Name = $wpbtPolicy.Name; Type = $wpbtPolicy.Type
+                Desired = $null; Before = $wpbtBefore.Actual; BeforeKind = $wpbtBefore.ActualKind
+                After = $wpbtBefore.Actual; AfterKind = $wpbtBefore.ActualKind; Passed = $null
+                Note = 'Not applied: opt-in switch not selected; existing value left unchanged. WPBT behavior UNVERIFIED.'
             }
         }
 
@@ -2872,6 +3267,8 @@ try {
                 Hive = 'SOFTWARE'; Path = $policy.Path; Name = $policy.Name; Type = $policy.Type
                 Desired = $policy.Data; Before = $before.Actual; BeforeKind = $before.ActualKind
                 After = $null; AfterKind = $null; Passed = $null
+                CatalogueId = $policy.CatalogueId; Claims = @($policy.Claims); Label = $policy.Label
+                Goal = $policy.Goal; RuntimeValidation = $policy.RuntimeValidation
             }
             $null = $script:EvidenceRows.Add($row)
             Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
@@ -2905,7 +3302,12 @@ try {
                 }
                 throw "Verification failed for $($verifyFailures.Count) value(s). Refusing to commit a partially-written image. Use -Discard to test, or investigate the failures above."
             }
-            Write-StatusLog "Registry readback passed for all $($catalog.Count) SOFTWARE values (+ DisableWpbtExecution value present; WPBT suppression UNVERIFIED/readback!=behavior)." -Level Success
+            if ($EnableUnverifiedWpbtValue) {
+                Write-StatusLog "Registry readback passed for all $($catalog.Count) SOFTWARE values and the opt-in DisableWpbtExecution value (presence only; WPBT behavior UNVERIFIED)." -Level Success
+            }
+            else {
+                Write-StatusLog "Registry readback passed for all $($catalog.Count) SOFTWARE values; DisableWpbtExecution was not requested and was left unchanged." -Level Success
+            }
         }
         elseif ($WhatIfPreference) {
             Write-StatusLog 'WhatIf: verification skipped (no writes performed).' -Level Warning
@@ -2922,37 +3324,53 @@ try {
     if ($script:Mounted) {
         $doCommit = (-not $Discard) -and (-not $WhatIfPreference)
         if ($doCommit) {
-            if ($true) {
-                $script:CommitAttempted = $true
-                Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Commit', '/CheckIntegrity') -Description 'DISM /Unmount-Image /Commit'
-                $script:Committed = $true
-                $script:CommitAttempted = $false
-                $script:Mounted = $false
-                Write-StatusLog 'Changes committed to WIM.' -Level Success
-            }
+            $script:CommitAttempted = $true
+            Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Commit', '/CheckIntegrity') -Description 'DISM /Unmount-Image /Commit'
+            $script:Committed = $true
+            $script:CommitAttempted = $false
+            $script:Mounted = $false
+            Write-StatusLog 'Changes committed to WIM.' -Level Success
         }
         else {
             $reason = if ($WhatIfPreference) { 'WhatIf' } else { '-Discard' }
-            if ($true) {
-                $script:DiscardAttempted = $true
-                Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Discard') -Description 'DISM /Unmount-Image /Discard'
-                $script:Mounted = $false
-                $script:DiscardAttempted = $false
-                Write-StatusLog 'DISM reported successful discard; verify the WIM before use.' -Level Success
-            }
+            Write-StatusLog "Unmount reason: $reason (no commit in this path)." -Level Verbose
+            $script:DiscardAttempted = $true
+            Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Discard') -Description 'DISM /Unmount-Image /Discard'
+            $script:Mounted = $false
+            $script:DiscardAttempted = $false
+            Write-StatusLog 'DISM reported successful discard; verify the WIM before use.' -Level Success
         }
     }
 
-    # Remove only an empty directory created by this script.
-    if ($script:MountDirCreatedByScript -and (Test-Path -LiteralPath $script:MountDirPath)) {
+    # Verify DISM no longer lists this mount before removing its directory.
+    # If the query fails or the path remains listed, preserve the directory for
+    # manual recovery instead of treating an unmount exit code as sufficient.
+    if (-not $script:Mounted -and ($script:Committed -or $Discard)) {
+        try {
+            $mountedInfo = Get-DismMountedImageInfoText
+        }
+        catch {
+            $script:MountResidueDetected = $true
+            throw "Could not verify DISM mount state after unmount: $($_.Exception.Message) Mount state is uncertain; preserving '$($script:MountDirPath)' for manual inspection."
+        }
+        if ($mountedInfo.IndexOf($script:MountDirPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            $script:MountResidueDetected = $true
+            throw "DISM still lists mount path '$($script:MountDirPath)' after unmount. Preserving it for manual recovery."
+        }
+        Write-StatusLog 'DISM /Get-MountedImageInfo confirms the servicing mount is no longer listed.' -Level Success
+    }
+
+    # Remove only an empty directory created by this script, after DISM confirms
+    # it is no longer mounted.
+    if ($script:MountDirCreatedByScript -and -not $script:MountResidueDetected -and (Test-Path -LiteralPath $script:MountDirPath)) {
         [System.IO.Directory]::Delete($script:MountDirPath, $false)
         Write-StatusLog "Removed temporary mount directory '$($script:MountDirPath)'."
     }
 
-    # --- Final image hash (Part 11 step 9): only when a manifest was requested ---
-    if (-not [string]::IsNullOrEmpty($script:ManifestPathResolved) -and -not $WhatIfPreference) {
+    # --- Final image hash (Part 11 step 9): report for every completed transaction ---
+    if (-not $WhatIfPreference) {
         try {
-            $script:FinalImageSha256 = (Get-FileHash -LiteralPath $ImageFile -Algorithm SHA256 -ErrorAction Stop).Hash
+            $script:FinalImageSha256 = (Get-ServicerFileHash -Path $ImageFile)
             Write-StatusLog "Final image SHA-256: $($script:FinalImageSha256)"
         }
         catch {
@@ -2982,7 +3400,7 @@ finally {
             Write-StatusLog 'Cleanup: unloading SOFTWARE hive ...' -Level Warning
             try { Dismount-OfflineHive -HiveName $script:SoftwareHiveName -AllowMissing; $script:SoftwareHiveLoaded = $false } catch { $script:ExitCode = 1; Write-StatusLog "Cleanup warning (SOFTWARE hive): $($_.Exception.Message)" -Level Warning }
         }
-        if ($script:Mounted -and -not $script:CommitAttempted -and -not $script:DiscardAttempted -and -not ($script:SystemHiveLoaded -or $script:SoftwareHiveLoaded)) {
+        if ($script:Mounted -and -not $script:MountResidueDetected -and -not $script:CommitAttempted -and -not $script:DiscardAttempted -and -not ($script:SystemHiveLoaded -or $script:SoftwareHiveLoaded)) {
             Write-StatusLog 'Cleanup: image still mounted after failure — attempting DISCARD unmount (never commit partial work) ...' -Level Warning
             try {
                 $script:DiscardAttempted = $true
@@ -3013,7 +3431,7 @@ finally {
             $script:ExitCode = 1
             Write-StatusLog "Mount failed or was interrupted; DISM state is uncertain. Inspect DISM /Get-MountedImageInfo before removing '$($script:MountDirPath)'." -Level Warning
         }
-        if (-not [string]::IsNullOrEmpty($script:MountDirPath) -and $script:MountDirCreatedByScript -and -not $script:Mounted -and -not $script:MountAttempted) {
+        if (-not [string]::IsNullOrEmpty($script:MountDirPath) -and $script:MountDirCreatedByScript -and -not $script:MountResidueDetected -and -not $script:Mounted -and -not $script:MountAttempted) {
             if (Test-Path -LiteralPath $script:MountDirPath) {
                 try {
                     [System.IO.Directory]::Delete($script:MountDirPath, $false)
@@ -3022,6 +3440,18 @@ finally {
                 catch {
                     Write-StatusLog "Cleanup warning: could not remove mount dir '$($script:MountDirPath)': $($_.Exception.Message)" -Level Warning
                 }
+            }
+        }
+
+        if (-not $WhatIfPreference -and $script:NestedWs2PhaseResults.Count -eq 0) {
+            $discardCompleted = [bool]($Discard -and -not $script:Mounted -and -not $script:DiscardAttempted -and $script:ExitCode -eq 0)
+            $phaseResults = Get-OfflineNestedWs2PhaseResults -RunCompleted ([bool]($script:ExitCode -eq 0)) `
+                -Committed ([bool]$script:Committed) -Discarded $discardCompleted `
+                -VerificationEnabled ([bool](-not $SkipVerification)) `
+                -VerificationPassed ([bool]($script:VerifyPassed -gt 0 -and $script:VerifyFailed -eq 0))
+            foreach ($phaseResult in $phaseResults) {
+                $null = $script:NestedWs2PhaseResults.Add($phaseResult)
+                Write-StatusLog ("Nested WS2 offline phase: " + ($phaseResult | ConvertTo-Json -Compress -Depth 4))
             }
         }
 
@@ -3035,7 +3465,7 @@ finally {
                 $catPath = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
                 $catHash = $null; $catSchema = $null
                 if (Test-Path -LiteralPath $catPath) {
-                    $catHash = (Get-FileHash -LiteralPath $catPath -Algorithm SHA256 -ErrorAction Stop).Hash
+                    $catHash = (Get-ServicerFileHash -Path $catPath)
                     try {
                         $catObj = Get-Content -LiteralPath $catPath -Raw -Encoding UTF8 | ConvertFrom-Json
                         $catSchema = [string]$catObj.schema_version
@@ -3045,7 +3475,7 @@ finally {
                 $dismVer = '<unknown>'
                 try { $dismVer = (Get-Item $script:DismExe).VersionInfo.FileVersion } catch { }
                 $scriptHash = '<unknown>'
-                try { $scriptHash = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256 -ErrorAction Stop).Hash } catch { }
+                try { $scriptHash = (Get-ServicerFileHash -Path $PSCommandPath) } catch { }
                 $refSha = if ([string]::IsNullOrEmpty($ReferenceSha256)) { $null } else { $ReferenceSha256.ToUpperInvariant() }
                 $operation = if ($script:ExitCode -ne 0) { 'interrupted' }
                              elseif ($WhatIfPreference) { 'whatif' }
@@ -3053,6 +3483,16 @@ finally {
                              elseif ($Discard) { 'discard' }
                              else { 'unknown' }
 
+                # Computed before the envelope so the array literal stays a plain list of
+                # strings: an inline subexpression between array elements is easy to get
+                # wrong and harder to review than a named variable.
+                $unverifiedIds = @($script:CatalogueUnverifiedRows | ForEach-Object { $_.Id })
+                $unverifiedLimitation = if ($unverifiedIds.Count -gt 0) {
+                    'Catalogue rows applied with an UNVERIFIED evidence label: ' + ($unverifiedIds -join ', ')
+                }
+                else {
+                    'No catalogue row with an UNVERIFIED evidence label was applied.'
+                }
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
@@ -3061,6 +3501,7 @@ finally {
                     script_sha256             = $scriptHash
                     started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
                     finished_utc              = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+                    source_image_file         = $script:SourceImageFile
                     image_file                = $ImageFile
                     image_index               = $resolvedIndex
                     source_sha256             = $script:SourceSha256
@@ -3073,6 +3514,9 @@ finally {
                     catalogue_sha256          = $catHash
                     catalogue_schema_version  = $catSchema
                     settings_total            = $script:EvidenceRows.Count
+                    catalogue_unverified_rows = $unverifiedIds
+                    catalogue_unverified_detail = @($script:CatalogueUnverifiedRows)
+                    catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsRequiringRuntimeValidation
                     writes_ok                 = $script:WriteSuccess
                     writes_failed             = $script:WriteFailed
                     verify_pass               = $script:VerifyPassed
@@ -3085,6 +3529,7 @@ finally {
                         'WPBT DisableWpbtExecution value present only; WPBT suppression UNVERIFIED/readback!=behavior',
                         'MDM/Entra controls are local policy and do not guarantee enrollment prevention',
                         'Manifest records bytes written, not runtime/boot/firmware behavior (R7 human gate)'
+                        $unverifiedLimitation
                     )
                 }
                 Write-EvidenceManifest -ManifestPath $script:ManifestPathResolved -Run $run
@@ -3101,5 +3546,6 @@ finally {
         Write-StatusLog "Cleanup warning: $($_.Exception.Message)" -Level Warning
     }
 }
+}
 
-exit $script:ExitCode
+if ($MyInvocation.InvocationName -ne '.') { exit $script:ExitCode }

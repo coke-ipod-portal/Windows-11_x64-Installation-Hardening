@@ -4,7 +4,7 @@ Defensive, research-backed hardening for Windows 11 x64, in two strictly separat
 workstreams:
 
 - **WS1 — OfflineImage** (`WIM-Servicer-0.1.0.ps1`): service one index of a Windows 11 x64
-  install image on a trusted host before first boot — WPBT execution control, MDM / Entra /
+  install image on a trusted host before first boot — optional unverified WPBT registry value, MDM / Entra /
   Workplace-Join enrollment controls, and a justified privacy/hardening catalogue. See
   `docs/operator-runbook.md`.
 - **WS2 — LiveRemediation** (`Invoke-EnrollmentRemediation.ps1` + `src/HardeningHelpers.psm1`):
@@ -27,6 +27,7 @@ WIM-Servicer-0.1.0.ps1        WS1 offline image servicer (Windows PowerShell 5.1
 WIM-Servicer-Catalogue.json  WS1 static offline-policy catalogue (159 rows, data-driven; see below)
 Invoke-EnrollmentRemediation.ps1  WS2 live enrollment remediation (Windows PowerShell 5.1)
 src/HardeningHelpers.psm1     Shared pure helpers (logging, hashing, evidence manifest, catalogue loader)
+src/RegistryStateAdapter.psm1 Allow-listed MDM/WorkplaceJoin DWORD snapshot adapter (not wired into Apply)
 tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
 docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
 state/                       Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
@@ -56,18 +57,30 @@ WS2 (inventory first, always read-only):
 .\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -WhatIf
 .\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -OutputDirectory C:\evidence
 .\Invoke-EnrollmentRemediation.ps1 -Phase Plan    -OutputDirectory C:\evidence
-.\Invoke-EnrollmentRemediation.ps1 -Phase Apply   -PlanPath C:\evidence\plan.json -PlanHash <sha256> -Confirm
+.\Invoke-EnrollmentRemediation.ps1 -Phase Apply   -PlanPath C:\evidence\plan.json -PlanHash <sha256> -BreakGlassLocalAdminAvailable -BitLockerRecoveryKeyAvailable -Confirm
 ```
 
 ## Safety contracts (both workstreams)
 
 - `-WhatIf` performs **no** log, backup, mount, directory, or registry writes; only a plan to stdout.
 - `-Force` is **rejected** (backups are never overwritten).
+- A commit-capable run requires `-Backup`: the servicing target gets a non-overwriting `.bak` copy whose SHA-256 is verified before mounting. `-WhatIf` and `-Discard` do not require a backup because they do not commit image changes.
+- Use optional `-WorkingCopyPath C:\work\serviced.wim` to preserve the source image: after `ShouldProcess` approval, the script copies the source to a new `.wim` path (existing destinations are refused), verifies its SHA-256 against the source, then mounts/commits the copy. `-WhatIf` only reports the planned copy and makes no filesystem changes. Before approval, it checks the destination volume has at least the source WIM's current byte length free; that minimum covers copy capacity only, not DISM mount/scratch space. The manifest identifies `source_image_file` separately from the servicing `image_file`. Without `-WorkingCopyPath`, legacy in-place servicing remains available and therefore changes the supplied WIM on commit. The script rejects reparse-point directories in the working-copy destination's existing ancestor chain, but does not prove physical-volume identity or resolve all aliases (for example mapped drives). Use distinct normal local paths and retain independent recovery media.
 - Every destructive change is backed up first and is idempotent where feasible.
 - WS1 refuses to write the live `HKLM/HKCU`; it writes only under uniquely named offline mount points.
 - WS2 refuses WS1 parameters (`-ImageFile`, `-Index`, ...) and refuses mounted-image/image-file paths.
 - Apply is gated by an explicit plan **and** its SHA-256 (`-PlanHash`); only artifacts linked to a
-  selected enrollment are removed. `unknown` attribution is retained and reported.
+  selected enrollment are removed. Without `-Selection` the plan removes only artifacts whose
+  attribution is positively `linked`; `possibly-linked` and `unknown` are retained and reported
+  (fail-closed).
+- Every removal requires a verified, SHA-256-hashed backup; a backup that cannot be produced
+  aborts that action instead of deleting without one. Certificate removal exports the **public**
+  certificate only, so `-Phase Rollback` reports those artifacts as unrestorable rather than
+  implying a full restore.
+- Inventory redacts UPN / tenant / device identifiers by default (`<redacted upn>#<hash>`), so
+  `inventory.json` and `inventory-report.txt` are shareable. `-IncludeIncidentIdentifiers` keeps
+  raw values and is only for operator-controlled evidence storage.
+- Before Apply creates its output directory or event log, it requires `-BreakGlassLocalAdminAvailable` and `-BitLockerRecoveryKeyAvailable`, or explicit `-RiskGateOverride -RiskGateOverrideReason <AuthorizedIRPlan|DisposableLab|OtherDocumentedReason>`. These switches record availability acknowledgments only: never pass a password, recovery key, account name, or other secret. Apply risk summary is included in the local event log and `apply-results.json`; `-WhatIf` previews the summary without enforcing acknowledgments or writing.
 
 ## Exit codes (WS2)
 
@@ -131,14 +144,44 @@ those paths); neither commits nor modifies any image.
 `WIM-Servicer-Catalogue.json` holds the 159 static rows of the WS1 catalogue — the same
 hive/path/name/type/data/category/original_line values and order as the operator-authored
 inline catalogue. Each row carries a source label (`VERIFIED-LOCAL` / `SOURCED` /
-`UNVERIFIED`) and a `claims` array mapping to `state/CLAIMS.csv` ids. The four param-driven
+`UNVERIFIED`) and a `claims` array mapping to `state/CLAIMS.csv` ids.
+
+Each row also carries the documented decision fields, because a registry value with no
+recorded goal, impact and validation method cannot be reviewed before it is written:
+
+| field | meaning |
+| --- | --- |
+| `goal` | which goal of the mission the row serves (`G1`–`G9`) |
+| `scope` / `role` / `default_state` | machine vs default-user, policy vs data, and whether the row is written by default (`on` / `off` / `opt-in`) |
+| `purpose` / `mechanism` | what the row is for and which component is expected to read it |
+| `skip_switch` | the `-Skip*` switch that removes it from a run |
+| `impact` | the functionality the operator gives up |
+| `uncovered` | the paths the row does **not** cover (per-user policy, tenant-side enforcement, values a build ignores) |
+| `offline_validation` / `runtime_validation` | what readback proves, and what only the R7 human gate on a booted image can confirm |
+| `requires_before_first_boot` | whether the value must land before OOBE for it to matter |
+
+The product enforces the same contract at runtime: `Get-PolicyCatalog` throws on a row that is
+missing or has an empty documented field, a goal outside `G1`–`G9`, an unrecognised
+`default_state` or evidence label, a row with no claim anchor, a non-boolean
+`requires_before_first_boot`, or a row with no runtime-validation statement. The code-side
+parameter rows (`AllowTelemetry`, `DODownloadMode`, deferrals, the opt-in `TargetReleaseVersion`
+pin) carry the same provenance shape under the label `OPERATOR-PARAM`, because their **value**
+is an operator decision even though their path and policy identity are catalogue facts.
+
+Provenance travels with the value: every `setting` record in the evidence manifest carries
+`catalogue_id`, `claims`, `evidence_label`, `goal`, `runtime_validation` and
+`still_needs_runtime_validation`, so a written byte can always be traced back to a reviewable
+row. Rows whose label is `UNVERIFIED` are named in the plan, marked `[UNVERIFIED: <id>]` in the
+`-WhatIf` preview, and listed in the manifest envelope — they are disclosed, never applied
+silently. The four param-driven
 rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays,
 DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain in
-`Get-PolicyCatalog` because their data is parameter-driven. WPBT (`DisableWpbtExecution`,
-SYSTEM hive) is intentionally NOT in this file: it stays in main as the Core-category
-non-catalogue write, and is UNVERIFIED as OS behavior (see R7/human gate).
+`Get-PolicyCatalog` because their data is parameter-driven. WPBT (`DisableWpbtExecution`, SYSTEM hive) is intentionally NOT in this file: the value is written only when `-EnableUnverifiedWpbtValue` is explicitly supplied. It is UNVERIFIED as OS behavior; default runs leave it unchanged (see R7/human gate).
 
-Tests: `tests/test_ws1_catalogue_contract.py` proves equivalence with the committed
+Tests: `tests/test_ws1_catalogue_documentation.py` holds the documented-field contract,
+the `UNVERIFIED` allowlist (currently the single row `W1-0157`), and negative controls that
+strip the loader checks, the disclosure lines or the manifest provenance and assert the
+detectors fire. `tests/test_ws1_catalogue_contract.py` proves equivalence with the committed
 pre-refactor snapshot (`tests/ws1-catalogue-golden.json`), validates the schema (ids,
 positions, types, categories, unique path+name, non-empty lists), requires every claim id
 to resolve in `state/CLAIMS.csv`, and runs negative controls (bad schema version, bad type,
@@ -168,26 +211,29 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, state schema, catalogue schema/equivalence, workflow step structure | **RUN — 152 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 308 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — `tests/parse-powershell51.ps1` (WS1 product) + `tests/parse-ws2-powershell51.ps1` (WS2) run in CI; negative controls included |
-| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest, run 48934020746)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
+| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest; latest green run 49130064803)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
-| R4 | Pester (mocked) | **RUN — green in CI (windows-latest, run 48934020746)**; UNEXECUTED locally (no pwsh) |
+| R4 | Pester (mocked) | **RUN — green in CI (windows-latest; latest green run 49130064803)**, 17 tests incl. an isolated module-import test; UNEXECUTED locally (no pwsh) |
 | R5 | WhatIf/preview/failure-injection | **CI (windows-latest)** — `tests/preview-powershell51.ps1` runs the real script against a synthetic disposable image: `-Force` rejected pre-inspection, `-WhatIf` preview no-write contract, discard failure-cleanup (mount discarded, backup hash-matched, mount list clean) |
-| R5b | Byte-level hive verification | **RUN — CI (windows-latest, run 48934020746)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
-| R6 | CI green on this branch/commit | **RUN - green (run 48934020746, head a24c4f4)** — parse + portable-tests + R2 + Pester R4 + preview fixture + r5b job |
+| R5b | Byte-level hive verification | **RUN — CI (windows-latest; latest green run 49130064803)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
+| R6 | CI green on this branch/commit | **RUN - green (run 49130064803; also 49129663035 on 447ef71)** — `state` (validate + turn_check --fast/--mutate), `portable-tests`, `parse` (R1 + R2 + R4 + R5), `r5b` |
 | R7 | Real Windows host / VM / firmware / tenant | **HUMAN GATE** — see `docs/human-validation-checklist.md` |
 
 ## Honest residual risk
 
-- **WPBT `DisableWpbtExecution` is UNVERIFIED** as OS behavior (community-consistent). Registry
-  readback proves bytes only; it does not prove WPBT suppression, and cannot remove firmware/ESP/SPI
-  payloads.
-- **MDM enrollment control is local and partial.** Only the documented GPO/Policies
-  `AutoEnrollMDM=0` + `DisableRegistration=1` path is SOURCED. The direct non-`Policies`
-  `AutoEnrollMDM` path is **blocked (evidence-exhausted)**. Offline/WS2 edits cannot guarantee a
-  device will not later enroll via tenant, user, provisioning package, domain GPO, firmware, or
-  online workflow.
+- **WPBT `DisableWpbtExecution` is opt-in and UNVERIFIED** as OS behavior (community-consistent). Without `-EnableUnverifiedWpbtValue`, the script leaves it unchanged. Readback proves bytes only; it does not prove WPBT suppression, and cannot remove firmware/ESP/SPI payloads.
+- **MDM/Workplace Join policy is written by WS1's default catalogue; WS2 has no setters for it.**
+  `WIM-Servicer-Catalogue.json` carries three `AntiMDM` rows that are applied on a default run
+  (no `-SkipAntiMDM`): `AutoEnrollMDM=0` and `DisableRegistration=1` under
+  `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM`, plus `BlockAADWorkplaceJoin=1`
+  under `SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin`. These follow the documented GPO
+  *Policies* path only (see `docs/antimdm-scope.md`); the direct non-
+  `Policies` `AutoEnrollMDM` path remains out of scope (`blocked(evidence-exhausted)`).
+  Adding these values does not guarantee a device will not later enroll via tenant, user,
+  provisioning package, domain GPO, Autopilot (v1/v2), firmware, or online workflow, and it does
+  not unenroll an already-enrolled device.
 - **WS2 Apply is destructive and UNVERIFIED at runtime** (no Windows host in this sandbox). It is
   gated, backed-up, and idempotent by design, but full validation is a human/Windows gate (R7).
 - **No automatic network blocks.** Per Part 13, attacker-tenant traffic may share Microsoft
@@ -199,5 +245,13 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows
 - `docs/research-and-coverage-matrix.md` — G1-G9 + WS2 coverage map with sources.
 - `docs/ws2-artifact-matrix.md` — WS2 artifact categories, linkage, actions, limits.
 - `docs/operator-runbook.md` — WS1 runbook.
-- `docs/human-validation-checklist.md` — consolidated human gate (Part 15).
+- `docs/antimdm-scope.md` — MDM / Entra / Workplace Join scope, sources, and evidence limits.
+- `docs/offline-inventory-coverage.md` — which offline inventories exist and what they cannot see.
+- `docs/live-lab-validation-plan.md` — WPBT / DFCI / live-lab plan and its limits.
+- `docs/human-validation-checklist.md` — consolidated human gate (Part 15); **start here** before
+  any Windows or lab execution.
+- `src/HardeningHelpers.psm1` — shared pure helpers (logging, hashing, evidence manifest, catalogue).
+- `src/RegistryStateAdapter.psm1` — allow-listed MDM/WorkplaceJoin DWORD snapshot adapter
+  (not wired into Apply; see `state/QUEUE.json`).
+- `Windows_PowerShell_5.1_SKILL.md` — PowerShell 5.1 authoring constraints used by both scripts.
 - `state/` — engineering ledger, claims, guards, queue, handoff.
