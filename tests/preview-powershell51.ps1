@@ -414,10 +414,15 @@ try {
     Write-Host 'Evidence manifest emitted: valid JSON-lines envelope with matching source SHA-256.'
 
     # Negative control: reusing an existing manifest path must be refused (never overwrite).
+    # Use a FRESH working copy: reusing the first one is refused earlier (and correctly) by
+    # the working-copy-exists guard, which would never reach the manifest guard this test
+    # exists to prove (CI run 49126946542).
+    $manifestRetryWorkingCopy = Join-Path $workRoot 'manifest retry copy.wim'
+    $manifestRetryMountPath = Join-Path $workRoot 'manifest retry mount'
     $manifestRetry = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
         ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
-        WorkingCopyPath = $manifestWorkingCopyPath; EvidenceManifestPath = $manifestPath
-        MountDir = $manifestMountPath
+        WorkingCopyPath = $manifestRetryWorkingCopy; EvidenceManifestPath = $manifestPath
+        MountDir = $manifestRetryMountPath
     })
     if ($manifestRetry.ExitCode -eq 0) { throw 'Reusing an existing manifest path unexpectedly succeeded.' }
     if ($manifestRetry.Output.IndexOf('EvidenceManifestPath already exists', [System.StringComparison]::Ordinal) -lt 0) {
