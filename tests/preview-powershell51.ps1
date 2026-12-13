@@ -232,7 +232,11 @@ try {
 
     $wimHashBefore = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
     $fixturePath = Join-Path $sourceRoot 'fixture.txt'
-    $fixtureHashBefore = (Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256 -ErrorAction Stop).Hash
+    if (-not (Test-Path -LiteralPath $fixturePath -PathType Leaf)) { throw 'Fixture source file is missing.' }
+    # Hash the whole fixture tree with the same function used after the run, so the
+    # before/after comparison covers the same set of files (a single-file hash compared
+    # against a tree hash would always differ and prove nothing).
+    $fixtureHashBefore = Get-PreviewFixtureHash -Root $sourceRoot
 
     $forceWimPath = Join-Path $workRoot 'force rejection.wim'
     $forceLogPath = Join-Path $workRoot 'force rejection log.txt'
@@ -263,7 +267,7 @@ try {
         throw "Preview script exited $($previewResult.ExitCode). Output: $output"
     }
     $wimHashAfter = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
-    $fixtureHashAfter = (Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $fixtureHashAfter = Get-PreviewFixtureHash -Root $sourceRoot
     Assert-PreviewNoWrites -BeforeWimHash $wimHashBefore -AfterWimHash $wimHashAfter `
         -BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashAfter `
         -PreviewOutput $output -UnexpectedPaths @($backupPath, $logPath, $mountPath, $scratchPath)
@@ -289,7 +293,7 @@ try {
     # T111: the fixture hash must be re-read AFTER the preview, not echoed from before it.
     # Passing $fixtureHashBefore to both slots made this assertion compare a value with
     # itself, so it could never detect a preview that modified the scratch fixture.
-    $fixtureHashAfterWorkingCopyPreview = Get-PreviewFixtureHash -Root $workRoot
+    $fixtureHashAfterWorkingCopyPreview = Get-PreviewFixtureHash -Root $sourceRoot
     Assert-PreviewNoWrites -BeforeWimHash $wimHashBefore -AfterWimHash $wimHashAfterWorkingCopyPreview `
         -BeforeFixtureHash $fixtureHashBefore -AfterFixtureHash $fixtureHashAfterWorkingCopyPreview -PreviewOutput $workingCopyPreview.Output `
         -UnexpectedPaths @($workingCopyPath, $backupPath, $workingCopyPreviewLog, $workingCopyPreviewMount, $workingCopyPreviewScratch)

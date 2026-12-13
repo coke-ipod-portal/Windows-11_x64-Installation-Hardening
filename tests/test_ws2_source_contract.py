@@ -711,6 +711,15 @@ class TestPreviewFixtureRehash(unittest.TestCase):
     def setUp(self):
         self.text = read_text(ROOT / 'tests' / 'preview-powershell51.ps1')
 
+    def test_fixture_hash_domains_match(self):
+        # Comparing a single-file hash against a whole-tree hash can never succeed, so
+        # both sides must come from the same function (this failed on a real CI run).
+        self.assertEqual(
+            self.text.count('Get-PreviewFixtureHash -Root $sourceRoot'), 3,
+            'before and after hashes must both hash the fixture tree',
+        )
+        self.assertNotIn('(Get-FileHash -LiteralPath $fixturePath', self.text)
+
     def test_fixture_hash_is_recomputed_not_echoed(self):
         self.assertIn('function Get-PreviewFixtureHash', self.text)
         self.assertIn('-AfterFixtureHash $fixtureHashAfterWorkingCopyPreview', self.text)
