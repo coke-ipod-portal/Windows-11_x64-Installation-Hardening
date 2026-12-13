@@ -82,7 +82,18 @@ jobs:
           try {
             $null = Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck
             if (-not (Get-Module -ListAvailable Pester)) { throw 'Pester was not available after installation.' }
-            $result = Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -Output Detailed -PassThru
+            # Pester 5 emits its own GitHub annotations (one truncated header per failed
+            # test). GitHub caps annotations per check run and those headers were consuming
+            # the budget, hiding the single structured annotation below. Suppress Pester's
+            # reporter for this invocation so the real assertion text is what gets published.
+            $hadActionsMarker = Test-Path env:GITHUB_ACTIONS
+            if ($hadActionsMarker) { Remove-Item env:GITHUB_ACTIONS }
+            try {
+              $result = Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -Output Detailed -PassThru
+            }
+            finally {
+              if ($hadActionsMarker) { $env:GITHUB_ACTIONS = 'true' }
+            }
             $failed = @($result.Failed)
             Write-Host ('Pester: {0} passed, {1} failed, {2} skipped.' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount)
             if ($result.FailedCount -gt 0 -or $failed.Count -gt 0) {
