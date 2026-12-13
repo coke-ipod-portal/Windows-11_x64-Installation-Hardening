@@ -750,11 +750,29 @@ def pester_import_issues(pester_text, helpers_text, adapter_text):
         )
     if "$global:WS2TestRepoRoot = $null" not in pester_text:
         issues.append("global repo root is not initialised before use")
-    global_imports = pester_text.count("-Force -Global")
-    if global_imports < 2:
+    # A forced re-import of an already-loaded module discards a -Global import and leaves
+    # the session without those functions (this emptied every helper from CI's R4 run).
+    forced_helper_reloads = [
+        line.strip()
+        for line in (pester_text + adapter_text).splitlines()
+        if "Import-Module" in line and "HardeningHelpers" in line and "-Force" in line
+    ]
+    if forced_helper_reloads:
         issues.append(
-            f"Pester BeforeAll imports only {global_imports} of 2 modules with -Global"
+            "forced re-import of HardeningHelpers discards the caller's -Global import: "
+            + "; ".join(forced_helper_reloads)
         )
+    # Every Import-Module in the test file must be -Global (so Its see the functions
+    # regardless of Pester's block scoping) and none may force a reload.
+    non_global_imports = [
+        line.strip()
+        for line in pester_text.splitlines()
+        if "Import-Module" in line and "-Global" not in line
+    ]
+    if non_global_imports:
+        issues.append("Pester imports a module without -Global: " + "; ".join(non_global_imports))
+    if "Import-Module" not in pester_text:
+        issues.append("Pester file imports no modules at all")
     exported = set(re.findall(r"'([A-Za-z][\w-]*)'", helpers_text)) | set(
         re.findall(r"'([A-Za-z][\w-]*)'", adapter_text)
     )
@@ -805,7 +823,7 @@ class TestPesterImportContract(unittest.TestCase):
         damaged = self.pester.replace('-Force -Global', '-Force')  # both imports
         self.assertNotEqual(damaged, self.pester, 'negative control must mutate its fixture')
         self.assertIn(
-            'with -Global',
+            'without -Global',
             ' '.join(pester_import_issues(damaged, self.helpers, self.adapter)),
         )
 
@@ -815,6 +833,18 @@ class TestPesterImportContract(unittest.TestCase):
         self.assertIn(
             'global repo root',
             ' '.join(pester_import_issues(damaged, self.helpers, self.adapter)),
+        )
+
+    def test_negative_control_forced_helper_reload_detected(self):
+        damaged = self.adapter.replace(
+            "Import-Module (Join-Path $PSScriptRoot 'HardeningHelpers.psm1') -ErrorAction Stop",
+            "Import-Module (Join-Path $PSScriptRoot 'HardeningHelpers.psm1') -Force -ErrorAction Stop",
+            1,
+        )
+        self.assertNotEqual(damaged, self.adapter, 'negative control must mutate its fixture')
+        self.assertIn(
+            'forced re-import',
+            ' '.join(pester_import_issues(self.pester, self.helpers, damaged)),
         )
 
     def test_negative_control_missing_export_detected(self):

@@ -12,7 +12,11 @@ param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'HardeningHelpers.psm1') -Force -ErrorAction Stop
+# NOTE: no -Force here. -Force unloads and re-imports the module, which discards a
+# -Global import performed by the caller and leaves the helpers' functions missing from
+# the session (this broke the R4 Pester gate: the adapter imported after the helpers and
+# silently removed them). Loading without -Force keeps one instance per session.
+Import-Module (Join-Path $PSScriptRoot 'HardeningHelpers.psm1') -ErrorAction Stop
 
 $script:AllowedPolicyValues = @{
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM' = @('AutoEnrollMDM', 'DisableRegistration')

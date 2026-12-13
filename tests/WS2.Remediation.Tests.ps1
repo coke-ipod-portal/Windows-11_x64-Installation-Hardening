@@ -64,12 +64,15 @@ Describe 'WS2 HardeningHelpers module import' {
         Import-Module -Name $resolvedModule -Force -Global
         $resolvedAdapter = Join-Path (Split-Path -Parent $resolvedModule) 'RegistryStateAdapter.psm1'
         if (-not (Test-Path -LiteralPath $resolvedAdapter -PathType Leaf)) { throw 'WS2 registry adapter module not found' }
-        Import-Module -Name $resolvedAdapter -Force -Global
+        Import-Module -Name $resolvedAdapter -Global
 
         $requiredCommandNames = @(
             'New-HardeningRunId', 'Get-Sha256FileHex', 'Get-Sha256StringHex', 'Add-FileLine',
             'Write-JsonEventLogLine', 'Write-HumanTranscriptLine', 'Export-EvidenceManifest',
             'Import-SettingsCatalogue', 'ConvertTo-RegistryValueSnapshot', 'Get-RegistryValueRestorePlan',
+            # A re-import with -Force would unload and reload the module, discarding the
+            # -Global import above and emptying the session of these functions. Loading
+            # without -Force keeps a single instance per session.
             # adapter surface actually exported by src/RegistryStateAdapter.psm1
             'Assert-AllowListedPolicyValue', 'Read-RegistryPolicyValueState',
             'Save-RegistryPolicyValueSnapshot', 'Set-RegistryPolicyValueState',
