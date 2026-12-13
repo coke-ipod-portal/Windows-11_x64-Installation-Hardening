@@ -935,3 +935,49 @@ class TestPesterImportContract(unittest.TestCase):
             ' '.join(pester_import_issues(damaged, self.helpers, self.adapter)),
         )
 
+def switch_binding_issues(preview_text):
+    """A [switch] must not be passed to a child process as one '-Name:$value' token.
+
+    With -File every argument is a literal string, so '-Confirm:$false' arrives as the
+    string '$false' and throws "Cannot convert 'System.String' ... SwitchParameter".
+    The preview harness has to spawn the product that way, so this is a live trap.
+    """
+    issues = []
+    for number, line in enumerate(preview_text.splitlines(), start=1):
+        stripped = line.strip()
+        if stripped.startswith('#'):
+            continue
+        if "'-Confirm:$false'" in line or '"-Confirm:$false"' in line:
+            issues.append(
+                f"line {number}: '-Confirm:$false' passed as one -File token cannot bind to a switch"
+            )
+        if "' -Confirm:$false" in line or '" -Confirm:$false' in line:
+            issues.append(
+                f"line {number}: -Command string must escape the variable (-Confirm:`$false)"
+            )
+    return issues
+
+
+class TestPreviewSwitchBinding(unittest.TestCase):
+    def setUp(self):
+        self.preview = read_text(ROOT / 'tests' / 'preview-powershell51.ps1')
+
+    def test_no_colon_switch_in_child_arguments(self):
+        self.assertEqual(
+            switch_binding_issues(self.preview), [],
+            'CI run 49078053279: the MountDir guard never ran because -Confirm:$false '
+            'could not bind in the child process',
+        )
+
+    def test_negative_control_file_style_detected(self):
+        damaged = self.preview.replace(
+            "'-Discard', '-Confirm', '$false',", "'-Discard', '-Confirm:$false',", 1
+        )
+        self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
+        self.assertIn('-File token', ' '.join(switch_binding_issues(damaged)))
+
+    def test_negative_control_command_style_detected(self):
+        damaged = self.preview.replace(' -Confirm:`$false -LogPath ', ' -Confirm:$false -LogPath ', 1)
+        self.assertNotEqual(damaged, self.preview, 'negative control must mutate its fixture')
+        self.assertIn('-Command string', ' '.join(switch_binding_issues(damaged)))
+

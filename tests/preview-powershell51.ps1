@@ -153,6 +153,10 @@ try {
     # Exercise parent-reparse refusals on disposable junctions. These apply-mode
     # runs use only the synthetic WIM under this unique temp root and -Discard;
     # Confirm:$false is scoped to the child invocation, not to any real image.
+    # With -File, arguments are literal strings, so a single token '-Confirm:$false'
+    # reaches the child as the STRING '$false' for a [switch] parameter and fails to bind
+    # ("Cannot convert 'System.String' to ... SwitchParameter"). Pass two tokens instead:
+    # '-Confirm' then '$false'.
     $junctionTarget = Join-Path $workRoot 'junction target'
     $junctionPath = Join-Path $workRoot 'junction parent'
     $mountViaJunction = Join-Path $junctionPath 'mount target'
@@ -164,7 +168,7 @@ try {
 
     $mountGuardArguments = @(
         '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm:$false',
+        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm', '$false',
         '-MountDir', $mountViaJunction
     )
     $mountGuardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $mountGuardArguments
@@ -177,7 +181,7 @@ try {
 
     $scratchGuardArguments = @(
         '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm:$false',
+        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm', '$false',
         '-MountDir', $scratchGuardMount, '-ScratchDir', $scratchViaJunction
     )
     $scratchGuardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $scratchGuardArguments
@@ -193,7 +197,7 @@ try {
     $createdMountOnScratchFailure = Join-Path $workRoot 'created mount cleaned after scratch refusal'
     $scratchCleanupArguments = @(
         '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm:$false',
+        '-ImageFile', $wimPath, '-Index', '1', '-Discard', '-Confirm', '$false',
         '-MountDir', $createdMountOnScratchFailure, '-ScratchDir', $scratchViaJunction
     )
     $scratchCleanupResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $scratchCleanupArguments
@@ -294,7 +298,7 @@ try {
     $backupCollisionHash = (Get-FileHash -LiteralPath $backupCollisionPath -Algorithm SHA256 -ErrorAction Stop).Hash
     $backupCollisionArguments = @(
         '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
-        '-ImageFile', $wimPath, '-Index', '1', '-Backup', '-Confirm:$false',
+        '-ImageFile', $wimPath, '-Index', '1', '-Backup', '-Confirm', '$false',
         '-WorkingCopyPath', $backupCollisionCopy, '-LogPath', $backupCollisionLog,
         '-EvidenceManifestPath', $backupCollisionManifest
     )
@@ -317,7 +321,7 @@ try {
     $discardCommand = '& ' + (& $quoteForPowerShell $scriptPath) +
         ' -ImageFile ' + (& $quoteForPowerShell $wimPath) +
         ' -Index 1 -Discard -Backup -WorkingCopyPath ' + (& $quoteForPowerShell $workingCopyPath) +
-        ' -Confirm:$false -LogPath ' + (& $quoteForPowerShell $discardLogPath) +
+        ' -Confirm:`$false -LogPath ' + (& $quoteForPowerShell $discardLogPath) +
         ' -MountDir ' + (& $quoteForPowerShell $discardMountPath)
     $discardArguments = @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $discardCommand)
     $discardResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $discardArguments
@@ -354,7 +358,7 @@ try {
     $manifestCommand = '& ' + (& $quoteForPowerShell $scriptPath) +
         ' -ImageFile ' + (& $quoteForPowerShell $wimPath) +
         ' -Index 1 -Discard -WorkingCopyPath ' + (& $quoteForPowerShell $manifestWorkingCopyPath) +
-        ' -Confirm:$false -EvidenceManifestPath ' + (& $quoteForPowerShell $manifestPath) +
+        ' -Confirm:`$false -EvidenceManifestPath ' + (& $quoteForPowerShell $manifestPath) +
         ' -MountDir ' + (& $quoteForPowerShell $manifestMountPath)
     $manifestResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $manifestCommand)
     $manifestOutput = $manifestResult.Output
