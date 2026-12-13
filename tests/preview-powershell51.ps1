@@ -366,18 +366,21 @@ try {
     # empty directory forever is not promised anywhere; leaving residue behind would be the
     # actual defect. So the assertion is: no leftover content, and either the directory is
     # gone (reported) or, if present, it is empty.
+    # The servicer reports removal from two paths with different capitalisation
+    # ('Removed temporary mount directory' on the success path in the main flow,
+    # 'Cleanup: removed temporary mount directory.' from the finally block), so match
+    # case-insensitively on the phrase rather than pinning one path's wording.
+    $removalReported = $discardOutput.IndexOf('removed temporary mount directory', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
     if (Test-Path -LiteralPath $discardMountPath) {
         if (@(Get-ChildItem -LiteralPath $discardMountPath -Force -ErrorAction Stop).Count -ne 0) {
             throw 'Mount directory is not empty after discard cleanup.'
         }
-        if ($discardOutput.IndexOf('Removed temporary mount directory', [System.StringComparison]::Ordinal) -ge 0) {
+        if ($removalReported) {
             throw 'Servicer reported removing the mount directory but it is still present.'
         }
     }
-    else {
-        if ($discardOutput.IndexOf('Removed temporary mount directory', [System.StringComparison]::Ordinal) -lt 0) {
-            throw 'Mount directory is absent but removal was never reported; ownership is unproven.'
-        }
+    elseif (-not $removalReported) {
+        throw 'Mount directory is absent but removal was never reported; ownership is unproven.'
     }
     $mountedInfo = @(& $dismExe '/Get-MountedImageInfo' 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
     $mountedInfoExitCode = $LASTEXITCODE
