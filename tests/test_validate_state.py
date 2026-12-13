@@ -14,26 +14,30 @@ class ValidateStateTests(unittest.TestCase):
         (state / "INTENT.json").write_text("{}", encoding="utf-8")
         with (state / "CLAIMS.csv").open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
-            writer.writerow(["id", "date", "label", "claim", "evidence", "limits"])
+            writer.writerow([
+                "id", "date", "label", "claim", "source_url", "publisher",
+                "published_or_updated", "accessed", "supporting_excerpt", "limits",
+                "recheck_by",
+            ])
             writer.writerows(claim_rows)
 
-    def test_accepts_six_column_claim(self):
+    def test_accepts_eleven_column_claim(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.make_state(root, [["C-1", "2026-12-10", "VERIFIED-LOCAL", "claim", "evidence", "limits"]])
+            self.make_state(root, [["C-1", "2026-12-10", "VERIFIED-LOCAL", "claim", "", "", "", "2026-12-10", "", "limits", ""]])
             validate(root)
 
     def test_rejects_wrong_column_count_negative_control(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.make_state(root, [["C-1", "2026-12-10", "VERIFIED-LOCAL", "claim", "evidence", "limits", "unexpected"]])
-            with self.assertRaisesRegex(ValueError, "has 7 fields; expected 6"):
+            self.make_state(root, [["C-1", "2026-12-10", "VERIFIED-LOCAL", "claim", "", "", "", "2026-12-10", "", "limits", "", "unexpected"]])
+            with self.assertRaisesRegex(ValueError, "has 12 fields; expected 11"):
                 validate(root)
 
     def test_rejects_crlf_claims_negative_control(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.make_state(root, [["C-1", "2026-12-10", "VERIFIED-LOCAL", "claim", "evidence", "limits"]])
+            self.make_state(root, [["C-1", "2026-12-10", "VERIFIED-LOCAL", "claim", "", "", "", "2026-12-10", "", "limits", ""]])
             claims = root / "state" / "CLAIMS.csv"
             claims.write_bytes(claims.read_bytes().replace(b"\n", b"\r\n"))
             with self.assertRaisesRegex(ValueError, "must use LF line endings"):

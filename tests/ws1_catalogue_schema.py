@@ -15,6 +15,11 @@ CATALOGUE = ROOT / "WIM-Servicer-Catalogue.json"
 GOLDEN = ROOT / "tests" / "ws1-catalogue-golden.json"
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 
+EXPECTED_CLAIMS_HEADER = [
+    "id", "date", "label", "claim", "source_url", "publisher",
+    "published_or_updated", "accessed", "supporting_excerpt", "limits",
+    "recheck_by",
+]
 EXPECTED_SCHEMA_VERSION = 1
 EXPECTED_HIVE = "SOFTWARE"
 EXPECTED_TYPES = ("REG_DWORD", "REG_SZ")
@@ -40,9 +45,17 @@ def load_claims(claims_path=CLAIMS):
     with open(claims_path, encoding="utf-8", newline="") as stream:
         reader = csv.reader(stream)
         header = next(reader, None)
-        if header != ["id", "date", "label", "claim", "evidence", "limits"]:
-            raise ValueError("CLAIMS.csv must use the six expected columns")
-        return {row[0] for row in reader if row}
+        if header != EXPECTED_CLAIMS_HEADER:
+            raise ValueError("CLAIMS.csv must use the eleven expected columns")
+        # Reject a malformed row here rather than silently indexing past it.
+        ids = set()
+        for line_number, row in enumerate(reader, start=2):
+            if not row:
+                continue
+            if len(row) != 11:
+                raise ValueError(f"CLAIMS.csv line {line_number} has {len(row)} fields; expected 11")
+            ids.add(row[0])
+        return ids
 
 
 class CatalogueSchemaError(ValueError):

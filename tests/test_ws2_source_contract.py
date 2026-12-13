@@ -1153,3 +1153,62 @@ class TestHarnessExitCodes(unittest.TestCase):
     def test_workflow_steps_clear_native_exit_code(self):
         workflow = read_text(ROOT / '.github' / 'workflows' / 'windows-powershell51-parse.yml')
         self.assertIn('$global:LASTEXITCODE = 0', workflow)
+
+CLAIMS_HEADER = [
+    "id", "date", "label", "claim", "source_url", "publisher",
+    "published_or_updated", "accessed", "supporting_excerpt", "limits", "recheck_by",
+]
+
+
+def claims_provenance_issues(rows):
+    """Every SOURCED claim row must carry its own structured provenance fields.
+
+    The 11-field schema exists so a claim cannot be traced to a source only by reading
+    free text. Rows migrated from the old 6-field schema without a URL must be visible,
+    not silently blank.
+    """
+    issues = []
+    if not rows:
+        return ["CLAIMS.csv has no rows"]
+    if rows[0] != CLAIMS_HEADER:
+        issues.append("CLAIMS.csv header is not the 11-field schema")
+        return issues
+    for number, row in enumerate(rows[1:], start=2):
+        if not row:
+            continue
+        if len(row) != len(CLAIMS_HEADER):
+            issues.append(f"line {number}: {len(row)} fields, expected {len(CLAIMS_HEADER)}")
+            continue
+        record = dict(zip(CLAIMS_HEADER, row))
+        label = record["label"]
+        if label == "SOURCED" and not record["source_url"]:
+            issues.append(f"line {number}: SOURCED claim {record['id']} has no source_url")
+        if record["source_url"] and not record["recheck_by"]:
+            issues.append(f"line {number}: sourced claim {record['id']} has no recheck_by date")
+        if record["supporting_excerpt"] and len(record["supporting_excerpt"].split()) >= 20:
+            issues.append(f"line {number}: supporting_excerpt for {record['id']} is 20+ words")
+    return issues
+
+
+class TestClaimsProvenance(unittest.TestCase):
+    def setUp(self):
+        import csv
+        with (ROOT / 'state' / 'CLAIMS.csv').open(encoding='utf-8', newline='') as stream:
+            self.rows = list(csv.reader(stream))
+
+    def test_sourced_claims_carry_provenance(self):
+        self.assertEqual(claims_provenance_issues(self.rows), [])
+
+    def test_negative_control_missing_url_detected(self):
+        rows = [list(r) for r in self.rows]
+        for row in rows[1:]:
+            if row[3]:
+                row[4] = ''
+                row[2] = 'SOURCED'
+                break
+        self.assertIn('no source_url', ' '.join(claims_provenance_issues(rows)))
+
+    def test_negative_control_long_excerpt_detected(self):
+        rows = [list(r) for r in self.rows]
+        rows[1][8] = ' '.join(['word'] * 25)
+        self.assertIn('20+ words', ' '.join(claims_provenance_issues(rows)))

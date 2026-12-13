@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_CLAIMS_HEADER = ["id", "date", "label", "claim", "evidence", "limits"]
+EXPECTED_CLAIMS_HEADER = ["id", "date", "label", "claim", "source_url", "publisher", "published_or_updated", "accessed", "supporting_excerpt", "limits", "recheck_by"]
 
 
 def validate_queue(queue):
@@ -47,11 +47,11 @@ def validate(root=ROOT):
         reader = csv.reader(stream, strict=True)
         header = next(reader, None)
         if header != EXPECTED_CLAIMS_HEADER:
-            raise ValueError("CLAIMS.csv header must contain the six expected columns")
+            raise ValueError("CLAIMS.csv header must contain the eleven expected columns")
         for line_number, row in enumerate(reader, start=2):
             if len(row) != len(EXPECTED_CLAIMS_HEADER):
                 raise ValueError(
-                    f"CLAIMS.csv line {line_number} has {len(row)} fields; expected 6"
+                    f"CLAIMS.csv line {line_number} has {len(row)} fields; expected 11"
                 )
             if not row[0] or not row[1] or not row[2]:
                 raise ValueError(f"CLAIMS.csv line {line_number} has an empty id/date/label")
