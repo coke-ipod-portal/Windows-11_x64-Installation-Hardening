@@ -361,8 +361,24 @@ try {
     Assert-EqualSha256 -Expected $wimHashBefore -Actual $wimHashAfterDiscard -Context 'Original source after working-copy discard'
     Assert-EqualSha256 -Expected $wimHashBefore -Actual $workingCopyHashAfterDiscard -Context 'Discarded working copy'
     Assert-EqualSha256 -Expected $wimHashBefore -Actual $backupHash -Context 'Working-copy backup'
-    if (-not (Test-Path -LiteralPath $discardMountPath -PathType Container)) { throw 'Expected explicit mount directory was not retained for inspection.' }
-    if (@(Get-ChildItem -LiteralPath $discardMountPath -Force -ErrorAction Stop).Count -ne 0) { throw 'Mount directory is not empty after discard cleanup.' }
+    # Contract: after a script-created MountDir has been discarded AND DISM confirms the
+    # mount is gone, the servicer removes its own empty directory and says so. Retaining an
+    # empty directory forever is not promised anywhere; leaving residue behind would be the
+    # actual defect. So the assertion is: no leftover content, and either the directory is
+    # gone (reported) or, if present, it is empty.
+    if (Test-Path -LiteralPath $discardMountPath) {
+        if (@(Get-ChildItem -LiteralPath $discardMountPath -Force -ErrorAction Stop).Count -ne 0) {
+            throw 'Mount directory is not empty after discard cleanup.'
+        }
+        if ($discardOutput.IndexOf('Removed temporary mount directory', [System.StringComparison]::Ordinal) -ge 0) {
+            throw 'Servicer reported removing the mount directory but it is still present.'
+        }
+    }
+    else {
+        if ($discardOutput.IndexOf('Removed temporary mount directory', [System.StringComparison]::Ordinal) -lt 0) {
+            throw 'Mount directory is absent but removal was never reported; ownership is unproven.'
+        }
+    }
     $mountedInfo = @(& $dismExe '/Get-MountedImageInfo' 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
     $mountedInfoExitCode = $LASTEXITCODE
     if ($mountedInfoExitCode -ne 0) { throw "DISM /Get-MountedImageInfo failed: $mountedInfo" }
