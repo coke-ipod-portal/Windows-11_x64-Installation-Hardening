@@ -732,6 +732,62 @@ class TestPreviewFixtureRehash(unittest.TestCase):
             damaged,
         )
 
+def pester_mock_scope_issues(pester_text):
+    """Every Should -Invoke target must have a Mock with a matching -ModuleName.
+
+    Pester throws 'Could not find Mock for command X' instead of failing the assertion,
+    which turns a real safety check into an infrastructure error (CI run 49077793542).
+    """
+    import re as _re
+
+    issues = []
+    # Scope the search per It block. A Mock in a different test must not satisfy this
+    # assertion; that is precisely how the real failure slipped through review.
+    blocks = []
+    current = []
+    for line in pester_text.splitlines():
+        if line.startswith("    It '") and current:
+            blocks.append("\n".join(current))
+            current = []
+        current.append(line)
+    blocks.append("\n".join(current))
+
+    for block in blocks:
+        if "Should -Invoke" not in block:
+            continue
+        _scan_block(block, issues)
+    return issues
+
+
+def _scan_block(block, issues):
+    import re as _re
+
+    for line in block.splitlines():
+        if "Should -Invoke" not in line or line.strip().startswith("#"):
+            continue
+        target = _re.search(r"Should -Invoke\s+([A-Za-z][\w-]*)", line)
+        if not target:
+            continue
+        name = target.group(1)
+        module = _re.search(r"-ModuleName\s+([A-Za-z][\w.-]*)", line)
+        module_name = module.group(1) if module else None
+        mocked = False
+        for candidate in block.splitlines():
+            if candidate is line or "Mock " not in candidate:
+                continue
+            if not _re.search(r"Mock\s+" + _re.escape(name) + r"\b", candidate):
+                continue
+            if module_name is None:
+                if "-ModuleName" not in candidate:
+                    mocked = True
+            elif ("-ModuleName " + module_name) in candidate:
+                mocked = True
+        if not mocked:
+            issues.append(
+                f"Should -Invoke {name} has no matching Mock (module={module_name})"
+            )
+
+
 def pester_import_issues(pester_text, helpers_text, adapter_text):
     """The Pester file must import -Global and only require functions that exist.
 
@@ -785,6 +841,28 @@ def pester_import_issues(pester_text, helpers_text, adapter_text):
         if name not in exported:
             issues.append(f"Pester requires a function the modules do not export: {name}")
     return issues
+
+
+class TestPesterMockScope(unittest.TestCase):
+    def setUp(self):
+        self.pester = read_text(ROOT / 'tests' / 'WS2.Remediation.Tests.ps1')
+
+    def test_every_should_invoke_has_a_mock(self):
+        self.assertEqual(
+            pester_mock_scope_issues(self.pester), [],
+            'a Should -Invoke without a matching Mock raises instead of asserting',
+        )
+
+    def test_negative_control_unmocked_target_detected(self):
+        damaged = self.pester.replace(
+            "        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } } -ModuleName RegistryStateAdapter\n        $dir = Join-Path $env:TEMP ('ws2-reginvalid-'",
+            "        $dir = Join-Path $env:TEMP ('ws2-reginvalid-'",
+            1,
+        )
+        self.assertNotEqual(damaged, self.pester, 'negative control must mutate its fixture')
+        self.assertTrue(
+            any('Read-RegistryPolicyValueState' in issue for issue in pester_mock_scope_issues(damaged))
+        )
 
 
 class TestPesterImportContract(unittest.TestCase):

@@ -200,6 +200,11 @@ Describe 'WS2 HardeningHelpers pure helpers' {
     }
 
     It 'rejects a hash-matching snapshot with malformed JSON existence fields before registry access' {
+        # The claim under test is 'the snapshot is rejected BEFORE any registry read'.
+        # A Mock must exist for Should -Invoke to inspect call counts; without it Pester
+        # throws 'Could not find Mock for command Read-RegistryPolicyValueState' even
+        # though the rejection itself happened correctly.
+        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } } -ModuleName RegistryStateAdapter
         $dir = Join-Path $env:TEMP ('ws2-reginvalid-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $dir | Out-Null
         try {
