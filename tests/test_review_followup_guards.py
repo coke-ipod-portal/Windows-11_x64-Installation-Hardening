@@ -40,11 +40,12 @@ class FollowupSafetyTests(unittest.TestCase):
         self.assertIn("$inventoryBytes = [System.IO.File]::ReadAllBytes($InventoryPath)", script)
         self.assertIn("$inventorySha.ComputeHash($inventoryBytes)", script)
         self.assertIn("$inv = $inventoryText | ConvertFrom-Json", script)
-        self.assertIn("currentInventoryHash -ne [string]$plan.SourceInventorySha256", script)
         self.assertIn("$planBytes = [System.IO.File]::ReadAllBytes($PlanPath)", script)
-        self.assertIn("$planSha.ComputeHash($planBytes)", script)
+        self.assertIn("$sha.ComputeHash($planBytes)", script)
         self.assertIn("$plan = $planText | ConvertFrom-Json", script)
-        self.assertIn("Apply requires -InventoryPath to verify the source inventory", script)
+        self.assertIn("$expectedPlan = Invoke-Plan -Inventory $inventory -Selection $selection -InventorySha256 $actualInventoryHash", script)
+        self.assertIn("Assert-WS2PlanActionTargets -Plan $expectedPlan", script)
+        self.assertIn("does not match the recomputed inventory plan; refusing Apply", script)
 
     def test_missing_inventory_binding_negative_control(self):
         script = (ROOT / "Invoke-EnrollmentRemediation.ps1").read_text(encoding="utf-8-sig")

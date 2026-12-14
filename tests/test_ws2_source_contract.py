@@ -513,7 +513,7 @@ def fail_closed_selection_issues(ws2_text):
 def rollback_honesty_issues(ws2_text):
     """Rollback must not silently ignore artifacts it cannot restore."""
     issues = []
-    if "public certificate export only" not in ws2_text:
+    if "verified public certificate only" not in ws2_text:
         issues.append("rollback does not report unrestorable certificates")
     if "irreversible-public-metadata-only" not in ws2_text:
         issues.append("certificate removal does not state that the private key is not recoverable")
@@ -657,7 +657,7 @@ class TestWs2RollbackHonesty(unittest.TestCase):
 
     def test_silent_cert_rollback_negative_control(self):
         damaged = self.text.replace(
-            "            Reason = 'public certificate export only; re-import into the correct store is a manual operator step and the private key is not locally recoverable'",
+            "                    Reason = 'verified public certificate only; re-import into correct store is a manual operator step and private key is not locally recoverable'",
             "            Reason = 'restored'",
             1,
         )

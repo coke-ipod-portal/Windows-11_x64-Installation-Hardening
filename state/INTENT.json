@@ -1,12 +1,36 @@
 {
-  "turn_id": "2026-12-13-final-human-gate-classification",
-  "task_id": "CLASSIFY-SINGLE-FILE-RETIREMENT-GATE",
-  "status": "blocked",
-  "goal": "Keep incomplete single-file consolidation explicitly open and fail-closed; classify only the unsafe-to-retire final migration step as requiring Windows 5.1 evidence.",
-  "scope": ["state/BLOCKERS.md", "state/QUEUE.json", "state/INTENT.json", "state/HANDOFF.md", "DONE.md"],
-  "acceptance": ["No migration completion or readiness claim", "Public LiveRemediation remains undispatched/fail-closed", "Single-file final dispatch/retirement gate has exact required human evidence", "All active unresolved queue items have blocked status/reason and queue limit is satisfied"],
-  "rollback": ["Restore only the queue status and blocker row if the classification is shown incorrect by new Windows evidence."],
-  "evidence": ["Static inventory: WIM has 87 function definitions; standalone WS2 script has 24. Definitions are copied but separate production surfaces remain; static presence is not runtime equivalence."],
-  "blockers": ["Windows PowerShell 5.1 parser, mocked behavior/Pester, and equivalence evidence unavailable in Linux sandbox."],
+  "turn_id": "2026-12-13-plan-preflight-exitcode-contract",
+  "task_id": "WS2-APPLY-PREFLIGHT-ERROR-CODES",
+  "status": "complete",
+  "goal": "Preserve documented WS2 exit-code behavior for plan/inventory preflight failures while keeping those checks before filesystem output creation.",
+  "scope": [
+    "Invoke-EnrollmentRemediation.ps1",
+    "WIM-Servicer-0.1.0.ps1",
+    "tests/test_plan_snapshot_guard.py",
+    "README.md",
+    "DONE.md",
+    "state/INTENT.json",
+    "state/LEDGER.jsonl",
+    "state/HANDOFF.md",
+    "state/PLATFORM.md"
+  ],
+  "acceptance": [
+    "Pre-output preflight exceptions are caught and mapped to documented nonzero exit codes",
+    "Plan hash mismatch maps to 13; other validation failures map to ApplyFailed 15",
+    "No logs/output dirs are created before the checks",
+    "Portable contract with a negative control",
+    "Run full portable/state/fast/mutation/diff gates"
+  ],
+  "rollback": [
+    "Revert only the preflight catch wrapper and its test if gates fail; preserve exact-snapshot validation and no-output ordering."
+  ],
+  "evidence": [
+    "New Apply preflight runs before output path resolution, but throws outside the existing main try/catch, so invalid plans can bypass documented exit-code mapping and return generic shell failure.",
+    "Pre-output plan validation now catches failures, maps hash mismatch to code 13 and other preflight errors to ApplyFailed 15, reports non-terminating diagnostic then exits explicitly.",
+    "Focused tests 6 passed; full suite 335 passed; state validation, turn_check --fast, both mutation controls and diff check passed."
+  ],
+  "blockers": [
+    "No Windows PowerShell 5.1/Pester to verify actual process exit codes or parameter/exception scope."
+  ],
   "timestamp": "2026-12-13T00:00:00Z"
 }

@@ -787,6 +787,15 @@ function Invoke-Plan {
             }
             continue
         }
+        if ($artifact.Category -eq 'EnrollmentScheduledTask' -or $artifact.Category -eq 'ManagementAgent') {
+            $plan.Actions += @{
+                Locator = $artifact.Locator
+                Category = $artifact.Category
+                Decision = 'retain'
+                Reason = 'Apply is blocked until this artifact type has a validated, durable rollback path.'
+            }
+            continue
+        }
         if ($artifact.ProposedAction -like 'retain*' -or $artifact.ProposedAction -like 'preserve*') {
             $plan.Actions += @{
                 Locator = $artifact.Locator
@@ -809,6 +818,119 @@ function Invoke-Plan {
     }
     return $plan
 }
+
+function Assert-WS2PlanActionTargets {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][object] $Plan)
+
+    foreach ($action in @($Plan.Actions)) {
+        if ($action.Decision -ne 'remove') { continue }
+        $locator = [string]$action.Locator
+        $actionName = [string]$action.Action
+        $allowed = $false
+        switch ([string]$action.Category) {
+            'MdmEnrollment' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup' -and $native -match '^HKLM\SOFTWARE\Microsoft\Enrollments\[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+            }
+            'MdmEnrollmentStatus' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup' -and $native -match '^HKLM\SOFTWARE\Microsoft\Enrollments\Status\[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+            }
+            'OmadmAccount' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup' -and $native -match '^HKLM\SOFTWARE\Microsoft\Provisioning\OMADM\Accounts\[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+            }
+            'ManagementAgentRegistry' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup' -and $native -eq 'HKLM\SOFTWARE\Microsoft\IntuneManagementExtension')
+            }
+            'PushedPolicyProvider' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup-if-linked' -and $native -match '^HKLM\SOFTWARE\Microsoft\PolicyManager\Providers\[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+            }
+            'EnrollmentScheduledTask' {
+                throw 'Apply refused: scheduled-task rollback has not been validated; no task will be unregistered.'
+            }
+            'Certificate' {
+                $allowed = ($actionName -eq 'remove-cert-with-backup-if-linked' -and $locator -match '^Cert:\(?:LocalMachine\(?:My|CA|Root)|CurrentUser\My)\[0-9a-fA-F]{40}$')
+            }
+            'ManagementAgent' {
+                throw 'Apply refused: service rollback is not implemented; no management service will be stopped or disabled.'
+            }
+        }
+        if (-not $allowed) {
+            throw "Apply refused unsupported WS2 action/target pair for category '$($action.Category)'."
+        }
+    }
+}
+
+
+function Get-WS2ValidatedApplyPlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $PlanPath,
+        [Parameter(Mandatory = $true)][string] $ExpectedPlanSha256,
+        [Parameter(Mandatory = $true)][string] $InventoryPath
+    )
+
+    if (-not (Test-Path -LiteralPath $PlanPath -PathType Leaf)) { throw 'Apply plan file is missing.' }
+    if (-not (Test-Path -LiteralPath $InventoryPath -PathType Leaf)) { throw 'Apply source inventory is missing.' }
+
+    # Hash and parse exactly the same snapshots; do not reopen either file after validation.
+    $planBytes = [System.IO.File]::ReadAllBytes($PlanPath)
+    $inventoryBytes = [System.IO.File]::ReadAllBytes($InventoryPath)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $actualPlanHash = ([System.BitConverter]::ToString($sha.ComputeHash($planBytes)) -replace '-', '').ToLowerInvariant()
+        $sha.Initialize()
+        $actualInventoryHash = ([System.BitConverter]::ToString($sha.ComputeHash($inventoryBytes)) -replace '-', '').ToLowerInvariant()
+    }
+    finally { $sha.Dispose() }
+
+    if ($actualPlanHash -ne $ExpectedPlanSha256.ToLowerInvariant()) {
+        throw "Plan hash mismatch (expected $ExpectedPlanSha256, got $actualPlanHash). Refusing Apply. ($ExitCode.PlanHashMismatch)"
+    }
+
+    $planText = [System.Text.Encoding]::UTF8.GetString($planBytes)
+    $inventoryText = [System.Text.Encoding]::UTF8.GetString($inventoryBytes)
+    if ($planText.Length -gt 0 -and $planText[0] -eq [char]0xFEFF) { $planText = $planText.Substring(1) }
+    if ($inventoryText.Length -gt 0 -and $inventoryText[0] -eq [char]0xFEFF) { $inventoryText = $inventoryText.Substring(1) }
+    $plan = $planText | ConvertFrom-Json -ErrorAction Stop
+    $inventory = $inventoryText | ConvertFrom-Json -ErrorAction Stop
+
+    if (-not $plan.SourceInventorySha256 -or [string]$plan.SourceInventorySha256 -ne $actualInventoryHash) {
+        throw 'Plan source inventory hash mismatch. Refusing Apply.'
+    }
+    if ($plan.Phase -ne 'Plan') { throw 'Apply plan has an invalid phase marker.' }
+
+    $selection = @()
+    if ($null -ne $plan.Selection) { $selection = @($plan.Selection | ForEach-Object { [string]$_ }) }
+    $expectedPlan = Invoke-Plan -Inventory $inventory -Selection $selection -InventorySha256 $actualInventoryHash
+    Assert-WS2PlanActionTargets -Plan $expectedPlan
+    $actualActions = @($plan.Actions)
+    $expectedActions = @($expectedPlan.Actions)
+    if ($actualActions.Count -ne $expectedActions.Count) { throw 'Apply plan action count does not match its source inventory; refusing Apply.' }
+
+    for ($i = 0; $i -lt $expectedActions.Count; $i++) {
+        $expectedAction = $expectedActions[$i]
+        $actualAction = $actualActions[$i]
+        $expectedNames = @($expectedAction.Keys | ForEach-Object { [string]$_ } | Sort-Object)
+        $actualNames = @($actualAction.PSObject.Properties | ForEach-Object { $_.Name } | Sort-Object)
+        if (($expectedNames -join '|') -cne ($actualNames -join '|')) {
+            throw "Apply plan action $i has missing or unexpected fields; refusing Apply."
+        }
+        foreach ($name in $expectedNames) {
+            $expectedValue = ConvertTo-Json -InputObject $expectedAction[$name] -Compress -Depth 20
+            $actualValue = ConvertTo-Json -InputObject $actualAction.PSObject.Properties[$name].Value -Compress -Depth 20
+            if ($expectedValue -cne $actualValue) {
+                throw "Apply plan action $i field '$name' does not match the recomputed inventory plan; refusing Apply."
+            }
+        }
+    }
+    return $plan
+}
+
 
 # ---------------------------------------------------------------------------
 # APPLY (gated, backed-up)
@@ -855,6 +977,7 @@ function Invoke-Apply {
         [string] $OutputDirectory,
         [string] $LogPath
     )
+    Assert-WS2PlanActionTargets -Plan $Plan
     $backupDir = Join-Path $OutputDirectory 'backups'
     if (-not $WhatIfPreference) {
         New-Item -ItemType Directory -Path $backupDir -Force -ErrorAction Stop | Out-Null
@@ -938,7 +1061,9 @@ function Invoke-Apply {
                     $results += @{ Locator = $target; Outcome = 'unsupported-action'; Action = $action.Action }
                 }
             }
-            Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'apply-action'; locator = $target; outcome = 'success'; action = $action.Action }
+            $completedAction = $results[$results.Count - 1]
+            $completedOutcome = [string]$completedAction.Outcome
+            Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'apply-action'; locator = $target; outcome = $completedOutcome; action = $action.Action }
         }
         catch {
             $results += @{ Locator = $target; Outcome = 'failed'; Error = $_.Exception.Message }
@@ -988,42 +1113,71 @@ function Invoke-Rollback {
         [string] $LogPath
     )
     $backupDir = Join-Path $OutputDirectory 'backups'
+    $applyResultsPath = Join-Path $OutputDirectory 'apply-results.json'
     $restored = 0; $failed = 0; $unrestorable = @()
-    if (-not (Test-Path -LiteralPath $backupDir)) {
-        Write-Host 'No backups found; nothing to roll back.'
+    if (-not (Test-Path -LiteralPath $backupDir -PathType Container)) {
+        Write-Host 'No backup directory found; nothing to roll back.'
         return @{ Restored = 0; Failed = 0; Unrestorable = @() }
     }
-    foreach ($reg in Get-ChildItem -LiteralPath $backupDir -Filter 'reg-*.reg' -ErrorAction SilentlyContinue) {
-        if (-not $PSCmdlet.ShouldProcess($reg.FullName, 'Re-import registry backup')) { continue }
-        try {
-            # reg.exe re-splits the joined command line; quote the path so an evidence
-            # directory containing a space still imports correctly.
-            $arguments = @('import', ('"' + $reg.FullName + '"'))
-            Assert-NativeArgumentFragment -ArgumentList $arguments
-            $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
-            if ($proc.ExitCode -eq 0) { $restored++ }
-            else { $failed++ }
-        }
-        catch { $failed++ }
+    if (-not (Test-Path -LiteralPath $applyResultsPath -PathType Leaf)) {
+        throw 'Rollback refused: apply-results.json is missing; backup files will not be imported by directory scan.'
     }
-    foreach ($xml in Get-ChildItem -LiteralPath $backupDir -Filter 'task-*.xml' -ErrorAction SilentlyContinue) {
-        if (-not $PSCmdlet.ShouldProcess($xml.FullName, 'Re-register scheduled task')) { continue }
-        try {
-            Register-ScheduledTask -Xml (Get-Content -LiteralPath $xml.FullName -Raw) -ErrorAction Stop | Out-Null
-            $restored++
+    $applyResults = [System.IO.File]::ReadAllText($applyResultsPath) | ConvertFrom-Json -ErrorAction Stop
+    if ($null -eq $applyResults.Results) { throw 'Rollback refused: apply-results.json has no Results collection.' }
+    $backupRoot = [System.IO.Path]::GetFullPath($backupDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+
+    foreach ($result in @($applyResults.Results)) {
+        if ($result.Outcome -eq 'stopped-disabled') {
+            $unrestorable += @{ Artifact = $result.Locator; Reason = 'service state rollback is not implemented; service was not changed by current guarded Apply' }
+            continue
         }
-        catch { $failed++ }
-    }
-    # Certificates: only the PUBLIC certificate was exported. Report honestly instead of
-    # implying a full restore; a private key cannot be recreated locally.
-    foreach ($cer in Get-ChildItem -LiteralPath $backupDir -Filter 'cert-*.cer' -ErrorAction SilentlyContinue) {
-        $unrestorable += @{
-            Artifact = $cer.FullName
-            Reason = 'public certificate export only; re-import into the correct store is a manual operator step and the private key is not locally recoverable'
+        if ($result.Outcome -ne 'removed') { continue }
+        if ([string]::IsNullOrWhiteSpace([string]$result.Backup) -or [string]::IsNullOrWhiteSpace([string]$result.BackupSha256)) {
+            $failed++
+            continue
+        }
+        try {
+            $backupPath = [System.IO.Path]::GetFullPath([string]$result.Backup)
+            if (-not $backupPath.StartsWith($backupRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                throw 'Recorded backup path is outside this run backup directory.'
+            }
+            if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { throw 'Recorded backup file is missing.' }
+            $actualBackupHash = Get-Sha256FileHex -Path $backupPath
+            if ($actualBackupHash -ne ([string]$result.BackupSha256).ToLowerInvariant()) { throw 'Recorded backup SHA-256 mismatch; refusing restore.' }
+
+            $extension = [System.IO.Path]::GetExtension($backupPath).ToLowerInvariant()
+            if ($extension -eq '.reg') {
+                if (-not $PSCmdlet.ShouldProcess($backupPath, 'Re-import verified registry backup')) { continue }
+                $arguments = @('import', ('"' + $backupPath + '"'))
+                Assert-NativeArgumentFragment -ArgumentList $arguments
+                $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
+                if ($proc.ExitCode -eq 0) { $restored++ } else { $failed++ }
+            }
+            elseif ($extension -eq '.xml' -and $result.Locator) {
+                if (-not $PSCmdlet.ShouldProcess($backupPath, 'Re-register verified scheduled-task backup')) { continue }
+                $taskName = Split-Path -Leaf ([string]$result.Locator)
+                $taskPath = Split-Path -Parent ([string]$result.Locator)
+                if (-not $taskPath.EndsWith('\')) { $taskPath += '\' }
+                Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Xml (Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop) -ErrorAction Stop | Out-Null
+                $restored++
+            }
+            elseif ($extension -eq '.cer') {
+                $unrestorable += @{
+                    Artifact = $backupPath
+                    Reason = 'verified public certificate only; re-import into correct store is a manual operator step and private key is not locally recoverable'
+                }
+            }
+            else {
+                throw "Unsupported backup artifact type '$extension'; refusing restore."
+            }
+        }
+        catch {
+            $failed++
+            Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'rollback-action'; locator = $result.Locator; outcome = 'failed'; error = $_.Exception.Message }
         }
     }
     if ($unrestorable.Count -gt 0) {
-        Write-Host "Rollback: $($unrestorable.Count) certificate artifact(s) require manual restore; see rollback report."
+        Write-Host "Rollback: $($unrestorable.Count) artifact(s) require manual restore or remain unrestorable; see rollback report."
     }
     Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'rollback'; restored = $restored; failed = $failed; unrestorable = $unrestorable.Count }
     return @{ Restored = $restored; Failed = $failed; Unrestorable = $unrestorable }
@@ -1081,6 +1235,19 @@ if ($Phase -eq 'Apply') {
         -RiskGateOverrideReason $RiskGateOverrideReason `
         -Enforce:(-not $WhatIfPreference)
     Write-Host ("Apply risk gate: " + (ConvertTo-Json -InputObject $script:RiskGateSummary -Compress -Depth 5))
+}
+
+if ($Phase -eq 'Apply') {
+    try {
+        $script:ValidatedApplyPlan = Get-WS2ValidatedApplyPlan -PlanPath $PlanPath -ExpectedPlanSha256 $PlanHash -InventoryPath $InventoryPath
+    }
+    catch {
+        $preflightMessage = $_.Exception.Message
+        $preflightCode = $ExitCode.ApplyFailed
+        if ($preflightMessage -like '*Plan hash mismatch*') { $preflightCode = $ExitCode.PlanHashMismatch }
+        Write-Error -Message $preflightMessage -ErrorAction Continue
+        exit $preflightCode
+    }
 }
 
 # -WhatIf performs no log, manifest, or system writes; only a plan goes to stdout.
@@ -1181,24 +1348,8 @@ try {
         'Apply' {
             if (-not $PlanPath) { throw "Apply requires -PlanPath. ($ExitCode.PhaseGate)" }
             if (-not $PlanHash) { throw "Apply requires -PlanHash (SHA-256 of the plan file). ($ExitCode.PhaseGate)" }
-            # Hash and parse one byte snapshot; do not validate one plan file and
-            # then deserialize a potentially replaced file on a later read.
-            $planBytes = [System.IO.File]::ReadAllBytes($PlanPath)
-            $planSha = [System.Security.Cryptography.SHA256]::Create()
-            try {
-                $actualHash = ([System.BitConverter]::ToString($planSha.ComputeHash($planBytes)) -replace '-', '').ToLowerInvariant()
-            }
-            finally { $planSha.Dispose() }
-            if ($actualHash -ne $PlanHash.ToLowerInvariant()) {
-                throw "Plan hash mismatch (expected $PlanHash, got $actualHash). Refusing Apply. ($ExitCode.PlanHashMismatch)"
-            }
-            if (-not $InventoryPath) { throw "Apply requires -InventoryPath to verify the source inventory bound to the plan. ($ExitCode.PhaseGate)" }
-            if (-not (Test-Path -LiteralPath $InventoryPath -PathType Leaf)) { throw "Apply source inventory is missing. ($ExitCode.PhaseGate)" }
-            $planText = [System.Text.Encoding]::UTF8.GetString($planBytes)
-            if ($planText.Length -gt 0 -and $planText[0] -eq [char]0xFEFF) { $planText = $planText.Substring(1) }
-            $plan = $planText | ConvertFrom-Json
-            $currentInventoryHash = Get-Sha256FileHex -Path $InventoryPath
-            if (-not $plan.SourceInventorySha256 -or $currentInventoryHash -ne [string]$plan.SourceInventorySha256) { throw 'Plan source inventory hash mismatch. Refusing Apply.' }
+            # Consumed from the pre-output validated plan snapshot; no second disk read.
+            $plan = $script:ValidatedApplyPlan
             Assert-Preconditions
             $results = Invoke-Apply -Plan $plan -OutputDirectory $resolvedOutput -LogPath $resolvedEventLog
             $resPath = Join-Path $resolvedOutput 'apply-results.json'
@@ -1206,7 +1357,7 @@ try {
             Write-Host "Apply results written: $resPath"
             # An Apply that produced any 'failed' outcome must not report success. The
             # per-action causes are already in apply-results.json and the event log.
-            $applyFailures = @($results | Where-Object { $_.Outcome -eq 'failed' }).Count
+            $applyFailures = @($results | Where-Object { $_.Outcome -eq 'failed' -or $_.Outcome -eq 'unsupported-action' }).Count
             if ($applyFailures -gt 0) {
                 throw "Apply failed for $applyFailures action(s); see apply-results.json. Manual review required before retry. ($ExitCode.ApplyFailed)"
             }

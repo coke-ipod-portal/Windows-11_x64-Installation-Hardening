@@ -34,7 +34,7 @@ Legend: `[x]` completed with evidence recorded; `[ ]` incomplete or not reached.
 - [ ] Complete live/offline equivalence, unify dispatch, and retire standalone production path.
 
 ## Verification ladder
-- [x] R0 current-tree portable checks run: `python -m unittest discover -s tests -v` -> 330 passed; `python tools/validate_state.py` -> passed; `python tools/turn_check.py --fast` -> 330 passed; `python tools/turn_check.py --mutate` -> both controls passed; `git diff --check` -> passed. Unit suite includes portable banned-syntax and negative-control checks. Runtime label: Linux/Python 3.11.2, not Windows PowerShell.
+- [x] R0 current-tree portable checks run: `python -m unittest discover -s tests -v` -> 335 passed; `python tools/validate_state.py` -> passed; `python tools/turn_check.py --fast` -> 330 passed; `python tools/turn_check.py --mutate` -> both controls passed; `git diff --check` -> passed. Unit suite includes portable banned-syntax and negative-control checks. Runtime label: Linux/Python 3.11.2, not Windows PowerShell.
 - [ ] R1 Windows PowerShell 5.1 parser; not available in this Linux sandbox (see `state/BLOCKERS.md`).
 - [ ] R2 PSScriptAnalyzer targeting 5.1; not available locally; current branch CI was not dispatched.
 - [x] R3 catalogue contract/documentation cross-checks run on current tree: `python -m unittest tests.test_ws1_catalogue_contract tests.test_ws1_catalogue_documentation -v` -> 50 passed (portable static/schema validation; not PowerShell runtime).
