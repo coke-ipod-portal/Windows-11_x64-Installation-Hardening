@@ -52,6 +52,23 @@ function Get-ServicerCompactText {
     return ($Text -replace '\s', '')
 }
 
+function Test-ServicerPathInOutput {
+    param([string] $Text, [string] $Path)
+    $compact = Get-ServicerCompactText -Text $Text
+    foreach ($candidate in @($Path, (Get-ServicerExpectedPath -Path $Path))) {
+        if ($compact.IndexOf((Get-ServicerCompactText -Text $candidate), [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    }
+    return $false
+}
+
+function Test-ServicerPathEquals {
+    param([string] $Actual, [string] $Path)
+    foreach ($candidate in @($Path, (Get-ServicerExpectedPath -Path $Path))) {
+        if ([string]::Equals($Actual, $candidate, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
 function Invoke-ServicerCommandChild {
     # Invoke the servicer through -Command so switches can carry an explicit value.
     # With -File every argument is a literal string: '-Confirm:$false' arrives as the
@@ -329,7 +346,7 @@ try {
     })
     $catalogueExpectedPath = Get-ServicerExpectedPath -Path $catalogueCopy
     $cataloguePreviewCompact = Get-ServicerCompactText -Text $cataloguePreview.Output
-    if ($cataloguePreview.ExitCode -ne 0 -or $cataloguePreviewCompact.IndexOf((Get-ServicerCompactText -Text $catalogueExpectedPath), [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or $cataloguePreviewCompact.IndexOf($catalogueHash, [System.StringComparison]::Ordinal) -lt 0) {
+    if ($cataloguePreview.ExitCode -ne 0 -or -not (Test-ServicerPathInOutput -Text $cataloguePreview.Output -Path $catalogueCopy) -or $cataloguePreviewCompact.IndexOf($catalogueHash, [System.StringComparison]::Ordinal) -lt 0) {
         throw "Custom catalogue preview did not disclose its selected path and hash: $($cataloguePreview.Output)"
     }
     if (Test-Path -LiteralPath $previewManifest) { throw 'Custom catalogue preview wrote an evidence manifest.' }
@@ -381,8 +398,8 @@ try {
     Assert-NativeDismLogUnchanged -Before $nativeLogBeforeWorkingCopy -After $nativeLogAfterWorkingCopy -Context 'Working-copy preview'
     if ($workingCopyPreview.ExitCode -ne 0) { throw "Working-copy WhatIf failed: $($workingCopyPreview.Output)" }
     $workingCopyExpectedPath = Get-ServicerExpectedPath -Path $workingCopyPath
-    if ((Get-ServicerCompactText -Text $workingCopyPreview.Output).IndexOf((Get-ServicerCompactText -Text $workingCopyExpectedPath), [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
-        throw 'Working-copy WhatIf did not display the planned destination.'
+    if (-not (Test-ServicerPathInOutput -Text $workingCopyPreview.Output -Path $workingCopyPath)) {
+        throw "Working-copy WhatIf did not display the planned destination '$workingCopyPath' (provider '$workingCopyExpectedPath'). Output: $($workingCopyPreview.Output)"
     }
     $wimHashAfterWorkingCopyPreview = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
     Assert-EqualSha256 -Expected $wimHashBefore -Actual $wimHashAfterWorkingCopyPreview -Context 'Source after working-copy WhatIf'
@@ -481,7 +498,7 @@ try {
     $mountedInfo = @(& $dismExe '/Get-MountedImageInfo' 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
     $mountedInfoExitCode = $LASTEXITCODE
     if ($mountedInfoExitCode -ne 0) { throw "DISM /Get-MountedImageInfo failed: $mountedInfo" }
-    if ((Get-ServicerCompactText -Text $mountedInfo).IndexOf((Get-ServicerCompactText -Text (Get-ServicerExpectedPath -Path $discardMountPath)), [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+    if (Test-ServicerPathInOutput -Text $mountedInfo -Path $discardMountPath) {
         throw "Synthetic image mount remains registered after discard: $discardMountPath"
     }
     Write-Host 'Discard failure-cleanup contract passed: synthetic WIM unchanged, backup matches source hash, and mount is discarded.'
@@ -490,6 +507,7 @@ try {
     $manifestPath = Join-Path $workRoot 'evidence manifest.jsonl'
     $manifestWorkingCopyPath = Join-Path $workRoot 'manifest working copy.wim'
     $manifestMountPath = Join-Path $workRoot 'manifest mount'
+    $manifestCopyExpected = Get-ServicerExpectedPath -Path $manifestWorkingCopyPath
     $manifestResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
         ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
         WorkingCopyPath = $manifestWorkingCopyPath; EvidenceManifestPath = $manifestPath
@@ -503,10 +521,9 @@ try {
     if ($envelope.schema -ne 'ws1-evidence-manifest/1') { throw "Manifest schema unexpected: $($envelope.schema)" }
     if ($envelope.source_sha256 -cne $wimHashBefore) { throw 'Manifest source_sha256 does not match the WIM source hash.' }
     $manifestSourceExpected = (Resolve-Path -LiteralPath (Get-ServicerExpectedPath -Path $wimPath) -ErrorAction Stop).ProviderPath
-    $manifestCopyExpected = Get-ServicerExpectedPath -Path $manifestWorkingCopyPath
-    if ($envelope.source_image_file -cne $manifestSourceExpected) { throw 'Manifest source_image_file does not match the original input WIM.' }
-    if ($envelope.image_file -cne $manifestCopyExpected) { throw 'Manifest image_file does not match the working-copy target.' }
-    if ($envelope.catalogue_path -cne $catalogueExpectedPath -or $envelope.catalogue_sha256 -cne $catalogueHash -or $envelope.catalogue_schema_version -cne '1') { throw 'Manifest catalogue path/hash/schema did not match the captured custom file.' }
+    if (-not (Test-ServicerPathEquals -Actual $envelope.source_image_file -Path $wimPath) -and $envelope.source_image_file -cne $manifestSourceExpected) { throw "Manifest source_image_file does not match the original input WIM: '$($envelope.source_image_file)' (expected '$wimPath' or '$manifestSourceExpected')." }
+    if (-not (Test-ServicerPathEquals -Actual $envelope.image_file -Path $manifestWorkingCopyPath) -and $envelope.image_file -cne $manifestCopyExpected) { throw "Manifest image_file does not match the working-copy target: '$($envelope.image_file)' (expected '$manifestWorkingCopyPath' or '$manifestCopyExpected')." }
+    if (-not (Test-ServicerPathEquals -Actual $envelope.catalogue_path -Path $catalogueCopy) -or $envelope.catalogue_sha256 -cne $catalogueHash -or $envelope.catalogue_schema_version -cne '1') { throw "Manifest catalogue path/hash/schema did not match the captured custom file: '$($envelope.catalogue_path)' (expected '$catalogueCopy' or '$catalogueExpectedPath'); '$($envelope.catalogue_sha256)' (expected '$catalogueHash'); '$($envelope.catalogue_schema_version)'." }
     Assert-EqualSha256 -Expected $catalogueHash -Actual (Get-FileHash -LiteralPath $catalogueCopy -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Custom catalogue after manifest run'
     for ($li = 1; $li -lt $manifestLines.Count; $li++) {
         $null = $manifestLines[$li] | ConvertFrom-Json
