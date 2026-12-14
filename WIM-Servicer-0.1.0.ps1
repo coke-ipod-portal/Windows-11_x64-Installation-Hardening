@@ -689,7 +689,7 @@ function Write-EvidenceManifest {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory = $true)][string] $ManifestPath,
-        [Parameter(Mandatory = $true)][hashtable] $Run
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Run
     )
 
     if ($WhatIfPreference) { return }

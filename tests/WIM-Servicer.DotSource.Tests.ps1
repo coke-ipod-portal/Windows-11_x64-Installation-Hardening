@@ -294,6 +294,40 @@ if ($join.Parsed.WorkplaceJoined -notlike '*current-user key only*' -or $join.Pa
 }
 
 Describe 'WS1 offline risk manifest and phase outcomes' {
+    It 'writes reserved manifests from ordered and ordinary run dictionaries' {
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.1.0.ps1'
+        $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $isolated = Join-Path $TestDrive 'ws1-manifest-dictionary'
+        New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
+        $wrapper = Join-Path $isolated 'manifest.ps1'
+        $wrapperText = @'
+$ErrorActionPreference = 'Stop'
+. '__PRODUCT__'
+$script:EvidenceRows = [System.Collections.ArrayList]::new()
+$script:NestedWs2PhaseResults = [System.Collections.ArrayList]::new()
+$orderedPath = Join-Path '__OUT__' 'ordered.jsonl'
+$ordinaryPath = Join-Path '__OUT__' 'ordinary.jsonl'
+$stream = [System.IO.File]::Open($orderedPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
+$stream.Dispose()
+$run = [ordered]@{ schema = 'ws1-evidence-manifest/1'; run_id = 'ordered-fixture' }
+Write-EvidenceManifest -ManifestPath $orderedPath -Run $run -Confirm:$false
+$ordered = @(Get-Content -LiteralPath $orderedPath -Encoding UTF8)
+if ($ordered.Count -ne 1) { throw 'Ordered manifest envelope was empty or duplicated.' }
+$orderedEnvelope = $ordered[0] | ConvertFrom-Json
+if ($orderedEnvelope.run_id -ne 'ordered-fixture' -or $orderedEnvelope.schema -ne 'ws1-evidence-manifest/1') { throw 'Ordered manifest envelope values were lost.' }
+Write-EvidenceManifest -ManifestPath $ordinaryPath -Run @{ run_id = 'ordinary-fixture' } -Confirm:$false
+$ordinary = @(Get-Content -LiteralPath $ordinaryPath -Encoding UTF8)
+if ($ordinary.Count -ne 1 -or ($ordinary[0] | ConvertFrom-Json).run_id -ne 'ordinary-fixture') { throw 'Ordinary hashtable manifest envelope was not written.' }
+[Console]::WriteLine('MANIFEST_DICTIONARY_OK')
+'@
+        $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
+        [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
+        $global:LASTEXITCODE = 0
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
+        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
+        @($output | Where-Object { $_ -eq 'MANIFEST_DICTIONARY_OK' }).Count | Should -Be 1
+    }
+
     It 'serializes passing and failing risk checks and distinguishes discard, commit and empty selection' {
         $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.1.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'

@@ -514,6 +514,21 @@ class FormatValidationSourceContract(unittest.TestCase):
             "Evidence manifest must be documented as never overwritten",
         )
 
+    def test_evidence_manifest_accepts_ordered_run_dictionaries(self):
+        start = self.text.index('function Write-EvidenceManifest {')
+        end = self.text.index('\nfunction Get-OfflineScheduledTaskInventory', start)
+        body = self.text[start:end]
+        marker = '[Parameter(Mandatory = $true)][System.Collections.IDictionary] $Run'
+        self.assertIn(marker, body)
+        self.assertIn('$run = [ordered]@{', self.text)
+        self.assertIn('Write-EvidenceManifest -ManifestPath $script:ManifestPathResolved -Run $run -Confirm:$false', self.text)
+        pester = (ROOT / 'tests/WIM-Servicer.DotSource.Tests.ps1').read_text(encoding='utf-8-sig')
+        for fixture in ('$run = [ordered]@{', 'Write-EvidenceManifest -ManifestPath $orderedPath -Run $run -Confirm:$false', 'Write-EvidenceManifest -ManifestPath $ordinaryPath -Run @{', 'MANIFEST_DICTIONARY_OK'):
+            self.assertIn(fixture, pester)
+        damaged = body.replace(marker, '[Parameter(Mandatory = $true)][hashtable] $Run', 1)
+        self.assertNotEqual(damaged, body)
+        self.assertNotIn(marker, damaged)
+
     def test_evidence_manifest_reserved_with_createnew(self):
         # Reserve the path with CreateNew so an existing file cannot be clobbered.
         self.assertIn(

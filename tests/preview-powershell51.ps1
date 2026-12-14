@@ -514,9 +514,9 @@ try {
         MountDir = $manifestMountPath; CataloguePath = $catalogueCopy
     })
     $manifestOutput = $manifestResult.Output
-    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Evidence manifest was not written on a real run (finally emission failed).' }
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "Evidence manifest was not written on a real run (finally emission failed). Output: $manifestOutput" }
     $manifestLines = @(Get-Content -LiteralPath $manifestPath -Encoding UTF8)
-    if ($manifestLines.Count -lt 1) { throw 'Evidence manifest is empty.' }
+    if ($manifestLines.Count -lt 1) { throw "Evidence manifest is empty. Output: $manifestOutput" }
     $envelope = $manifestLines[0] | ConvertFrom-Json
     if ($envelope.schema -ne 'ws1-evidence-manifest/1') { throw "Manifest schema unexpected: $($envelope.schema)" }
     if ($envelope.source_sha256 -cne $wimHashBefore) { throw 'Manifest source_sha256 does not match the WIM source hash.' }
