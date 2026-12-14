@@ -56,7 +56,10 @@ function Test-SourceContractOrder {
 
     $previewIndex = $SourceText.IndexOf('if ($WhatIfPreference) {', [System.StringComparison]::Ordinal)
     $previewReturnIndex = $SourceText.IndexOf("Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'", [System.StringComparison]::Ordinal)
-    $approvalIndex = $SourceText.IndexOf('$PSCmdlet.ShouldProcess(', [System.StringComparison]::Ordinal)
+    # Search only after the preview return: $PSCmdlet.ShouldProcess also appears in helper
+# functions (for example the registry-state snapshot), which must not be mistaken for the
+# main approval gate.
+$approvalIndex = $SourceText.IndexOf('$PSCmdlet.ShouldProcess(', $previewReturnIndex, [System.StringComparison]::Ordinal)
     $backupIndex = $SourceText.IndexOf('[System.IO.File]::Copy($ImageFile, $backupPath, $false)', [System.StringComparison]::Ordinal)
     return ($previewIndex -ge 0 -and $previewIndex -lt $previewReturnIndex -and $previewReturnIndex -lt $approvalIndex -and $approvalIndex -lt $backupIndex)
 }
