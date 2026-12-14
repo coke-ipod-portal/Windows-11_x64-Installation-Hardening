@@ -203,7 +203,8 @@ $script:WpbtEvidence = $null
 # disclosed in the plan/preview, the log and the evidence envelope so an operator
 # cannot write an unverified value without being told.
 $script:CatalogueUnverifiedRows = [System.Collections.ArrayList]::new()
-$script:CatalogueRowsRequiringRuntimeValidation = 0
+$script:CatalogueRowsRequiringBeforeFirstBoot = 0
+$script:CatalogueRowsWithRuntimeGate = 0
 $script:FinalImageSha256 = $null
 $script:ManifestPathResolved = $null
 $script:EvidenceManifestWritten = $false
@@ -2456,7 +2457,8 @@ function Get-PolicyCatalog {
     # This function is called more than once per run (plan/preview, then the SOFTWARE-hive
     # section). Reset the accumulators first, otherwise the disclosure counts would double.
     $script:CatalogueUnverifiedRows.Clear()
-    $script:CatalogueRowsRequiringRuntimeValidation = 0
+    $script:CatalogueRowsRequiringBeforeFirstBoot = 0
+    $script:CatalogueRowsWithRuntimeGate = 0
     $catalogueFile = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
     if (-not (Test-Path -LiteralPath $catalogueFile)) {
         throw "Offline-policy catalogue not found: $catalogueFile (expected next to WIM-Servicer-0.1.0.ps1). Refusing to apply a partially-populated catalogue."
@@ -2561,7 +2563,8 @@ function Get-PolicyCatalog {
         if ([string]::IsNullOrWhiteSpace([string]$setting.runtime_validation) -or [string]$setting.runtime_validation -notmatch 'R7|human gate|booted') {
             throw "Offline-policy catalogue row '$rowId' must state runtime validation (the R7 human gate); an offline write never proves enforced behaviour."
         }
-        if ($requiresFirstBoot) { $script:CatalogueRowsRequiringRuntimeValidation++ }
+        if ($requiresFirstBoot) { $script:CatalogueRowsRequiringBeforeFirstBoot++ }
+        $script:CatalogueRowsWithRuntimeGate++
         $staticByPosition[$pos] = $setting
         $targetKey = ([string]$setting.hive) + '|' + ([string]$setting.path) + '|' + ([string]$setting.name)
         if ($seenTargets.ContainsKey($targetKey)) {
@@ -2605,6 +2608,7 @@ function Get-PolicyCatalog {
                 RuntimeValidation = $row.RuntimeValidation
                 RequiresBeforeFirstBoot = $paramProvenance.RequiresBeforeFirstBoot
             })
+            $script:CatalogueRowsWithRuntimeGate++
             continue
         }
         $setting = $staticByPosition[$position]
@@ -4661,7 +4665,7 @@ try {
             Write-StatusLog ("  Unverified row: " + ($unverifiedRow | ConvertTo-Json -Compress -Depth 3)) -Level Warning
         }
     }
-    Write-StatusLog "Catalogue rows requiring runtime validation on a booted image (R7 human gate): $($script:CatalogueRowsRequiringRuntimeValidation). Readback proves bytes, not enforced behaviour." -Level Warning
+    Write-StatusLog "Catalogue rows requiring a write before first boot: $($script:CatalogueRowsRequiringBeforeFirstBoot). Every row carries an R7 runtime-validation gate; readback proves bytes, not enforced behaviour." -Level Warning
     if ($Backup) { Write-StatusLog "Planned backup: $plannedImage.bak" }
     Write-StatusLog 'Policy registry writes are not GPOs and may be ignored or overridden. Review README and catalog; restore the WIM backup to undo a commit.' -Level Warning
     if ($WhatIfPreference) {
@@ -5469,7 +5473,8 @@ finally {
                     settings_total            = $script:EvidenceRows.Count
                     catalogue_unverified_rows = $unverifiedIds
                     catalogue_unverified_detail = @($script:CatalogueUnverifiedRows)
-                    catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsRequiringRuntimeValidation
+                    catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsWithRuntimeGate
+                    catalogue_rows_requiring_before_first_boot = $script:CatalogueRowsRequiringBeforeFirstBoot
                     writes_ok                 = $script:WriteSuccess
                     writes_failed             = $script:WriteFailed
                     verify_pass               = $script:VerifyPassed

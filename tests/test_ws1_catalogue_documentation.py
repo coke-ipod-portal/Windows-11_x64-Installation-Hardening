@@ -151,8 +151,10 @@ def unverified_disclosure_issues(text):
         issues.append("evidence envelope does not record the UNVERIFIED row ids")
     if "Catalogue rows applied with an UNVERIFIED evidence label" not in text:
         issues.append("evidence envelope limitations do not name the UNVERIFIED rows")
-    if "Catalogue rows requiring runtime validation on a booted image" not in text:
-        issues.append("plan does not state how many rows still need runtime validation")
+    if "Catalogue rows requiring a write before first boot" not in text:
+        issues.append("plan does not state how many rows must land before first boot")
+    if "Every row carries an R7 runtime-validation gate" not in text:
+        issues.append("plan does not state the runtime-validation gate for catalogue rows")
     return issues
 
 

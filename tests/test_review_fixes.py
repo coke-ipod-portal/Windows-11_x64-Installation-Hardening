@@ -88,6 +88,25 @@ class ReviewFixGuards(unittest.TestCase):
         self.assertNotIn("'MultiString' { $value", text)
         self.assertNotIn("'QWord' { $value", text)
 
+
+    def test_catalogue_runtime_gate_counter_is_not_the_before_first_boot_counter(self):
+        text = read(PRODUCT)
+        self.assertIn("$script:CatalogueRowsWithRuntimeGate", text)
+        self.assertIn("catalogue_rows_requiring_before_first_boot", text)
+        self.assertNotIn("$script:CatalogueRowsRequiringRuntimeValidation", text)
+        self.assertIn("if ($requiresFirstBoot) { $script:CatalogueRowsRequiringBeforeFirstBoot++ }", text)
+
+
+    def test_status_log_delegates_to_the_lf_only_append_helper(self):
+        text = read(PRODUCT)
+        self.assertIn("Add-FileLine -Path $script:LogPathResolved -Line $line", text)
+        self.assertNotIn("Add-Content -LiteralPath $script:LogPathResolved", text)
+
+    def test_manifest_and_appends_use_utf8_without_bom(self):
+        text = read(PRODUCT)
+        self.assertIn("New-Object System.Text.UTF8Encoding($false)", text)
+        self.assertIn("[System.IO.File]::WriteAllText($reportPath", text)
+
     def test_manifest_write_uses_a_complete_temp_file(self):
         text = read(PRODUCT)
         self.assertIn(".tmp-", text)
