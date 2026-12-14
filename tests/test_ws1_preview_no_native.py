@@ -1,5 +1,6 @@
 """Portable contracts for WS1 preview's strict native-DISM boundary."""
 from pathlib import Path
+import re
 import unittest
 
 
@@ -54,6 +55,19 @@ class Ws1PreviewNoNativeTests(unittest.TestCase):
         damaged = body.replace("if ($RequestedIndex -lt 1)", "if ($false)", 1)
         self.assertNotEqual(damaged, body)
         self.assertNotIn("if ($RequestedIndex -lt 1)", damaged)
+
+    def test_real_discard_fixture_invocations_supply_distinct_working_copies(self):
+        harness = (ROOT / 'tests/preview-powershell51.ps1').read_text(encoding='utf-8-sig')
+        blocks = re.findall(r'-Parameters \(\[ordered\]@\{(.*?)\}\)', harness, re.S)
+        discard = [block for block in blocks if 'Discard = $true' in block]
+        self.assertGreaterEqual(len(discard), 6)
+        for block in discard:
+            self.assertIn('WorkingCopyPath =', block)
+        for name in ('mountGuardCopy', 'scratchGuardCopy', 'scratchCleanupCopy'):
+            self.assertIn(f'WorkingCopyPath = ${name}', harness)
+        paths = re.findall(r"\$(mountGuardCopy|scratchGuardCopy|scratchCleanupCopy) = Join-Path \$workRoot '([^']+)'", harness)
+        self.assertEqual(len(paths), 3)
+        self.assertEqual(len({path for _, path in paths}), 3)
 
 
 if __name__ == "__main__":

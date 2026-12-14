@@ -210,12 +210,15 @@ try {
     $mountViaJunction = Join-Path $junctionPath 'mount target'
     $scratchViaJunction = Join-Path $junctionPath 'scratch target'
     $scratchGuardMount = Join-Path $workRoot 'scratch guard mount'
+    $mountGuardCopy = Join-Path $workRoot 'mount guard copy.wim'
+    $scratchGuardCopy = Join-Path $workRoot 'scratch guard copy.wim'
+    $scratchCleanupCopy = Join-Path $workRoot 'scratch cleanup copy.wim'
     New-Item -ItemType Directory -Path $junctionTarget | Out-Null
     New-Item -ItemType Directory -Path $scratchGuardMount | Out-Null
     New-Item -ItemType Junction -Path $junctionPath -Target $junctionTarget | Out-Null
 
     $mountGuardResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
-        ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false; MountDir = $mountViaJunction
+        ImageFile = $wimPath; Index = '1'; Discard = $true; WorkingCopyPath = $mountGuardCopy; Confirm = $false; MountDir = $mountViaJunction
     })
     if ($mountGuardResult.ExitCode -eq 0 -or
         $mountGuardResult.Output.IndexOf('MountDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
@@ -226,7 +229,7 @@ try {
 
     $scratchGuardResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
         ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
-        MountDir = $scratchGuardMount; ScratchDir = $scratchViaJunction
+        WorkingCopyPath = $scratchGuardCopy; MountDir = $scratchGuardMount; ScratchDir = $scratchViaJunction
     })
     if ($scratchGuardResult.ExitCode -eq 0 -or
         $scratchGuardResult.Output.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
@@ -240,7 +243,7 @@ try {
     $createdMountOnScratchFailure = Join-Path $workRoot 'created mount cleaned after scratch refusal'
     $scratchCleanupResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
         ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
-        MountDir = $createdMountOnScratchFailure; ScratchDir = $scratchViaJunction
+        WorkingCopyPath = $scratchCleanupCopy; MountDir = $createdMountOnScratchFailure; ScratchDir = $scratchViaJunction
     })
     if ($scratchCleanupResult.ExitCode -eq 0 -or
         $scratchCleanupResult.Output.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
