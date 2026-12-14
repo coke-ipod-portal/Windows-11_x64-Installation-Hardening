@@ -1,7 +1,7 @@
 ## 2026-12-14 (current branch)
 
 - Active branch: `arena/325f704a-windows-11-x64-installation-ha`, base `c0b6db8c3514ceb8b008b81818682de75f584ca2` (PR #9 merge commit). Earlier branch references in this file are historical.
-- `python3 tools/turn_check.py --fast`: PASS (352 tests). `python3 tools/turn_check.py --strict`: PASS (350 tests; all state JSON valid). `python3 tools/validate_state.py`: PASS. `python3 verify.py`: PASS (16 checks; 1 explicit PowerShell-only skip).
+- `python3 tools/turn_check.py --fast`: PASS (353 tests). `python3 tools/turn_check.py --strict`: PASS (353 tests; all state JSON valid). `python3 tools/validate_state.py`: PASS. `python3 verify.py`: PASS (16 checks; 1 explicit PowerShell-only skip).
 - No `pwsh`, `powershell`, DISM, or `reg.exe` runtime is available locally; R1/R2/R4 remain unexecuted locally.
 - No current-branch GitHub Actions run was observed; the green runs cited in README/CLAIMS are historical and belong to other branches/commits.
 

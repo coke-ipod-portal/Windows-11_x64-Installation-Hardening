@@ -27,7 +27,7 @@
   "evidence": [
     "New Apply preflight runs before output path resolution, but throws outside the existing main try/catch, so invalid plans can bypass documented exit-code mapping and return generic shell failure.",
     "Pre-output plan validation now catches failures, maps hash mismatch to code 13 and other preflight errors to ApplyFailed 15, reports non-terminating diagnostic then exits explicitly.",
-    "Focused tests 6 passed; full suite 352 passed; state validation, turn_check --fast, both mutation controls and diff check passed."
+    "Focused tests 6 passed; full suite 353 passed; state validation, turn_check --fast, both mutation controls and diff check passed."
   ],
   "blockers": [
     "No Windows PowerShell 5.1/Pester to verify actual process exit codes or parameter/exception scope."

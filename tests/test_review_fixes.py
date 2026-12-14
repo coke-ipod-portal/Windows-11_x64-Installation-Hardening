@@ -102,6 +102,17 @@ class ReviewFixGuards(unittest.TestCase):
         self.assertIn("Add-FileLine -Path $script:LogPathResolved -Line $line", text)
         self.assertNotIn("Add-Content -LiteralPath $script:LogPathResolved", text)
 
+
+    def test_servicer_hash_delegates_to_the_shared_implementation(self):
+        text = read(PRODUCT)
+        self.assertIn("return (Get-FileHashSha256Hex -Path $Path)", text)
+        # The duplicated stream/crypto block must not be reintroduced.
+        start = text.index("function Get-ServicerFileHash {")
+        end = text.index("function Test-WimContainer {", start)
+        body = text[start:end]
+        self.assertNotIn("[System.IO.File]::Open", body)
+        self.assertNotIn("ComputeHash", body)
+
     def test_manifest_and_appends_use_utf8_without_bom(self):
         text = read(PRODUCT)
         self.assertIn("New-Object System.Text.UTF8Encoding($false)", text)

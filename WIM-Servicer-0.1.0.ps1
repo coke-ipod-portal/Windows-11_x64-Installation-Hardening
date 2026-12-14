@@ -530,17 +530,9 @@ function Get-ServicerFileHash {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         throw "Get-ServicerFileHash: path not found: $Path"
     }
-    $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
-    try {
-        $sha = [System.Security.Cryptography.SHA256]::Create()
-        try { $digest = $sha.ComputeHash($stream) }
-        finally { $sha.Dispose() }
-    }
-    finally {
-        $stream.Dispose()
-    }
-    # Same casing as Get-FileHash -Algorithm SHA256 so downstream comparisons are unchanged.
-    return ([System.BitConverter]::ToString($digest) -replace '-', '').ToUpperInvariant()
+    # Delegates to the shared WhatIf-safe implementation so the stream/crypto code exists once.
+    # It returns upper-case hex, matching Get-FileHash -Algorithm SHA256 and downstream comparisons.
+    return (Get-FileHashSha256Hex -Path $Path)
 }
 
 function Test-WimContainer {
