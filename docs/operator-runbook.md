@@ -5,7 +5,7 @@
 ## 1) Scope (binding, unless explicitly changed)
 
 - Target (reference only; confirm before relying): Windows 11 IoT Enterprise LTSC 2024, x64, build 26100.1742.
-- In scope: **one index of one installation `.wim`**. Script operates on the path you pass as `-ImageFile`; on commit it modifies that WIM.
+- In scope: **one index of one installation `.wim`**. Script operates on the path you pass as `-ImageFile`; it never commits to that path. A commit-capable run requires `-WorkingCopyPath`, and the commit applies to the working copy.
 - Out of scope: `.esd` (script rejects; export to WIM first), `.vhd`/`.vhdx`, `.ffu`, split media, `boot.wim`, firmware, installed/running PCs, all-index servicing, direct `Registry.pol` editing.
 - Safety contracts (source-guarded in tests/CI): `-Force` is rejected (backups are never overwritten); `-WhatIf` previews with no log/backup/directory/mount/registry writes; backup copy + SHA-256 match happens before DISM mount when `-Backup` is used; offline hives are unloaded before DISM `/Commit`; a failed unload rejects commit; Discard/WhatIf do not take the commit path.
 
@@ -32,7 +32,7 @@ The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 - Before any write, the plan names every row whose evidence label is `UNVERIFIED` and counts the rows that still need runtime validation; `-WhatIf` marks those values `[UNVERIFIED: <catalogue id>]`. The evidence manifest repeats the same information per setting (`catalogue_id`, `claims`, `evidence_label`, `goal`, `runtime_validation`, `still_needs_runtime_validation`). Disclosure is not a fix: an `UNVERIFIED` row is still written unless you skip its category, so decide deliberately.
 - The applied order, paths, types and values are byte-identical to the pre-refactor inline catalogue (proven by `tests/test_ws1_catalogue_contract.py` against `tests/ws1-catalogue-golden.json`, the pre-refactor snapshot).
 - The three WindowsAI rows (`DisableImageCreator` / `DisableCocreator` / `DisableGenerativeFill`) inherit a non-`Policies\...` path convention (`Microsoft\Windows\CurrentVersion\Policies\Paint`) from the pre-refactor script and are preserved verbatim, not silently normalized. **Confirm the intended path with the operator before production use** (see claim `WS1-CATALOGUE-PAINT-001`).
-- Adding/editing rows: edit `WIM-Servicer-Catalogue.json` only (never the inline globals). The loader re-validates on every run (schema, contiguous positions, path/name non-empty, type/data consistency, unique hive+path+name, contiguous position slots 0..162) and **throws** on any violation rather than applying a partially-populated catalogue. Always re-run `python3 tools/turn_check.py --fast` after editing the catalogue.
+- Adding/editing rows: edit `WIM-Servicer-Catalogue.json` only (never the inline globals). The loader re-validates on every run (schema, contiguous positions, path/name non-empty, type/data consistency, unique hive+path+name, contiguous position slots 0..162) and **throws** on any violation rather than applying a partially-populated catalogue. Always re-run `python3 verify.py` (or, for a narrower rerun, `python3 tools/turn_check.py --fast`) after editing the catalogue.
 
 ## 3) Prerequisites (operator/human gate)
 
@@ -48,11 +48,11 @@ The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 ## 4) Preflight checklist (complete before apply)
 
 - [ ] Independent backup of the source WIM exists (separate location) and its SHA-256 recorded.
-- [ ] Working WIM is a disposable copy; you accept that **commit modifies the source WIM path**.
+- [ ] Working WIM is a disposable copy; you accept that **commit modifies the working copy**, never the source path.
 - [ ] Image index confirmed (`dism /Get-ImageInfo /ImageFile:<wim>` reviewed; script also lists/validates).
 - [ ] Target role confirmed (not a domain controller if hardening RPC restriction applies; not a scenario requiring Store auto-update unless planned).
 - [ ] Disk space adequate; mount/scratch paths are local empty directories.
-- [ ] Operator understands: `-WhatIf` = no writes; `-Discard` = real servicing but no commit; default (no `-Discard`, no `-WhatIf`) = commit to source WIM after confirmation.
+- [ ] Operator understands: `-WhatIf` = no writes; `-Discard` = real servicing but no commit; default (no `-Discard`, no `-WhatIf`) = commit to the working copy after confirmation.
 - [ ] Human gate items acknowledged (Section 8).
 
 ## 5) Preview (no-write) — run first
@@ -75,10 +75,10 @@ Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerSh
 ## 7) Apply (commit) — only after preview + discard rehearsal + backups verified
 
 ```powershell
-.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -Backup -LogPath C:\logs\wim-servicer-apply.log
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -LogPath C:\logs\wim-servicer-apply.log -Confirm
 ```
 
-Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Commit /CheckIntegrity` (only when not `-Discard` and not `-WhatIf`). On success, log reports writes/verification counts and `committed: True`. A failed verification refuses commit (`throw` before commit path). A failed hive unload is treated as error and commit is not taken.
+Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Commit /CheckIntegrity` (only when not `-Discard` and not `-WhatIf`). The commit is applied to `C:\work\serviced.wim`; the source `install-copy.wim` remains unchanged. `-Confirm` (or `-WhatIf`) is required by the confirmation contract for commit-capable runs; without an approved `ShouldProcess` decision the script exits without mounting or writing. On success, log reports writes/verification counts and `committed: True`. A failed verification refuses commit (`throw` before commit path). A failed hive unload is treated as error and commit is not taken.
 
 **Do not use `-Force`.** The script rejects it: backups are never overwritten.
 

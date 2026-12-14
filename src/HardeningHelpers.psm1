@@ -120,7 +120,7 @@ function Add-FileLine {
     )
     # UTF-8 without BOM keeps JSON Lines and transcripts diff-friendly.
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::AppendAllText($Path, $Line + [Environment]::NewLine, $utf8NoBom)
+    [System.IO.File]::AppendAllText($Path, $Line + [char]10, $utf8NoBom)
 }
 
 function Write-JsonEventLogLine {

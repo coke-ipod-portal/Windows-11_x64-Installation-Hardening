@@ -121,12 +121,12 @@ function ConvertFrom-SnapshotDocument {
     $encoding = New-Object System.Text.UTF8Encoding($false, $true)
     $json = $encoding.GetString($bytes)
     $doc = $json | ConvertFrom-Json
+    if ($doc.schema -isnot [int] -and $doc.schema -isnot [long]) { throw 'Registry snapshot schema must be an integer.' }
     if ($doc.schema -ne 1) { throw 'Unsupported registry snapshot schema.' }
     if ([string]::IsNullOrEmpty([string]$doc.path) -or [string]::IsNullOrEmpty([string]$doc.name) -or $null -eq $doc.state) {
         throw 'Registry snapshot document is missing required fields.'
     }
     Assert-AllowListedPolicyValue -Path ([string]$doc.path) -Name ([string]$doc.name)
-    if ($doc.schema -isnot [int] -and $doc.schema -isnot [long]) { throw 'Registry snapshot schema must be an integer.' }
     if ($null -eq $doc.state.schema -or $null -eq $doc.state.key_existed -or $null -eq $doc.state.value_existed) {
         throw 'Registry snapshot state is missing required schema fields.'
     }
@@ -161,15 +161,11 @@ function Set-RegistryPolicyValueState {
     try {
         $registryKind = [Microsoft.Win32.RegistryValueKind][System.Enum]::Parse([Microsoft.Win32.RegistryValueKind], $Kind)
         $value = $Data
-        switch ($Kind) {
-            'Binary' { $value = [Convert]::FromBase64String([string]$Data) }
-            'MultiString' { $value = [string[]]@($Data) }
-            'DWord' {
-                $unsigned = [Convert]::ToUInt32($Data)
-                $value = [BitConverter]::ToInt32([BitConverter]::GetBytes($unsigned), 0)
-            }
-            'QWord' { $value = [long]$Data }
-        }
+        # The adapter's public contract is REG_DWORD only; the DWord branch is the
+        # sole reachable case after the guard above. Keeping other branches here
+        # would falsely advertise snapshot kinds that Apply cannot restore.
+        $unsigned = [Convert]::ToUInt32($Data)
+        $value = [BitConverter]::ToInt32([BitConverter]::GetBytes($unsigned), 0)
         $key.SetValue($Name, $value, $registryKind)
     }
     finally { $key.Dispose() }

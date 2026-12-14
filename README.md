@@ -66,7 +66,24 @@ WS2 (inventory first, always read-only):
 .\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -OutputDirectory C:\evidence
 .\Invoke-EnrollmentRemediation.ps1 -Phase Plan    -OutputDirectory C:\evidence
 .\Invoke-EnrollmentRemediation.ps1 -Phase Apply   -PlanPath C:\evidence\plan.json -PlanHash <sha256> -InventoryPath C:\evidence\inventory.json -BreakGlassLocalAdminAvailable -BitLockerRecoveryKeyAvailable -Confirm
+.\Invoke-EnrollmentRemediation.ps1 -Phase Verify  -PlanPath C:\evidence\plan.json -PlanHash <sha256> -OutputDirectory C:\evidence
 ```
+
+### One-command verification
+
+From the repository root, the portable verifier runs the complete contract suite and
+fails closed on any regression:
+
+```bash
+python3 verify.py
+```
+
+`verify.py` is read-only with respect to test data: it checks required deliverables,
+source encodings, banned PowerShell 7-only constructs, catalogue validation, Markdown
+links, state validation, and the mutation negative controls. A Windows PowerShell 5.1
+runtime is optional; when absent, the parser, PSScriptAnalyzer, and Pester rungs are
+reported as `SKIP` rather than counted as passed.
+
 
 ## Safety contracts (both workstreams)
 
@@ -82,6 +99,8 @@ WS2 (inventory first, always read-only):
   to a selected enrollment are eligible for removal. Without `-Selection` the plan removes only artifacts whose
   attribution is positively `linked`; `possibly-linked` and `unknown` are retained and reported
   (fail-closed).
+- `Verify` also requires `-PlanHash`: the plan bytes are hashed before parsing, and a mismatch refuses
+  verification. This prevents a modified or substituted plan from being certified against a fresh inventory.
 - Every removal requires a verified, SHA-256-hashed backup; a backup that cannot be produced
   aborts that action instead of deleting without one. Certificate removal exports the **public**
   certificate only, so `-Phase Rollback` reports those artifacts as unrestorable rather than
@@ -209,6 +228,7 @@ operator must confirm the intended path before production use.
 
 Run locally (R0):
 ```bash
+python3 verify.py
 python3 -m unittest discover -s tests -v
 python3 tools/turn_check.py --fast
 ```
@@ -220,19 +240,27 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource
 .\tests\ps-analyzer-check.ps1                             # R2, see rung table below
 ```
 
+`verify.py` is the R0 entry point: it runs the portable suite, the state validator, the
+mutation negative controls, encoding/compatibility checks, and required-deliverable
+checks. The individual commands above remain available for narrower reruns; `verify.py`
+does not replace R1/R2/R4 or the human Windows gates.
+
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 335 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 349 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — `tests/parse-powershell51.ps1` (WS1 product) + `tests/parse-ws2-powershell51.ps1` (WS2) run in CI; negative controls included |
-| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest; latest green run 49130064803)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
+| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in a historical CI run (windows-latest; run 49130064803, not the current branch)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
 | R4 | Pester (mocked) | **UNEXECUTED for current tree**; 20 tests are defined across WS2 helpers and WIM dot-source/context-isolation guards. The prior green CI run is historical and does not include the latest parameter-set tests; Windows PowerShell is unavailable locally. |
 | R5 | WhatIf/preview/failure-injection | **CI (windows-latest)** — `tests/preview-powershell51.ps1` runs the real script against a synthetic disposable image: `-Force` rejected pre-inspection, `-WhatIf` preview no-write contract, discard failure-cleanup (mount discarded, backup hash-matched, mount list clean) |
-| R5b | Byte-level hive verification | **RUN — CI (windows-latest; latest green run 49130064803)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
-| R6 | CI green on this branch/commit | **RUN - green (run 49130064803; also 49129663035 on 447ef71)** — `state` (validate + turn_check --fast/--mutate), `portable-tests`, `parse` (R1 + R2 + R4 + R5), `r5b` |
+| R5b | Byte-level hive verification | **RUN — historical CI (windows-latest; run 49130064803, not the current branch)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
+| R6 | CI green on this branch/commit | **NOT RUN on this branch** — no workflow run exists for `arena/325f704a-…`; the cited runs (49130064803, 49129663035 on `447ef71`) are historical and do not establish current-tree green |
 | R7 | Real Windows host / VM / firmware / tenant | **HUMAN GATE** — see `docs/human-validation-checklist.md` |
 
 ## Honest residual risk
+
+The consolidated limitations statement lives in [`docs/residual-risk.md`](docs/residual-risk.md);
+the bullets below summarize the highest-impact boundaries.
 
 - **WPBT `DisableWpbtExecution` is opt-in and UNVERIFIED** as OS behavior (community-consistent). Without `-EnableUnverifiedWpbtValue`, the script leaves it unchanged. Readback proves bytes only; it does not prove WPBT suppression, and cannot remove firmware/ESP/SPI payloads.
 - **MDM/Workplace Join policy is written by WS1's default catalogue; WS2 has no setters for it.**
@@ -259,9 +287,11 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource
 - `docs/antimdm-scope.md` — MDM / Entra / Workplace Join scope, sources, and evidence limits.
 - `docs/offline-inventory-coverage.md` — which offline inventories exist and what they cannot see.
 - `docs/live-lab-validation-plan.md` — WPBT / DFCI / live-lab plan and its limits.
+- `docs/residual-risk.md` — consolidated limitations, scope boundaries, and what is not proven.
 - `docs/human-validation-checklist.md` — consolidated human gate (Part 15); **start here** before
   any Windows or lab execution.
 - `src/HardeningHelpers.psm1` — shared pure helpers (logging, hashing, evidence manifest, catalogue).
+- `verify.py` — one-command portable verifier (suite, state validation, mutation controls, encoding and deliverable checks).
 - `src/RegistryStateAdapter.psm1` — allow-listed MDM/WorkplaceJoin DWORD snapshot adapter
   (not wired into Apply; see `state/QUEUE.json`).
 - `Windows_PowerShell_5.1_SKILL.md` — PowerShell 5.1 authoring constraints used by both scripts.

@@ -22,7 +22,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 
-VALID_STEP_KEYS = ("uses:", "run:", "cancel:", "wait:", "wait-all:", "with:")
+VALID_STEP_KEYS = ("uses:", "run:", "cancel:", "wait:", "wait-all:")
 
 
 def _indent(line):

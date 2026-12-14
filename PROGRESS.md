@@ -196,3 +196,15 @@ Filesystem      Size  Used Avail Use% Mounted on
 - No `SPEC_WS1.md`, `SPEC_WS2.md`, or `SPEC_STANDARDS.md` exists anywhere under the checkout, and no `CLAIMS.csv` or `catalogue.json` is present. `pwsh` is unavailable; `regipy` and `hivex` are unavailable.
 - Existing WS1/WS2 production scripts and portable tests exist. The active branch already contains pending defensive WS2 plan/Apply/Rollback changes; preserve them.
 - Assumption: do not invent G1–G9 controls, source claims, or rewrite production behavior without the cited specs. External research is excluded by the standing task constraint. Continue only with portable checks against the current repository; report this as a blocked input, not a passed spec-driven M1–M6 run.
+
+## M2–M6 — current disposition (2026-12-14)
+
+Correction: the M1 disposition above is historical. `SPEC_WS1.md`, `SPEC_WS2.md`, and `SPEC_STANDARDS.md` are now present (added after the 02:00 probe), as is `state/CLAIMS.csv`; the earlier "no SPEC/CLAIMS" conclusion no longer describes the current tree. The runtime facts remain unchanged: no `pwsh`, `regipy`, `hivex`, DISM, or `reg.exe` is available in this Linux sandbox.
+
+- **M2 — catalogue/claims:** `WIM-Servicer-Catalogue.json` contains 159 schema-validated static rows; the four parameter-driven rows remain in code. `state/CLAIMS.csv` contains 84 claim records (including the T112 correction row). Catalogue, schema, and claim-resolution tests pass. This driver did not re-perform external research; the existing catalogue was not regenerated.
+- **M3 — production logic:** `WIM-Servicer-0.1.0.ps1` and `Invoke-EnrollmentRemediation.ps1` remain the existing production surfaces. No placeholder/stub bodies were found; the live WS2 route remains intentionally fail-closed. This driver did not rewrite production behavior.
+- **M4 — tests/verifier:** `verify.py` runs the local-invariant checks, the portable contract suite, and mutation/guard negative controls (banned syntax, required deliverables, docs links). PowerShell-only rungs are reported as skipped when no interpreter is installed; they are not relabeled as passed.
+- **M5 — documentation:** README, research/coverage matrix, WS2 artifact matrix, residual-risk statement, human-validation checklist, and operator runbook are present. `docs/residual-risk.md` consolidates the runtime and scope limitations.
+- **M6 — final gate:** `python3 verify.py` exits 0 (16 checks passed; 1 explicit skip for R1/R2/R4); the required-deliverable check covers the three `SPEC_*.md` files and `state/LEDGER.jsonl`, and the verifier includes negative controls for missing deliverables and broken docs links. `tools/turn_check.py --fast` reports 349 tests OK; `tools/validate_state.py` reports valid state and claims.
+
+Remaining gates are human/Windows-only: PowerShell 5.1 parsing, PSScriptAnalyzer, Pester, real WIM mount/commit/boot testing, WPBT runtime behavior, and live WS2 endpoint validation.

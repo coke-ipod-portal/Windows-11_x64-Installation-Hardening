@@ -9,8 +9,9 @@ Legend: `[x]` completed with evidence recorded; `[ ]` incomplete or not reached.
 - [x] Settings catalogue and schema (`WIM-Servicer-Catalogue.json`, tests/schema files; row/source audits recorded).
 - [x] WS2 artifact-category and phase matrix (`docs/ws2-artifact-matrix.md`; current implementation limits explicit).
 - [x] Automated tests, Pester assets and analyzer configuration exist; current tree Windows runtime status remains unverified (`tests/`, `.github/workflows/`, analyzer settings).
+- [x] One-command portable verifier (`verify.py`) runs the contract suite, state validation, and mutation controls; PowerShell-only rungs are reported as skipped when unavailable.
 - [x] Engineering ledger (`state/LEDGER.jsonl`) records observed failures/fixes; do not imply complete independent review.
-- [x] Residual risk and limitations are documented (`README.md`, coverage docs, `state/HANDOFF.md`).
+- [x] Residual risk and limitations are documented (`README.md`, `docs/residual-risk.md`, coverage docs, `state/HANDOFF.md`).
 - [x] One consolidated executable human checklist exists at the end of final docs (`docs/human-validation-checklist.md`).
 
 ## WS1 pipeline
@@ -34,7 +35,7 @@ Legend: `[x]` completed with evidence recorded; `[ ]` incomplete or not reached.
 - [ ] Complete live/offline equivalence, unify dispatch, and retire standalone production path.
 
 ## Verification ladder
-- [x] R0 current-tree portable checks run: `python -m unittest discover -s tests -v` -> 335 passed; `python tools/validate_state.py` -> passed; `python tools/turn_check.py --fast` -> 330 passed; `python tools/turn_check.py --mutate` -> both controls passed; `git diff --check` -> passed. Unit suite includes portable banned-syntax and negative-control checks. Runtime label: Linux/Python 3.11.2, not Windows PowerShell.
+- [x] R0 current-tree portable checks run: `python -m unittest discover -s tests -v` -> 349 passed; `python tools/validate_state.py` -> passed; `python tools/turn_check.py --fast` -> 349 passed; `python tools/turn_check.py --mutate` -> both controls passed; `git diff --check` -> passed. Unit suite includes portable banned-syntax and negative-control checks. Runtime label: Linux/Python 3.11.2, not Windows PowerShell.
 - [ ] R1 Windows PowerShell 5.1 parser; not available in this Linux sandbox (see `state/BLOCKERS.md`).
 - [ ] R2 PSScriptAnalyzer targeting 5.1; not available locally; current branch CI was not dispatched.
 - [x] R3 catalogue contract/documentation cross-checks run on current tree: `python -m unittest tests.test_ws1_catalogue_contract tests.test_ws1_catalogue_documentation -v` -> 50 passed (portable static/schema validation; not PowerShell runtime).
