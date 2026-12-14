@@ -13,7 +13,11 @@ $productAst = [System.Management.Automation.Language.Parser]::ParseFile(
     [ref] $parseErrors
 )
 if ($parseErrors.Count -ne 0) {
-    $details = ($parseErrors | ForEach-Object { $_.Message }) -join '; '
+    $details = ($parseErrors | ForEach-Object {
+        $message = $_.Message -replace '[\r\n]+', ' '
+        if ($message.Length -gt 300) { $message = $message.Substring(0, 300) + '...' }
+        '{0}:{1}:{2} {3}: {4}' -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Extent.EndColumnNumber, $_.ErrorId, $message
+    }) -join '; '
     throw "Product script failed Windows PowerShell parsing: $details"
 }
 Write-Host 'Product script parsed successfully with Windows PowerShell parser.'
