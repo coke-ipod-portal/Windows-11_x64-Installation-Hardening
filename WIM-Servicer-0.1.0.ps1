@@ -598,7 +598,7 @@ function Get-OfflineNestedWs2PhaseResults {
     $inventoryStatus = if ($RunCompleted) { 'Inventoried' } else { 'Blocked' }
     $planStatus = if ($RunCompleted) { 'Planned' } else { 'Blocked' }
     $configurationStatus = if ($Committed) { 'Applied' } elseif ($Discarded) { 'NotApplicable' } else { 'Blocked' }
-    $verifyStatus = if (-not $VerificationEnabled) { 'Blocked' } elseif ($VerificationPassed) { 'Verified' } else { 'Blocked' }
+    $verifyStatus = if (-not $VerificationEnabled) { 'Blocked' } elseif ($VerificationPassed) { 'Inventoried' } else { 'Blocked' }
     $rollbackStatus = if ($Discarded) { 'Applied' } elseif ($Committed) { 'NotApplicable' } else { 'Blocked' }
     $offlineRiskChecks = [ordered]@{
         source_hash_recorded = $SourceHashRecorded
@@ -4435,6 +4435,9 @@ if ($PSCmdlet.ParameterSetName -eq 'LiveRemediation') {
 if ($MyInvocation.InvocationName -ne '.') {
 try {
     if ([string]::IsNullOrEmpty($ImageFile)) { throw 'ImageFile is required when invoking offline servicing.' }
+    if ($SkipVerification -and -not $Discard -and -not $WhatIfPreference) {
+        throw 'Commit requires registry readback: -SkipVerification is allowed only with -Discard or -WhatIf.'
+    }
     Write-StatusLog 'Disable-WpbtExecution v4 — offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt)"
@@ -5179,6 +5182,7 @@ try {
     if ($script:Mounted) {
         $doCommit = (-not $Discard) -and (-not $WhatIfPreference)
         if ($doCommit) {
+            if ($SkipVerification) { throw 'Commit refused: registry readback was skipped.' }
             $script:CommitAttempted = $true
             Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Commit', '/CheckIntegrity') -Description 'DISM /Unmount-Image /Commit'
             $script:Committed = $true

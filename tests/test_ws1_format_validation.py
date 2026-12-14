@@ -122,6 +122,21 @@ class FormatValidationSourceContract(unittest.TestCase):
         self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
         self.assertIn('WPBT registry write is not opt-in gated', wpbt_optin_issues(damaged))
 
+    def test_commit_refuses_skipped_verification_before_writes(self):
+        guard = "if ($SkipVerification -and -not $Discard -and -not $WhatIfPreference) {"
+        defense = "if ($SkipVerification) { throw 'Commit refused: registry readback was skipped.' }"
+        self.assertIn(guard, self.text)
+        self.assertIn(defense, self.text)
+        self.assertLess(self.text.index(guard), self.text.index('Assert-WindowsHost', self.text.index('# Main\n')))
+        self.assertLess(self.text.index(defense), self.text.index("'/Commit', '/CheckIntegrity'"))
+        damaged = self.text.replace(guard, 'if ($false) {', 1)
+        self.assertNotEqual(damaged, self.text, 'negative control must mutate the product source')
+        def commit_preflight_present(text):
+            main = text.index('# Main\n')
+            return guard in text[main:text.index('Assert-WindowsHost', main)]
+        self.assertTrue(commit_preflight_present(self.text))
+        self.assertFalse(commit_preflight_present(damaged), 'negative control must reject missing preflight')
+
     def test_nested_phase_dispatch_is_independent_of_optional_manifest(self):
         self.assertEqual(nested_phase_execution_issues(self.text), [])
 

@@ -43,6 +43,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run portable state and source-contract tests
         run: python3 -m unittest discover -s tests -v
+      - name: Run M6 portable verification gate
+        run: python3 verify.py
 
   parse:
     runs-on: windows-latest

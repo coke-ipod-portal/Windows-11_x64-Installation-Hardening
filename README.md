@@ -1,4 +1,4 @@
-# Windows-11_x64-Installation-Hardening
+﻿# Windows-11_x64-Installation-Hardening
 
 Defensive, research-backed hardening for Windows 11 x64, in two strictly separated
 workstreams:
@@ -222,7 +222,7 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 335 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 336 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — `tests/parse-powershell51.ps1` (WS1 product) + `tests/parse-ws2-powershell51.ps1` (WS2) run in CI; negative controls included |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest; latest green run 49130064803)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
@@ -266,3 +266,9 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource
   (not wired into Apply; see `state/QUEUE.json`).
 - `Windows_PowerShell_5.1_SKILL.md` — PowerShell 5.1 authoring constraints used by both scripts.
 - `state/` — engineering ledger, claims, guards, queue, handoff.
+
+## Portable M6 verification
+
+Run `python3 verify.py` for the portable encoding, syntax-negative-control, catalogue/claims, offline-disposition and required-deliverable gates plus the Python contract suite. On Linux, this is **not** PowerShell 5.1, Pester, DISM, registry, or boot validation. The Windows CI parse/Pester/analyzer jobs and a human-reviewed disposable-image test are separate gates; see [HUMAN_VALIDATION_CHECKLIST.md](HUMAN_VALIDATION_CHECKLIST.md).
+
+A commit refuses `-SkipVerification` before servicing starts; use it only with `-Discard` for rehearsal or `-WhatIf` for preview. The commit path also checks this invariant immediately before DISM `/Commit`. Registry readback does not prove runtime policy effectiveness.

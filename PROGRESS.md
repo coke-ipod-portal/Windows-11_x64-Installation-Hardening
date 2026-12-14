@@ -196,3 +196,30 @@ Filesystem      Size  Used Avail Use% Mounted on
 - No `SPEC_WS1.md`, `SPEC_WS2.md`, or `SPEC_STANDARDS.md` exists anywhere under the checkout, and no `CLAIMS.csv` or `catalogue.json` is present. `pwsh` is unavailable; `regipy` and `hivex` are unavailable.
 - Existing WS1/WS2 production scripts and portable tests exist. The active branch already contains pending defensive WS2 plan/Apply/Rollback changes; preserve them.
 - Assumption: do not invent G1–G9 controls, source claims, or rewrite production behavior without the cited specs. External research is excluded by the standing task constraint. Continue only with portable checks against the current repository; report this as a blocked input, not a passed spec-driven M1–M6 run.
+
+## Autonomous driver run — 2026-12-14 (supersedes obsolete M1 intake disposition above)
+- M1 VERIFIED-LOCAL Linux x64, Python 3.11.2, ~20 GB free, no pwsh/regipy/hivex; clean active branch at intake. Repo classified mature: 5415-line production PS, 159 static catalogue rows, 335 portable tests, pre-existing state/CLAIMS.csv. Existing M1 note incorrectly says specs absent; all three SPEC files are present in this checkout.
+- M2 Primary Microsoft Learn pages opened: Autopilot device preparation overview, DISM image management, Windows Firewall rules. System CSP and ApplicationManagement CSP chunk 0 did not establish exact WPBT or MDM value semantics for build 26100.x; retain opt-in/off or guarded refusal, not default-on from these pages. New scoped rows appended to state/CLAIMS.csv. Existing catalogue and claim schema validated; no claim of exhaustive fresh research of 159 settings.
+- M3 Corrected offline Verify phase disposition from non-contract `Verified` to `Inventoried` (readback, not runtime verification). Existing WS1/WS2 architecture retained; no live servicing executed. Existing Pester tests and analyzer settings retained.
+- M4/M6 `python3 verify.py`: initial regex compilation failure fixed; second run exposed incorrect schema API use, fixed. Final run exits 0: 335 portable tests pass, catalogue schema/claims and syntax negative control pass. pwsh, Pester, PSScriptAnalyzer, PS5.1, DISM, reg.exe and independent hive byte validation NOT RUN (unavailable Linux runtime). No assertion of Windows behavior.
+- M5 Existing README and docs retained; additional scoped research, artifact, risk, and human gate documents added. Human-only gate: trusted Windows 11 servicing VM with Windows PowerShell 5.1, Pester, analyzer, disposable image and manual authorization before any commit; live incident response out of scope of this Linux verification.
+- Next: operator-run Windows PS5.1 parser, Pester, analyzer, disposable image dry-run and independent hive readback before deployment.
+
+## Continuation — 2026-12-14
+- Read prior M1-M6 disposition and resumed at the remaining verification gap. Windows-only PS5.1/DISM/Pester validation remains human-gated on this Linux host; did not fabricate execution.
+- Hardened `verify.py`: offline phase-status contract now scans the helper and rejects a mutated `Verified` status (negative control), and M6 checks required deliverables are present and nonempty. No production behavior changed in this continuation.
+- `python3 verify.py` exits 0: 335 portable Python tests pass, schema/claim checks, PS7 syntax checks, offline disposition negative control and required-file gate pass. `git diff --check` pending final gate below. Next safe action remains authorized Windows validation against a disposable copy.
+
+## Continuation — CI wiring, 2026-12-14
+- The next finishable non-Windows gap was that the new M6 portable verifier was only run manually; wired `python3 verify.py` into the existing Ubuntu portable-tests CI job. This is workflow-source inspection, NOT a green CI run; did not trigger remote dispatch or alter external services.
+- Documented the portable gate and its Linux limitations in README. Windows parsing/Pester/analyzer and image validation remain unexecuted human/CI gates. No new product writes or runtime behavior changes.
+- Final local command: `python3 verify.py && git diff --check`; 335 Python tests pass, M6 deliverables nonempty, syntax/catalogue/claims/disposition checks pass, diff whitespace check clean. Next: Windows CI on a pushed commit (not performed) and authorized disposable-image human verification.
+
+## Continuation — commit/readback safety, 2026-12-14
+- Inspected the next local safety gap after the M6 gate: `-SkipVerification` could reach DISM `/Commit` despite SPEC_WS1 requiring verification before commit. Added a preflight refusal for commit-capable runs with skipped readback and a second guard at the DISM commit boundary. `-Discard` and `-WhatIf` remain allowed. No image/registry/mount was modified in this sandbox.
+- Added a portable source-contract test with a mutated missing-preflight negative control; README documents the refusal. First `python3 verify.py` run failed because README's test count was stale (335 vs 336); corrected documentation, not the test. The resulting 336 portable tests pass. This is static verification, not PS5.1/DISM behavioral proof.
+- Next independent gate remains Windows PowerShell 5.1, Pester, analyzer and disposable-image readback under explicit operator authorization; CI was wired but not triggered or observed green.
+
+## Continuation — human-gate runbook, 2026-12-14
+- The remaining unfinished milestone is Windows-only validation; this Linux host lacks Windows PowerShell 5.1, DISM and reg.exe, and no disposable Windows image or action-specific authorization exists here. Added exact read-only parser/analyzer/Pester commands and an explicit disposable-image check for the new skipped-verification commit refusal to the consolidated human checklist. These commands are not claimed executed; no remote CI dispatch was performed.
+- Next action requiring operator: execute the checklist on a trusted Windows test host with approved execution policy and disposable image, then attach results for review. Local M6 portable gate rerun below.
