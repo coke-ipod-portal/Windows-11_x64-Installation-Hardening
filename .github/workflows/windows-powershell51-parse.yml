@@ -50,7 +50,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Parse product script and run malformed-syntax negative control
         shell: powershell
-        run: .\tests\parse-powershell51.ps1
+        run: |
+          try {
+            .\tests\parse-powershell51.ps1
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows parser/source-contract failure::$annotation"
+            exit 1
+          }
       - name: Parse WS2 scripts and run malformed-syntax negative control
         shell: powershell
         run: .\tests\parse-ws2-powershell51.ps1

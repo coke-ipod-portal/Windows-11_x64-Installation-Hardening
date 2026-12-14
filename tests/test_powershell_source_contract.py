@@ -609,6 +609,26 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(harness_marker, harness)
         self.assertTrue(source_contract_order_is_valid(product))
 
+    def test_windows_harness_scopes_order_to_ws1_main_dispatch(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        # The harness's original whole-file first-match search selected a WS2
+        # helper's ShouldProcess before the WS1 preview marker and failed CI.
+        self.assertIn("$mainMarker = '# Main'", harness)
+        self.assertIn("$mainIndex = $SourceText.IndexOf($mainMarker, [System.StringComparison]::Ordinal)", harness)
+        self.assertIn("if ($mainIndex -lt 0) { return $false }", harness)
+        self.assertIn("$mainText = $SourceText.Substring($mainIndex)", harness)
+        for variable in ("previewIndex", "previewReturnIndex", "approvalIndex", "backupIndex"):
+            self.assertIn(f"${variable} = $mainText.IndexOf(", harness)
+        main_at = product.find("# Main\n")
+        preview = "Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'"
+        self.assertLess(product.find("$PSCmdlet.ShouldProcess("), product.find(preview))
+        self.assertGreater(product.find("$PSCmdlet.ShouldProcess(", main_at), product.find(preview, main_at))
+        self.assertTrue(source_contract_order_is_valid(product))
+        mutated = product[:main_at] + product[main_at:].replace("$PSCmdlet.ShouldProcess(", "", 1)
+        self.assertNotEqual(mutated, product)
+        self.assertFalse(source_contract_order_is_valid(mutated))
+
     def test_missing_backup_call_is_rejected_negative_control(self):
         product = PRODUCT.read_text(encoding="utf-8")
         backup_call = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"

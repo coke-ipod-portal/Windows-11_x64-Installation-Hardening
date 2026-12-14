@@ -54,10 +54,16 @@ foreach ($contract in $requiredContracts) {
 function Test-SourceContractOrder {
     param([string] $SourceText)
 
-    $previewIndex = $SourceText.IndexOf('if ($WhatIfPreference) {', [System.StringComparison]::Ordinal)
-    $previewReturnIndex = $SourceText.IndexOf("Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'", [System.StringComparison]::Ordinal)
-    $approvalIndex = $SourceText.IndexOf('$PSCmdlet.ShouldProcess(', [System.StringComparison]::Ordinal)
-    $backupIndex = $SourceText.IndexOf('[System.IO.File]::Copy($ImageFile, $backupPath, $false)', [System.StringComparison]::Ordinal)
+    # The in-file WS2 helpers can use ShouldProcess before WS1 dispatch. Assess
+    # only the operational block; the standalone marker is shared with portable tests.
+    $mainMarker = '# Main'
+    $mainIndex = $SourceText.IndexOf($mainMarker, [System.StringComparison]::Ordinal)
+    if ($mainIndex -lt 0) { return $false }
+    $mainText = $SourceText.Substring($mainIndex)
+    $previewIndex = $mainText.IndexOf('if ($WhatIfPreference) {', [System.StringComparison]::Ordinal)
+    $previewReturnIndex = $mainText.IndexOf("Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'", [System.StringComparison]::Ordinal)
+    $approvalIndex = $mainText.IndexOf('$PSCmdlet.ShouldProcess(', [System.StringComparison]::Ordinal)
+    $backupIndex = $mainText.IndexOf('[System.IO.File]::Copy($ImageFile, $backupPath, $false)', [System.StringComparison]::Ordinal)
     return ($previewIndex -ge 0 -and $previewIndex -lt $previewReturnIndex -and $previewReturnIndex -lt $approvalIndex -and $approvalIndex -lt $backupIndex)
 }
 if (-not (Test-SourceContractOrder -SourceText $productText)) {
