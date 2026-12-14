@@ -130,7 +130,8 @@ class ReviewFixGuards(unittest.TestCase):
     def test_manifest_write_uses_a_complete_temp_file(self):
         text = read(PRODUCT)
         self.assertIn(".tmp-", text)
-        self.assertIn("[System.IO.File]::Replace($tempPath, $ManifestPath, $null)", text)
+        self.assertIn("[System.IO.File]::Replace($tempPath, $ManifestPath, [NullString]::Value)", text)
+        self.assertNotIn("[System.IO.File]::Replace($tempPath, $ManifestPath, $null)", text)
         self.assertIn("mid-write failure", text)
 
     def test_workflow_guard_rejects_with_only_steps(self):

@@ -786,7 +786,9 @@ function Write-EvidenceManifest {
         $sw.Dispose()
         $sw = $null
         if (Test-Path -LiteralPath $ManifestPath -PathType Leaf) {
-            [System.IO.File]::Replace($tempPath, $ManifestPath, $null)
+            # PowerShell 5.1 converts $null to an empty string for .NET string parameters.
+            # File.Replace requires a real null when no backup path is requested.
+            [System.IO.File]::Replace($tempPath, $ManifestPath, [NullString]::Value)
         }
         else {
             [System.IO.File]::Move($tempPath, $ManifestPath)
