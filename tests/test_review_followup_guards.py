@@ -33,8 +33,22 @@ class FollowupSafetyTests(unittest.TestCase):
         row["default_state"] = "on"
         self.assertNotEqual(row["default_state"], "opt-in", "negative control must detect default-on regression")
 
+    def test_live_discovery_is_local_redacted_and_queries_guid_task_descendants(self):
+        script = (ROOT / "WIM-Servicer-0.1.0.ps1").read_text(encoding="utf-8-sig")
+        markers = (
+            "dsregcmd /status is intentionally NOT invoked",
+            "Get-ScheduledTask -TaskPath @($taskRoot, ($taskRoot + '*'))",
+            "$seen.ContainsKey($locator)",
+            "WorkplaceJoined = 'unknown (per-user state; not assessed)'",
+            "if ($IncludeIncidentIdentifiers -and $subject -match",
+            "Get-WS2DisplayLocator -Locator $task.TaskName -IncludeIncidentIdentifiers:$IncludeIncidentIdentifiers",
+        )
+        self.assertTrue(all(marker in script for marker in markers))
+        damaged = script.replace(markers[1], "Get-ScheduledTask -TaskPath $taskRoot", 1)
+        self.assertFalse(all(marker in damaged for marker in markers), "negative control must catch missing GUID task discovery")
+
     def test_plan_embeds_inventory_hash_and_apply_compares_it(self):
-        script = (ROOT / "Invoke-EnrollmentRemediation.ps1").read_text(encoding="utf-8-sig")
+        script = (ROOT / "WIM-Servicer-0.1.0.ps1").read_text(encoding="utf-8-sig")
         self.assertIn("SourceInventorySha256 = $InventorySha256", script)
         self.assertIn("-InventorySha256 $inventoryDigest", script)
         self.assertIn("$inventoryBytes = [System.IO.File]::ReadAllBytes($InventoryPath)", script)
@@ -48,7 +62,7 @@ class FollowupSafetyTests(unittest.TestCase):
         self.assertIn("does not match the recomputed inventory plan; refusing Apply", script)
 
     def test_missing_inventory_binding_negative_control(self):
-        script = (ROOT / "Invoke-EnrollmentRemediation.ps1").read_text(encoding="utf-8-sig")
+        script = (ROOT / "WIM-Servicer-0.1.0.ps1").read_text(encoding="utf-8-sig")
         required = (
             "SourceInventorySha256 = $InventorySha256",
             "$inventoryBytes = [System.IO.File]::ReadAllBytes($InventoryPath)",

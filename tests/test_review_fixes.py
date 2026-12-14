@@ -1,8 +1,8 @@
 """Regression guards for the review-driven hardening fixes.
 
 These are portable source-contract checks; they do not execute PowerShell or
-Windows APIs. Each guard asserts the safety-relevant marker is present in both
-production copies where the behavior is duplicated.
+Windows APIs. Each guard asserts the safety-relevant marker in the canonical implementation;
+compatibility shims are checked separately.
 """
 from pathlib import Path
 import unittest
@@ -21,7 +21,7 @@ def read(path):
 
 class ReviewFixGuards(unittest.TestCase):
     def test_verify_requires_plan_hash_before_trusting_plan_bytes(self):
-        for path in (WS2, PRODUCT):
+        for path in (PRODUCT,):
             with self.subTest(source=path.name):
                 text = read(path)
                 self.assertIn("Verify requires -PlanHash", text)
@@ -30,7 +30,7 @@ class ReviewFixGuards(unittest.TestCase):
                 self.assertIn("$planBytes = [System.IO.File]::ReadAllBytes($PlanPath)", text)
 
     def test_backup_launch_failures_are_not_masked_by_null_process(self):
-        for path in (WS2, PRODUCT):
+        for path in (PRODUCT,):
             with self.subTest(source=path.name):
                 text = read(path)
                 self.assertIn("could not start reg.exe", text)
@@ -38,7 +38,7 @@ class ReviewFixGuards(unittest.TestCase):
                 self.assertIn("-ErrorAction Stop", text)
 
     def test_task_xml_backup_is_utf8_without_bom(self):
-        for path in (WS2, PRODUCT):
+        for path in (PRODUCT,):
             with self.subTest(source=path.name):
                 text = read(path)
                 self.assertIn("[System.IO.File]::WriteAllText($xmlPath", text)
@@ -46,27 +46,36 @@ class ReviewFixGuards(unittest.TestCase):
                 self.assertNotIn("Set-Content -LiteralPath $xmlPath -Value $xml -Encoding UTF8", text)
 
     def test_rollback_writes_a_structured_report(self):
-        for path in (WS2, PRODUCT):
+        for path in (PRODUCT,):
             with self.subTest(source=path.name):
                 text = read(path)
                 self.assertIn("Join-Path $OutputDirectory 'rollback.json'", text)
-                self.assertIn("WriteAllText($reportPath", text)
+                self.assertIn("[System.IO.File]::Open($reportPath, [System.IO.FileMode]::CreateNew", text)
+                self.assertIn("$reportStream.Write($reportBytes", text)
                 self.assertIn("see rollback.json", text)
 
     def test_discard_is_not_reported_as_an_applied_rollback(self):
         text = read(PRODUCT)
-        self.assertIn("if ($Discarded) { 'Discarded' }", text)
+        self.assertIn("$rollbackStatus = if ($Discarded) { 'Discarded' }", text)
         self.assertNotIn("if ($Discarded) { 'Applied' }", text)
+        self.assertIn("$script:CatalogueSelectedCount = $catalog.Count", text)
+        self.assertIn("-ValuesSelected ([bool]($script:CatalogueSelectedCount -gt 0 -or $EnableUnverifiedWpbtValue))", text)
+        self.assertIn("$expectedVerificationCount = $script:CatalogueSelectedCount", text)
+        self.assertIn("if ($EnableUnverifiedWpbtValue) { $expectedVerificationCount++ }", text)
+        self.assertIn("$script:VerifyPassed -ge $expectedVerificationCount", text)
+        self.assertIn("$script:VerifyFailed -eq 0", text)
+        self.assertIn("$script:OperationCompleted -and", text)
+        self.assertIn("$_.CatalogueId -in @('W1-0080', 'W1-0081', 'W1-0146', 'W1-0157')", text)
 
     def test_appends_are_lf_only_and_bom_free(self):
-        for path in (MODULE, PRODUCT):
+        for path in (PRODUCT,):
             with self.subTest(source=path.name):
                 text = read(path)
                 self.assertIn("$Line + [char]10", text)
                 self.assertNotIn("$Line + [Environment]::NewLine", text)
 
     def test_non_windows_precondition_is_detected_before_identity_api(self):
-        for path in (WS2, PRODUCT):
+        for path in (PRODUCT,):
             with self.subTest(source=path.name):
                 text = read(path)
                 self.assertIn("[System.Environment]::OSVersion.Platform", text)
@@ -80,7 +89,7 @@ class ReviewFixGuards(unittest.TestCase):
         self.assertIn("non-string REG_SZ data", text)
 
     def test_adapter_schema_type_check_precedes_value_check(self):
-        text = read(ADAPTER)
+        text = read(PRODUCT)
         type_check = text.index("Registry snapshot schema must be an integer")
         value_check = text.index("Unsupported registry snapshot schema")
         self.assertLess(type_check, value_check)
@@ -116,7 +125,7 @@ class ReviewFixGuards(unittest.TestCase):
     def test_manifest_and_appends_use_utf8_without_bom(self):
         text = read(PRODUCT)
         self.assertIn("New-Object System.Text.UTF8Encoding($false)", text)
-        self.assertIn("[System.IO.File]::WriteAllText($reportPath", text)
+        self.assertIn("[System.IO.File]::Open($reportPath, [System.IO.FileMode]::CreateNew", text)
 
     def test_manifest_write_uses_a_complete_temp_file(self):
         text = read(PRODUCT)
@@ -140,8 +149,8 @@ class ReviewFixGuards(unittest.TestCase):
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
         blockers = read(ROOT / "state" / "BLOCKERS.md")
-        self.assertIn("arena/325f704a-windows-11-x64-installation-ha", handoff)
-        self.assertIn("arena/325f704a-windows-11-x64-installation-ha", blockers)
+        self.assertIn("arena/0db274e1-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/0db274e1-windows-11-x64-installation-ha", blockers)
 
     def test_certificate_provenance_no_longer_points_at_missing_document(self):
         text = read(PRODUCT)

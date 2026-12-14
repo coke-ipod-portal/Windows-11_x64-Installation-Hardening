@@ -97,6 +97,12 @@ function Assert-PreviewNoWrites {
     if ($PreviewOutput.IndexOf('Preview only: no log, backup, directory, mount or registry writes.', [System.StringComparison]::Ordinal) -lt 0) {
         throw 'Preview completion marker was absent.'
     }
+    if ($PreviewOutput.IndexOf('Preview: no native DISM command is invoked', [System.StringComparison]::Ordinal) -lt 0) {
+        throw 'Strict preview did not disclose that native DISM was suppressed.'
+    }
+    if ($PreviewOutput.IndexOf('Listing images in', [System.StringComparison]::Ordinal) -ge 0) {
+        throw 'Strict preview invoked native DISM index enumeration.'
+    }
     foreach ($path in $UnexpectedPaths) {
         if (Test-Path -LiteralPath $path) { throw "Preview created unexpected output: $path" }
     }
@@ -106,7 +112,7 @@ function Assert-PreviewNoWrites {
 $negativeControlRejected = $false
 try {
     Assert-PreviewNoWrites -BeforeWimHash 'before' -AfterWimHash 'mutated' `
-        -BeforeFixtureHash 'same' -AfterFixtureHash 'same' -PreviewOutput 'Preview only: no log, backup, directory, mount or registry writes.' -UnexpectedPaths @()
+        -BeforeFixtureHash 'same' -AfterFixtureHash 'same' -PreviewOutput 'Preview: no native DISM command is invoked; Preview only: no log, backup, directory, mount or registry writes.' -UnexpectedPaths @()
 }
 catch {
     if ($_.Exception.Message -eq 'Preview changed the disposable WIM hash.') {
@@ -116,6 +122,19 @@ catch {
 }
 if (-not $negativeControlRejected) { throw 'Preview assertion negative control failed to reject a changed WIM hash.' }
 Write-Host 'Preview assertion negative control passed: changed WIM hash rejected.'
+
+function Get-NativeDismLogSnapshot {
+    $path = Join-Path $env:WINDIR 'Logs\DISM\dism.log'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return 'absent' }
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+    $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash
+    return '{0}|{1}|{2}' -f $item.Length, $item.LastWriteTimeUtc.Ticks, $hash
+}
+
+function Assert-NativeDismLogUnchanged {
+    param([string] $Before, [string] $After, [string] $Context)
+    if ($Before -cne $After) { throw "$Context changed the native DISM diagnostic log." }
+}
 
 function Get-PreviewFixtureHash {
     # Hash every file under the fixture root in sorted order, so a preview that writes
@@ -261,7 +280,10 @@ try {
         '-ImageFile', $wimPath, '-Index', '1', '-WhatIf', '-Backup',
         '-LogPath', $logPath, '-MountDir', $mountPath, '-ScratchDir', $scratchPath
     )
+    $nativeLogBefore = Get-NativeDismLogSnapshot
     $previewResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $scriptArguments
+    $nativeLogAfter = Get-NativeDismLogSnapshot
+    Assert-NativeDismLogUnchanged -Before $nativeLogBefore -After $nativeLogAfter -Context 'Positive-index preview'
     $output = $previewResult.Output
     if ($previewResult.ExitCode -ne 0) {
         throw "Preview script exited $($previewResult.ExitCode). Output: $output"
@@ -273,6 +295,50 @@ try {
         -PreviewOutput $output -UnexpectedPaths @($backupPath, $logPath, $mountPath, $scratchPath)
     Write-Host 'Preview no-write contract passed: WIM/source hashes unchanged; backup, log, mount, and scratch outputs absent.'
 
+    $catalogueCopy = Join-Path $workRoot 'operator catalogue.json'
+    $catalogueSource = Join-Path $PSScriptRoot '..\WIM-Servicer-Catalogue.json'
+    Copy-Item -LiteralPath $catalogueSource -Destination $catalogueCopy -ErrorAction Stop
+    $catalogueHash = (Get-FileHash -LiteralPath $catalogueCopy -Algorithm SHA256 -ErrorAction Stop).Hash
+    $previewManifest = Join-Path $workRoot 'preview catalogue manifest.jsonl'
+    $cataloguePreview = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; WhatIf = $true; CataloguePath = $catalogueCopy; EvidenceManifestPath = $previewManifest
+    })
+    if ($cataloguePreview.ExitCode -ne 0 -or $cataloguePreview.Output.IndexOf($catalogueCopy, [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or $cataloguePreview.Output.IndexOf($catalogueHash, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Custom catalogue preview did not disclose its selected path and hash: $($cataloguePreview.Output)"
+    }
+    if (Test-Path -LiteralPath $previewManifest) { throw 'Custom catalogue preview wrote an evidence manifest.' }
+    Assert-EqualSha256 -Expected $catalogueHash -Actual (Get-FileHash -LiteralPath $catalogueCopy -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Custom catalogue after preview'
+    Write-Host 'Catalogue preview accepted the custom path and hash without output.'
+
+    $junctionCatalogue = Join-Path $junctionPath 'catalogue via junction.json'
+    $junctionCatalogueTarget = Join-Path $junctionTarget 'catalogue via junction.json'
+    Copy-Item -LiteralPath $catalogueSource -Destination $junctionCatalogueTarget -ErrorAction Stop
+    $catalogueReparse = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; WhatIf = $true; CataloguePath = $junctionCatalogue
+    })
+    if ($catalogueReparse.ExitCode -eq 0 -or $catalogueReparse.Output.IndexOf('CataloguePath path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Catalogue reparse ancestor was not refused: $($catalogueReparse.Output)"
+    }
+    Assert-EqualSha256 -Expected $catalogueHash -Actual (Get-FileHash -LiteralPath $junctionCatalogueTarget -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Catalogue behind junction after refusal'
+    Write-Host 'Catalogue reparse ancestor refused without modifying the target.'
+
+    $noIndexLog = Join-Path $workRoot 'no index preview log.txt'
+    $noIndexMount = Join-Path $workRoot 'no index preview mount'
+    $noIndexArguments = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $scriptPath,
+        '-ImageFile', $wimPath, '-Index', '0', '-WhatIf', '-LogPath', $noIndexLog, '-MountDir', $noIndexMount
+    )
+    $nativeLogBeforeNoIndex = Get-NativeDismLogSnapshot
+    $noIndexPreview = Invoke-ServicerChild -Executable $childPowerShell -Arguments $noIndexArguments
+    $nativeLogAfterNoIndex = Get-NativeDismLogSnapshot
+    Assert-NativeDismLogUnchanged -Before $nativeLogBeforeNoIndex -After $nativeLogAfterNoIndex -Context 'Zero-index preview'
+    if ($noIndexPreview.ExitCode -eq 0 -or $noIndexPreview.Output.IndexOf('Preview requires -Index with a positive value; native DISM enumeration is suppressed.', [System.StringComparison]::Ordinal) -lt 0 -or $noIndexPreview.Output.IndexOf('Listing images in', [System.StringComparison]::Ordinal) -ge 0 -or $noIndexPreview.Output.IndexOf('Specify the index', [System.StringComparison]::Ordinal) -ge 0) {
+        throw "Zero-index preview did not fail before native enumeration/prompt: $($noIndexPreview.Output)"
+    }
+    if ((Test-Path -LiteralPath $noIndexLog) -or (Test-Path -LiteralPath $noIndexMount)) { throw 'Zero-index preview created a log or mount directory.' }
+    Assert-EqualSha256 -Expected $wimHashBefore -Actual (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Source after zero-index preview'
+    Write-Host 'Zero-index preview failed closed without native DISM, prompting, or output creation.'
+
     # Working-copy WhatIf: planned target is displayed, but no destination or other artifact is created.
     $workingCopyPreviewLog = Join-Path $workRoot 'working-copy preview log.txt'
     $workingCopyPreviewMount = Join-Path $workRoot 'working-copy preview mount'
@@ -283,7 +349,10 @@ try {
         '-LogPath', $workingCopyPreviewLog, '-MountDir', $workingCopyPreviewMount,
         '-ScratchDir', $workingCopyPreviewScratch
     )
+    $nativeLogBeforeWorkingCopy = Get-NativeDismLogSnapshot
     $workingCopyPreview = Invoke-ServicerChild -Executable $childPowerShell -Arguments $workingCopyPreviewArguments
+    $nativeLogAfterWorkingCopy = Get-NativeDismLogSnapshot
+    Assert-NativeDismLogUnchanged -Before $nativeLogBeforeWorkingCopy -After $nativeLogAfterWorkingCopy -Context 'Working-copy preview'
     if ($workingCopyPreview.ExitCode -ne 0) { throw "Working-copy WhatIf failed: $($workingCopyPreview.Output)" }
     if ($workingCopyPreview.Output.IndexOf($workingCopyPath, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
         throw 'Working-copy WhatIf did not display the planned destination.'
@@ -397,7 +466,7 @@ try {
     $manifestResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
         ImageFile = $wimPath; Index = '1'; Discard = $true; Confirm = $false
         WorkingCopyPath = $manifestWorkingCopyPath; EvidenceManifestPath = $manifestPath
-        MountDir = $manifestMountPath
+        MountDir = $manifestMountPath; CataloguePath = $catalogueCopy
     })
     $manifestOutput = $manifestResult.Output
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Evidence manifest was not written on a real run (finally emission failed).' }
@@ -408,6 +477,8 @@ try {
     if ($envelope.source_sha256 -cne $wimHashBefore) { throw 'Manifest source_sha256 does not match the WIM source hash.' }
     if ($envelope.source_image_file -cne $wimPath) { throw 'Manifest source_image_file does not match the original input WIM.' }
     if ($envelope.image_file -cne $manifestWorkingCopyPath) { throw 'Manifest image_file does not match the working-copy target.' }
+    if ($envelope.catalogue_path -cne $catalogueCopy -or $envelope.catalogue_sha256 -cne $catalogueHash -or $envelope.catalogue_schema_version -cne '1') { throw 'Manifest catalogue path/hash/schema did not match the captured custom file.' }
+    Assert-EqualSha256 -Expected $catalogueHash -Actual (Get-FileHash -LiteralPath $catalogueCopy -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Custom catalogue after manifest run'
     for ($li = 1; $li -lt $manifestLines.Count; $li++) {
         $null = $manifestLines[$li] | ConvertFrom-Json
     }

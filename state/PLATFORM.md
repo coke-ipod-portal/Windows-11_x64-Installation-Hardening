@@ -1,9 +1,28 @@
+## 2026-12-14 (offline provisioning-package inventory)
+
+- `python3 -m unittest discover -s tests -q` -> 383 passed; `python3 -m unittest tests.test_ws1_provisioning_inventory tests.test_ws2_ir_warning -q` -> 15 passed; catalogue+snapshot 58; strict+catalogue+snapshot 60. `python3 verify.py` -> 16 passed / 1 explicit PowerShell skip; `git diff --check` clean; `turn_check.py --fast` -> 383; `--mutate` -> both controls passed. BOM/LF verified on canonical/Pester/parse files. Authored Pester: 27 (17 WS2 + 10 WIM); none executed locally. Fresh current-branch Actions query -> `[]`.
+- Primary-document lookup for provisioning path: `gh api repos/MicrosoftDocs/windows-itpro-docs` returned 404; generic GitHub repository search for `windows provisioning packages MicrosoftDocs` returned zero repositories. No primary body was opened; offline path remains INFERRED from the existing live WS2 convention and is not a target-build contract.
+
+## 2026-12-14 (exact IR warning and prior snapshot fallback)
+
+- `python3 -m unittest discover -s tests -q` -> 375 passed; `python3 -m unittest tests.test_ws2_ir_warning tests.test_ws2_source_contract -q` -> 99 passed; catalogue+snapshot 58; strict+catalogue+snapshot 60. `python3 verify.py` -> 16 passed / 1 explicit PowerShell skip; `git diff --check` clean; `turn_check.py --fast` -> 375; `--mutate` -> both controls passed. BOM/LF verified on canonical/Pester files. Authored Pester: 26 (17 WS2 + 9 WIM); none executed locally.
+- The prior implicit `Get-PolicyCatalog` fix now has state/ledger evidence: no explicit path reuses the captured script snapshot; explicit supplied snapshot/path wins. The authored Windows mock throws on implicit reread; unexecuted here.
+
 ## 2026-12-14 (current branch)
 
-- Active branch: `arena/325f704a-windows-11-x64-installation-ha`, base `c0b6db8c3514ceb8b008b81818682de75f584ca2` (PR #9 merge commit). Earlier branch references in this file are historical.
-- `python3 tools/turn_check.py --fast`: PASS (353 tests). `python3 tools/turn_check.py --strict`: PASS (353 tests; all state JSON valid). `python3 tools/validate_state.py`: PASS. `python3 verify.py`: PASS (16 checks; 1 explicit PowerShell-only skip).
-- No `pwsh`, `powershell`, DISM, or `reg.exe` runtime is available locally; R1/R2/R4 remain unexecuted locally.
-- No current-branch GitHub Actions run was observed; the green runs cited in README/CLAIMS are historical and belong to other branches/commits.
+- Catalogue-snapshot follow-up: 4 focused contracts, 58 catalogue+snapshot, 60 strict+catalogue+snapshot and 368 full portable tests passed; `python3 verify.py` -> 16 pass/1 explicit PowerShell skip; `git diff --check` clean. Read-only current-branch Actions query -> `[]`. Authored Pester total is 25 (17 WS2 + 8 WIM); snapshot and preview fixture checks remain unexecuted.
+
+- New intake: `uname -srm` -> `Linux 6.1.158+ x86_64`; `command -v powershell.exe powershell pwsh Pester PSScriptAnalyzer dism dism.exe reg.exe dotnet mono` -> no paths; `python3 --version` -> `Python 3.11.2`; `git --version` -> `git version 2.39.5`; `gh --version` -> `gh version 2.23.0`; `df -h .` -> 21G total, 20G available; import probes `regipy=False`, `hivex=False`, `yaml=False`; hive fixture find returned no files. `curl -IsS --max-time 8 https://api.github.com` -> `HTTP/2 200`.
+- Actual exposed tools used/available for this invocation: `read_file`, `bash`, `write_file`, `edit_file`, `present_file`, `start_process`, `get_process_output`, `stop_process`, `fetch_page`, `web_search`, `image_search`, `generate_image`, `add_voice`, `generate_speech`, `ask_user`, `show_items`, `list_connector_tools`, `call_connector_tool`, `multi_tool_use.parallel`. No connector app is connected; no external write or CI dispatch is authorized.
+- Official Arena Agent documentation: `UNVERIFIED`; `https://arena.ai/agent` and applicable Help Center pages were not opened (outside the permitted outbound host set). Access-date check: 2026-12-14. Supporting sentence: no source body was opened; no platform capability claim is attributed to Arena documentation.
+- `gh run list --branch arena/0db274e1-windows-11-x64-installation-ha --limit 10 --json databaseId,headSha,status,conclusion,workflowName,createdAt` -> `[]` (read-only); `python3 verify.py` -> 16 passed, 1 explicit PowerShell skip; `git diff --check` -> clean.
+
+- Active branch: `arena/0db274e1-windows-11-x64-installation-ha`, base `8a4009b9aa0fe0bbaf246a950c642f83efb08d5d`. Earlier branch references in this file are historical.
+- Linux x86_64, Python 3.11.2, git 2.39.5, gh 2.23.0; no PowerShell 5.1, pwsh, Pester, PSScriptAnalyzer, DISM, reg.exe, dotnet, mono or offline hives are installed. Approximately 20G free.
+- Baseline: `python3 -m unittest discover -s tests -v`: 362 passed (portable source/schema contracts; not Windows runtime). `git diff --check`: clean; `tools/turn_check.py --fast`: 362 passed; `--mutate`: both controls passed; `tools/validate_state.py`: valid; `python3 verify.py`: 16 pass / 1 explicit PowerShell skip.
+- Strict preview slice: `python3 -m unittest discover -s tests -v`: 364 passed; `python3 -m unittest tests.test_ws1_catalogue_contract tests.test_ws1_catalogue_documentation -v`: 54 passed; state/fast/mutation/diff passed; `python3 verify.py`: 16 pass / 1 explicit PowerShell skip. Authored 24 Pester tests, including mocked strict native-DISM isolation, remain unexecuted; Windows fixture log snapshots and zero-index behavior remain unexecuted.
+- Read-only `gh run list --branch arena/0db274e1-windows-11-x64-installation-ha --limit 10 --json databaseId,headSha,status,conclusion,workflowName,createdAt`: `[]`; no current-branch CI run observed. Historical runs retain their own branch/commit attribution.
+- Re-probe: `uname -srm` -> `Linux 6.1.158+ x86_64`; `command -v powershell.exe powershell pwsh Pester PSScriptAnalyzer dism dism.exe reg.exe dotnet mono` -> no paths. `python3 --version` -> `Python 3.11.2`; import probes for `regipy`, `hivex`, `yaml` -> `False` each. `git --version` -> `git version 2.39.5`; `gh --version` -> `gh version 2.23.0`; `df -h .` -> 21G total/20G available. `find . -type f ...` -> no hive fixture.
 
 # Platform observations
 
@@ -24,7 +43,7 @@
 - Turn 13 `gh api search/repositories` queries scoped to `org:microsoft` for Windows ADMX/templates and policy templates each returned `total_count=0`. Recorded as `GH-MDM-REPO-SEARCH-008`; search terms/indexing may miss relevant repositories, so no absence claim follows.
 - `fetch_page` opened the official Microsoft Download Center page https://www.microsoft.com/en-us/download/details.aspx?id=106254. It lists Windows 11 24H2 ADMX v1.0 (published 2024-09-30, 14.1 MB) and explains the generic template role; no policy XML content is exposed. Claim `MS-ADMX-PACKAGE-007` records the limits.
 - Turn 10 workflow validation probe: PyYAML unavailable (`ModuleNotFoundError: No module named 'yaml'`) and Ruby unavailable (`ruby: command not found`). In turn 11, installed npm package `yaml` temporarily under `/tmp/arena-yaml`; Node parsed `.github/workflows/windows-powershell51-parse.yml` successfully. The initial `npm exec` package-resolution attempt failed (`Cannot find module 'yaml'`); isolated prefix installation resolved it without repository changes.
-- Windows PowerShell is absent locally. Turn 19 GitHub Actions run `48636870192` on branch `arena/5f76d922-windows-11-x64-installation-ha`, SHA `ea6fa241e3ea428cc8fba889905f08e1e933616f`, completed successfully: Windows PowerShell Parser.ParseFile/malformed-input job and Ubuntu portable tests both passed. This does not prove product runtime behavior.
+- Windows PowerShell is absent locally. Turn 19 GitHub Actions run `48636870192` on branch `arena/5f76d922-windows-11-x64-installation-ha`, SHA `ea6fa241e3ea428cc8fba889905f08e1e933626f`, completed successfully: Windows PowerShell Parser.ParseFile/malformed-input job and Ubuntu portable tests both passed. This does not prove product runtime behavior.
 - Historical baseline: the Windows PowerShell 5.1 parse-only workflow was added in turn 10 and initially had no branch run. Superseded by the successful turn 19 run documented above; the full servicing safety harness remains incomplete.
 
 ## 2026-12-10 (turn 15 re-probe)

@@ -321,13 +321,15 @@ class TestProvenanceReachesEvidence(unittest.TestCase):
 
     def test_param_rows_are_labelled_as_operator_parameters(self):
         block = loader_block(product_text())
-        self.assertIn("$paramProvenance = @{ Label = 'OPERATOR-PARAM'", block)
+        self.assertIn("$paramProvenance = @{ Label = 'SOURCED'; Role = 'OPERATOR-PARAM'", block)
+        self.assertIn("ProvenanceRole = $paramProvenance.Role", block)
         self.assertIn("PARAM-ALLOWTELEMETRY", block)
         self.assertIn("PARAM-TRV-INFO", block)
 
     def test_param_row_provenance_has_a_claims_anchor(self):
         """Code-side rows must resolve to a provenance row too."""
         claims = load_claims(CLAIMS)
+        self.assertIn("WS1-PARAM-ADMX-MAPPING-001", claims)
         self.assertIn("WS1-CATALOGUE-PARAM-ROW-113", claims,
                       "OPERATOR-PARAM provenance needs its own CLAIMS.csv anchor")
 

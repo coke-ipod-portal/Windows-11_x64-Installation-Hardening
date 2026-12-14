@@ -12,7 +12,7 @@ class SourceImageImmutabilityTests(unittest.TestCase):
         cls.readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
     def test_commit_requires_distinct_working_copy_before_side_effect_gate(self):
-        guard = "if (-not $Discard -and [string]::IsNullOrEmpty($script:WorkingCopyPathResolved))"
+        guard = "if ([string]::IsNullOrEmpty($script:WorkingCopyPathResolved))"
         refusal = "Commit refused: -WorkingCopyPath is required"
         backup_check = "if (-not $Discard -and -not $Backup)"
         self.assertIn(guard, self.script)
@@ -20,7 +20,7 @@ class SourceImageImmutabilityTests(unittest.TestCase):
         self.assertLess(self.script.index(guard), self.script.index(backup_check))
 
     def test_in_place_commit_negative_control(self):
-        guard = "if (-not $Discard -and [string]::IsNullOrEmpty($script:WorkingCopyPathResolved))"
+        guard = "if ([string]::IsNullOrEmpty($script:WorkingCopyPathResolved))"
         refusal = "Commit refused: -WorkingCopyPath is required"
 
         def protects_source(text):

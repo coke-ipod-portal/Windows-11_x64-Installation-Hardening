@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "tests"))  # import sibling schema module (tests/ 
 
 from ws1_catalogue_schema import (  # noqa: E402
     CATALOGUE, CLAIMS, GOLDEN, EXPECTED_STATIC_ROWS, PARAM_DRIVEN_POSITIONS,
-    load_catalogue, load_claims, load_json, validate_catalogue, CatalogueSchemaError,
+    catalogue_path_allowed, load_catalogue, load_claims, load_json, validate_catalogue, CatalogueSchemaError,
 )
 
 PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
@@ -106,6 +106,54 @@ class TestWs1CatalogueIntact(unittest.TestCase):
 class TestWs1CatalogueSchema(unittest.TestCase):
     def setUp(self):
         self.claims = load_claims(CLAIMS)
+
+    def test_all_real_catalogue_paths_are_allowed_by_the_same_product_rule(self):
+        self.assertEqual(len(SHIPPED_SETTINGS), 159)
+        self.assertTrue(all(catalogue_path_allowed(row["path"]) for row in SHIPPED_SETTINGS))
+        product = PRODUCT.read_text(encoding="utf-8-sig")
+        for marker in (
+            "function Test-CatalogueRegistryPath", "if (-not (Test-CatalogueRegistryPath -Path $path))",
+            "'^Policies\\\\Microsoft(?:\\\\|$)'", "'Policies\\WindowsNotepad'",
+            "'Microsoft\\Windows\\CurrentVersion\\Policies\\Paint'", "$Path.Split([char]92)",
+            "$segment -eq '..'", "has an unsafe registry path",
+        ):
+            self.assertIn(marker, product)
+        broken = product.replace("if (-not (Test-CatalogueRegistryPath -Path $path))", "if ($false)", 1)
+        self.assertNotIn("if (-not (Test-CatalogueRegistryPath -Path $path))", broken)
+
+    def test_catalogue_allowlist_positive_and_negative_paths(self):
+        positive = (r"Policies\Microsoft", r"Policies\Microsoft\Windows\CurrentVersion\MDM",
+                    r"Policies\WindowsNotepad", r"Microsoft\Windows\CurrentVersion\Policies\Paint")
+        negative = ("", ".", "..", r"Policies\Microsoft\..\Escape", r"Policies\Microsoft\.",
+                    r"Policies\Microsoft\Bad\..", r"Policies\Microsoft\Bad/Child", r"HKLM:\SOFTWARE\Policies\Microsoft",
+                    r"Registry::HKEY_LOCAL_MACHINE\SOFTWARE", r"\Policies\Microsoft", r"C:\Policies\Microsoft",
+                    r"Policies\OtherVendor", r"Policies\WindowsNotepad\Child", r"Microsoft\Windows\CurrentVersion\Policies\Paint\Child",
+                    r"Microsoft\Other", r"Policies\Microsoft\Bad*", r"Policies\Microsoft\Bad?", r"Policies\Microsoft\ Bad",
+                    "Policies\\Microsoft\\", r"Policies\Microsoft\\Child")
+        for path in positive:
+            with self.subTest(path=path): self.assertTrue(catalogue_path_allowed(path))
+        for path in negative:
+            with self.subTest(path=path): self.assertFalse(catalogue_path_allowed(path))
+
+    def test_runtime_loader_guard_negative_control_rejects_mutated_rows(self):
+        for path in (r"Policies\Microsoft\..\Escape", r"Microsoft\Unreviewed", r"HKLM:\SOFTWARE\Policies\Microsoft"):
+            doc = copy.deepcopy(SHIPPED)
+            doc['settings'][0]['path'] = path
+            with self.subTest(path=path), self.assertRaisesRegex(CatalogueSchemaError, 'outside the reviewed relative SOFTWARE allow-list'):
+                validate_catalogue(doc)
+
+    def test_sourced_rows_require_mapping_and_all_rows_require_applicability(self):
+        for row in SHIPPED_SETTINGS:
+            self.assertTrue(row.get("applicability"), row["id"])
+            if row["label"] == "SOURCED":
+                self.assertIsInstance(row.get("source_mapping"), dict, row["id"])
+        missing = copy.deepcopy(SHIPPED)
+        del missing["settings"][0]["source_mapping"]
+        with self.assertRaisesRegex(CatalogueSchemaError, "SOURCED row is missing source_mapping"):
+            validate_catalogue(missing)
+        del missing["settings"][0]["applicability"]
+        with self.assertRaisesRegex(CatalogueSchemaError, "missing.*applicability"):
+            validate_catalogue(missing)
 
     def test_shipped_catalogue_validates_against_claims(self):
         settings = load_catalogue(claims_ids=self.claims)

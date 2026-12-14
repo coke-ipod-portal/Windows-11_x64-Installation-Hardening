@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Windows PowerShell 5.1 parse + source-contract checks for the WS2 files.
 .DESCRIPTION
@@ -14,7 +14,8 @@ $files = @(
     (Join-Path $repoRoot 'src\HardeningHelpers.psm1'),
     # The registry adapter performs the only guarded live registry mutations, so it must
     # be inside the same parse + BOM gate as the entry point. It was previously outside.
-    (Join-Path $repoRoot 'src\RegistryStateAdapter.psm1')
+    (Join-Path $repoRoot 'src\RegistryStateAdapter.psm1'),
+    (Join-Path $repoRoot 'WIM-Servicer-0.1.0.ps1')
 )
 
 function Test-BomPresent {
@@ -55,34 +56,43 @@ $ws2Markers = @(
     '[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = ''High'')]'
     '-Force is no longer supported: backups are never overwritten.'
     'WS2 refuses WS1 parameter'
-    'WS2 refuses to operate on'
-    'WS2 preview: no log, manifest, or system writes performed.'
-    'function Assert-NotWs1Parameters'
-    'function Assert-NotMountedImagePath'
-    'Plan hash mismatch'
-    'Apply requires -PlanPath'
+    '. $product'
+    '& $product @forward'
 )
 
 $moduleMarkers = @(
-    'function New-HardeningRunId'
-    'function Get-Sha256FileHex'
-    'function Export-EvidenceManifest'
-    'function Import-SettingsCatalogue'
+    '. $product'
+    'New-HardeningRunId'
+    'Get-Sha256FileHex'
+    'Export-EvidenceManifest'
+    'Import-SettingsCatalogue'
     'Export-ModuleMember'
 )
 
 $adapterMarkers = @(
-    'function Assert-AllowListedPolicyValue'
-    'function Read-RegistryPolicyValueState'
-    'function Save-RegistryPolicyValueSnapshot'
-    'function Restore-RegistryPolicyValueSnapshot'
-    'Registry snapshot hash mismatch; refusing restore.'
+    '. $product'
+    'Assert-AllowListedPolicyValue'
+    'Read-RegistryPolicyValueState'
+    'Save-RegistryPolicyValueSnapshot'
+    'Restore-RegistryPolicyValueSnapshot'
     'Export-ModuleMember'
 )
 
 Test-ParseAndContracts -Path $files[0] -RequiredMarkers $ws2Markers
 Test-ParseAndContracts -Path $files[1] -RequiredMarkers $moduleMarkers
 Test-ParseAndContracts -Path $files[2] -RequiredMarkers $adapterMarkers
+$canonicalMarkers = @(
+    'function Assert-NotWs1Parameters'
+    'function Assert-NotMountedImagePath'
+    'function Invoke-WS2LiveRemediation'
+    'WS2 refuses WS1 parameter'
+    'WS2 refuses to operate on'
+    'WS2 preview: no log, manifest, or system writes performed.'
+    'Plan hash mismatch'
+    'Apply requires -PlanPath'
+    'Registry snapshot hash mismatch; refusing restore.'
+)
+Test-ParseAndContracts -Path $files[3] -RequiredMarkers $canonicalMarkers
 
 # Negative control: a deliberately malformed script body must be rejected by the parser.
 $negTokens = $null
@@ -96,12 +106,12 @@ Write-Host 'Parser negative control passed: malformed syntax was rejected.'
 # Negative control: removing a required marker must fail the contract check.
 $mutatedPath = Join-Path $env:TEMP ('ws2-mutated-' + [guid]::NewGuid().ToString('N') + '.ps1')
 try {
-    $original = [System.IO.File]::ReadAllText($files[0])
+    $original = [System.IO.File]::ReadAllText($files[3])
     $mutated = $original.Replace('WS2 refuses WS1 parameter', 'WS2 does NOT refuse')
     [System.IO.File]::WriteAllText($mutatedPath, $mutated)
     $threw = $false
     try {
-        Test-ParseAndContracts -Path $mutatedPath -RequiredMarkers $ws2Markers
+        Test-ParseAndContracts -Path $mutatedPath -RequiredMarkers $canonicalMarkers
     }
     catch {
         $threw = $true

@@ -1,36 +1,54 @@
 {
-  "turn_id": "2026-12-13-plan-preflight-exitcode-contract",
-  "task_id": "WS2-APPLY-PREFLIGHT-ERROR-CODES",
-  "status": "complete",
-  "goal": "Preserve documented WS2 exit-code behavior for plan/inventory preflight failures while keeping those checks before filesystem output creation.",
+  "turn_id": "2026-12-14-offline-provisioning-inventory",
+  "task_id": "WS1-OFFLINE-PROVISIONING-INVENTORY-001",
+  "status": "done",
+  "goal": "Close the explicit read-only offline provisioning-package inventory gap",
+  "branch": "arena/0db274e1-windows-11-x64-installation-ha",
+  "base": "8a4009b9aa0fe0bbaf246a950c642f83efb08d5d",
+  "mission_status": "in_progress",
+  "mission": "Research-backed auditable reversible-where-feasible WS1/WS2; canonical production in WIM; offline artifact removal prohibited; Windows runtime/human gates remain blocked.",
   "scope": [
-    "Invoke-EnrollmentRemediation.ps1",
-    "WIM-Servicer-0.1.0.ps1",
-    "tests/test_plan_snapshot_guard.py",
+    "WIM-Servicer-0.1.0.ps1 (offline package inventory helper and wiring only)",
+    "tests/test_ws1_provisioning_inventory.py",
+    "tests/WIM-Servicer.DotSource.Tests.ps1 (synthetic Windows fixture)",
+    "tests/parse-powershell51.ps1 (static wiring negative control)",
     "README.md",
+    "docs/offline-inventory-coverage.md",
+    "docs/ws2-artifact-matrix.md",
+    "docs/research-and-coverage-matrix.md",
+    "docs/human-validation-checklist.md",
+    "docs/residual-risk.md",
     "DONE.md",
-    "state/INTENT.json",
-    "state/LEDGER.jsonl",
-    "state/HANDOFF.md",
-    "state/PLATFORM.md"
+    "state (intent/queue/claims/ledger/handoff/platform)"
   ],
   "acceptance": [
-    "Pre-output preflight exceptions are caught and mapped to documented nonzero exit codes",
-    "Plan hash mismatch maps to 13; other validation failures map to ApplyFailed 15",
-    "No logs/output dirs are created before the checks",
-    "Portable contract with a negative control",
-    "Run full portable/state/fast/mutation/diff gates"
+    "Read-only bounded immediate .ppkg metadata under the conventional mounted Windows/Provisioning/Packages root; no recursion, contents, execution or deletion.",
+    "Refuse reparse ancestors and package leaves, redact raw filenames, preserve unknown attribution and guarded offline ArtifactRemoval=Blocked.",
+    "Report missing/inaccessible/empty/limit states without interpreting absence as clean; wire before policy writes.",
+    "Portable positive/negative contracts and an authored Windows fixture; full verifier, state and diff checks; Windows runtime remains unexecuted."
   ],
   "rollback": [
-    "Revert only the preflight catch wrapper and its test if gates fail; preserve exact-snapshot validation and no-output ordering."
+    "Repository edits only; no image/endpoint/tenant/firmware operation, external write, commit, push or branch change. Do not open or delete package contents; preserve untracked operator files. Revert only scoped edits if a regression is found."
   ],
   "evidence": [
-    "New Apply preflight runs before output path resolution, but throws outside the existing main try/catch, so invalid plans can bypass documented exit-code mapping and return generic shell failure.",
-    "Pre-output plan validation now catches failures, maps hash mismatch to code 13 and other preflight errors to ApplyFailed 15, reports non-terminating diagnostic then exits explicitly.",
-    "Focused tests 6 passed; full suite 353 passed; state validation, turn_check --fast, both mutation controls and diff check passed."
+    "SPEC_WS1 explicitly requests provisioning-package inventory; current WIM and artifact matrix identify no dedicated offline probe.",
+    "Canonical live helper already uses C:\\Windows\\Provisioning\\Packages and *.ppkg; offline layout is INFERRED from that local convention, not target-build verification.",
+    "GitHub primary-document lookup: repository 404; generic MicrosoftDocs provisioning search returned zero repositories. No primary body was opened; no write-driving claim is made.",
+    "Prior exact-warning slice completed: 375 portable tests, 16/1 verifier, 26 authored Pester tests; current-branch CI remained unobserved.",
+    "Focused provisioning: 8 passed; full portable: 383 passed; combined warning+provisioning: 15 passed; verifier 16 pass/1 explicit PowerShell skip; diff clean.",
+    "Authored Pester: 27 (17 WS2 + 10 WIM); package fixture covers missing/empty/nonpackage/package/directory/reparse/limit/redaction/content-read refusal, unexecuted on Windows.",
+    "Remaining explicit image-metadata and default-user hive gaps are recorded as blocked human/target-evidence items; no readiness claim."
   ],
   "blockers": [
-    "No Windows PowerShell 5.1/Pester to verify actual process exit codes or parameter/exception scope."
+    "Windows PowerShell 5.1/Pester/Analyzer/DISM and real image/endpoint/tenant/firmware validation remain human gates.",
+    "Direct non-Policies AutoEnrollMDM remains evidence-exhausted."
   ],
-  "timestamp": "2026-12-13T00:00:00Z"
+  "timestamp": "2026-12-14T00:00:00Z",
+  "pr_request": {
+    "status": "requested",
+    "scope": "Commit and push only arena/0db274e1-windows-11-x64-installation-ha, then open a pull request against main; include the existing working-tree changes and untracked deliverables",
+    "acceptance": "A pull request exists for the current branch; no merge, branch switch, force-push or unrelated external write",
+    "rollback": "Do not merge or close the PR; do not discard working-tree changes; no image, endpoint, tenant or firmware operation",
+    "authorization": "Explicit user request to open a pull request for changes on this branch; commit/push are necessary prerequisites on this branch only"
+  }
 }
