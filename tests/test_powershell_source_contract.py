@@ -19,6 +19,12 @@ def source_contract_order_is_valid(source: str) -> bool:
         "$PSCmdlet.ShouldProcess(",
         "[System.IO.File]::Copy($ImageFile, $backupPath, $false)",
     )
+    # Scope this WS1 operational-order assertion to its dispatch block. Shared WS2
+    # helpers may contain their own ShouldProcess call before the WS1 operation.
+    main_at = source.find("# Main\n")
+    if main_at < 0:
+        return False
+    source = source[main_at:]
     positions = [source.find(marker) for marker in markers]
     return all(position >= 0 for position in positions) and positions == sorted(positions)
 
@@ -552,13 +558,20 @@ def force_and_preview_gate_contract_is_valid(source: str) -> bool:
     # Safety contract (B4): -Force never overwrites backup; preview/WhatIf is
     # no-write and returns before approval/backup/mount; ShouldProcess gates apply.
     required = (
-        "[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]",
         "if ($Force) { throw '-Force is no longer supported: backups are never overwritten. Preserve the existing backup and use a new WIM copy.' }",
         "if ($WhatIfPreference) {",
         "Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'",
         "$PSCmdlet.ShouldProcess(",
         "Write-StatusLog 'Operation declined; no script changes made. DISM may have written image-info diagnostic logs.' -Level Warning",
     )
+    # WS2's in-file adapter functions can contain independent ShouldProcess
+    # calls; assess the WS1 operational gate only in the main dispatch block.
+    if "[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]" not in source:
+        return False
+    main_at = source.find("# Main\n")
+    if main_at < 0:
+        return False
+    source = source[main_at:]
     if not all(marker in source for marker in required):
         return False
     force = source.find("if ($Force) { throw '-Force is no longer supported")
@@ -1176,7 +1189,9 @@ class PowerShellSourceContractTests(unittest.TestCase):
     def test_force_and_preview_gate_rejects_removed_shouldprocess_negative_control(self):
         product = PRODUCT.read_text(encoding="utf-8")
         marker = "$PSCmdlet.ShouldProcess("
-        mutated = product.replace(marker, "", 1)
+        main_at = product.find("# Main\n")
+        self.assertGreaterEqual(main_at, 0)
+        mutated = product[:main_at] + product[main_at:].replace(marker, "", 1)
         self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
         self.assertFalse(force_and_preview_gate_contract_is_valid(mutated))
 

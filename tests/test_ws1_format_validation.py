@@ -6,6 +6,7 @@ source SHA-256 / reference-hash recording are present and correctly wired, and
 that the documented WIM-family magic (0x4D 0x53 0x57 0x49 0x4D 0x00 0x00 0x00)
 is the constant used (negative control: a wrong magic is not used).
 """
+import re
 import unittest
 from pathlib import Path
 
@@ -53,10 +54,41 @@ def nested_phase_contract_issues(source):
     issues = [phase for phase in required if "phase = '" + phase + "'" not in body]
     if "phase = 'ArtifactRemoval'; status = 'Blocked'" not in body:
         issues.append('offline artifact removal is not explicitly blocked')
+    risk_fields = ('source_hash_recorded', 'working_copy_hash_verified', 'hive_cleanup_complete', 'mount_cleanup_complete', 'verification_passed', 'commit_or_discard_resolved', 'recovery_source_available')
+    risk_start = body.find('$offlineRiskChecks = [ordered]@{')
+    risk_end = body.find('\n    $offlineRiskBlockers', risk_start)
+    risk_body = body[risk_start:risk_end] if risk_start >= 0 and risk_end >= 0 else ''
+    for field in risk_fields:
+        if field not in risk_body:
+            issues.append('offline risk gate missing check: ' + field)
+    if "$riskGateStatus = if ($RunCompleted -and $offlineRiskBlockers.Count -eq 0) { 'Planned' } else { 'Blocked' }" not in body:
+        issues.append('offline risk gate does not fail closed from its check results')
+    if 'Offline image-risk gate blocked because the servicing run did not complete.' not in body:
+        issues.append('offline risk gate can report pass language after an incomplete run')
+    for parameter in ('-SourceHashRecorded', '-WorkingCopyHashVerified', '-HivesUnloaded', '-MountClean', '-RecoverySourceAvailable'):
+        if source.count(parameter) < 1:
+            issues.append('offline risk gate invocation missing input: ' + parameter)
     if 'no live join, service, current-user, or token state was simulated' not in body:
         issues.append('offline/live distinction missing')
+    if 'Get-ServicerFileHash -Path $script:SourceImageFile' not in source or '-RecoverySourceAvailable ([bool]$sourceRecoveryVerified)' not in source:
+        issues.append('offline risk gate does not verify the unchanged recovery-source hash')
     if 'foreach ($phaseResult in $script:NestedWs2PhaseResults)' not in source:
         issues.append('nested phase outcomes are not emitted in the manifest')
+    phase_records = [line for line in body.splitlines() if '[pscustomobject]@{ phase =' in line]
+    if len(phase_records) != len(required):
+        issues.append('offline nested phase record count differs from the seven required phases')
+    valid_statuses = ('Inventoried', 'Planned', 'NotApplicable', 'Blocked', 'Applied', 'Verified')
+    for record in phase_records:
+        phase_match = re.search(r"phase = '([^']+)'", record)
+        phase = phase_match.group(1) if phase_match else '<unknown>'
+        if 'status =' not in record:
+            issues.append(phase + ' nested phase has no explicit status')
+        elif not any("status = '" + status + "'" in record for status in valid_statuses) and not ('status = $' in record):
+            issues.append(phase + ' nested phase status is not an allowed literal or derived value')
+        if 'reason =' not in record:
+            issues.append(phase + ' nested phase has no explicit reason')
+    if "elseif ($Discarded) { 'Policy writes were made only in the temporary mount and then discarded; no serviced-image policy state remains.' }" not in body:
+        issues.append('offline reduction does not distinguish discarded from committed policy writes')
     return issues
 
 
@@ -105,6 +137,22 @@ class FormatValidationSourceContract(unittest.TestCase):
         damaged = self.text.replace("phase = 'ArtifactRemoval'; status = 'Blocked'", "phase = 'ArtifactRemoval'; status = 'Applied'", 1)
         self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
         self.assertIn('offline artifact removal is not explicitly blocked', nested_phase_contract_issues(damaged))
+
+    def test_nested_phase_reason_negative_control(self):
+        expected = "reason = if ($RunCompleted) { 'Finite offline file and hive inventories ran; no live join, service, current-user, or token state was simulated.' } else { 'Servicing did not complete; inventory completeness is unknown.' }"
+        damaged = self.text.replace(expected, "", 1)
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn('Inventory nested phase has no explicit reason', nested_phase_contract_issues(damaged))
+
+    def test_offline_risk_gate_check_negative_control(self):
+        damaged = self.text.replace('        source_hash_recorded = $SourceHashRecorded\n', '', 1)
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn('offline risk gate missing check: source_hash_recorded', nested_phase_contract_issues(damaged))
+
+    def test_recovery_source_hash_negative_control(self):
+        damaged = self.text.replace('Get-ServicerFileHash -Path $script:SourceImageFile', 'RemovedRecoveryHash', 1)
+        self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
+        self.assertIn('offline risk gate does not verify the unchanged recovery-source hash', nested_phase_contract_issues(damaged))
 
     def test_dot_sourcing_does_not_dispatch_or_exit(self):
         self.assertEqual(dot_source_safety_issues(self.text), [])
@@ -201,8 +249,8 @@ class FormatValidationSourceContract(unittest.TestCase):
         self.assertNotIn('if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak"))', mutated)
 
     def test_script_help_describes_working_copy_and_uses_current_filename(self):
-        self.assertIn("By default, a commit modifies the supplied WIM in place; commit requires", self.text)
-        self.assertIn("With -WorkingCopyPath, the source is copied to a new WIM", self.text)
+        self.assertIn("A commit requires -WorkingCopyPath naming a new WIM destination", self.text)
+        self.assertIn("In-place source-image commits are refused", self.text)
         self.assertIn(".\\WIM-Servicer-0.1.0.ps1 -ImageFile", self.text)
         self.assertNotIn("Disable-WpbtExecution_via_WIM_MDM_v4.ps1", self.text)
 

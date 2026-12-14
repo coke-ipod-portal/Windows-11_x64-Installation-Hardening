@@ -19,9 +19,9 @@ PSScriptInfo
     This does not create local Group Policy
     objects, guarantee policy enforcement, or block every enrollment or AI path.
     Review README.md and the policy catalog before use. Test a disposable image.
-    By default, a commit modifies the supplied WIM in place; commit requires
-    -Backup. With -WorkingCopyPath, the source is copied to a new WIM and hash-
-    verified before servicing, so DISM commits to that working copy instead.
+    A commit requires -WorkingCopyPath naming a new WIM destination; the source
+    image is copied and hash-verified before servicing, and DISM commits only to
+    that working copy. In-place source-image commits are refused.
     -WhatIf previews without creating a log, backup, copy, mount, or registry changes.
     -Discard performs real servicing but discards the mounted changes.
 .EXAMPLE
@@ -36,91 +36,141 @@ PSScriptInfo
     A failed or interrupted DISM operation may require manual recovery; restore
     from an independent backup when in doubt. See README.md for risks and sources.
 #>
-[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High', DefaultParameterSetName = 'OfflineImage')]
 param(
-    [Parameter(Mandatory = $false, Position = 0, HelpMessage = 'Specify the .wim file to mount when invoking the servicing operation')]
+
+    [Parameter(Mandatory = $false, Position = 0, HelpMessage = 'Specify the .wim file to mount when invoking the servicing operation', ParameterSetName = 'OfflineImage')]
     [ValidateNotNullOrEmpty()]
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
     [string] $ImageFile,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Optional new WIM path to copy the source to and service; destination must not exist.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional new WIM path to copy the source to and service; destination must not exist.', ParameterSetName = 'OfflineImage')]
     [string] $WorkingCopyPath,
 
-    [Parameter(Mandatory = $false, Position = 1, HelpMessage = 'Image index to service (1-based). 0 = list and prompt.')]
+    [Parameter(Mandatory = $false, Position = 1, HelpMessage = 'Image index to service (1-based). 0 = list and prompt.', ParameterSetName = 'OfflineImage')]
     [ValidateRange(0, 2147483647)]
     [int] $Index = 0,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Optional mount directory (must be empty).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional mount directory (must be empty).', ParameterSetName = 'OfflineImage')]
     [string] $MountDir,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Optional empty local DISM scratch directory.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional empty local DISM scratch directory.', ParameterSetName = 'OfflineImage')]
     [string] $ScratchDir,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Copy WIM to .bak before modifying.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Copy WIM to .bak before modifying.', ParameterSetName = 'OfflineImage')]
     [switch] $Backup,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Discard changes instead of committing (test mode).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Discard changes instead of committing (test mode).', ParameterSetName = 'OfflineImage')]
     [switch] $Discard,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Skip Edge policies.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Skip Edge policies.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipEdge,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Skip Windows AI policies.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Skip Windows AI policies.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipWindowsAI,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Skip privacy/telemetry policies.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Skip privacy/telemetry policies.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipPrivacy,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Skip anti-MDM policies.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Skip anti-MDM policies.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipAntiMDM,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing the UNVERIFIED DisableWpbtExecution DWORD value; presence does not prove WPBT suppression.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to the UNVERIFIED W1-0157 autoWorkplaceJoin policy value; no effectiveness claim is made.', ParameterSetName = 'OfflineImage') ]
+    [switch] $EnableUnverifiedWorkplaceJoinValue,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing the UNVERIFIED DisableWpbtExecution DWORD value; presence does not prove WPBT suppression.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableUnverifiedWpbtValue,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Skip hardening policies.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Skip hardening policies.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipHardening,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Skip Windows Update policies.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Skip Windows Update policies.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipWindowsUpdate,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Omit the Store automatic app-update restriction; existing policy is not cleared.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Omit the Store automatic app-update restriction; existing policy is not cleared.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipStoreAutoUpdate,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'AllowTelemetry value 0, 1, or 3 (default 0).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'AllowTelemetry value 0, 1, or 3 (default 0).', ParameterSetName = 'OfflineImage')]
     [ValidateSet(0, 1, 3)]
     [int] $AllowTelemetryValue = 0,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Delivery Optimization mode (default 0 = HTTP only).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Delivery Optimization mode (default 0 = HTTP only).', ParameterSetName = 'OfflineImage')]
     [ValidateSet(0, 1, 2, 3, 99, 100)]
     [int] $DODownloadMode = 0,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Feature-update deferral in days (default 30).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Feature-update deferral in days (default 30).', ParameterSetName = 'OfflineImage')]
     [ValidateRange(0, 365)]
     [int] $DeferFeatureDays = 30,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Quality-update deferral in days (default 0).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Quality-update deferral in days (default 0).', ParameterSetName = 'OfflineImage')]
     [ValidateRange(0, 30)]
     [int] $DeferQualityDays = 0,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Optional feature-update pin, e.g. 24H2.')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional feature-update pin, e.g. 24H2.', ParameterSetName = 'OfflineImage')]
     [ValidateScript({ [string]::IsNullOrEmpty($_) -or $_ -match '^\d{2}H[12]$' })]
     [string] $TargetReleaseVersionInfo,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional log file path.')]
     [string] $LogPath,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Optional expected SHA-256 of the source image. If supplied, the script refuses to service the image when its computed hash differs (Part 11 step 1).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional expected SHA-256 of the source image. If supplied, the script refuses to service the image when its computed hash differs (Part 11 step 1).', ParameterSetName = 'OfflineImage')]
     [ValidateScript({ if ([string]::IsNullOrEmpty($_)) { return $true }; if ($_ -match '^[0-9a-fA-F]{64}$') { return $true }; throw 'ReferenceSha256 must be a 64-character hexadecimal SHA-256 value.' })]
     [string] $ReferenceSha256,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Optional evidence-manifest path (JSON-lines). Written once, never overwritten. Emitted only on non-WhatIf runs (Part 11 step 9).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional evidence-manifest path (JSON-lines). Written once, never overwritten. Emitted only on non-WhatIf runs (Part 11 step 9).', ParameterSetName = 'OfflineImage')]
     [string] $EvidenceManifestPath,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification (not recommended).')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification (not recommended).', ParameterSetName = 'OfflineImage')]
     [switch] $SkipVerification,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'No longer supported: backups are never overwritten.')]
-    [switch] $Force
+    [Parameter(Mandatory = $false, HelpMessage = 'No longer supported: backups are never overwritten.', ParameterSetName = 'OfflineImage')]
+    [switch] $Force,
+
+    [Parameter(Mandatory = $true, ParameterSetName = 'LiveRemediation', HelpMessage = 'Choose one live local-remediation phase; live execution is currently fail-closed pending unified dispatch validation.')]
+    [ValidateSet('Inventory', 'Plan', 'Apply', 'ReEnrollmentReduction', 'Verify', 'Rollback')]
+    [string] $Phase,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [ValidateNotNullOrEmpty()]
+    [string] $OutputDirectory,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [ValidateNotNullOrEmpty()]
+    [string] $PlanPath,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [ValidatePattern('^[0-9a-fA-F]{64}$')]
+    [string] $PlanHash,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [switch] $BreakGlassLocalAdminAvailable,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [switch] $BitLockerRecoveryKeyAvailable,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [switch] $RiskGateOverride,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [ValidateSet('AuthorizedIRPlan', 'DisposableLab', 'OtherDocumentedReason')]
+    [string] $RiskGateOverrideReason,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [ValidateNotNullOrEmpty()]
+    [string[]] $Selection,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [ValidateNotNullOrEmpty()]
+    [string] $InventoryPath,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [switch] $SkipCertificateInventory,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [switch] $SkipEventLogExport,
+
+    [Parameter(ParameterSetName = 'LiveRemediation')]
+    [switch] $IncludeIncidentIdentifiers
 )
 
 Set-StrictMode -Version Latest
@@ -145,6 +195,7 @@ $script:ExitCode = 0
 $script:SourceSha256 = $null
 $script:SourceImageFile = $null
 $script:WorkingCopyPathResolved = $null
+$script:WorkingCopyHashVerified = $false
 $script:EvidenceRows = [System.Collections.ArrayList]::new()
 $script:NestedWs2PhaseResults = [System.Collections.ArrayList]::new()
 $script:WpbtEvidence = $null
@@ -537,17 +588,42 @@ function Get-OfflineNestedWs2PhaseResults {
         [Parameter(Mandatory = $true)][bool] $Committed,
         [Parameter(Mandatory = $true)][bool] $Discarded,
         [Parameter(Mandatory = $true)][bool] $VerificationEnabled,
-        [Parameter(Mandatory = $true)][bool] $VerificationPassed
+        [Parameter(Mandatory = $true)][bool] $VerificationPassed,
+        [Parameter(Mandatory = $true)][bool] $SourceHashRecorded,
+        [Parameter(Mandatory = $true)][bool] $WorkingCopyHashVerified,
+        [Parameter(Mandatory = $true)][bool] $HivesUnloaded,
+        [Parameter(Mandatory = $true)][bool] $MountClean,
+        [Parameter(Mandatory = $true)][bool] $RecoverySourceAvailable
     )
     $inventoryStatus = if ($RunCompleted) { 'Inventoried' } else { 'Blocked' }
     $planStatus = if ($RunCompleted) { 'Planned' } else { 'Blocked' }
     $configurationStatus = if ($Committed) { 'Applied' } elseif ($Discarded) { 'NotApplicable' } else { 'Blocked' }
     $verifyStatus = if (-not $VerificationEnabled) { 'Blocked' } elseif ($VerificationPassed) { 'Verified' } else { 'Blocked' }
     $rollbackStatus = if ($Discarded) { 'Applied' } elseif ($Committed) { 'NotApplicable' } else { 'Blocked' }
+    $offlineRiskChecks = [ordered]@{
+        source_hash_recorded = $SourceHashRecorded
+        working_copy_hash_verified = $WorkingCopyHashVerified
+        hive_cleanup_complete = $HivesUnloaded
+        mount_cleanup_complete = $MountClean
+        verification_passed = [bool]($VerificationEnabled -and $VerificationPassed)
+        commit_or_discard_resolved = [bool]($Committed -or $Discarded)
+        recovery_source_available = $RecoverySourceAvailable
+    }
+    $offlineRiskBlockers = @($offlineRiskChecks.GetEnumerator() | Where-Object { -not $_.Value } | ForEach-Object { $_.Key })
+    $riskGateStatus = if ($RunCompleted -and $offlineRiskBlockers.Count -eq 0) { 'Planned' } else { 'Blocked' }
+    $riskGateReason = if ($RunCompleted -and $offlineRiskBlockers.Count -eq 0) {
+        'Offline image-risk checks passed for source integrity, working-copy integrity, hive/mount cleanup, verification, disposition, and recovery source. Live sign-in, tenant, network, and EDR risks remain unassessable offline.'
+    }
+    elseif ($offlineRiskBlockers.Count -gt 0) {
+        'Offline image-risk gate blocked; checks not satisfied: ' + ($offlineRiskBlockers -join ', ') + '. Live sign-in, tenant, network, and EDR risks remain unassessable offline.'
+    }
+    else {
+        'Offline image-risk gate blocked because the servicing run did not complete. Live sign-in, tenant, network, and EDR risks remain unassessable offline.'
+    }
     return @(
         [pscustomobject]@{ phase = 'Inventory'; status = $inventoryStatus; reason = if ($RunCompleted) { 'Finite offline file and hive inventories ran; no live join, service, current-user, or token state was simulated.' } else { 'Servicing did not complete; inventory completeness is unknown.' } },
         [pscustomobject]@{ phase = 'Plan'; status = $planStatus; reason = if ($RunCompleted) { 'Image policy catalogue was selected for this offline image; no incident-specific enrollment was selected.' } else { 'No complete offline plan result is available because servicing did not complete.' } },
-        [pscustomobject]@{ phase = 'RiskGate'; status = 'NotApplicable'; reason = 'Live sign-in, management, BitLocker recovery, network, and EDR risks cannot be assessed from an offline image; WS1 host/image preflight is separate.' },
+        [pscustomobject]@{ phase = 'RiskGate'; status = $riskGateStatus; reason = $riskGateReason; checks = $offlineRiskChecks },
         [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, enrollment leftovers, certificates, or persistence findings; no live enrollment linkage exists offline.' },
         [pscustomobject]@{ phase = 'ReEnrollmentReduction'; status = $configurationStatus; reason = if ($Committed) { 'Only the configured offline policy catalogue was committed; it does not guarantee future enrollment prevention.' } elseif ($Discarded) { 'Policy writes were made only in the temporary mount and then discarded; no serviced-image policy state remains.' } else { 'No committed configuration result is available.' } },
         [pscustomobject]@{ phase = 'Verify'; status = $verifyStatus; reason = if ($VerificationPassed) { 'Configured values were reread before unload; runtime/OOBE behavior remains unverified.' } elseif (-not $VerificationEnabled) { 'Value verification was explicitly skipped.' } else { 'Verification did not pass or the run did not complete.' } },
@@ -2429,12 +2505,6 @@ function Get-PolicyCatalog {
         if (-not $labelRecognised) {
             throw "Offline-policy catalogue row '$rowId' carries evidence label '$rowLabel'; expected one of $($documentedLabels -join ', ')."
         }
-        if ($rowLabel.StartsWith('UNVERIFIED', [System.StringComparison]::Ordinal)) {
-            # Not a refusal: the operator-authored catalogue legitimately carries one legacy
-            # value. It is recorded here so the plan, the log and the evidence envelope name
-            # the row instead of applying it silently as if it were sourced.
-            $null = $script:CatalogueUnverifiedRows.Add([pscustomobject]@{ Id = $rowId; Category = [string]$setting.category; Path = [string]$setting.path; Name = [string]$setting.name; Uncovered = [string]$setting.uncovered })
-        }
         # Every row must carry at least one claim anchor. The script cannot read
         # state/CLAIMS.csv at an operator site (the state directory is repository
         # documentation, not a shipped artifact), so it validates the SHAPE here; the
@@ -2556,6 +2626,12 @@ function Get-PolicyCatalog {
         }
     }
 
+    # UNVERIFIED catalogue rows are never written by default. W1-0157 requires its
+    # own explicit opt-in; this does not assert runtime effect.
+    if (-not $EnableUnverifiedWorkplaceJoinValue) {
+        $catalog = @($catalog | Where-Object { $_.CatalogueId -ne 'W1-0157' })
+    }
+
     # Apply -Skip* filters (default: apply everything, preserving v3 behavior).
     $skip = @()
     if ($SkipEdge) { $skip += 'Edge' }
@@ -2575,11 +2651,1784 @@ function Get-PolicyCatalog {
         })
     }
 
+    # Record only UNVERIFIED entries that survived explicit opt-in and category
+    # filters. Preview and manifests must describe the effective plan, not merely
+    # rows present in the raw source catalogue.
+    foreach ($effectiveRow in $catalog) {
+        if ([string]$effectiveRow.Label -like 'UNVERIFIED*') {
+            $null = $script:CatalogueUnverifiedRows.Add([pscustomobject]@{
+                Id = [string]$effectiveRow.CatalogueId
+                Category = [string]$effectiveRow.Category
+                Path = [string]$effectiveRow.Path
+                Name = [string]$effectiveRow.Name
+                Uncovered = 'No runtime-effect claim; see catalogue row.'
+            })
+        }
+    }
+
     return $catalog
 }
 
 # ---------------------------------------------------------------------------
+# WS2 shared helper and registry adapter function bodies, staged in-file migration.
+# The originals remain in src/ until call sites and Windows PowerShell 5.1 behavior
+# have been migrated and verified; duplicate definitions are not a completion claim.
+# Run identifier
+# ---------------------------------------------------------------------------
+function New-HardeningRunId {
+    [CmdletBinding()]
+    param()
+    $stamp = [datetime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
+    $suffix = ([guid]::NewGuid().ToString('N')).Substring(0, 8)
+    return "RUN-$stamp-$suffix"
+}
+
+# ---------------------------------------------------------------------------
+# Hashing
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# WhatIf-safe file hashing
+# ---------------------------------------------------------------------------
+#
+# Get-FileHash is a ShouldProcess cmdlet: it honours -WhatIf (including an inherited
+# $WhatIfPreference) and emits NOTHING, so `(Get-FileHash ...).Hash` throws
+# "The property 'Hash' cannot be found on this object" during a preview.
+#
+# That is not a hypothetical: it broke the WS1 preview gate on a real -WhatIf run
+# (CI run 49078609624) because a preview still has to read the source image to know
+# what it is looking at. Hashing is a READ, so it must happen even in preview;
+# -WhatIf means "write nothing", not "read nothing".
+#
+# These helpers compute the digest directly with the .NET crypto stack, so they are
+# immune to ShouldProcess state while returning the same uppercase hex as
+# Get-FileHash -Algorithm SHA256.
+function Get-FileHashSha256Hex {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Get-FileHashSha256Hex: path not found: $Path"
+    }
+    $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $digest = $sha.ComputeHash($stream)
+        }
+        finally {
+            $sha.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+    return ([System.BitConverter]::ToString($digest) -replace '-', '').ToUpperInvariant()
+}
+
+function Get-Sha256FileHex {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path
+    )
+    # Delegates to the WhatIf-safe implementation: a preview must be able to hash.
+    return (Get-FileHashSha256Hex -Path $Path).ToLowerInvariant()
+}
+
+function Get-Sha256StringHex {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Text
+    )
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
+    $algo = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $digest = $algo.ComputeHash($bytes)
+    }
+    finally {
+        if ($algo -is [System.IDisposable]) { $algo.Dispose() }
+    }
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($b in $digest) { [void]$sb.Append($b.ToString('x2')) }
+    return $sb.ToString()
+}
+
+# ---------------------------------------------------------------------------
+# Deterministic, BOM-free file appends (UTF-8 without signature)
+# ---------------------------------------------------------------------------
+function Add-FileLine {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path,
+
+        [Parameter(Mandatory = $true)]
+        [string] $Line
+    )
+    # UTF-8 without BOM keeps JSON Lines and transcripts diff-friendly.
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::AppendAllText($Path, $Line + [Environment]::NewLine, $utf8NoBom)
+}
+
+function Write-JsonEventLogLine {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $LogPath,
+
+        [Parameter(Mandatory = $true)]
+        [hashtable] $Event
+    )
+    $record = $Event.Clone()
+    if (-not $record.ContainsKey('ts_utc')) {
+        $record['ts_utc'] = [datetime]::UtcNow.ToString('o')
+    }
+    $line = $record | ConvertTo-Json -Compress -Depth 8
+    Add-FileLine -Path $LogPath -Line $line
+}
+
+function Write-HumanTranscriptLine {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path,
+
+        [Parameter(Mandatory = $true)]
+        [string] $Message
+    )
+    $stamp = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    Add-FileLine -Path $Path -Line ("$stamp  $Message")
+}
+
+# ---------------------------------------------------------------------------
+# Evidence manifest
+# ---------------------------------------------------------------------------
+function Export-EvidenceManifest {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $ManifestPath,
+
+        [Parameter(Mandatory = $true)]
+        [hashtable] $Manifest
+    )
+    $Manifest['generated_utc'] = [datetime]::UtcNow.ToString('o')
+    $json = $Manifest | ConvertTo-Json -Depth 10
+    # Write UTF-8 without BOM for stable, diff-friendly evidence files.
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($ManifestPath, $json, $utf8NoBom)
+}
+
+# ---------------------------------------------------------------------------
+# Settings catalogue loader (data-driven rows for both workstreams)
+# ---------------------------------------------------------------------------
+function Import-SettingsCatalogue {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path
+    )
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Import-SettingsCatalogue: catalogue not found: $Path"
+    }
+    $raw = [System.IO.File]::ReadAllText($Path)
+    $data = $raw | ConvertFrom-Json
+    if (-not (Get-Member -InputObject $data -Name 'settings' -MemberType Properties)) {
+        throw "Import-SettingsCatalogue: catalogue missing 'settings' member"
+    }
+    if (-not ($data.settings -is [System.Array])) {
+        throw "Import-SettingsCatalogue: 'settings' must be an array"
+    }
+    return $data
+}
+
+# ---------------------------------------------------------------------------
+# Reversible registry-value snapshot planning (pure; performs no registry I/O)
+# ---------------------------------------------------------------------------
+function ConvertTo-RegistryValueSnapshot {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][bool] $KeyExisted,
+        [Parameter(Mandatory = $true)][bool] $ValueExisted,
+        [string] $Kind,
+        [object] $Data
+    )
+
+    $supportedKinds = @('String', 'ExpandString', 'Binary', 'DWord', 'MultiString', 'QWord')
+    if ($ValueExisted -and -not $KeyExisted) { throw 'An existing registry value requires an existing key.' }
+    if ($ValueExisted) {
+        if ($Kind -notin $supportedKinds) { throw "Unsupported registry value kind for reversible snapshot: '$Kind'." }
+        switch ($Kind) {
+            'String' { if ($Data -isnot [string]) { throw 'String registry data must be a string.' } }
+            'ExpandString' { if ($Data -isnot [string]) { throw 'ExpandString registry data must be a string.' } }
+            'Binary' {
+                if ($Data -is [byte[]]) { $Data = [Convert]::ToBase64String($Data) }
+                if ($Data -isnot [string]) { throw 'Binary registry data must be byte[] or base64 text.' }
+                try { $null = [Convert]::FromBase64String($Data) } catch { throw 'Binary registry data is not valid base64.' }
+            }
+            'DWord' { if ($Data -isnot [int] -and $Data -isnot [long]) { throw 'DWord registry data must be an integer.' }; if ([long]$Data -lt 0 -or [long]$Data -gt 4294967295) { throw 'DWord registry data is out of range.' }; $Data = [long]$Data }
+            'QWord' { if ($Data -isnot [long] -and $Data -isnot [int]) { throw 'QWord registry data must be an integer.' }; $Data = [long]$Data }
+            'MultiString' { if ($Data -isnot [string[]] -and $Data -isnot [object[]]) { throw 'MultiString registry data must be a string array.' }; foreach ($entry in $Data) { if ($entry -isnot [string]) { throw 'MultiString registry entries must be strings.' } }; $Data = @($Data) }
+        }
+    }
+    else {
+        # Test what the CALLER supplied, not whether the variable is non-null. An unbound
+        # [string] parameter is null but binds as an empty string in some hosts, and an
+        # explicitly-passed $null must still count as 'not specified'. Comparing against
+        # $null alone made a legitimate absent-value snapshot throw in the R4 gate.
+        $kindSupplied = $PSBoundParameters.ContainsKey('Kind') -and -not [string]::IsNullOrEmpty($Kind)
+        $dataSupplied = $PSBoundParameters.ContainsKey('Data') -and $null -ne $Data
+        if ($kindSupplied -or $dataSupplied) { throw 'Absent registry values must not specify Kind or Data.' }
+    }
+
+    return @{
+        schema = 1
+        key_existed = $KeyExisted
+        value_existed = $ValueExisted
+        kind = if ($ValueExisted) { $Kind } else { $null }
+        data = if ($ValueExisted) { $Data } else { $null }
+    }
+}
+
+function Get-RegistryValueRestorePlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][hashtable] $Snapshot,
+        [Parameter(Mandatory = $true)][hashtable] $CurrentState
+    )
+
+    if ($Snapshot.schema -ne 1 -or $null -eq $Snapshot.key_existed -or $null -eq $Snapshot.value_existed) {
+        throw 'Registry snapshot schema is invalid.'
+    }
+    if ($Snapshot.value_existed -and $Snapshot.kind -notin @('String', 'ExpandString', 'Binary', 'DWord', 'MultiString', 'QWord')) {
+        throw 'Registry snapshot has an unsupported value kind.'
+    }
+
+    $valueMatches = $false
+    if ($Snapshot.value_existed -and $CurrentState.value_existed -and $Snapshot.kind -eq $CurrentState.kind) {
+        $snapshotData = $Snapshot.data
+        $currentData = $CurrentState.data
+        if ($Snapshot.kind -eq 'Binary') {
+            if ($snapshotData -is [byte[]]) { $snapshotData = [Convert]::ToBase64String($snapshotData) }
+            if ($currentData -is [byte[]]) { $currentData = [Convert]::ToBase64String($currentData) }
+        }
+        $snapshotJson = ConvertTo-Json -InputObject $snapshotData -Compress -Depth 6
+        $currentJson = ConvertTo-Json -InputObject $currentData -Compress -Depth 6
+        $valueMatches = $snapshotJson -ceq $currentJson
+    }
+    elseif (-not $Snapshot.value_existed -and -not $CurrentState.value_existed) {
+        $valueMatches = $true
+    }
+
+    if ($valueMatches) {
+        $removeEmptyNewKey = [bool](-not $Snapshot.key_existed -and $CurrentState.key_existed -and -not $Snapshot.value_existed)
+        return [ordered]@{ operation = 'NoOp'; remove_key_if_empty = $removeEmptyNewKey; kind = $null; data = $null }
+    }
+    if ($Snapshot.value_existed) {
+        return [ordered]@{ operation = 'RestoreValue'; remove_key_if_empty = $false; kind = $Snapshot.kind; data = $Snapshot.data }
+    }
+    return [ordered]@{
+        operation = if ($CurrentState.value_existed) { 'RemoveValue' } else { 'NoOp' }
+        remove_key_if_empty = [bool](-not $Snapshot.key_existed -and $CurrentState.key_existed)
+        kind = $null
+        data = $null
+    }
+}
+
+# ---------------------------------------------------------------------------
+
+# WS2 registry adapter allow-list. Writes remain restricted to researched policy values.
+$script:AllowedPolicyValues = @{
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM' = @('AutoEnrollMDM', 'DisableRegistration')
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin' = @('BlockAADWorkplaceJoin')
+}
+
+function Assert-AllowListedPolicyValue {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][string] $Name
+    )
+    if (-not $script:AllowedPolicyValues.ContainsKey($Path) -or $Name -notin $script:AllowedPolicyValues[$Path]) {
+        throw 'Registry adapter refused a path/value outside its WS2 policy allow-list.'
+    }
+}
+
+function Resolve-RegistrySubPath {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Path)
+    if ($Path -notmatch '^HKLM:\\(.+)$') { throw 'Only HKLM policy paths are permitted.' }
+    return $Matches[1].Replace('/', '\')
+}
+
+function Read-RegistryPolicyValueState {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][string] $Name
+    )
+    Assert-AllowListedPolicyValue -Path $Path -Name $Name
+    $subPath = Resolve-RegistrySubPath -Path $Path
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($subPath, $false)
+    if ($null -eq $key) {
+        return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null }
+    }
+    try {
+        $names = @($key.GetValueNames())
+        if ($Name -notin $names) {
+            return @{ key_existed = $true; value_existed = $false; kind = $null; data = $null }
+        }
+        $kind = $key.GetValueKind($Name).ToString()
+        $data = $key.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($kind -eq 'Binary') { $data = [Convert]::ToBase64String([byte[]]$data) }
+        return @{ key_existed = $true; value_existed = $true; kind = $kind; data = $data }
+    }
+    finally { $key.Dispose() }
+}
+
+function Save-RegistryPolicyValueSnapshot {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][string] $Name,
+        [Parameter(Mandatory = $true)][string] $SnapshotPath
+    )
+    Assert-AllowListedPolicyValue -Path $Path -Name $Name
+    $parent = Split-Path -Parent $SnapshotPath
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) { throw 'Snapshot parent directory must already exist.' }
+    if (Test-Path -LiteralPath $SnapshotPath) { throw 'Snapshot destination already exists; refusing overwrite.' }
+    $prior = Read-RegistryPolicyValueState -Path $Path -Name $Name
+    if ($prior.value_existed -and $prior.kind -ne 'DWord') {
+        throw 'Existing policy value is not REG_DWORD; refusing to snapshot or overwrite an unexpected type.'
+    }
+    $normalized = ConvertTo-RegistryValueSnapshot -KeyExisted ([bool]$prior.key_existed) `
+        -ValueExisted ([bool]$prior.value_existed) -Kind $prior.kind -Data $prior.data
+    $document = @{
+        schema = 1
+        path = $Path
+        name = $Name
+        state = $normalized
+        generated_utc = [datetime]::UtcNow.ToString('o')
+    }
+    $json = ConvertTo-Json -InputObject $document -Depth 8
+    if (-not $PSCmdlet.ShouldProcess($SnapshotPath, 'Create registry-value state snapshot')) {
+        return @{ Outcome = 'WhatIf'; SnapshotPath = $SnapshotPath }
+    }
+    $encoding = New-Object System.Text.UTF8Encoding($false)
+    $stream = [System.IO.File]::Open($SnapshotPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+    try {
+        $bytes = $encoding.GetBytes($json)
+        $stream.Write($bytes, 0, $bytes.Length)
+        $stream.Flush($true)
+    }
+    finally { $stream.Dispose() }
+    return @{ Outcome = 'Saved'; SnapshotPath = $SnapshotPath; Sha256 = Get-Sha256FileHex -Path $SnapshotPath }
+}
+
+function ConvertFrom-SnapshotDocument {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $SnapshotPath, [Parameter(Mandatory = $true)][string] $ExpectedSha256)
+    if (-not (Test-Path -LiteralPath $SnapshotPath -PathType Leaf)) { throw 'Registry snapshot file is missing.' }
+    $bytes = [System.IO.File]::ReadAllBytes($SnapshotPath)
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $digest = $algorithm.ComputeHash($bytes)
+    }
+    finally { $algorithm.Dispose() }
+    $builder = New-Object System.Text.StringBuilder
+    foreach ($byte in $digest) { [void]$builder.Append($byte.ToString('x2')) }
+    if ($builder.ToString() -ne $ExpectedSha256.ToLowerInvariant()) { throw 'Registry snapshot hash mismatch; refusing restore.' }
+    $encoding = New-Object System.Text.UTF8Encoding($false, $true)
+    $json = $encoding.GetString($bytes)
+    $doc = $json | ConvertFrom-Json
+    if ($doc.schema -ne 1) { throw 'Unsupported registry snapshot schema.' }
+    if ([string]::IsNullOrEmpty([string]$doc.path) -or [string]::IsNullOrEmpty([string]$doc.name) -or $null -eq $doc.state) {
+        throw 'Registry snapshot document is missing required fields.'
+    }
+    Assert-AllowListedPolicyValue -Path ([string]$doc.path) -Name ([string]$doc.name)
+    if ($doc.schema -isnot [int] -and $doc.schema -isnot [long]) { throw 'Registry snapshot schema must be an integer.' }
+    if ($null -eq $doc.state.schema -or $null -eq $doc.state.key_existed -or $null -eq $doc.state.value_existed) {
+        throw 'Registry snapshot state is missing required schema fields.'
+    }
+    if (($doc.state.key_existed -isnot [bool]) -or ($doc.state.value_existed -isnot [bool])) {
+        throw 'Registry snapshot existence fields must be JSON booleans.'
+    }
+    $kind = if ($null -ne $doc.state.kind) { [string]$doc.state.kind } else { $null }
+    $data = $doc.state.data
+    if ([bool]$doc.state.value_existed -and $kind -ne 'DWord') {
+        throw 'Registry snapshot contains an unsupported policy value kind.'
+    }
+    $state = ConvertTo-RegistryValueSnapshot -KeyExisted ([bool]$doc.state.key_existed) `
+        -ValueExisted ([bool]$doc.state.value_existed) -Kind $kind -Data $data
+    if ([int]$doc.state.schema -ne 1) { throw 'Unsupported registry value state schema.' }
+    return @{ Document = $doc; State = $state }
+}
+
+function Set-RegistryPolicyValueState {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][string] $Name,
+        [Parameter(Mandatory = $true)][string] $Kind,
+        [Parameter(Mandatory = $true)][object] $Data
+    )
+    Assert-AllowListedPolicyValue -Path $Path -Name $Name
+    if ($Kind -ne 'DWord') { throw 'Only REG_DWORD policy values are supported by this adapter.' }
+    if (-not $PSCmdlet.ShouldProcess("$Path\$Name", 'Set allow-listed registry policy DWORD')) { return }
+    $subPath = Resolve-RegistrySubPath -Path $Path
+    $key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey($subPath)
+    if ($null -eq $key) { throw 'Unable to create or open the allow-listed policy key.' }
+    try {
+        $registryKind = [Microsoft.Win32.RegistryValueKind][System.Enum]::Parse([Microsoft.Win32.RegistryValueKind], $Kind)
+        $value = $Data
+        switch ($Kind) {
+            'Binary' { $value = [Convert]::FromBase64String([string]$Data) }
+            'MultiString' { $value = [string[]]@($Data) }
+            'DWord' {
+                $unsigned = [Convert]::ToUInt32($Data)
+                $value = [BitConverter]::ToInt32([BitConverter]::GetBytes($unsigned), 0)
+            }
+            'QWord' { $value = [long]$Data }
+        }
+        $key.SetValue($Name, $value, $registryKind)
+    }
+    finally { $key.Dispose() }
+}
+
+function Remove-RegistryPolicyValueState {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $Name)
+    Assert-AllowListedPolicyValue -Path $Path -Name $Name
+    if (-not $PSCmdlet.ShouldProcess("$Path\\$Name", 'Remove allow-listed registry policy value')) { return }
+    $subPath = Resolve-RegistrySubPath -Path $Path
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($subPath, $true)
+    if ($null -eq $key) { return }
+    try { $key.DeleteValue($Name, $false) }
+    finally { $key.Dispose() }
+}
+
+function Remove-NewEmptyRegistryPolicyKey {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param([Parameter(Mandatory = $true)][string] $Path)
+    if (-not $script:AllowedPolicyValues.ContainsKey($Path)) { throw 'Key is not allow-listed.' }
+    $subPath = Resolve-RegistrySubPath -Path $Path
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($subPath, $false)
+    if ($null -eq $key) { return $false }
+    try {
+        if ($key.GetValueNames().Length -ne 0 -or $key.GetSubKeyNames().Length -ne 0) { return $false }
+    }
+    finally { $key.Dispose() }
+    $separator = $subPath.LastIndexOf('\')
+    if ($separator -lt 1) { return $false }
+    $parentPath = $subPath.Substring(0, $separator)
+    $leafName = $subPath.Substring($separator + 1)
+    if (-not $PSCmdlet.ShouldProcess($Path, 'Remove newly created empty policy key')) { return $false }
+    $parent = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($parentPath, $true)
+    if ($null -eq $parent) { return $false }
+    try { $parent.DeleteSubKey($leafName, $false); return $true }
+    finally { $parent.Dispose() }
+}
+
+function Restore-RegistryPolicyValueSnapshot {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Mandatory = $true)][string] $SnapshotPath,
+        [Parameter(Mandatory = $true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string] $ExpectedSha256
+    )
+    $loaded = ConvertFrom-SnapshotDocument -SnapshotPath $SnapshotPath -ExpectedSha256 $ExpectedSha256
+    $doc = $loaded.Document
+    $prior = $loaded.State
+    $current = Read-RegistryPolicyValueState -Path ([string]$doc.path) -Name ([string]$doc.name)
+    $restorePlan = Get-RegistryValueRestorePlan -Snapshot $prior -CurrentState $current
+    if ($restorePlan.operation -eq 'NoOp' -and -not $restorePlan.remove_key_if_empty) {
+        return @{ Outcome = 'AlreadyRestored'; Path = $doc.path; Name = $doc.name }
+    }
+    if (-not $PSCmdlet.ShouldProcess("$($doc.path)\$($doc.name)", 'Restore captured registry policy value state')) {
+        return @{ Outcome = 'WhatIf'; Path = $doc.path; Name = $doc.name; Plan = $restorePlan }
+    }
+    if ($restorePlan.operation -eq 'RestoreValue') {
+        Set-RegistryPolicyValueState -Path ([string]$doc.path) -Name ([string]$doc.name) -Kind ([string]$restorePlan.kind) -Data $restorePlan.data -Confirm:$false
+    }
+    elseif ($restorePlan.operation -eq 'RemoveValue') {
+        Remove-RegistryPolicyValueState -Path ([string]$doc.path) -Name ([string]$doc.name) -Confirm:$false
+    }
+    if ($restorePlan.remove_key_if_empty) {
+        $removedKey = Remove-NewEmptyRegistryPolicyKey -Path ([string]$doc.path) -Confirm:$false
+    }
+    else { $removedKey = $false }
+    return @{ Outcome = 'Restored'; Path = $doc.path; Name = $doc.name; Operation = $restorePlan.operation; RemovedEmptyKey = $removedKey }
+}
+
+# WS2 live-phase function bodies, staged in-file migration.
+# The shared native-argument validator is Assert-NativeArgumentFragment above.
+# Live dispatch and parameter-boundary migration are not complete yet.
+function Assert-NotWs1Parameters {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [hashtable] $BoundParameters
+    )
+    $ws1Keys = @(
+        'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
+        'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
+        'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue'
+    )
+    foreach ($key in $ws1Keys) {
+        if ($BoundParameters.ContainsKey($key)) {
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.1.0.ps1 for offline image servicing."
+        }
+    }
+}
+
+# WS2 operates on a live endpoint only. Refuse a path that looks like a mounted
+# offline Windows image or an image file, so the tool cannot be aimed at a WIM.
+function Assert-NotMountedImagePath {
+    [CmdletBinding()]
+    param(
+        [string] $Path
+    )
+    if ([string]::IsNullOrWhiteSpace($Path)) { return }
+    $resolved = $null
+    try {
+        $resolved = Resolve-Path -LiteralPath $Path -ErrorAction Stop
+    }
+    catch {
+        # Unresolvable path: nothing to refuse on structural grounds here.
+        return
+    }
+    $full = $resolved.ProviderPath
+    if ($full -match '\.wim$|\.esd$|\.swm$') {
+        throw "WS2 refuses to operate on an image file path: $full"
+    }
+    if ($full -match '\\Windows\\servicing\\.*\.(wim|esd)$') {
+        throw "WS2 refuses to operate on a mounted image servicing path: $full"
+    }
+    # A directory that contains Windows\System32 almost certainly is a mounted
+    # offline image root; refuse rather than risk modifying it.
+    try {
+        if (Test-Path -LiteralPath (Join-Path $full 'Windows\System32') -ErrorAction SilentlyContinue) {
+            throw "WS2 refuses to operate on a path that looks like a mounted Windows image: $full"
+        }
+    }
+    catch [System.Management.Automation.RuntimeException] {
+        # Re-throw only the intentional refusal; other errors are ignored.
+        if ($_.Exception.Message -like 'WS2 refuses*') { throw }
+    }
+}
+
+# ---------------------------------------------------------------------------
+# IR warning banner (always shown; never blocks read-only Inventory)
+# ---------------------------------------------------------------------------
+function Show-IrWarning {
+    [CmdletBinding()]
+    param()
+    $lines = @(
+        '================================================================================'
+        ' WS2 ENROLLMENT REMEDIATION - DEFENSIVE INCIDENT RESPONSE ONLY'
+        ' This is NOT a complete APT response. Real IR must run under an authorized plan'
+        ' with forensic preservation (memory/disk acquisition) BEFORE cleanup, out-of-band'
+        ' communications, and credential/secret rotation. The local OS may be untrustworthy,'
+        ' so inventory can be incomplete or deceived.'
+        ' For suspected nation-state compromise, the default recommendation is professional'
+        ' IR escalation and reimaging from trusted media (e.g. a WS1-serviced image).'
+        ' This tool NEVER contacts, authenticates to, probes, or modifies tenant/attacker'
+        ' infrastructure. No counter-actions. No collection beyond local defense needs.'
+        '================================================================================'
+    )
+    foreach ($line in $lines) { Write-Host $line }
+}
+
+# ---------------------------------------------------------------------------
+# Precondition checks (read-only; do not mutate system state)
+# ---------------------------------------------------------------------------
+function Assert-Preconditions {
+    [CmdletBinding()]
+    param()
+    # Best-effort OS check. We deliberately avoid the PowerShell 7 automatic
+    # IsWindows variable so this stays Windows PowerShell 5.1 compatible.
+    if ($env:OS -and $env:OS -notlike '*Windows*') {
+        throw "WS2 requires Windows. Current OS: $($env:OS)"
+    }
+    $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
+    $elevated = $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $elevated) {
+        throw "WS2 requires elevation (Run as Administrator). Apply/Plan require it; Inventory is read-only but still expects admin for full coverage."
+    }
+}
+
+function Get-ApplyRiskGateSummary {
+    [CmdletBinding()]
+    param(
+        [switch] $BreakGlassLocalAdminAvailable,
+        [switch] $BitLockerRecoveryKeyAvailable,
+        [switch] $RiskGateOverride,
+        [string] $RiskGateOverrideReason,
+        [switch] $Enforce
+    )
+
+    if ($RiskGateOverride -and [string]::IsNullOrWhiteSpace($RiskGateOverrideReason)) {
+        throw 'RiskGateOverride requires -RiskGateOverrideReason from the supported reason categories.'
+    }
+    $prerequisitesAcknowledged = [bool]$BreakGlassLocalAdminAvailable -and [bool]$BitLockerRecoveryKeyAvailable
+    $overrideAcknowledged = [bool]$RiskGateOverride -and -not [string]::IsNullOrWhiteSpace($RiskGateOverrideReason)
+    if ($Enforce -and -not ($prerequisitesAcknowledged -or $overrideAcknowledged)) {
+        throw 'Apply blocked by risk gate: confirm -BreakGlassLocalAdminAvailable and -BitLockerRecoveryKeyAvailable, or use an explicit -RiskGateOverride with a reason category. Do not provide credentials or the recovery key itself.'
+    }
+
+    $state = 'preview-unacknowledged'
+    if ($prerequisitesAcknowledged) { $state = 'prerequisites-acknowledged' }
+    elseif ($overrideAcknowledged) { $state = 'operator-override' }
+    return [ordered]@{
+        state = $state
+        break_glass_local_admin_available = [bool]$BreakGlassLocalAdminAvailable
+        bitlocker_recovery_key_available = [bool]$BitLockerRecoveryKeyAvailable
+        override_acknowledged = $overrideAcknowledged
+        override_reason_category = if ($overrideAcknowledged) { $RiskGateOverrideReason } else { $null }
+        operator_must_assess = @('account lockout', 'loss of legitimate management', 'Windows Update', 'sign-in', 'BitLocker recovery', 'VPN/network connectivity', 'EDR coverage')
+        secret_material_collected = $false
+    }
+}
+
+# ---------------------------------------------------------------------------
+# INVENTORY (read-only)
+# ---------------------------------------------------------------------------
+
+function Get-RedactedIdentifierValue {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $false)][AllowNull()][AllowEmptyString()][string] $Value,
+        [Parameter(Mandatory = $false)][ValidateSet('Upn', 'Url')][string] $Kind = 'Upn'
+    )
+
+    # Deterministic, non-reversible display form for an incident identifier.
+    # The goal is a stable correlation label that is useless off-host without a
+    # dictionary: '<redacted upn>' plus a short hash of the normalized value.
+    # Never embed the original value in the output.
+    if ([string]::IsNullOrWhiteSpace($Value)) { return $null }
+    $normalized = $Value.Trim().ToLowerInvariant()
+    $digest = Get-Sha256StringHex -Text $normalized
+    $shortHash = $digest.Substring(0, 12)
+    if ($Kind -eq 'Upn') { return "<redacted upn>#$shortHash" }
+    # URL: keep nothing but a scheme marker; the host alone can identify a tenant.
+    return "<redacted url>#$shortHash"
+}
+
+function Get-RegistryProviderSubPath {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Path)
+
+    # NATIVE-ARGUMENT SAFETY: inventory locators are PowerShell provider paths
+    # (for example 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\...'
+    # or 'HKEY_LOCAL_MACHINE\SOFTWARE\...' or 'HKLM:\SOFTWARE\...'). reg.exe does not
+    # accept provider-qualified or PSDrive paths, so any reg.exe call must first
+    # convert to a bare HKLM\... form. Returns $null when the path is not an HKLM
+    # registry path, which callers must treat as a refusal.
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $null }
+    $candidate = $Path.Trim()
+    $providerPrefix = 'Microsoft.PowerShell.Core\Registry::'
+    if ($candidate.StartsWith($providerPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $candidate = $candidate.Substring($providerPrefix.Length)
+    }
+    elseif ($candidate.StartsWith('Registry::', [System.StringComparison]::OrdinalIgnoreCase)) {
+        $candidate = $candidate.Substring('Registry::'.Length)
+    }
+    if ($candidate.StartsWith('HKEY_LOCAL_MACHINE\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        return ('HKLM\' + $candidate.Substring('HKEY_LOCAL_MACHINE\'.Length))
+    }
+    if ($candidate.StartsWith('HKLM:\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        return ('HKLM\' + $candidate.Substring('HKLM:\'.Length))
+    }
+    if ($candidate.StartsWith('HKLM\', [System.StringComparison]::OrdinalIgnoreCase)) { return $candidate }
+    return $null
+}
+
+function Get-EntraJoinState {
+    [CmdletBinding()]
+    param()
+    # Privacy guard (G-INVENTORY-PRIVACY): dsregcmd /status emits DeviceId, TenantId,
+    # TenantName, UserEmail/UPN, ExecutingAccountName and MDM service URLs. Those are
+    # incident identifiers and must never reach a shareable artifact. Only an
+    # allow-listed set of join-state booleans is retained; the raw text is hashed for
+    # chain-of-custody and then discarded in memory. The hash still lets an operator
+    # prove a specific local capture existed without shipping its contents.
+    $retainedJoinKeys = @('AzureAdJoined', 'DomainJoined', 'EnterpriseJoined', 'DeviceAuthStatus')
+    $result = @{ Category = 'EntraJoinState'; Source = 'dsregcmd /status'; Redaction = 'identifier-allowlist'; Parsed = @{}; Hash = $null; Attribution = 'unknown' }
+    try {
+        $tmpOut = [System.IO.Path]::GetTempFileName()
+        $proc = Start-Process -FilePath 'dsregcmd.exe' -ArgumentList '/status' -NoNewWindow -PassThru -Wait -RedirectStandardOutput $tmpOut -ErrorAction Stop
+        $raw = [System.IO.File]::ReadAllText($tmpOut)
+        Remove-Item -LiteralPath $tmpOut -ErrorAction SilentlyContinue
+        $result.Hash = Get-Sha256StringHex -Text $raw
+        $parsed = @{}
+        foreach ($line in $raw -split "`r?`n") {
+            if ($line -match '^\s*(.+?)\s*:\s*(.+?)\s*$') {
+                $key = $Matches[1].Trim()
+                $value = $Matches[2].Trim()
+                if ($retainedJoinKeys -contains $key) { $parsed[$key] = $value }
+            }
+        }
+        $result.Parsed = $parsed
+        if ($parsed.ContainsKey('AzureAdJoined') -and $parsed['AzureAdJoined'] -eq 'YES') {
+            $result.Attribution = 'linked'
+        }
+    }
+    catch {
+        $result['Error'] = $_.Exception.Message
+    }
+    # Safety net: never return identifier-bearing keys even if the parse changes.
+    $forbiddenValueKeys = @('DeviceId', 'TenantId', 'TenantName', 'UserEmail', 'UPN', 'ExecutingAccountName')
+    foreach ($forbidden in $forbiddenValueKeys) {
+        if ($result.Parsed.ContainsKey($forbidden)) { $result.Parsed.Remove($forbidden) }
+    }
+    return $result
+}
+
+function Get-MdmEnrollmentInventory {
+    [CmdletBinding()]
+    param()
+    $items = @()
+    $root = 'HKLM:\SOFTWARE\Microsoft\Enrollments'
+    if (-not (Test-Path -LiteralPath $root)) { return $items }
+    foreach ($child in Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue) {
+        $guid = $child.PSChildName
+        if ($guid -notmatch '^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$') { continue }
+        $props = @{}
+        try {
+            $props = Get-ItemProperty -LiteralPath $child.PSPath -ErrorAction SilentlyContinue
+        }
+        catch { }
+        $upn = $null
+        $discovery = $null
+        if ($props -and (Get-Member -InputObject $props -Name 'UPN' -MemberType Properties)) { $upn = $props.UPN }
+        if ($props -and (Get-Member -InputObject $props -Name 'DiscoveryServiceFullURL' -MemberType Properties)) { $discovery = $props.DiscoveryServiceFullURL }
+        # Privacy guard: a UPN and an MDM discovery URL can identify the tenant and the
+        # user. Default behaviour stores a redacted display form so inventory.json and
+        # inventory-report.txt are shareable; -IncludeIncidentIdentifiers keeps the raw
+        # values and is only for operator-controlled evidence storage.
+        $upnShown = if ($IncludeIncidentIdentifiers) { $upn } else { Get-RedactedIdentifierValue -Value $upn -Kind 'Upn' }
+        $discoveryShown = if ($IncludeIncidentIdentifiers) { $discovery } else { Get-RedactedIdentifierValue -Value $discovery -Kind 'Url' }
+        $items += @{
+            Category    = 'MdmEnrollment'
+            Locator     = $child.PSPath
+            EnrollmentId = $guid
+            Type        = 'RegistryKey'
+            Observed    = @{ UPN = $upnShown; DiscoveryServiceFullURL = $discoveryShown; IdentifiersRedacted = (-not $IncludeIncidentIdentifiers) }
+            Attribution = 'possibly-linked'
+            ProposedAction = 'remove-key-with-backup'
+        }
+        # Enrollments\Status counterpart
+        $statusPath = "HKLM:\SOFTWARE\Microsoft\Enrollments\Status\$guid"
+        if (Test-Path -LiteralPath $statusPath) {
+            $items += @{
+                Category    = 'MdmEnrollmentStatus'
+                Locator     = $statusPath
+                EnrollmentId = $guid
+                Type        = 'RegistryKey'
+                Observed    = @{}
+                Attribution = 'possibly-linked'
+                ProposedAction = 'remove-key-with-backup'
+            }
+        }
+    }
+    return $items
+}
+
+function Get-OmadmAccountInventory {
+    [CmdletBinding()]
+    param()
+    $items = @()
+    $root = 'HKLM:\SOFTWARE\Microsoft\Provisioning\OMADM\Accounts'
+    if (-not (Test-Path -LiteralPath $root)) { return $items }
+    foreach ($child in Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue) {
+        $guid = $child.PSChildName
+        $items += @{
+            Category    = 'OmadmAccount'
+            Locator     = $child.PSPath
+            EnrollmentId = $guid
+            Type        = 'RegistryKey'
+            Observed    = @{}
+            Attribution = 'possibly-linked'
+            ProposedAction = 'remove-key-with-backup'
+        }
+    }
+    return $items
+}
+
+function Get-EnrollmentScheduledTaskInventory {
+    [CmdletBinding()]
+    param()
+    $items = @()
+    $taskRoot = '\Microsoft\Windows\EnterpriseMgmt\'
+    try {
+        $tasks = Get-ScheduledTask -TaskPath $taskRoot -ErrorAction SilentlyContinue
+    }
+    catch { return $items }
+    foreach ($task in $tasks) {
+        $guid = $null
+        if ($task.TaskPath -match '\\EnterpriseMgmt\\([0-9a-fA-F-]{36})\\') { $guid = $Matches[1] }
+        $items += @{
+            Category     = 'EnrollmentScheduledTask'
+            Locator      = ($task.TaskPath + $task.TaskName)
+            EnrollmentId = $guid
+            Type         = 'ScheduledTask'
+            Observed     = @{ TaskName = $task.TaskName; State = $task.State }
+            Attribution  = if ($guid) { 'possibly-linked' } else { 'unknown' }
+            ProposedAction = 'unregister-task-with-backup'
+        }
+    }
+    return $items
+}
+
+function Get-EnrollmentCertificateInventory {
+    [CmdletBinding()]
+    param()
+    $items = @()
+    # Name/issuer/thumbprint/template metadata only. Never read or export private keys.
+    $stores = @('Cert:\LocalMachine\My', 'Cert:\LocalMachine\CA', 'Cert:\LocalMachine\Root', 'Cert:\CurrentUser\My')
+    $flagKeywords = @('Intune', 'MDM', 'SC_Online', 'MS-Organization-Access', 'Microsoft Device Management')
+    foreach ($store in $stores) {
+        if (-not (Test-Path -LiteralPath $store)) { continue }
+        foreach ($cert in Get-ChildItem -LiteralPath $store -ErrorAction SilentlyContinue) {
+            $issuer = $cert.Issuer
+            $subject = $cert.Subject
+            $flagged = $false
+            foreach ($kw in $flagKeywords) {
+                if ($issuer -like "*$kw*" -or $subject -like "*$kw*") { $flagged = $true; break }
+            }
+            $items += @{
+                Category     = 'Certificate'
+                Locator      = ($store + '\' + $cert.Thumbprint)
+                EnrollmentId = $null
+                Type         = 'Certificate'
+                Observed     = @{
+                    Thumbprint = $cert.Thumbprint
+                    Issuer     = $issuer
+                    Subject    = $subject
+                    NotAfter   = $cert.NotAfter.ToString('o')
+                    Store      = $store
+                }
+                Attribution  = if ($flagged) { 'possibly-linked' } else { 'unrelated-unless-linked' }
+                # MS-Organization-Access proves device identity to Entra; never delete it.
+                ProposedAction = if ($issuer -like '*MS-Organization-Access*' -or $subject -like '*MS-Organization-Access*') { 'retain-flag' } else { 'remove-cert-with-backup-if-linked' }
+            }
+        }
+    }
+    return $items
+}
+
+function Get-ManagementAgentInventory {
+    [CmdletBinding()]
+    param()
+    $items = @()
+    # Intune Management Extension service + registry (community-consistent; verify per build).
+    try {
+        $svc = Get-Service -Name 'IntuneManagementExtension' -ErrorAction SilentlyContinue
+    }
+    catch { $svc = $null }
+    if ($svc) {
+        $items += @{
+            Category     = 'ManagementAgent'
+            Locator      = 'Service:IntuneManagementExtension'
+            EnrollmentId = $null
+            Type         = 'Service'
+            Observed     = @{ DisplayName = $svc.DisplayName; Status = $svc.Status; StartType = $svc.StartType }
+            Attribution  = 'possibly-linked'
+            ProposedAction = 'stop-and-disable-with-backup'
+        }
+    }
+    $imeReg = 'HKLM:\SOFTWARE\Microsoft\IntuneManagementExtension'
+    if (Test-Path -LiteralPath $imeReg) {
+        $items += @{
+            Category     = 'ManagementAgentRegistry'
+            Locator      = $imeReg
+            EnrollmentId = $null
+            Type         = 'RegistryKey'
+            Observed     = @{}
+            Attribution  = 'possibly-linked'
+            ProposedAction = 'remove-key-with-backup'
+        }
+    }
+    return $items
+}
+
+function Get-PushedPolicyInventory {
+    [CmdletBinding()]
+    param()
+    $items = @()
+    $providers = 'HKLM:\SOFTWARE\Microsoft\PolicyManager\Providers'
+    if (Test-Path -LiteralPath $providers) {
+        foreach ($child in Get-ChildItem -LiteralPath $providers -ErrorAction SilentlyContinue) {
+            $guid = $child.PSChildName
+            $items += @{
+                Category     = 'PushedPolicyProvider'
+                Locator      = $child.PSPath
+                EnrollmentId = $guid
+                Type         = 'RegistryKey'
+                Observed     = @{}
+                Attribution  = 'possibly-linked'
+                ProposedAction = 'remove-key-with-backup-if-linked'
+            }
+        }
+    }
+    return $items
+}
+
+function Get-PerUserArtifactInventory {
+    [CmdletBinding()]
+    param()
+    $items = @()
+    # Metadata only. Never read or export token contents (WAM/IdentityCRL).
+    $paths = @(
+        'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\WorkplaceJoin',
+        'HKCU:\Software\Microsoft\IdentityCRL',
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\AAD'
+    )
+    foreach ($p in $paths) {
+        if (Test-Path -LiteralPath $p) {
+            $items += @{
+                Category     = 'PerUserArtifact'
+                Locator      = $p
+                EnrollmentId = $null
+                Type         = 'RegistryKey'
+                Observed     = @{ Note = 'metadata-only; token contents not read or exported' }
+                Attribution  = 'unknown'
+                ProposedAction = 'retain-unless-explicitly-linked-by-operator'
+            }
+        }
+    }
+    return $items
+}
+
+function Get-ProvisioningPackageInventory {
+    [CmdletBinding()]
+    param()
+    $items = @()
+    $dir = 'C:\Windows\Provisioning\Packages'
+    if (Test-Path -LiteralPath $dir) {
+        foreach ($pkg in Get-ChildItem -LiteralPath $dir -Filter '*.ppkg' -ErrorAction SilentlyContinue) {
+            $items += @{
+                Category     = 'ProvisioningPackage'
+                Locator      = $pkg.FullName
+                EnrollmentId = $null
+                Type         = 'File'
+                Observed     = @{ Name = $pkg.Name; Size = $pkg.Length; Hash = (Get-Sha256FileHex -Path $pkg.FullName) }
+                Attribution  = 'unknown'
+                ProposedAction = 'retain-unless-explicitly-linked-by-operator'
+            }
+        }
+    }
+    return $items
+}
+
+function Get-EnrollmentEventLogInventory {
+    [CmdletBinding()]
+    param(
+        [string] $OutputDirectory,
+        [bool] $Export,
+        [string] $LogPath
+    )
+    $channels = @(
+        'Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider/Admin',
+        'Microsoft-Windows-AAD/Operational',
+        'Microsoft-Windows-TaskScheduler/Operational'
+    )
+    $items = @()
+    foreach ($channel in $channels) {
+        $present = $false
+        try { $present = [bool](Get-WinEvent -ListLog $channel -ErrorAction SilentlyContinue) } catch { }
+        $exportedPath = $null
+        if ($Export -and $present -and $OutputDirectory -and -not $WhatIfPreference) {
+            $safe = ($channel -replace '[^\w\-]', '_')
+            $exportedPath = Join-Path $OutputDirectory ("eventlog-$safe.evtx")
+            try {
+                # /ow:true is deliberately NOT used: an evidence export must never overwrite
+                # an existing .evtx, and a silent overwrite would corrupt prior evidence.
+                if (Test-Path -LiteralPath $exportedPath) {
+                    throw "Event-log export destination already exists: '$exportedPath'."
+                }
+                $arguments = @('epl', $channel, ('"' + $exportedPath + '"'))
+                Assert-NativeArgumentFragment -ArgumentList $arguments
+                $wevtutil = Start-Process -FilePath 'wevtutil.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
+                if ($wevtutil.ExitCode -ne 0) {
+                    throw "wevtutil epl returned exit code $($wevtutil.ExitCode) for channel '$channel'."
+                }
+                if (-not (Test-Path -LiteralPath $exportedPath -PathType Leaf)) {
+                    throw "wevtutil reported success but '$exportedPath' was not created."
+                }
+                $hash = Get-Sha256FileHex -Path $exportedPath
+                Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'eventlog-export'; channel = $channel; path = $exportedPath; hash = $hash }
+            }
+            catch {
+                # Evidence-export failure must be visible, not swallowed.
+                $exportedPath = $null
+                Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'eventlog-export-failed'; channel = $channel; error = $_.Exception.Message }
+                Write-Host "WS2 event-log export failed for '$channel': $($_.Exception.Message)"
+            }
+        }
+        $items += @{
+            Category     = 'EventLogChannel'
+            Locator      = $channel
+            EnrollmentId = $null
+            Type         = 'EventLog'
+            Observed     = @{ Present = $present; ExportedPath = $exportedPath }
+            Attribution  = 'unknown'
+            ProposedAction = 'preserve-as-evidence'
+        }
+    }
+    return $items
+}
+
+function Invoke-Inventory {
+    [CmdletBinding()]
+    param(
+        [string] $OutputDirectory,
+        [string] $LogPath
+    )
+    Write-Host 'WS2 Inventory (read-only discovery). No system state will be changed.'
+    $inventory = @{
+        RunId      = $script:RunId
+        Phase      = 'Inventory'
+        GeneratedUtc = [datetime]::UtcNow.ToString('o')
+        Host       = [System.Environment]::MachineName
+        Artifacts  = @()
+    }
+    $inventory.Artifacts += Get-EntraJoinState
+    $inventory.Artifacts += Get-MdmEnrollmentInventory
+    $inventory.Artifacts += Get-OmadmAccountInventory
+    $inventory.Artifacts += Get-EnrollmentScheduledTaskInventory
+    if (-not $SkipCertificateInventory) {
+        $inventory.Artifacts += Get-EnrollmentCertificateInventory
+    }
+    $inventory.Artifacts += Get-ManagementAgentInventory
+    $inventory.Artifacts += Get-PushedPolicyInventory
+    $inventory.Artifacts += Get-PerUserArtifactInventory
+    $inventory.Artifacts += Get-ProvisioningPackageInventory
+    $inventory.Artifacts += Get-EnrollmentEventLogInventory -OutputDirectory $OutputDirectory -Export (-not $SkipEventLogExport) -LogPath $LogPath
+    return $inventory
+}
+
+# ---------------------------------------------------------------------------
+# PLAN (read-only)
+# ---------------------------------------------------------------------------
+function Invoke-Plan {
+    [CmdletBinding()]
+    param(
+        [object] $Inventory,
+        [string[]] $Selection,
+        [Parameter(Mandatory = $true)][ValidatePattern('^[0-9a-f]{64}$')][string] $InventorySha256
+    )
+    $plan = @{
+        RunId        = $script:RunId
+        Phase        = 'Plan'
+        GeneratedUtc = [datetime]::UtcNow.ToString('o')
+        Selection    = $Selection
+        SourceInventorySha256 = $InventorySha256
+        Actions      = @()
+    }
+    $selectedSet = @{}
+    if ($Selection) {
+        foreach ($s in $Selection) { $selectedSet[$s] = $true }
+    }
+    foreach ($artifact in $Inventory.Artifacts) {
+        if ($artifact.Category -eq 'EntraJoinState') { continue }
+        $linked = $false
+        if ($Selection) {
+            if ($artifact.EnrollmentId -and $selectedSet.ContainsKey($artifact.EnrollmentId)) { $linked = $true }
+            if ($artifact.Observed -and $artifact.Observed.UPN -and $selectedSet.ContainsKey($artifact.Observed.UPN)) { $linked = $true }
+        }
+        else {
+            # No selection supplied: FAIL CLOSED. Only artifacts whose attribution is
+            # 'linked' (positive linkage evidence) remain eligible. 'possibly-linked' is
+            # the default attribution for most inventory rows and is only a hint, so
+            # auto-planning removal for it would delete everything found. 'possibly-linked'
+            # and 'unknown' are retained and reported; the operator must pass -Selection
+            # with the locally discovered enrollment identifier to make them eligible.
+            if ($artifact.Attribution -eq 'linked') { $linked = $true }
+        }
+        if (-not $linked) {
+            $plan.Actions += @{
+                Locator = $artifact.Locator
+                Category = $artifact.Category
+                Decision = 'retain'
+                Reason = 'not linked to selected enrollment (or no selection and attribution not linked)'
+            }
+            continue
+        }
+        if ($artifact.Category -eq 'EnrollmentScheduledTask' -or $artifact.Category -eq 'ManagementAgent') {
+            $plan.Actions += @{
+                Locator = $artifact.Locator
+                Category = $artifact.Category
+                Decision = 'retain'
+                Reason = 'Apply is blocked until this artifact type has a validated, durable rollback path.'
+            }
+            continue
+        }
+        if ($artifact.ProposedAction -like 'retain*' -or $artifact.ProposedAction -like 'preserve*') {
+            $plan.Actions += @{
+                Locator = $artifact.Locator
+                Category = $artifact.Category
+                Decision = 'retain'
+                Reason = 'flagged retain/preserve (e.g. MS-Organization-Access identity cert)'
+            }
+            continue
+        }
+        $plan.Actions += @{
+            Locator = $artifact.Locator
+            Category = $artifact.Category
+            Decision = 'remove'
+            Action = $artifact.ProposedAction
+            Backup = $true
+            Risk = 'removes local enrollment artifact; may disable legitimate management if mislinked'
+            Rollback = 're-import registry export / re-register task XML / re-import cert public metadata'
+            SourceClaim = 'WS2-MDM-ENROLL-REG-002'
+        }
+    }
+    return $plan
+}
+
+function Assert-WS2PlanActionTargets {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][object] $Plan)
+
+    foreach ($action in @($Plan.Actions)) {
+        if ($action.Decision -ne 'remove') { continue }
+        $locator = [string]$action.Locator
+        $actionName = [string]$action.Action
+        $allowed = $false
+        switch ([string]$action.Category) {
+            'MdmEnrollment' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup' -and $native -match '^HKLM\SOFTWARE\Microsoft\Enrollments\[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+            }
+            'MdmEnrollmentStatus' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup' -and $native -match '^HKLM\SOFTWARE\Microsoft\Enrollments\Status\[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+            }
+            'OmadmAccount' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup' -and $native -match '^HKLM\SOFTWARE\Microsoft\Provisioning\OMADM\Accounts\[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+            }
+            'ManagementAgentRegistry' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup' -and $native -eq 'HKLM\SOFTWARE\Microsoft\IntuneManagementExtension')
+            }
+            'PushedPolicyProvider' {
+                $native = Get-RegistryProviderSubPath -Path $locator
+                $allowed = ($actionName -eq 'remove-key-with-backup-if-linked' -and $native -match '^HKLM\SOFTWARE\Microsoft\PolicyManager\Providers\[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+            }
+            'EnrollmentScheduledTask' {
+                throw 'Apply refused: scheduled-task rollback has not been validated; no task will be unregistered.'
+            }
+            'Certificate' {
+                $allowed = ($actionName -eq 'remove-cert-with-backup-if-linked' -and $locator -match '^Cert:\(?:LocalMachine\(?:My|CA|Root)|CurrentUser\My)\[0-9a-fA-F]{40}$')
+            }
+            'ManagementAgent' {
+                throw 'Apply refused: service rollback is not implemented; no management service will be stopped or disabled.'
+            }
+        }
+        if (-not $allowed) {
+            throw "Apply refused unsupported WS2 action/target pair for category '$($action.Category)'."
+        }
+    }
+}
+
+
+function Get-WS2ValidatedApplyPlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $PlanPath,
+        [Parameter(Mandatory = $true)][string] $ExpectedPlanSha256,
+        [Parameter(Mandatory = $true)][string] $InventoryPath
+    )
+
+    if (-not (Test-Path -LiteralPath $PlanPath -PathType Leaf)) { throw 'Apply plan file is missing.' }
+    if (-not (Test-Path -LiteralPath $InventoryPath -PathType Leaf)) { throw 'Apply source inventory is missing.' }
+
+    # Hash and parse exactly the same snapshots; do not reopen either file after validation.
+    $planBytes = [System.IO.File]::ReadAllBytes($PlanPath)
+    $inventoryBytes = [System.IO.File]::ReadAllBytes($InventoryPath)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $actualPlanHash = ([System.BitConverter]::ToString($sha.ComputeHash($planBytes)) -replace '-', '').ToLowerInvariant()
+        $sha.Initialize()
+        $actualInventoryHash = ([System.BitConverter]::ToString($sha.ComputeHash($inventoryBytes)) -replace '-', '').ToLowerInvariant()
+    }
+    finally { $sha.Dispose() }
+
+    if ($actualPlanHash -ne $ExpectedPlanSha256.ToLowerInvariant()) {
+        throw "Plan hash mismatch (expected $ExpectedPlanSha256, got $actualPlanHash). Refusing Apply. ($ExitCode.PlanHashMismatch)"
+    }
+
+    $planText = [System.Text.Encoding]::UTF8.GetString($planBytes)
+    $inventoryText = [System.Text.Encoding]::UTF8.GetString($inventoryBytes)
+    if ($planText.Length -gt 0 -and $planText[0] -eq [char]0xFEFF) { $planText = $planText.Substring(1) }
+    if ($inventoryText.Length -gt 0 -and $inventoryText[0] -eq [char]0xFEFF) { $inventoryText = $inventoryText.Substring(1) }
+    $plan = $planText | ConvertFrom-Json -ErrorAction Stop
+    $inventory = $inventoryText | ConvertFrom-Json -ErrorAction Stop
+
+    if (-not $plan.SourceInventorySha256 -or [string]$plan.SourceInventorySha256 -ne $actualInventoryHash) {
+        throw 'Plan source inventory hash mismatch. Refusing Apply.'
+    }
+    if ($plan.Phase -ne 'Plan') { throw 'Apply plan has an invalid phase marker.' }
+
+    $selection = @()
+    if ($null -ne $plan.Selection) { $selection = @($plan.Selection | ForEach-Object { [string]$_ }) }
+    $expectedPlan = Invoke-Plan -Inventory $inventory -Selection $selection -InventorySha256 $actualInventoryHash
+    Assert-WS2PlanActionTargets -Plan $expectedPlan
+    $actualActions = @($plan.Actions)
+    $expectedActions = @($expectedPlan.Actions)
+    if ($actualActions.Count -ne $expectedActions.Count) { throw 'Apply plan action count does not match its source inventory; refusing Apply.' }
+
+    for ($i = 0; $i -lt $expectedActions.Count; $i++) {
+        $expectedAction = $expectedActions[$i]
+        $actualAction = $actualActions[$i]
+        $expectedNames = @($expectedAction.Keys | ForEach-Object { [string]$_ } | Sort-Object)
+        $actualNames = @($actualAction.PSObject.Properties | ForEach-Object { $_.Name } | Sort-Object)
+        if (($expectedNames -join '|') -cne ($actualNames -join '|')) {
+            throw "Apply plan action $i has missing or unexpected fields; refusing Apply."
+        }
+        foreach ($name in $expectedNames) {
+            $expectedValue = ConvertTo-Json -InputObject $expectedAction[$name] -Compress -Depth 20
+            $actualValue = ConvertTo-Json -InputObject $actualAction.PSObject.Properties[$name].Value -Compress -Depth 20
+            if ($expectedValue -cne $actualValue) {
+                throw "Apply plan action $i field '$name' does not match the recomputed inventory plan; refusing Apply."
+            }
+        }
+    }
+    return $plan
+}
+
+
+# ---------------------------------------------------------------------------
+# APPLY (gated, backed-up)
+# ---------------------------------------------------------------------------
+function Backup-RegistryKey {
+    [CmdletBinding()]
+    param([string] $KeyPath, [string] $BackupDir)
+
+    # Convert the PowerShell provider locator used by inventory into the bare HKLM\...
+    # form reg.exe requires. Refuse rather than pass an unusable path.
+    $nativePath = Get-RegistryProviderSubPath -Path $KeyPath
+    if ($null -eq $nativePath) {
+        throw "Backup refused: '$KeyPath' is not a convertible HKLM registry path, so no reg.exe export is possible."
+    }
+    $safe = ($nativePath -replace '[^\w]', '_')
+    $out = Join-Path $BackupDir ("reg-$safe.reg")
+    # Backup destinations are never overwritten; a stale file from a previous run must
+    # not be mistaken for this run's verified export.
+    if (Test-Path -LiteralPath $out) {
+        throw "Backup refused: destination already exists: '$out'. Preserve it and re-run with a fresh output directory."
+    }
+    # Quote every fragment: reg.exe re-splits the joined command line, so an evidence
+    # path containing a space would otherwise truncate the export silently.
+    $arguments = @('export', ('"' + $nativePath + '"'), ('"' + $out + '"'), '/y')
+    Assert-NativeArgumentFragment -ArgumentList $arguments
+    $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
+    if ($proc.ExitCode -ne 0) {
+        throw "Backup failed: reg.exe export returned exit code $($proc.ExitCode) for '$nativePath'."
+    }
+    if (-not (Test-Path -LiteralPath $out -PathType Leaf)) {
+        throw "Backup failed: reg.exe reported success but '$out' was not created."
+    }
+    $expectedHash = Get-Sha256FileHex -Path $out
+    if ([string]::IsNullOrWhiteSpace($expectedHash)) {
+        throw "Backup failed: could not hash '$out'."
+    }
+    return @{ Path = $out; Sha256 = $expectedHash; Source = $nativePath }
+}
+
+function Invoke-Apply {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [object] $Plan,
+        [string] $OutputDirectory,
+        [string] $LogPath
+    )
+    Assert-WS2PlanActionTargets -Plan $Plan
+    $backupDir = Join-Path $OutputDirectory 'backups'
+    if (-not $WhatIfPreference) {
+        New-Item -ItemType Directory -Path $backupDir -Force -ErrorAction Stop | Out-Null
+    }
+    $results = @()
+    foreach ($action in $Plan.Actions) {
+        if ($action.Decision -ne 'remove') {
+            $results += @{ Locator = $action.Locator; Outcome = 'skipped'; Reason = $action.Reason }
+            continue
+        }
+        $target = $action.Locator
+        $shouldMsg = "Remove enrollment artifact: $target ($($action.Action))"
+        if (-not $PSCmdlet.ShouldProcess($target, $shouldMsg)) {
+            $results += @{ Locator = $target; Outcome = 'whatif' }
+            continue
+        }
+        try {
+            switch -Regex ($action.Action) {
+                'remove-key-with-backup' {
+                    # Backup-RegistryKey throws on any failure; the catch below records
+                    # 'failed'. Removal never runs without a verified, hashed backup.
+                    $backup = Backup-RegistryKey -KeyPath $target -BackupDir $backupDir
+                    Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
+                    $results += @{ Locator = $target; Outcome = 'removed'; Backup = $backup.Path; BackupSha256 = $backup.Sha256; NativePath = $backup.Source }
+                }
+                'unregister-task-with-backup' {
+                    $taskParent = Split-Path $target
+                    if (-not $taskParent.EndsWith('\')) { $taskParent = $taskParent + '\' }
+                    $task = Get-ScheduledTask -TaskPath $taskParent -TaskName (Split-Path $target -Leaf) -ErrorAction Stop
+                    $xml = Export-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath
+                    $xmlPath = Join-Path $backupDir ("task-$($task.TaskName).xml")
+                    if (Test-Path -LiteralPath $xmlPath) { throw "Backup refused: task XML destination already exists: '$xmlPath'." }
+                    Set-Content -LiteralPath $xmlPath -Value $xml -Encoding UTF8 -ErrorAction Stop
+                    if (-not (Test-Path -LiteralPath $xmlPath -PathType Leaf)) { throw 'Backup failed: task XML was not written.' }
+                    $xmlSha = Get-Sha256FileHex -Path $xmlPath
+                    Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction Stop
+                    $results += @{ Locator = $target; Outcome = 'removed'; Backup = $xmlPath; BackupSha256 = $xmlSha }
+                }
+                'remove-cert-with-backup-if-linked' {
+                    $cert = Get-ChildItem -LiteralPath $target -ErrorAction Stop
+                    $pubPath = Join-Path $backupDir ("cert-$($cert.Thumbprint).cer")
+                    if (Test-Path -LiteralPath $pubPath) { throw "Backup refused: certificate export destination already exists: '$pubPath'." }
+                    Export-Certificate -Cert $cert -FilePath $pubPath -ErrorAction Stop | Out-Null
+                    if (-not (Test-Path -LiteralPath $pubPath -PathType Leaf)) { throw 'Backup failed: certificate export was not written.' }
+                    $cerSha = Get-Sha256FileHex -Path $pubPath
+                    Remove-Item -LiteralPath $target -ErrorAction Stop
+                    # Honest rollback statement: only the PUBLIC certificate was captured, so
+                    # the associated private key cannot be restored locally.
+                    $results += @{
+                        Locator = $target; Outcome = 'removed'; Backup = $pubPath; BackupSha256 = $cerSha
+                        Rollback = 'irreversible-public-metadata-only: public certificate re-import is possible; private key is not recoverable locally'
+                    }
+                }
+                'stop-and-disable-with-backup' {
+                    if ($target -like 'Service:*') {
+                        $name = $target.Substring('Service:'.Length)
+                        $svc = Get-Service -Name $name -ErrorAction Stop
+                        $priorStartType = [string]$svc.StartType
+                        $priorStatus = [string]$svc.Status
+                        if ($svc.Status -ne 'Stopped') { Stop-Service -Name $name -Force -ErrorAction Stop }
+                        Set-Service -Name $name -StartupType Disabled -ErrorAction Stop
+                        # Record the prior start type so rollback has something to restore.
+                        $results += @{
+                            Locator = $target; Outcome = 'stopped-disabled'
+                            PriorStartType = $priorStartType; PriorStatus = $priorStatus
+                            Backup = $null; Rollback = "Set-Service -Name $name -StartupType $priorStartType"
+                        }
+                    }
+                    else {
+                        $backup = Backup-RegistryKey -KeyPath $target -BackupDir $backupDir
+                        Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
+                        $results += @{ Locator = $target; Outcome = 'removed'; Backup = $backup.Path; BackupSha256 = $backup.Sha256; NativePath = $backup.Source }
+                    }
+                }
+                'remove-key-with-backup-if-linked' {
+                    $backup = Backup-RegistryKey -KeyPath $target -BackupDir $backupDir
+                    Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
+                    $results += @{ Locator = $target; Outcome = 'removed'; Backup = $backup.Path; BackupSha256 = $backup.Sha256; NativePath = $backup.Source }
+                }
+                default {
+                    $results += @{ Locator = $target; Outcome = 'unsupported-action'; Action = $action.Action }
+                }
+            }
+            $completedAction = $results[$results.Count - 1]
+            $completedOutcome = [string]$completedAction.Outcome
+            Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'apply-action'; locator = $target; outcome = $completedOutcome; action = $action.Action }
+        }
+        catch {
+            $results += @{ Locator = $target; Outcome = 'failed'; Error = $_.Exception.Message }
+            Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'apply-action'; locator = $target; outcome = 'failed'; error = $_.Exception.Message }
+        }
+    }
+    return $results
+}
+
+# ---------------------------------------------------------------------------
+# VERIFY (idempotence)
+# ---------------------------------------------------------------------------
+function Invoke-Verify {
+    [CmdletBinding()]
+    param(
+        [object] $Plan,
+        [object] $FreshInventory
+    )
+    $removed = 0; $retained = 0; $skipped = 0; $failed = 0; $unresolved = 0
+    $remainingLocators = @{}
+    foreach ($a in $FreshInventory.Artifacts) {
+        if ($a.Category -ne 'EntraJoinState') { $remainingLocators[$a.Locator] = $true }
+    }
+    foreach ($action in $Plan.Actions) {
+        switch ($action.Decision) {
+            'remove' {
+                if ($remainingLocators.ContainsKey($action.Locator)) { $unresolved++; $failed++ }
+                else { $removed++ }
+            }
+            'retain' { $retained++ }
+            default { $skipped++ }
+        }
+    }
+    return @{
+        Removed = $removed; Retained = $retained; Skipped = $skipped
+        Failed = $failed; Unresolved = $unresolved
+    }
+}
+
+# ---------------------------------------------------------------------------
+# ROLLBACK
+# ---------------------------------------------------------------------------
+function Invoke-Rollback {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [string] $OutputDirectory,
+        [string] $LogPath
+    )
+    $backupDir = Join-Path $OutputDirectory 'backups'
+    $applyResultsPath = Join-Path $OutputDirectory 'apply-results.json'
+    $restored = 0; $failed = 0; $unrestorable = @()
+    if (-not (Test-Path -LiteralPath $backupDir -PathType Container)) {
+        Write-Host 'No backup directory found; nothing to roll back.'
+        return @{ Restored = 0; Failed = 0; Unrestorable = @() }
+    }
+    if (-not (Test-Path -LiteralPath $applyResultsPath -PathType Leaf)) {
+        throw 'Rollback refused: apply-results.json is missing; backup files will not be imported by directory scan.'
+    }
+    $applyResults = [System.IO.File]::ReadAllText($applyResultsPath) | ConvertFrom-Json -ErrorAction Stop
+    if ($null -eq $applyResults.Results) { throw 'Rollback refused: apply-results.json has no Results collection.' }
+    $backupRoot = [System.IO.Path]::GetFullPath($backupDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+
+    foreach ($result in @($applyResults.Results)) {
+        if ($result.Outcome -eq 'stopped-disabled') {
+            $unrestorable += @{ Artifact = $result.Locator; Reason = 'service state rollback is not implemented; service was not changed by current guarded Apply' }
+            continue
+        }
+        if ($result.Outcome -ne 'removed') { continue }
+        if ([string]::IsNullOrWhiteSpace([string]$result.Backup) -or [string]::IsNullOrWhiteSpace([string]$result.BackupSha256)) {
+            $failed++
+            continue
+        }
+        try {
+            $backupPath = [System.IO.Path]::GetFullPath([string]$result.Backup)
+            if (-not $backupPath.StartsWith($backupRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                throw 'Recorded backup path is outside this run backup directory.'
+            }
+            if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { throw 'Recorded backup file is missing.' }
+            $actualBackupHash = Get-Sha256FileHex -Path $backupPath
+            if ($actualBackupHash -ne ([string]$result.BackupSha256).ToLowerInvariant()) { throw 'Recorded backup SHA-256 mismatch; refusing restore.' }
+
+            $extension = [System.IO.Path]::GetExtension($backupPath).ToLowerInvariant()
+            if ($extension -eq '.reg') {
+                if (-not $PSCmdlet.ShouldProcess($backupPath, 'Re-import verified registry backup')) { continue }
+                $arguments = @('import', ('"' + $backupPath + '"'))
+                Assert-NativeArgumentFragment -ArgumentList $arguments
+                $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
+                if ($proc.ExitCode -eq 0) { $restored++ } else { $failed++ }
+            }
+            elseif ($extension -eq '.xml' -and $result.Locator) {
+                if (-not $PSCmdlet.ShouldProcess($backupPath, 'Re-register verified scheduled-task backup')) { continue }
+                $taskName = Split-Path -Leaf ([string]$result.Locator)
+                $taskPath = Split-Path -Parent ([string]$result.Locator)
+                if (-not $taskPath.EndsWith('\')) { $taskPath += '\' }
+                Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Xml (Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop) -ErrorAction Stop | Out-Null
+                $restored++
+            }
+            elseif ($extension -eq '.cer') {
+                $unrestorable += @{
+                    Artifact = $backupPath
+                    Reason = 'verified public certificate only; re-import into correct store is a manual operator step and private key is not locally recoverable'
+                }
+            }
+            else {
+                throw "Unsupported backup artifact type '$extension'; refusing restore."
+            }
+        }
+        catch {
+            $failed++
+            Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'rollback-action'; locator = $result.Locator; outcome = 'failed'; error = $_.Exception.Message }
+        }
+    }
+    if ($unrestorable.Count -gt 0) {
+        Write-Host "Rollback: $($unrestorable.Count) artifact(s) require manual restore or remain unrestorable; see rollback report."
+    }
+    Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'rollback'; restored = $restored; failed = $failed; unrestorable = $unrestorable.Count }
+    return @{ Restored = $restored; Failed = $failed; Unrestorable = $unrestorable }
+}
+
+# ---------------------------------------------------------------------------
+
+function Get-WS2LiveReEnrollmentReductionDisposition {
+    [CmdletBinding()]
+    param()
+    return [pscustomobject]@{
+        phase = 'ReEnrollmentReduction'
+        status = 'Blocked'
+        reason = 'The live policy-write adapter is not implemented and validated. No registry policy value will be written; local enrollment reduction must not be inferred from WS1 image policy state.'
+    }
+}
+
+function Invoke-WS2LiveRemediation {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param([Parameter(Mandatory = $true)][hashtable] $BoundParameters)
+
+    $ExitCode = @{
+        Success          = 0
+        ParamError       = 10
+        NotElevated      = 11
+        PhaseGate        = 12
+        PlanHashMismatch = 13
+        InventoryFailed  = 14
+        ApplyFailed      = 15
+        VerifyUnresolved = 16
+        RollbackFailed   = 17
+    }
+
+$script:RunId = New-HardeningRunId
+Show-IrWarning
+
+# Guard: reject WS1 parameters (explicit, clear message).
+Assert-NotWs1Parameters -BoundParameters $BoundParameters
+
+# Guard: reject -Force (backups are never overwritten; Apply is gated).
+if ($Force) {
+    throw '-Force is no longer supported: backups are never overwritten. Apply is authorized by -PlanPath plus -PlanHash.'
+}
+
+# Guard: refuse mounted-image / image-file paths.
+Assert-NotMountedImagePath -Path $OutputDirectory
+Assert-NotMountedImagePath -Path $PlanPath
+Assert-NotMountedImagePath -Path $InventoryPath
+
+# Parameter-domain guards. These run before any output/log/manifest creation so a
+# misuse costs nothing and returns the documented ParamError class.
+if ($RiskGateOverrideReason -and -not $RiskGateOverride) {
+    throw "WS2 refuses -RiskGateOverrideReason without -RiskGateOverride. ($ExitCode.ParamError)"
+}
+if (-not $SkipCertificateInventory) {
+    # Scope statement: removing an MDM/WorkplaceJoin enrollment reliably requires the
+    # certificate inventory to be present, because enrollment certificates are part of the
+    # linkage evidence. Allow the skip, but never let it pass silently.
+    Write-Host 'WS2 note: certificate inventory is enabled (default). Pass -SkipCertificateInventory only when the operator has separately captured certificate state.'
+}
+
+$script:RiskGateSummary = $null
+if ($Phase -eq 'Apply') {
+    $script:RiskGateSummary = Get-ApplyRiskGateSummary `
+        -BreakGlassLocalAdminAvailable:$BreakGlassLocalAdminAvailable `
+        -BitLockerRecoveryKeyAvailable:$BitLockerRecoveryKeyAvailable `
+        -RiskGateOverride:$RiskGateOverride `
+        -RiskGateOverrideReason $RiskGateOverrideReason `
+        -Enforce:(-not $WhatIfPreference)
+    Write-Host ("Apply risk gate: " + (ConvertTo-Json -InputObject $script:RiskGateSummary -Compress -Depth 5))
+}
+
+if ($Phase -eq 'Apply') {
+    $liveReductionDisposition = Get-WS2LiveReEnrollmentReductionDisposition
+    if ($WhatIfPreference) {
+        Write-Host ("WS2 preview: phase={0}; status={1}; reason={2}" -f $liveReductionDisposition.phase, $liveReductionDisposition.status, $liveReductionDisposition.reason)
+        return
+    }
+    throw ("WS2 Apply refused before artifact changes: re-enrollment reduction is {0}. {1}" -f $liveReductionDisposition.status, $liveReductionDisposition.reason)
+}
+
+if ($Phase -eq 'ReEnrollmentReduction') {
+    $liveReductionDisposition = Get-WS2LiveReEnrollmentReductionDisposition
+    if ($WhatIfPreference) {
+        Write-Host ("WS2 preview: phase={0}; status={1}; reason={2}" -f $liveReductionDisposition.phase, $liveReductionDisposition.status, $liveReductionDisposition.reason)
+        return
+    }
+    throw ("WS2 phase refused before output or system changes: {0} is {1}. {2}" -f $liveReductionDisposition.phase, $liveReductionDisposition.status, $liveReductionDisposition.reason)
+}
+
+if ($Phase -eq 'Apply') {
+    try {
+        $script:ValidatedApplyPlan = Get-WS2ValidatedApplyPlan -PlanPath $PlanPath -ExpectedPlanSha256 $PlanHash -InventoryPath $InventoryPath
+    }
+    catch {
+        $preflightMessage = $_.Exception.Message
+        $preflightCode = $ExitCode.ApplyFailed
+        if ($preflightMessage -like '*Plan hash mismatch*') { $preflightCode = $ExitCode.PlanHashMismatch }
+        Write-Error -Message $preflightMessage -ErrorAction Continue
+        exit $preflightCode
+    }
+}
+
+# -WhatIf performs no log, manifest, or system writes; only a plan goes to stdout.
+if ($WhatIfPreference) {
+    Write-Host 'WS2 preview: no log, manifest, or system writes performed.'
+}
+
+# Resolve output / log paths.
+#
+# -WhatIf must not create directories, logs, or manifests, but downstream phases still
+# need a non-null directory for reporting and for Invoke-Apply's backup path. In preview
+# mode we therefore compute the INTENDED paths without creating them, so Plan/Apply
+# previews report a truthful plan instead of failing parameter binding. Only a real run
+# creates the directory and the event log.
+$resolvedOutput = $null
+$resolvedLog = $null
+$resolvedEventLog = $null
+if (-not $WhatIfPreference) {
+    if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+        $OutputDirectory = Join-Path $env:TEMP ("WS2-$($script:RunId)")
+    }
+    $rp = Resolve-Path -LiteralPath $OutputDirectory -ErrorAction SilentlyContinue
+    if ($rp) { $resolvedOutput = $rp.ProviderPath }
+    if (-not $resolvedOutput) {
+        New-Item -ItemType Directory -Path $OutputDirectory -Force -ErrorAction Stop | Out-Null
+        $resolvedOutput = (Resolve-Path -LiteralPath $OutputDirectory).ProviderPath
+    }
+    if ([string]::IsNullOrWhiteSpace($LogPath)) {
+        $LogPath = Join-Path $resolvedOutput 'ws2-eventlog.jsonl'
+    }
+    $resolvedEventLog = $LogPath
+    Write-JsonEventLogLine -LogPath $resolvedEventLog -Event @{ event = 'start'; phase = $Phase; runId = $script:RunId; riskGate = $script:RiskGateSummary }
+}
+else {
+    # Preview: compute intended paths only. No filesystem access, no writes.
+    if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+        $resolvedOutput = Join-Path $env:TEMP ("WS2-$($script:RunId)")
+    }
+    else {
+        $resolvedOutput = $OutputDirectory
+    }
+    $resolvedEventLog = if ([string]::IsNullOrWhiteSpace($LogPath)) { Join-Path $resolvedOutput 'ws2-eventlog.jsonl' } else { $LogPath }
+    Write-Host "WS2 preview: would use output directory '$resolvedOutput' (not created)."
+}
+
+try {
+    switch ($Phase) {
+        'Inventory' {
+            Assert-Preconditions
+            $inv = Invoke-Inventory -OutputDirectory $resolvedOutput -LogPath $resolvedEventLog
+            if (-not $WhatIfPreference) {
+                $invPath = Join-Path $resolvedOutput 'inventory.json'
+                Export-EvidenceManifest -ManifestPath $invPath -Manifest $inv
+                Write-Host "Inventory written: $invPath"
+                $report = Join-Path $resolvedOutput 'inventory-report.txt'
+                foreach ($a in $inv.Artifacts) {
+                    Write-HumanTranscriptLine -Path $report -Message ("[{0}] {1} | {2} | attr={3} | action={4}" -f $a.Category, $a.Locator, $a.Type, $a.Attribution, $a.ProposedAction)
+                }
+                Write-Host "Readable report written: $report"
+            }
+            else {
+                Write-Host 'WS2 preview Inventory: would enumerate Entra/MDM/OMADM/cert/task/agent/policy/per-user/ppkg/eventlog artifacts (read-only).'
+            }
+        }
+        'Plan' {
+            if (-not $InventoryPath -and $resolvedOutput) {
+                $InventoryPath = Join-Path $resolvedOutput 'inventory.json'
+            }
+            if ([string]::IsNullOrWhiteSpace($InventoryPath)) {
+                throw "Plan requires an inventory file (-InventoryPath). Run -Phase Inventory first. ($ExitCode.PhaseGate)"
+            }
+            if (-not (Test-Path -LiteralPath $InventoryPath -PathType Leaf)) {
+                throw "Plan requires an inventory file (-InventoryPath). Run -Phase Inventory first. ($ExitCode.PhaseGate)"
+            }
+            # Parse and hash the same byte snapshot so a concurrent file replacement
+            # cannot make the plan actions derive from bytes different from its binding.
+            $inventoryBytes = [System.IO.File]::ReadAllBytes($InventoryPath)
+            $inventorySha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $inventoryDigest = ([System.BitConverter]::ToString($inventorySha.ComputeHash($inventoryBytes)) -replace '-', '').ToLowerInvariant()
+            }
+            finally { $inventorySha.Dispose() }
+            $inventoryText = [System.Text.Encoding]::UTF8.GetString($inventoryBytes)
+            if ($inventoryText.Length -gt 0 -and $inventoryText[0] -eq [char]0xFEFF) { $inventoryText = $inventoryText.Substring(1) }
+            $inv = $inventoryText | ConvertFrom-Json
+            $plan = Invoke-Plan -Inventory $inv -Selection $Selection -InventorySha256 $inventoryDigest
+            if (-not $WhatIfPreference) {
+                $planPath = Join-Path $resolvedOutput 'plan.json'
+                Export-EvidenceManifest -ManifestPath $planPath -Manifest $plan
+                $planHash = Get-Sha256FileHex -Path $planPath
+                Write-Host "Plan written: $planPath (hash $planHash)"
+            }
+            else {
+                $removeCount = (@($plan.Actions | Where-Object { $_.Decision -eq 'remove' })).Count
+                Write-Host "WS2 preview Plan: would plan $removeCount removal action(s) from selection: $($Selection -join ',')."
+            }
+        }
+        'Apply' {
+            if (-not $PlanPath) { throw "Apply requires -PlanPath. ($ExitCode.PhaseGate)" }
+            if (-not $PlanHash) { throw "Apply requires -PlanHash (SHA-256 of the plan file). ($ExitCode.PhaseGate)" }
+            # Consumed from the pre-output validated plan snapshot; no second disk read.
+            $plan = $script:ValidatedApplyPlan
+            Assert-Preconditions
+            $results = Invoke-Apply -Plan $plan -OutputDirectory $resolvedOutput -LogPath $resolvedEventLog
+            $resPath = Join-Path $resolvedOutput 'apply-results.json'
+            Export-EvidenceManifest -ManifestPath $resPath -Manifest @{ RunId = $script:RunId; RiskGate = $script:RiskGateSummary; Results = $results }
+            Write-Host "Apply results written: $resPath"
+            # An Apply that produced any 'failed' outcome must not report success. The
+            # per-action causes are already in apply-results.json and the event log.
+            $applyFailures = @($results | Where-Object { $_.Outcome -eq 'failed' -or $_.Outcome -eq 'unsupported-action' }).Count
+            if ($applyFailures -gt 0) {
+                throw "Apply failed for $applyFailures action(s); see apply-results.json. Manual review required before retry. ($ExitCode.ApplyFailed)"
+            }
+        }
+        'Verify' {
+            if (-not $PlanPath) { throw "Verify requires -PlanPath. ($ExitCode.PhaseGate)" }
+            $plan = [System.IO.File]::ReadAllText($PlanPath) | ConvertFrom-Json
+            $fresh = Invoke-Inventory -OutputDirectory $resolvedOutput -LogPath $resolvedEventLog
+            $summary = Invoke-Verify -Plan $plan -FreshInventory $fresh
+            if (-not $WhatIfPreference) {
+                $vPath = Join-Path $resolvedOutput 'verify.json'
+                Export-EvidenceManifest -ManifestPath $vPath -Manifest $summary
+                Write-Host "Verify written: $vPath"
+            }
+            Write-Host ("WS2 Verify: removed={0} retained={1} skipped={2} failed={3} unresolved={4}" -f $summary.Removed, $summary.Retained, $summary.Skipped, $summary.Failed, $summary.Unresolved)
+            if ($summary.Unresolved -gt 0) { exit $ExitCode.VerifyUnresolved }
+        }
+        'Rollback' {
+            if (-not $OutputDirectory) { throw "Rollback requires -OutputDirectory (where backups were written). ($ExitCode.PhaseGate)" }
+            Assert-Preconditions
+            $rb = Invoke-Rollback -OutputDirectory $OutputDirectory -LogPath $resolvedEventLog
+            Write-Host ("WS2 Rollback: restored={0} failed={1}" -f $rb.Restored, $rb.Failed)
+            if ($rb.Failed -gt 0) { exit $ExitCode.RollbackFailed }
+        }
+    }
+    if (-not $WhatIfPreference -and $resolvedEventLog) {
+        Write-JsonEventLogLine -LogPath $resolvedEventLog -Event @{ event = 'done'; phase = $Phase; runId = $script:RunId }
+    }
+    exit $ExitCode.Success
+}
+catch {
+    $failureMessage = $_.Exception.Message
+    if ($resolvedEventLog) {
+        try { Write-JsonEventLogLine -LogPath $resolvedEventLog -Event @{ event = 'error'; phase = $Phase; error = $failureMessage } } catch { }
+    }
+    # EXIT-CODE CONTRACT: map the documented class BEFORE emitting any diagnostic.
+    # Emitting a terminating diagnostic first ($ErrorActionPreference is 'Stop' at script
+    # scope, so Write-Error throws) would skip the mapping and return an undocumented 1.
+    $code = $ExitCode.ApplyFailed
+    if ($failureMessage -like '*PhaseGate*') { $code = $ExitCode.PhaseGate }
+    elseif ($failureMessage -like '*Plan hash mismatch*') { $code = $ExitCode.PlanHashMismatch }
+    elseif ($failureMessage -like '*requires elevation*') { $code = $ExitCode.NotElevated }
+    elseif ($failureMessage -like '*InventoryFailed*') { $code = $ExitCode.InventoryFailed }
+    # Non-terminating diagnostic so the mapped exit code below is always reached.
+    Write-Error -Message $failureMessage -ErrorAction Continue
+    exit $code
+}
+finally {
+    # No mounted image in WS2; nothing to dismount. Flush handles by forcing GC.
+    [System.GC]::Collect()
+    [System.GC]::WaitForPendingFinalizers()
+}
+}
+
 # Main
+if ($PSCmdlet.ParameterSetName -eq 'LiveRemediation') {
+    throw 'LiveRemediation is fail-closed: WS2 phase bodies are present, but the unified live dispatcher is not yet validated. No WS1 operation will run.'
+}
+
 # ---------------------------------------------------------------------------
 # Dot-sourcing exposes the helper functions for tests and performs no operation.
 # Keep dispatch and its exit statement out of the caller's session.
@@ -2718,7 +4567,7 @@ try {
     # whose effect must be confirmed on a booted image. This is what makes the documented
     # per-row fields operator-visible instead of schema decoration.
     if ($script:CatalogueUnverifiedRows.Count -gt 0) {
-        Write-StatusLog "UNVERIFIED catalogue rows in this plan ($($script:CatalogueUnverifiedRows.Count)): existing behaviour is unproven; the values are still written unless you skip the category." -Level Warning
+        Write-StatusLog "UNVERIFIED catalogue rows in this effective plan ($($script:CatalogueUnverifiedRows.Count)): the value is included only because its specific opt-in was selected; runtime behavior remains unproven." -Level Warning
         foreach ($unverifiedRow in $script:CatalogueUnverifiedRows) {
             Write-StatusLog ("  Unverified row: " + ($unverifiedRow | ConvertTo-Json -Compress -Depth 3)) -Level Warning
         }
@@ -2740,8 +4589,13 @@ try {
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
     }
-    # A commit changes the selected servicing target. When a working-copy path
-    # is supplied, the source remains untouched; otherwise legacy mode is in-place.
+    # Source images are never valid commit targets. A non-discard run must name
+    # a new, distinct working copy; this guard runs before backup, logging, copy,
+    # mount, or registry writes. -WhatIf and -Discard remain available for
+    # read-only preview / non-committing rehearsal without a working-copy path.
+    if (-not $Discard -and [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) {
+        throw 'Commit refused: -WorkingCopyPath is required so the source image remains unchanged. Select a new .wim destination; use -Discard for a non-committing rehearsal.'
+    }
     # Require a verified backup before any stateful activity; discard and
     # WhatIf remain available without creating that backup.
     if (-not $Discard -and -not $Backup) {
@@ -2843,6 +4697,7 @@ try {
         if ($script:SourceSha256 -cne $workingCopyHash) {
             throw "Working-copy SHA-256 mismatch for '$($script:WorkingCopyPathResolved)'. Do not mount or use this copy; preserve it for investigation."
         }
+        $script:WorkingCopyHashVerified = $true
         $ImageFile = $script:WorkingCopyPathResolved
         Write-StatusLog "Working copy created and hash-verified against source: '$ImageFile'."
     }
@@ -3445,10 +5300,19 @@ finally {
 
         if (-not $WhatIfPreference -and $script:NestedWs2PhaseResults.Count -eq 0) {
             $discardCompleted = [bool]($Discard -and -not $script:Mounted -and -not $script:DiscardAttempted -and $script:ExitCode -eq 0)
+            $sourceRecoveryVerified = $false
+            if (-not [string]::IsNullOrEmpty($script:SourceImageFile) -and -not [string]::IsNullOrEmpty($script:SourceSha256)) {
+                try { $sourceRecoveryVerified = ((Get-ServicerFileHash -Path $script:SourceImageFile) -ceq $script:SourceSha256) } catch { $sourceRecoveryVerified = $false }
+            }
             $phaseResults = Get-OfflineNestedWs2PhaseResults -RunCompleted ([bool]($script:ExitCode -eq 0)) `
                 -Committed ([bool]$script:Committed) -Discarded $discardCompleted `
                 -VerificationEnabled ([bool](-not $SkipVerification)) `
-                -VerificationPassed ([bool]($script:VerifyPassed -gt 0 -and $script:VerifyFailed -eq 0))
+                -VerificationPassed ([bool]($script:VerifyPassed -gt 0 -and $script:VerifyFailed -eq 0)) `
+                -SourceHashRecorded ([bool](-not [string]::IsNullOrEmpty($script:SourceSha256))) `
+                -WorkingCopyHashVerified ([bool]$script:WorkingCopyHashVerified) `
+                -HivesUnloaded ([bool](-not $script:SystemHiveLoaded -and -not $script:SoftwareHiveLoaded)) `
+                -MountClean ([bool](-not $script:Mounted -and -not $script:MountResidueDetected)) `
+                -RecoverySourceAvailable ([bool]$sourceRecoveryVerified)
             foreach ($phaseResult in $phaseResults) {
                 $null = $script:NestedWs2PhaseResults.Add($phaseResult)
                 Write-StatusLog ("Nested WS2 offline phase: " + ($phaseResult | ConvertTo-Json -Compress -Depth 4))

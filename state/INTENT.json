@@ -1,35 +1,36 @@
 {
-  "turn_id": "T113",
-  "task_id": "CATALOGUE-ROW-DOCUMENTATION-113",
-  "status": "done",
-  "goal": "Make every WS1 catalogue row a reviewable decision record (goal/scope/role/purpose/mechanism/skip switch/default/impact/uncovered/offline+runtime validation/first-boot requirement) and carry its provenance into the evidence manifest, so a written byte can never come from an undocumented row.",
+  "turn_id": "2026-12-13-plan-preflight-exitcode-contract",
+  "task_id": "WS2-APPLY-PREFLIGHT-ERROR-CODES",
+  "status": "complete",
+  "goal": "Preserve documented WS2 exit-code behavior for plan/inventory preflight failures while keeping those checks before filesystem output creation.",
   "scope": [
-    "WIM-Servicer-Catalogue.json",
+    "Invoke-EnrollmentRemediation.ps1",
     "WIM-Servicer-0.1.0.ps1",
-    "tests/ws1_catalogue_schema.py",
-    "tests/test_ws1_catalogue_documentation.py",
+    "tests/test_plan_snapshot_guard.py",
     "README.md",
-    "docs/operator-runbook.md",
-    "state/*"
+    "DONE.md",
+    "state/INTENT.json",
+    "state/LEDGER.jsonl",
+    "state/HANDOFF.md",
+    "state/PLATFORM.md"
   ],
   "acceptance": [
-    "All 159 shipped rows carry the 12 documented fields with values inside a declared vocabulary",
-    "Get-PolicyCatalog throws on a row missing/empty documented field, bad goal, bad default_state, unrecognised label, missing claim anchor, or missing runtime-validation statement",
-    "Code-side parameter rows and the opt-in TargetReleaseVersion pin carry OPERATOR-PARAM provenance and a CLAIMS anchor",
-    "Every evidence-manifest setting record carries catalogue_id, claims, evidence_label, goal, runtime_validation and still_needs_runtime_validation",
-    "UNVERIFIED rows are named in the plan, marked in -WhatIf, and listed in the manifest envelope",
-    "Every new guard has a negative control; README test count matches the suite"
+    "Pre-output preflight exceptions are caught and mapped to documented nonzero exit codes",
+    "Plan hash mismatch maps to 13; other validation failures map to ApplyFailed 15",
+    "No logs/output dirs are created before the checks",
+    "Portable contract with a negative control",
+    "Run full portable/state/fast/mutation/diff gates"
   ],
   "rollback": [
-    "Revert the files in scope to the previous commit. No image, hive, endpoint, tenant, firmware, or external service was modified."
+    "Revert only the preflight catch wrapper and its test if gates fail; preserve exact-snapshot validation and no-output ordering."
   ],
   "evidence": [
-    "python3 -m unittest discover -s tests -> 301 OK",
-    "python3 tools/turn_check.py --fast -> OK (301 tests + state JSON/claims CSV valid)",
-    "python3 tools/turn_check.py --mutate -> both controls pass",
-    "git diff --check -> clean",
-    "python3 static re-implementation of the loader contract over all 159 rows -> 0 violations, 1 UNVERIFIED row (W1-0157), 3 rows requiring first-boot validation"
+    "New Apply preflight runs before output path resolution, but throws outside the existing main try/catch, so invalid plans can bypass documented exit-code mapping and return generic shell failure.",
+    "Pre-output plan validation now catches failures, maps hash mismatch to code 13 and other preflight errors to ApplyFailed 15, reports non-terminating diagnostic then exits explicitly.",
+    "Focused tests 6 passed; full suite 335 passed; state validation, turn_check --fast, both mutation controls and diff check passed."
   ],
-  "timestamp": "2026-12-13T00:00:00Z",
-  "completed_at": "2026-12-13T00:00:00Z"
+  "blockers": [
+    "No Windows PowerShell 5.1/Pester to verify actual process exit codes or parameter/exception scope."
+  ],
+  "timestamp": "2026-12-13T00:00:00Z"
 }

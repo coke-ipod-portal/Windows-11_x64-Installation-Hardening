@@ -3,7 +3,7 @@
 - G-STATE [STATE-CSV-FIELDCOUNT-001]: confirm `git branch --show-current` + HEAD match INTENT/HANDOFF before acting; CLAIMS.csv is 11-col LF-only; `git diff --check` + `turn_check.py --fast` before closeout.
 - G-SAFETY [contract]: no `-Force`; copy+hash before apply; discard/rollback preserved; never delete or weaken an assertion for green; `-WhatIf` performs no log/backup/mount/dir/registry write.
 - G-BOM [TOOL-BOM-STRIP-001]: after editing any *.ps1 verify the UTF-8 BOM survived (`edit_file` strips it); `.gitattributes` keeps checkout LF/BOM-safe.
-- G-ASSERT-REAL [T111]: never compare a value with itself or echo a pre-state hash into a post-state slot; anchor inserts on a module boundary; re-run the suite in the same command as the commit.
+- G-ASSERT-REAL [T111,R0-WS1-ORDER-GUARD-SCOPE-2026-12-13]: never compare a value with itself or echo a pre-state hash into a post-state slot; anchor inserts on a module boundary; re-run the suite in the same command as the commit. Scope WS1 ShouldProcess/order assertions to the WS1 `# Main` dispatch; keep product-level SupportsShouldProcess assertion global.
 - G-PS-HARNESS [PS-HARNESS-MARKER-QUOTE-001,PS51-CHILD-STDERR-001]: harness `$` literals use single quotes; capture failing child stderr with ErrorAction Continue and assert exit+diagnostic; reset `$global:LASTEXITCODE` after deliberate negative controls.
 - G-PESTER-SCOPE [PESTER-SCRIPT-SCOPE-001]: resolve module paths inside BeforeAll, import `-Global`, never hide install failures with `-ErrorAction SilentlyContinue`.
 - G-INVENTORY-PRIVACY [A0/B4]: inventory is read-only and never emits tenant/device/user IDs, secrets, enrollment names/values or cert blobs; identifiers are `<redacted …>#<hash>` unless `-IncludeIncidentIdentifiers`.
