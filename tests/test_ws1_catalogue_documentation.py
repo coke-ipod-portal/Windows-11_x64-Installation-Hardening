@@ -143,7 +143,7 @@ def unverified_disclosure_issues(text):
         issues.append("no accumulator for UNVERIFIED catalogue rows")
     if "$script:CatalogueUnverifiedRows.Clear()" not in text:
         issues.append("accumulator is not reset per catalogue load (counts would double)")
-    if "UNVERIFIED catalogue rows in this plan" not in text:
+    if "UNVERIFIED catalogue rows in this effective plan" not in text:
         issues.append("plan does not disclose UNVERIFIED rows before writing")
     if "[UNVERIFIED: " not in text:
         issues.append("-WhatIf preview does not mark UNVERIFIED values")
@@ -225,7 +225,7 @@ class TestUnverifiedRowsAreDisclosed(unittest.TestCase):
 
     def test_silent_unverified_write_negative_control(self):
         text = product_text()
-        damaged = text.replace("UNVERIFIED catalogue rows in this plan", "Noted catalogue rows", 1)
+        damaged = text.replace("UNVERIFIED catalogue rows in this effective plan", "Noted catalogue rows", 1)
         self.assertNotEqual(damaged, text, "negative control must mutate its fixture")
         self.assertIn("plan does not disclose UNVERIFIED rows",
                       " ".join(unverified_disclosure_issues(damaged)))

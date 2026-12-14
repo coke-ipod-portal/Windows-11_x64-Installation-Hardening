@@ -79,6 +79,13 @@ def workflow_steps(path):
 
 
 class TestWorkflowStructure(unittest.TestCase):
+    def test_pester_invokes_wim_dot_source_runtime_guard(self):
+        workflow = (WORKFLOWS_DIR / "windows-powershell51-parse.yml").read_text(encoding="utf-8")
+        required = "tests/WIM-Servicer.DotSource.Tests.ps1"
+        self.assertIn(required, workflow)
+        damaged = workflow.replace(required, "tests/Removed.DotSource.Tests.ps1", 1)
+        self.assertNotIn(required, damaged, "negative control must detect when the dot-source guard leaves CI")
+
     def test_every_step_has_action_key(self):
         files = sorted(WORKFLOWS_DIR.glob("*.yml")) + sorted(WORKFLOWS_DIR.glob("*.yaml"))
         self.assertTrue(files, "no workflow files found")

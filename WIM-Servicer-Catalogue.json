@@ -1670,7 +1670,7 @@
         "WS1-CATALOGUE-WINDOWS-AI-001",
         "WS1-CATALOGUE-PAINT-001"
       ],
-      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images.",
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized \u2014 review with operator before applying to production images.",
       "goal": "G5",
       "scope": "machine",
       "role": "policy",
@@ -1699,7 +1699,7 @@
         "WS1-CATALOGUE-WINDOWS-AI-001",
         "WS1-CATALOGUE-PAINT-001"
       ],
-      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images.",
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized \u2014 review with operator before applying to production images.",
       "goal": "G5",
       "scope": "machine",
       "role": "policy",
@@ -1728,7 +1728,7 @@
         "WS1-CATALOGUE-WINDOWS-AI-001",
         "WS1-CATALOGUE-PAINT-001"
       ],
-      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized — review with operator before applying to production images.",
+      "note": "PATH-INCONSISTENCY (preserved verbatim): inherited path convention Microsoft\\Windows\\CurrentVersion\\Policies\\Paint (non-Policies path) differs from the Policies\\... convention used by all other static rows; NOT silently normalized \u2014 review with operator before applying to production images.",
       "goal": "G5",
       "scope": "machine",
       "role": "policy",
@@ -4395,7 +4395,7 @@
       "purpose": "AntiMDM catalogue row carried from the operator-authored catalogue.",
       "mechanism": "Registry policy value named in the row.",
       "skip_switch": "-SkipAntiMDM",
-      "default_state": "on",
+      "default_state": "opt-in",
       "impact": "Depends on the row; review path before relying on it.",
       "uncovered": "No runtime effectiveness claim is made for this row.",
       "offline_validation": "Reread value.",

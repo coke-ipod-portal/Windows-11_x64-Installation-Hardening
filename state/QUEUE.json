@@ -18,138 +18,14 @@
     "blocked_reason": "evidence-exhausted: no authoritative Microsoft contract for direct non-Policies AutoEnrollMDM path/value/applicability; GPO/Policies mapping remains the only evidenced write (gate:human/authoritative-source)."
   },
   {
-    "id": "WS2-BOOTSTRAP-071",
-    "title": "Bootstrap WS2 live enrollment remediation workstream",
-    "goal": "WS2",
-    "dependencies": [],
-    "status": "done",
-    "done_when": [
-      "Shared helper module (pure helpers) + WS2 entry point with phases and guards",
-      "Tests: PS parse harness + Python contract test + Pester (mocked)",
-      "Docs: coverage matrix, WS2 artifact matrix, human checklist, README",
-      "Local tests pass; state reconciled to current branch"
-    ],
-    "evidence": [
-      "python3 tools/turn_check.py --fast PASS (96 tests); BOM on both new .ps1 files; brace-balance heuristic OK; git diff --check clean",
-      "WS2 parse harness + Python contract test + Pester file written; Pester UNEXECUTED locally (no pwsh)"
-    ]
-  },
-  {
-    "id": "WS2-PESTER-CI-072",
-    "title": "Wire Pester WS2 tests into CI after Windows-runner verification",
-    "goal": "WS2",
-    "dependencies": [
-      "WS2-BOOTSTRAP-071"
-    ],
-    "status": "done",
-    "done_when": [
-      "Add a windows-latest CI job running Invoke-Pester on tests/WS2.Remediation.Tests.ps1",
-      "Confirm green on a Windows runner before merging",
-      "Keep Pester as R4; do not weaken assertions"
-    ],
-    "evidence": [
-      "CI green on branch arena/cc446218 (run 48918421881, parse job green including R4 Pester; portable-tests green)",
-      "Root cause of red run (48909787423): script-scope state in the test file; fixed by BeforeAll-local resolution; see state/LEDGER.jsonl PESTER-SCRIPT-SCOPE-001"
-    ]
-  },
-  {
-    "id": "VERIFY-R2-PSSCRIPTAN-073",
-    "title": "Add PSScriptAnalyzer with PSUseCompatibleSyntax targeting 5.1",
-    "goal": "WS1+WS2",
-    "dependencies": [],
-    "status": "done",
-    "done_when": [
-      "Pin PSScriptAnalyzer version; settings narrow (PSUseCompatibleSyntax 5.1 + PSUseCompatibleCommands 5.1 framework profile)",
-      "Fail on actionable findings; integrate into CI windows-latest",
-      "Negative controls (malformed settings; real finding) fail loudly",
-      "Findings fixed or suppressed with Justification; README/HANDOFF updated"
-    ],
-    "evidence": [
-      "CI run 48927627394 GREEN (head baeb9ea): all 6 steps green; no R2 finding annotations; zero findings on product files + tests/ harnesses.",
-      "Negative control 1 (malformed settings) and negative control 2 (constructor fixture flagged vs 3.0) both fired in run 48927207102 (after TargetVersions '3.0' fix).",
-      "Pester Should/Be/Not/Match/BeNullOrEmpty findings resolved by documenting IgnoreCommands=Should (justified - external Pester 5.6.1, not a platform cmdlet; CI-pinned tooling).",
-      "python3 tools/turn_check.py --fast PASS (110 tests); R2 contract tests: 15 portable."
-    ]
-  },
-  {
-    "id": "VERIFY-R5B-HIVEPARSE-074",
-    "title": "Add independent byte-level hive/artifact verification",
-    "goal": "WS1+WS2",
-    "dependencies": [],
-    "status": "done",
-    "done_when": [
-      "Install regipy/hivex and parse a produced/exported hive with a different-stack parser",
-      "Assert targeted values present (R5b)"
-    ],
-    "evidence": [
-      "tests/r5b-hive-verify.ps1 (windows-latest, run 48934020746 GREEN (head a24c4f4): disposable HKLM fixture key mirroring the servicer's two write types (REG_DWORD 0x1234 + REG_SZ 'owh-r5b-probe'); reg.exe save exports the real hive; regipy 6.5.0 (pinned) parses it with the independent stack; positive assertion + 5 negative controls (truncated hive, corrupt magic, mismatched expected data, missing subkey, missing value) all required green.",
-      "tools/r5b_hive_verify.py + tests/test_r5b_hive_verify.py: 15 portable rejection-path unittests (no regipy): missing hive, non-hive magic, missing/malformed/wrong-shape manifests, DWORD string/bool/out-of-range data, SZ non-string data; 152 portable tests pass + turn_check --fast PASS.",
-      "Found+fixed en route: (1) name-only workflow steps rejected by GitHub (Invalid workflow file) - reverted; durable guard tests/test_workflow_structure.py added (2). (2) PS 5.1 ConvertTo-Json pipeline-unrolls single-element arrays -> Write-Manifest uses -InputObject (guard G-R5B-CI / ledger WS1-R5B-001/002).",
-      "Honest scope limit: R5b positive assertion runs only in CI against a reg.exe-exported fixture hive in a disposable HKLM key - NOT against a serviced image (no WIM with real hives in CI); a real serviced image remains an R7 human gate."
-    ]
-  },
-  {
-    "id": "WS1-CATALOGUE-DATADRIVEN-075",
-    "title": "Refactor WIM-Servicer catalogue to data-driven JSON/PSD1",
-    "goal": "G7",
-    "dependencies": [
-      "WS2-BOOTSTRAP-071"
-    ],
-    "status": "done",
-    "done_when": [
-      "Extract settings into a validated JSON/PSD1 catalogue; every row maps to CLAIMS id",
-      "Keep existing safety contracts; do not restructure working code without verification",
-      "Cross-check: every registry value in code is in the matrix with a source label"
-    ],
-    "evidence": [
-      "WIM-Servicer-Catalogue.json (159 static rows, schema 1) committed + Get-PolicyCatalog data-driven rewrite; contract tests 24/24 + 135 full suite + mutate PASS; turn_check PASS; BOM intact; CI GREEN run 48929544911 @ e42dcfa (parse, portable-tests, R2 gate, Pester R4, preview fixture).",
-      "Equivalence: golden-snapshot test (tests/ws1-catalogue-golden.json) proves byte-identity of the 159 static rows vs the pre-refactor inline catalogue. 4 param-driven rows (81/87/159/160) + optional TargetRelease pin remain in code; WPBT stays in main.",
-      "CI-fail fix: ArrayList.Add() emitted the inserted index int as function output (326 rows printed, preview exited 1); silenced with $null =. Ledger WS1-CATALOGUE-002."
-    ]
-  },
-  {
-    "id": "WS2-RISKGATE-ENFORCE-076",
-    "title": "Enforce break-glass presence in code for WS2 Apply",
-    "goal": "WS2",
-    "dependencies": [
-      "WS2-BOOTSTRAP-071"
-    ],
-    "status": "done",
-    "done_when": [
-      "Require documented break-glass local admin + BitLocker recovery key acknowledgment before Apply (or explicit operator override recorded)",
-      "Emit a risk-gate summary"
-    ],
-    "evidence": [
-      "T111: enforced in code. Apply refuses to proceed unless the risk-gate inputs are acknowledged, and the summary (BreakGlassLocalAdminAvailable / BitLockerRecoveryKeyAvailable / override_reason_category, secret_material_collected = $false) is written to local evidence (riskGate = $script:RiskGateSummary).",
-      "-RiskGateOverride without -RiskGateOverrideReason throws the documented ParamError class; -RiskGateOverrideReason without -RiskGateOverride is also refused.",
-      "Covered by portable contracts TestWs2GuardMarkers.test_risk_gate_negative_control_requires_override_reason and test_apply_risk_summary_written_to_local_evidence. Runtime (Pester/Windows) behaviour remains UNEXECUTED."
-    ]
-  },
-  {
-    "id": "WS1-EVIDENCE-MANIFEST-077",
-    "title": "Emit a structured evidence manifest for WS1 (Part 11 step 9)",
-    "goal": "G7",
-    "dependencies": [],
-    "status": "done",
-    "done_when": [
-      "Write JSON-lines evidence manifest: inputs/hashes (source + serviced WIM SHA-256), catalogue version+hash, per-setting before/after, tool/DISM versions, UTC timestamps, verifier output",
-      "Manifest path parameterized (-EvidenceManifestPath or beside -LogPath); never overwritten (CreateNew)",
-      "Add R0 Python contract test + wire into CI parse/preview harness",
-      "Reuse script:SourceSha256 already computed at validation time"
-    ],
-    "evidence": [
-      "Implemented Write-EvidenceManifest (JSON-lines, UTF-8 no BOM, LF). -EvidenceManifestPath param (CreateNew reservation, never overwrite, gated away from WhatIf). Run envelope + per-setting desired/before/after/passed records. Emitted from finally on every exit path; validated by tests/test_ws1_format_validation.py + tests/preview-powershell51.ps1 (R5: real run emits valid manifest; reused path refused). Source SHA-256 + DISM/PS versions + catalogue hash/schema included.",
-      "T113: every manifest setting record carries catalogue_id, claims, evidence_label, goal, runtime_validation and still_needs_runtime_validation; the run envelope lists UNVERIFIED catalogue rows and the count of rows still needing runtime validation."
-    ]
-  },
-  {
     "id": "WS1-WS2-SINGLE-FILE-MIGRATION-103",
     "title": "Migrate production WS2 behavior into the WIM single-file operation safely",
     "goal": "WS1+WS2",
     "dependencies": [
       "WS2-REENROLL-POLICY-IMPLEMENT-098"
     ],
-    "status": "todo",
+    "status": "blocked",
+    "blocked_reason": "gate:human - final parameter dispatch equivalence and retirement of separate WS2 production files requires Windows PowerShell 5.1 parser/Pester/runtime validation; public LiveRemediation remains deliberately fail-closed.",
     "done_when": [
       "Design non-crossing operation parameter sets in WIM-Servicer-0.1.0.ps1",
       "Port WS2 inventory/plan/risk/apply/verify/rollback logic into functions in the WIM script without executing on dot-source",
@@ -161,7 +37,16 @@
       "Current repository has WS1 production logic in WIM-Servicer-0.1.0.ps1, WS2 production logic in Invoke-EnrollmentRemediation.ps1, and registry adapter in src/RegistryStateAdapter.psm1. T103 adds dot-source dispatch/exit guard only; it does not complete single-file migration. Broad migration is not safe to pretend complete without Windows runtime tests.",
       "T104 adds structured offline nested-phase outcomes to the WIM evidence manifest; this is partial convergence only and does not migrate live WS2 production logic.",
       "T105 adds the seven-phase live/offline path, convergence, and limitation matrix; WS2 production remains outside WIM pending staged migration.",
-      "T106 ensures offline nested-phase adapters are invoked/logged for actual servicing runs even when no manifest path is requested; WhatIf remains excluded."
+      "T106 ensures offline nested-phase adapters are invoked/logged for actual servicing runs even when no manifest path is requested; WhatIf remains excluded.",
+      "2026-12-13 review follow-up: WS2 plans include SHA-256 of the source inventory; Plan parses/hashes the same byte snapshot, and Apply requires the matching inventory before mutation. Apply also hashes/parses the same plan byte snapshot to avoid hash-then-read replacement races. Plan/Apply/Verify signatures accept object-shaped JSON results rather than only hashtables. Windows CI now invokes a Pester child-process test that dot-sources WIM with no image arguments and checks for clean no-write behavior plus a negative control. Single-file migration remains incomplete and cannot be certified in this non-Windows turn.",
+      "2026-12-13 staged migration: embedded source-equivalent definitions for all 11 HardeningHelpers functions and all 9 RegistryStateAdapter functions in WIM-Servicer-0.1.0.ps1. tests/test_single_file_architecture.py checks presence with a removal negative control. The WS2 phase workflows and entrypoint are still separate; no architecture-completion claim. Portable Windows PowerShell runtime validation unavailable.",
+      "Additional migration increment: copied all 23 WS2 context-guard, inventory, plan, risk, apply, verify, and rollback function bodies into WIM. The shared Assert-NativeArgumentFragment implementation was not duplicated; existing WS1 validator is stricter. `tests/test_single_file_architecture.py` checks the complete WS2 function-name set plus a negative control. This is static presence evidence only: live parameter dispatch, standalone wrapper retirement, Pester and PS 5.1 behavior remain open.",
+      "2026-12-13: WIM now declares disjoint OfflineImage/LiveRemediation parameter sets (25 WS1-only inputs, 13 WS2-only inputs; LogPath is shared) and LiveRemediation throws before the WS1 operation. Static contract test checks set assignment and has a negative control. This is a fail-closed boundary, not live dispatch; full migration remains in progress.",
+      "2026-12-13 additional increment: copied WS2 top-level phase orchestration into `Invoke-WS2LiveRemediation` inside WIM. It is not called: public LiveRemediation parameter set still fails closed until Windows parser/Pester review. Architecture-presence test asserts the phase switch, all phase calls, cleanup-finally markers, and has a missing-Rollback negative control. Separate script remains in place; no architecture completion claim.",
+      "2026-12-13 parameter tests: Pester child process now checks both invalid cross-context combinations (Live Phase + Offline ImageFile; Offline Index + Live OutputDirectory) and a valid Phase-only negative control reaches the intentional no-write fail-closed guard. Python contract verifies cases/negative control. Pester itself remains UNEXECUTED; current branch has no CI run.",
+      "2026-12-13 nested phase safety: WIM now has a complete `Get-WS2LiveReEnrollmentReductionDisposition` refusal (`Blocked`, explicit no-registry-write reason) and its copied live Apply orchestrator refuses before output or artifact changes; The copied orchestrator emits the blocked disposition and returns on WhatIf if invoked; it is not dispatched. Offline ReEnrollmentReduction statuses remain tied to WS1 catalogue commit/discard. Portable test checks guard plus a negative control. Actual supported live policy adapter still unimplemented; the public LiveRemediation route remains fail-closed.",
+      "2026-12-13: Added ReEnrollmentReduction as an explicit LiveRemediation phase name. Its internal orchestration branch previews a Blocked/no-write reason under WhatIf and otherwise refuses before output/log resolution; public route still fails closed and does not dispatch. Portable contract plus negative control and Pester valid-phase binding check added. 326 Python tests, fast/mutation/state/diff gates passed; Windows/Pester runtime unexecuted.",
+      "2026-12-13: strengthened offline nested RiskGate output: reports source hash, working-copy hash, hive/mount cleanup, verification, commit/discard, and recovery-source integrity; `Planned` only after all checks and completed run, otherwise `Blocked`. Rehashes original source before treating it as recovery source. Matrix/checklist and portable negative-control contract updated; 330 portable tests pass. Static only; Windows execution remains unverified."
     ]
   },
   {
@@ -172,7 +57,7 @@
       "WS2-RISKGATE-ENFORCE-076",
       "WS2-BOOTSTRAP-071"
     ],
-    "status": "todo",
+    "status": "blocked",
     "done_when": [
       "Run tests/parse-ws2-powershell51.ps1, tests/ps-analyzer-check.ps1 and Invoke-Pester tests/WS2.Remediation.Tests.ps1 on Windows PowerShell 5.1 and record verbatim output",
       "Exercise the dot-source guard: dot-source WS2 and confirm no banner, no elevation check, no phase dispatch, no fs write",
@@ -181,8 +66,10 @@
     ],
     "evidence": [
       "T111/T112: the same Windows gates now run green in CI (run 49129663035): R1 parse, R2 PSScriptAnalyzer, R4 Pester (16 tests), R5 preview/discard harness, R5b regipy hive check.",
-      "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human."
-    ]
+      "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human.",
+      "2026-12-13 reconciliation: local capability probe confirms Linux x86_64 and no powershell.exe/powershell/pwsh/Pester/PSScriptAnalyzer/DISM/reg.exe; no current-branch CI run was dispatched. Human gate only; no runtime result inferred."
+    ],
+    "blocked_reason": "gate:human - execution requires Windows PowerShell 5.1 and an authorized disposable Windows lab to run parse/analyzer/Pester plus hive Apply/Verify/Rollback; Linux portable contracts cannot substitute."
   },
   {
     "id": "WS1-REAL-IMAGE-SERVICE-113",
@@ -204,34 +91,13 @@
     "blocked_reason": "gate:human - requires an elevated Windows host, a licensed Windows image, and boot/OOBE observation that no sandbox can provide."
   },
   {
-    "id": "WS1-CATALOGUE-ROW-DOCUMENTATION-113",
-    "title": "Turn every catalogue row into a reviewable decision record and carry its provenance into evidence",
-    "goal": "G5",
-    "dependencies": [
-      "WS1-CATALOGUE-DATADRIVEN-075"
-    ],
-    "status": "done",
-    "done_when": [
-      "All 159 shipped rows carry goal/scope/role/purpose/mechanism/skip_switch/default_state/impact/uncovered/offline_validation/runtime_validation/requires_before_first_boot",
-      "The product refuses an under-documented row at runtime, not only in tests",
-      "Code-side parameter and release-pin rows carry OPERATOR-PARAM provenance plus a CLAIMS anchor",
-      "Evidence records and the run envelope expose the provenance and the UNVERIFIED disclosure"
-    ],
-    "evidence": [
-      "tests/test_ws1_catalogue_documentation.py: 26 tests (schema vocabulary, product loader contract, disclosure, provenance, negative controls)",
-      "Whole suite grew 275 -> 301 tests, all passing; turn_check --fast/--mutate clean",
-      "Static re-implementation of the loader contract: 0 violations across 159 rows; 1 UNVERIFIED row (W1-0157) now disclosed in plan, preview and envelope; 3 rows flagged requires_before_first_boot"
-    ],
-    "gate": "source-contract + portable tests (no PowerShell host needed)"
-  },
-  {
     "id": "WS1-CATALOGUE-RUNTIME-EXEC-114",
     "title": "Execute Get-PolicyCatalog's documented-row contract on a real Windows PowerShell 5.1 host",
     "goal": "G5",
     "dependencies": [
       "WS1-CATALOGUE-ROW-DOCUMENTATION-113"
     ],
-    "status": "todo",
+    "status": "blocked",
     "done_when": [
       "Get-PolicyCatalog runs on PS 5.1 and returns 163 entries with the new provenance keys present on every entry",
       "A mutated catalogue (missing documented field, bad goal, UNVERIFIED label typo, malformed claim id) throws with the row id in the message",
@@ -239,8 +105,10 @@
       "The evidence manifest shows catalogue_id/claims/evidence_label on every setting line"
     ],
     "evidence": [
-      "Blocked on a Windows PowerShell 5.1 host: the new loader checks use PSObject.Properties, ConvertFrom-Json and $setting.$field dispatch, which are only statically reviewed here (UNEXECUTED)"
+      "Blocked on a Windows PowerShell 5.1 host: the new loader checks use PSObject.Properties, ConvertFrom-Json and $setting.$field dispatch, which are only statically reviewed here (UNEXECUTED)",
+      "2026-12-13 reconciliation: capability probe found no Windows PowerShell runtime locally; gate remains human and behavior UNEXECUTED."
     ],
-    "gate": "human"
+    "gate": "human",
+    "blocked_reason": "gate:human - execution specifically requires Windows PowerShell 5.1; portable static checks cannot establish PSObject.Properties, ConvertFrom-Json, or dynamic-property runtime behavior."
   }
 ]

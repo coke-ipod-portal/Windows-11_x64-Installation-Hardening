@@ -7,10 +7,18 @@ workstreams:
   install image on a trusted host before first boot — optional unverified WPBT registry value, MDM / Entra /
   Workplace-Join enrollment controls, and a justified privacy/hardening catalogue. See
   `docs/operator-runbook.md`.
-- **WS2 — LiveRemediation** (`Invoke-EnrollmentRemediation.ps1` + `src/HardeningHelpers.psm1`):
-  on an endpoint enrolled to attacker-controlled tenant infrastructure, inventory first, preserve
-  evidence, then remove only the local artifacts attributable to that enrollment. See
-  `docs/ws2-artifact-matrix.md` and `docs/human-validation-checklist.md`.
+- **WS2 — LiveRemediation (incomplete / not release-ready)**: the live entrypoint, parameters, and
+  dispatch still run from `Invoke-EnrollmentRemediation.ps1`; the helper and registry adapter
+  modules remain in `src/*.psm1`. Function bodies and phase orchestration have been copied into the
+  WIM file, and separate `OfflineImage`/`LiveRemediation` parameter sets are declared. However,
+  `LiveRemediation` deliberately fails closed. Its declared phases include `ReEnrollmentReduction`,
+  which returns a precise blocked/no-write disposition in preview and refuses before output or
+  system changes otherwise; this is not a working policy writer. Runtime validation and retirement of separate
+  production dependencies are unfinished. In the copied orchestrator, Apply also refuses before
+  artifact changes because the live re-enrollment-reduction adapter is not implemented/validated.
+  The single-file architecture is **not met**; do not treat WS2 as a completed deliverable or the
+  copied orchestration as executable. See `state/QUEUE.json`,
+  `docs/ws2-artifact-matrix.md`, and `docs/human-validation-checklist.md`.
 
 > **IR WARNING (WS2):** This is **not** a complete APT response. Real incident response must run
 > under an authorized plan with forensic preservation (memory/disk acquisition) BEFORE cleanup,
@@ -23,11 +31,11 @@ workstreams:
 ## Repository layout
 
 ```
-WIM-Servicer-0.1.0.ps1        WS1 offline image servicer (Windows PowerShell 5.1, Desktop x64)
+WIM-Servicer-0.1.0.ps1        WS1 servicer + staged WS2 function-body copies; WS2 dispatch incomplete
 WIM-Servicer-Catalogue.json  WS1 static offline-policy catalogue (159 rows, data-driven; see below)
-Invoke-EnrollmentRemediation.ps1  WS2 live enrollment remediation (Windows PowerShell 5.1)
-src/HardeningHelpers.psm1     Shared pure helpers (logging, hashing, evidence manifest, catalogue loader)
-src/RegistryStateAdapter.psm1 Allow-listed MDM/WorkplaceJoin DWORD snapshot adapter (not wired into Apply)
+Invoke-EnrollmentRemediation.ps1  Current WS2 production entrypoint/dispatch (not yet retired)
+src/HardeningHelpers.psm1     Legacy WS2 helper source retained pending verified migration
+src/RegistryStateAdapter.psm1 Legacy allow-listed adapter source retained pending verified migration
 tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
 docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
 state/                       Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
@@ -47,9 +55,9 @@ WS1 (servicing a copy, then discard to rehearse):
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -Backup -Discard
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WhatIf   # preview, no writes
 # Optional supply a vendor/published SHA-256; the script refuses to service a mismatch:
-.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -Backup -ReferenceSha256 <64-hex>
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -ReferenceSha256 <64-hex>
 # Optional JSON-lines evidence manifest (Part 11 step 9); written once, never overwritten:
-.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -Backup -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl
 ```
 
 WS2 (inventory first, always read-only):
@@ -57,7 +65,7 @@ WS2 (inventory first, always read-only):
 .\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -WhatIf
 .\Invoke-EnrollmentRemediation.ps1 -Phase Inventory -OutputDirectory C:\evidence
 .\Invoke-EnrollmentRemediation.ps1 -Phase Plan    -OutputDirectory C:\evidence
-.\Invoke-EnrollmentRemediation.ps1 -Phase Apply   -PlanPath C:\evidence\plan.json -PlanHash <sha256> -BreakGlassLocalAdminAvailable -BitLockerRecoveryKeyAvailable -Confirm
+.\Invoke-EnrollmentRemediation.ps1 -Phase Apply   -PlanPath C:\evidence\plan.json -PlanHash <sha256> -InventoryPath C:\evidence\inventory.json -BreakGlassLocalAdminAvailable -BitLockerRecoveryKeyAvailable -Confirm
 ```
 
 ## Safety contracts (both workstreams)
@@ -65,12 +73,13 @@ WS2 (inventory first, always read-only):
 - `-WhatIf` performs **no** log, backup, mount, directory, or registry writes; only a plan to stdout.
 - `-Force` is **rejected** (backups are never overwritten).
 - A commit-capable run requires `-Backup`: the servicing target gets a non-overwriting `.bak` copy whose SHA-256 is verified before mounting. `-WhatIf` and `-Discard` do not require a backup because they do not commit image changes.
-- Use optional `-WorkingCopyPath C:\work\serviced.wim` to preserve the source image: after `ShouldProcess` approval, the script copies the source to a new `.wim` path (existing destinations are refused), verifies its SHA-256 against the source, then mounts/commits the copy. `-WhatIf` only reports the planned copy and makes no filesystem changes. Before approval, it checks the destination volume has at least the source WIM's current byte length free; that minimum covers copy capacity only, not DISM mount/scratch space. The manifest identifies `source_image_file` separately from the servicing `image_file`. Without `-WorkingCopyPath`, legacy in-place servicing remains available and therefore changes the supplied WIM on commit. The script rejects reparse-point directories in the working-copy destination's existing ancestor chain, but does not prove physical-volume identity or resolve all aliases (for example mapped drives). Use distinct normal local paths and retain independent recovery media.
+- Every commit requires `-WorkingCopyPath C:\work\serviced.wim`; in-place source-image commits are refused. After `ShouldProcess` approval, the script copies the source to a new `.wim` path (existing destinations are refused), verifies its SHA-256 against the source, then mounts/commits only the copy. `-WhatIf` and `-Discard` rehearsal may omit this path because they do not commit. Before approval, it checks the destination volume has at least the source WIM's current byte length free; that minimum covers copy capacity only, not DISM mount/scratch space. The manifest identifies `source_image_file` separately from the servicing `image_file`. The script rejects reparse-point directories in the working-copy destination's existing ancestor chain, but does not prove physical-volume identity or resolve all aliases (for example mapped drives). Use distinct normal local paths and retain independent recovery media.
 - Every destructive change is backed up first and is idempotent where feasible.
 - WS1 refuses to write the live `HKLM/HKCU`; it writes only under uniquely named offline mount points.
 - WS2 refuses WS1 parameters (`-ImageFile`, `-Index`, ...) and refuses mounted-image/image-file paths.
-- Apply is gated by an explicit plan **and** its SHA-256 (`-PlanHash`); only artifacts linked to a
-  selected enrollment are removed. Without `-Selection` the plan removes only artifacts whose
+- Apply is gated by an explicit plan **and** its SHA-256 (`-PlanHash`), plus `-InventoryPath` whose
+  current SHA-256 must match the source inventory digest embedded in the plan; only artifacts linked
+  to a selected enrollment are eligible for removal. Without `-Selection` the plan removes only artifacts whose
   attribution is positively `linked`; `possibly-linked` and `unknown` are retained and reported
   (fail-closed).
 - Every removal requires a verified, SHA-256-hashed backup; a backup that cannot be produced
@@ -172,8 +181,10 @@ Provenance travels with the value: every `setting` record in the evidence manife
 `catalogue_id`, `claims`, `evidence_label`, `goal`, `runtime_validation` and
 `still_needs_runtime_validation`, so a written byte can always be traced back to a reviewable
 row. Rows whose label is `UNVERIFIED` are named in the plan, marked `[UNVERIFIED: <id>]` in the
-`-WhatIf` preview, and listed in the manifest envelope — they are disclosed, never applied
-silently. The four param-driven
+`-WhatIf` preview, and listed in the manifest envelope. The only current `UNVERIFIED` catalogue
+row (`W1-0157`, `autoWorkplaceJoin`) is now excluded from writes by default; it requires the
+separate `-EnableUnverifiedWorkplaceJoinValue` opt-in in addition to any category selection.
+This opts into writing the value only and makes no runtime-effect claim. The four param-driven
 rows (AllowTelemetry, DODownloadMode, DeferFeatureUpdatesPeriodInDays,
 DeferQualityUpdatesPeriodInDays) and the opt-in TargetReleaseVersion pin remain in
 `Get-PolicyCatalog` because their data is parameter-driven. WPBT (`DisableWpbtExecution`, SYSTEM hive) is intentionally NOT in this file: the value is written only when `-EnableUnverifiedWpbtValue` is explicitly supplied. It is UNVERIFIED as OS behavior; default runs leave it unchanged (see R7/human gate).
@@ -205,17 +216,17 @@ Run on Windows PowerShell 5.1 (R1/R6):
 ```powershell
 .\tests\parse-powershell51.ps1
 .\tests\parse-ws2-powershell51.ps1
-Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI   # green in CI (windows-latest); UNEXECUTED locally (no pwsh)
+Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource.Tests.ps1 -CI   # Windows CI; UNEXECUTED locally (no pwsh)
 .\tests\ps-analyzer-check.ps1                             # R2, see rung table below
 ```
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 308 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 330 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **CI (windows-latest)** — `tests/parse-powershell51.ps1` (WS1 product) + `tests/parse-ws2-powershell51.ps1` (WS2) run in CI; negative controls included |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN - green in CI (windows-latest; latest green run 49130064803)** - settings + negative controls + fail-on-any-finding gate over product files and tests/ harnesses (`tests/ps-analyzer-check.ps1`); zero findings; syntax rule is a no-op under PS 5.1 (net462 build cannot parse PS 7 syntax) - syntax compatibility is enforced by R1 + banned-construct detector; command-compatibility gate is live; Pester `Should` assertion cmdlets documented as IgnoreCommands (external Pester 5.6.1, not a platform command) |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
-| R4 | Pester (mocked) | **RUN — green in CI (windows-latest; latest green run 49130064803)**, 17 tests incl. an isolated module-import test; UNEXECUTED locally (no pwsh) |
+| R4 | Pester (mocked) | **UNEXECUTED for current tree**; 20 tests are defined across WS2 helpers and WIM dot-source/context-isolation guards. The prior green CI run is historical and does not include the latest parameter-set tests; Windows PowerShell is unavailable locally. |
 | R5 | WhatIf/preview/failure-injection | **CI (windows-latest)** — `tests/preview-powershell51.ps1` runs the real script against a synthetic disposable image: `-Force` rejected pre-inspection, `-WhatIf` preview no-write contract, discard failure-cleanup (mount discarded, backup hash-matched, mount list clean) |
 | R5b | Byte-level hive verification | **RUN — CI (windows-latest; latest green run 49130064803)**: regipy 6.5.0 parses a real `reg.exe save`-exported fixture hive (DWORD + SZ, mirroring the servicer's two write types); positive assertions + 5 negative controls (truncated hive, bad magic, data mismatch, missing subkey, missing value). Portable rejection-path tests (15) also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI) — that remains an R7 human gate. |
 | R6 | CI green on this branch/commit | **RUN - green (run 49130064803; also 49129663035 on 447ef71)** — `state` (validate + turn_check --fast/--mutate), `portable-tests`, `parse` (R1 + R2 + R4 + R5), `r5b` |

@@ -104,14 +104,26 @@ def human_checklist_claim_issues(checklist_text):
         if phrase in checklist_text:
             issues.append("unsupported enrollment effect claim: " + phrase)
     required = (
-        "are** written to the",
-        "WS2 has no setter for them",
-        "Presence is",
-        "not evidence that an enrollment path is blocked",
+        "default WS1 catalogue writes three values to documented *Policies* locations",
+        "`AutoEnrollMDM=0`",
+        "`DisableRegistration=1`",
+        "`BlockAADWorkplaceJoin=1`",
+        "their presence proves only value state, not runtime enrollment prevention",
+        "Record each observed path as `blocked`, `not blocked`, `not applicable`, or `not tested`",
+        "WS2 has no live setter for these rows",
+        "their presence proves only value state, not runtime enrollment prevention",
     )
     for phrase in required:
         if phrase not in checklist_text:
             issues.append("missing implementation-limit statement: " + phrase)
+    stale = (
+        "do not expect MDM/Workplace Join values that current code does not write",
+        "Current code does not apply the listed enrollment policies",
+        "`BlockAADWorkplaceJoin` is not applied by current code",
+    )
+    for phrase in stale:
+        if phrase in checklist_text:
+            issues.append("stale catalogue expectation: " + phrase)
     return issues
 
 
@@ -217,9 +229,30 @@ class TestWs2ArtifactCrosswalk(unittest.TestCase):
 
     def test_checklist_unsupported_claim_negative_control(self):
         checklist = read_text(ROOT / "docs" / "human-validation-checklist.md")
-        damaged = checklist.replace("not evidence that an enrollment path is blocked", "Expect reduced via `BlockAADWorkplaceJoin=1`", 1)
+        damaged = checklist.replace("their presence proves only value state, not runtime enrollment prevention", "Expect reduced via `BlockAADWorkplaceJoin=1`", 1)
         self.assertNotEqual(damaged, checklist, "negative control must mutate its fixture")
         self.assertTrue(any("unsupported enrollment effect claim" in issue for issue in human_checklist_claim_issues(damaged)))
+
+    def test_checklist_covers_explicit_blocked_phase_and_offline_outcomes(self):
+        checklist_path = ROOT / "docs" / "human-validation-checklist.md"
+        checklist = read_text(checklist_path)
+        required = (
+            "`-Phase ReEnrollmentReduction`",
+            "public route refuses every LiveRemediation invocation",
+            "parameter binding only",
+            "ReEnrollmentReduction may report only the actual catalogue commit/discard disposition",
+            "ArtifactRemoval must be Blocked",
+            "RiskGate must list source-hash, working-copy hash, hive/mount cleanup, verification, commit/discard, and recovery-source checks",
+            "first enumerate channels on this exact build",
+            "Keep identifiers only in protected operator evidence",
+        )
+        self.assertTrue(all(marker in checklist for marker in required))
+
+        # Negative control: the checklist contract must fail when the phase-binding
+        # boundary instruction is removed.
+        damaged = checklist.replace("`-Phase ReEnrollmentReduction`", "`-Phase RemovedForNegativeControl`", 1)
+        self.assertNotIn("`-Phase ReEnrollmentReduction`", damaged)
+        self.assertFalse(all(marker in damaged for marker in required))
 
     def test_all_artifact_rows_reference_current_code_surfaces(self):
         self.assertEqual(artifact_crosswalk_issues(self.matrix, self.offline, self.live), [])

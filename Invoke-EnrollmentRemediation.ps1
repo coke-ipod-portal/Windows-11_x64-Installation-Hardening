@@ -746,14 +746,16 @@ function Invoke-Inventory {
 function Invoke-Plan {
     [CmdletBinding()]
     param(
-        [hashtable] $Inventory,
-        [string[]] $Selection
+        [object] $Inventory,
+        [string[]] $Selection,
+        [Parameter(Mandatory = $true)][ValidatePattern('^[0-9a-f]{64}$')][string] $InventorySha256
     )
     $plan = @{
         RunId        = $script:RunId
         Phase        = 'Plan'
         GeneratedUtc = [datetime]::UtcNow.ToString('o')
         Selection    = $Selection
+        SourceInventorySha256 = $InventorySha256
         Actions      = @()
     }
     $selectedSet = @{}
@@ -849,7 +851,7 @@ function Backup-RegistryKey {
 function Invoke-Apply {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
-        [hashtable] $Plan,
+        [object] $Plan,
         [string] $OutputDirectory,
         [string] $LogPath
     )
@@ -952,8 +954,8 @@ function Invoke-Apply {
 function Invoke-Verify {
     [CmdletBinding()]
     param(
-        [hashtable] $Plan,
-        [hashtable] $FreshInventory
+        [object] $Plan,
+        [object] $FreshInventory
     )
     $removed = 0; $retained = 0; $skipped = 0; $failed = 0; $unresolved = 0
     $remainingLocators = @{}
@@ -1153,8 +1155,18 @@ try {
             if (-not (Test-Path -LiteralPath $InventoryPath -PathType Leaf)) {
                 throw "Plan requires an inventory file (-InventoryPath). Run -Phase Inventory first. ($ExitCode.PhaseGate)"
             }
-            $inv = [System.IO.File]::ReadAllText($InventoryPath) | ConvertFrom-Json
-            $plan = Invoke-Plan -Inventory $inv -Selection $Selection
+            # Parse and hash the same byte snapshot so a concurrent file replacement
+            # cannot make the plan actions derive from bytes different from its binding.
+            $inventoryBytes = [System.IO.File]::ReadAllBytes($InventoryPath)
+            $inventorySha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $inventoryDigest = ([System.BitConverter]::ToString($inventorySha.ComputeHash($inventoryBytes)) -replace '-', '').ToLowerInvariant()
+            }
+            finally { $inventorySha.Dispose() }
+            $inventoryText = [System.Text.Encoding]::UTF8.GetString($inventoryBytes)
+            if ($inventoryText.Length -gt 0 -and $inventoryText[0] -eq [char]0xFEFF) { $inventoryText = $inventoryText.Substring(1) }
+            $inv = $inventoryText | ConvertFrom-Json
+            $plan = Invoke-Plan -Inventory $inv -Selection $Selection -InventorySha256 $inventoryDigest
             if (-not $WhatIfPreference) {
                 $planPath = Join-Path $resolvedOutput 'plan.json'
                 Export-EvidenceManifest -ManifestPath $planPath -Manifest $plan
@@ -1169,12 +1181,25 @@ try {
         'Apply' {
             if (-not $PlanPath) { throw "Apply requires -PlanPath. ($ExitCode.PhaseGate)" }
             if (-not $PlanHash) { throw "Apply requires -PlanHash (SHA-256 of the plan file). ($ExitCode.PhaseGate)" }
-            $actualHash = Get-Sha256FileHex -Path $PlanPath
+            # Hash and parse one byte snapshot; do not validate one plan file and
+            # then deserialize a potentially replaced file on a later read.
+            $planBytes = [System.IO.File]::ReadAllBytes($PlanPath)
+            $planSha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $actualHash = ([System.BitConverter]::ToString($planSha.ComputeHash($planBytes)) -replace '-', '').ToLowerInvariant()
+            }
+            finally { $planSha.Dispose() }
             if ($actualHash -ne $PlanHash.ToLowerInvariant()) {
                 throw "Plan hash mismatch (expected $PlanHash, got $actualHash). Refusing Apply. ($ExitCode.PlanHashMismatch)"
             }
+            if (-not $InventoryPath) { throw "Apply requires -InventoryPath to verify the source inventory bound to the plan. ($ExitCode.PhaseGate)" }
+            if (-not (Test-Path -LiteralPath $InventoryPath -PathType Leaf)) { throw "Apply source inventory is missing. ($ExitCode.PhaseGate)" }
+            $planText = [System.Text.Encoding]::UTF8.GetString($planBytes)
+            if ($planText.Length -gt 0 -and $planText[0] -eq [char]0xFEFF) { $planText = $planText.Substring(1) }
+            $plan = $planText | ConvertFrom-Json
+            $currentInventoryHash = Get-Sha256FileHex -Path $InventoryPath
+            if (-not $plan.SourceInventorySha256 -or $currentInventoryHash -ne [string]$plan.SourceInventorySha256) { throw 'Plan source inventory hash mismatch. Refusing Apply.' }
             Assert-Preconditions
-            $plan = [System.IO.File]::ReadAllText($PlanPath) | ConvertFrom-Json
             $results = Invoke-Apply -Plan $plan -OutputDirectory $resolvedOutput -LogPath $resolvedEventLog
             $resPath = Join-Path $resolvedOutput 'apply-results.json'
             Export-EvidenceManifest -ManifestPath $resPath -Manifest @{ RunId = $script:RunId; RiskGate = $script:RiskGateSummary; Results = $results }

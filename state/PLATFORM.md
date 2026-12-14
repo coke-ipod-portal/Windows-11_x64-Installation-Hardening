@@ -67,3 +67,64 @@
 - CI after fix: run 48918421881 GREEN on this branch (portable-tests [96 tests] + parse job: WS1 parse, WS2 parse, WS2 Pester R4, preview fixture). Annotations API reports parse -> success; portable-tests -> success.
 - pwsh install locally blocked (GitHub release assets redirect to release-assets.githubusercontent.com, outside the allowed hosts; PyPI has no PowerShell runtime; npm/Debian apt not reachable). Local R4 stays UNEXECUTED; CI is the R4/R6 rung here.
 - Workflow YAML validated with node yaml (via /tmp/arena-yaml, not repo); no repo files changed by YAML tooling.
+
+## 2026-12-13 (current branch intake and follow-up)
+
+- Current branch: `arena/dd8ec827-windows-11-x64-installation-ha`; HEAD at intake is branch-base `d17d918b3363356212cff7553dfbbc892761b2af`. Working tree includes existing follow-up changes; no clean-tree assumption.
+- `python -V`: Python 3.11.2; OS: Linux x86_64 (`Linux-6.1.158+-x86_64-with-glibc2.36`).
+- `command -v powershell`, `command -v pwsh`, `command -v PSScriptAnalyzer`: all unavailable. Windows PowerShell 5.1, DISM, reg.exe, Pester and PSScriptAnalyzer cannot be run locally.
+- R0: `python -m unittest discover -s tests -v` passed 318 tests after adding the Windows Pester dot-source guard to workflow coverage. `python tools/validate_state.py`, `python tools/turn_check.py --fast`, `python tools/turn_check.py --mutate`, and `git diff --check` passed.
+- WS1 commits now require a separate `-WorkingCopyPath`; local verification is source-contract only, not Windows execution.
+- UTF-8 BOM on `WIM-Servicer-0.1.0.ps1` confirmed by byte probe (`True`).
+- Workflow YAML was parsed with isolated `yaml@2.8.1` installed under `/tmp/arena-yaml-validation`: parse succeeded and `jobs.parse` was present. Initial `require('yaml')` from the repository failed because the package was not on the project module path; the isolated install resolved this without repository dependency changes.
+- No GitHub Actions run was dispatched in this turn. No image, endpoint, tenant, firmware, or external system was accessed or modified.
+- WS2 source-inventory plan binding is statically tested but not executed under Windows PowerShell. Full single-file production migration remains in progress; the live WS2 entry script and helper modules still exist.
+
+## 2026-12-13 staged WS2 consolidation observation
+- `python -m unittest discover -s tests -v` -> 320 passed after inlining 11 `HardeningHelpers.psm1` and 9 `RegistryStateAdapter.psm1` function definitions into `WIM-Servicer-0.1.0.ps1`; portable source-contract runtime only.
+- PowerShell 5.1/Pester/PSScriptAnalyzer are unavailable in this Linux sandbox (previous probe); no parser/runtime equivalence claim. Existing source modules and WS2 entry script remain, so mandatory single-file architecture is still not complete.
+- Final current-tree verification after adding a negative control for WS2 phase-function coverage: `python -m unittest discover -s tests -v` -> 321 passed; `python tools/validate_state.py` passed; `python tools/turn_check.py --fast` -> 321 passed; `python tools/turn_check.py --mutate` -> both negative controls passed; `git diff --check` passed.
+- 2026-12-13 parameter-boundary slice final R0: 322 portable tests passed; `turn_check --fast` 322 passed; mutation checks passed; state validation and diff check passed. Live parameter-set binding remains UNEXECUTED because Windows PowerShell 5.1 is unavailable. WIM LiveRemediation explicitly refuses before WS1 execution.
+- 2026-12-13 bounded capability recheck: `uname -srm` -> `Linux 6.1.158+ x86_64`; `command -v powershell.exe`, `powershell`, and `pwsh` -> all not found. Therefore PS 5.1 parameter binding and parser validation are unavailable locally.
+- Final R0 after inlining WS2 orchestration and introducing the fail-closed dual parameter sets: `python -m unittest discover -s tests -v` -> 323 passed; `python tools/turn_check.py --fast` -> 323 passed; mutation checks both passed; state validation and `git diff --check` passed. Windows PowerShell binder/parser/Pester still unavailable and unrun.
+
+- 2026-12-13 latest after parameter-context Pester test authoring: `python -m unittest discover -s tests -v` -> 324 passed. New Pester child-process parameter-binding cases are defined but unexecuted; `gh run list` returned no runs on this current branch.
+
+- 2026-12-13 re-enrollment guard slice: portable R0 325 passed; fast check 325 passed; mutation negative controls, state validation, and diff check passed. New disposition is source-contract tested only; no PowerShell behavior run.
+- 2026-12-13 live re-enrollment fail-closed increment: final portable R0 325 passed; fast gate 325 passed; mutation controls, state validation, and diff check passed. Windows Pester/PS 5.1 parsing remains unavailable; public live route remains guarded.
+
+## 2026-12-13 capability recheck (checklist phase)
+
+- `uname -srm` -> `Linux 6.1.158+ x86_64`; `python --version` -> Python 3.11.2; `git --version` -> 2.39.5.
+- `command -v powershell.exe powershell pwsh PSScriptAnalyzer` -> none found.
+- Python module probe -> `regipy`, `hivex`, and `pytest` unavailable. This does not change previous CI-only R5b evidence and does not establish Windows behavior.
+- `df -h .` -> 20G available; bounded `curl -I https://registry.npmjs.org/` -> HTTP/2 200. No package was installed and no external project/system was accessed.
+- Windows PowerShell 5.1, DISM, reg.exe, Pester, PSScriptAnalyzer, and Windows runtime validation remain unavailable locally.
+
+## 2026-12-13 current-turn tool surface and capability record
+
+- Exposed tool groups observed in this session: workspace read/write/edit/present; bash; web search/fetch and image search/generation; speech audition/generation; connected-app discovery/call; long-process start/read/stop; item-card display; user clarification UI; multi-tool parallel wrapper. No connected apps are enabled according to the current Arena note. No platform documentation was browsed (not needed for this code task).
+- Bounded commands run this turn: `git branch --show-current` -> `arena/dd8ec827-windows-11-x64-installation-ha`; `git status --short` showed existing modifications and untracked tests; `git diff --check` passed.
+- Probe: `uname -srm` -> `Linux 6.1.158+ x86_64`; `python --version` -> `Python 3.11.2`; `git --version` -> `git version 2.39.5`; `df -h .` -> 20G free.
+- Probe: `command -v powershell.exe`, `powershell`, `pwsh`, and `PSScriptAnalyzer` -> no paths/output. Consequently Windows PowerShell 5.1, Pester, PSScriptAnalyzer, DISM, and reg.exe cannot be executed here.
+- Earlier same-branch probe (2026-12-13): Python imports `regipy`, `hivex`, `pytest` -> all unavailable; permitted npm registry HEAD returned HTTP/2 200. No package installed. No hive file or licensed Windows image present was established.
+- CI: no current-branch CI dispatch or run result in this turn. Historical CI remains historical, not current-tree evidence.
+
+## 2026-12-13 current-tree verifier results
+
+- `python -m unittest discover -s tests -v` -> 330 tests passed (exit 0), Linux / Python 3.11.2; includes static banned-syntax, source-contract and portable negative-control tests, not PowerShell execution.
+- `python -m unittest tests.test_ws1_catalogue_contract tests.test_ws1_catalogue_documentation -v` -> 50 tests passed (exit 0); portable catalogue/schema/documentation contracts, not PS 5.1 runtime.
+- `python tools/validate_state.py` -> `state JSON and claims CSV are valid`.
+- `python tools/turn_check.py --fast` -> 330 tests passed.
+- `python tools/turn_check.py --mutate` -> `mutation check passed: malformed twelve-field row rejected`; `mutation check passed: multiple active queue items rejected`.
+- `git diff --check` -> exit 0 with no output.
+- `gh run list --branch arena/dd8ec827-windows-11-x64-installation-ha --limit 10 --json databaseId,headSha,status,conclusion,workflowName,createdAt` -> `[]`; no current-branch run found. No workflow was dispatched.
+- Hive discovery: `find . -type f (SYSTEM|SOFTWARE|NTUSER.DAT|*.hive|*.regf)` -> no matching files. Python imports `regipy`, `hivex`, `pytest` -> unavailable. R5b positive parse is not runnable locally; historical CI evidence is not a current-tree run.
+- Follow-up focused portable checks after checklist wording fix: full unittest suite -> 330 passed; catalogue contract/documentation -> 50 passed; R5b rejection-only module -> 15 passed; banned-syntax detector -> 7 passed. The R5b run covered malformed/missing input rejection only and did not parse a valid hive.
+- Pester inventory: `grep -RhE '^[[:space:]]*It[[:space:]]+' tests/*.Tests.ps1 | wc -l` -> 20 authored `It` declarations; not executed here.
+- Count reconciliation: `grep -RhE '^[[:space:]]*It[[:space:]]+' tests/*.Tests.ps1 | wc -l` -> 20 authored Pester `It` declarations; README corrected from 19. This is a source count only, not an executed Pester result.
+
+## 2026-12-13 queue reconciliation
+- Precondition probe: queue had 13 records, 5 unresolved and 8 done; one in_progress migration.
+- Archived the 8 `status=done` records unchanged by JSON content to `state/QUEUE-ARCHIVE.jsonl`; active queue retains 5 unresolved records, 0 done, exactly 1 in_progress. `python tools/validate_state.py` -> `state JSON and claims CSV are valid`; `git diff --check` -> exit 0.
+- Migration boundary probe: `grep -n '^function ' WIM-Servicer-0.1.0.ps1 | wc -l` -> 87; standalone WS2 `Invoke-EnrollmentRemediation.ps1` -> 24. Static function-copy presence does not establish behavior equivalence. Final dispatch/retirement therefore stays blocked pending Windows 5.1 parser/Pester/equivalence evidence.
