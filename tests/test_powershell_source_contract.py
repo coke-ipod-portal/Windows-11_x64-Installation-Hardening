@@ -646,7 +646,7 @@ class PowerShellSourceContractTests(unittest.TestCase):
 
     def test_pester_child_capture_preserves_expected_native_stderr(self):
         pester = (ROOT / 'tests/WIM-Servicer.DotSource.Tests.ps1').read_text(encoding='utf-8-sig')
-        self.assertIn('function Invoke-WimPesterChild {', pester)
+        self.assertIn('function global:Invoke-WimPesterChild {', pester)
         self.assertIn('$savedPreference = $ErrorActionPreference', pester)
         self.assertIn("$ErrorActionPreference = 'Continue'", pester)
         self.assertIn('$global:LASTEXITCODE = $LASTEXITCODE', pester)

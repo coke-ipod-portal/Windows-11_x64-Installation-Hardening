@@ -10,7 +10,8 @@
 $ErrorActionPreference = 'Stop'
 $global:WimDotSourceRepoRoot = Split-Path -Parent $PSScriptRoot
 
-function Invoke-WimPesterChild {
+# Pester 5 runs It bodies outside this file scope; expose the helper globally.
+function global:Invoke-WimPesterChild {
     param([string] $Executable, [string[]] $Arguments)
     $savedPreference = $ErrorActionPreference
     try {
