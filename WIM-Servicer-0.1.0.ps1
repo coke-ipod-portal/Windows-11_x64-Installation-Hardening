@@ -203,7 +203,8 @@ $script:WpbtEvidence = $null
 # disclosed in the plan/preview, the log and the evidence envelope so an operator
 # cannot write an unverified value without being told.
 $script:CatalogueUnverifiedRows = [System.Collections.ArrayList]::new()
-$script:CatalogueRowsRequiringRuntimeValidation = 0
+$script:CatalogueRowsRequiringBeforeFirstBoot = 0
+$script:CatalogueRowsWithRuntimeGate = 0
 $script:FinalImageSha256 = $null
 $script:ManifestPathResolved = $null
 $script:EvidenceManifestWritten = $false
@@ -245,7 +246,7 @@ function Write-StatusLog {
 
     if (-not [string]::IsNullOrEmpty($script:LogPathResolved)) {
         try {
-            Add-Content -LiteralPath $script:LogPathResolved -Value $line -Encoding UTF8 -ErrorAction Stop
+            Add-FileLine -Path $script:LogPathResolved -Line $line
         }
         catch {
             # Logging must never break servicing; warn once to console only.
@@ -384,6 +385,25 @@ function Assert-NativeArgumentFragment {
     }
 }
 
+function Format-NativeArgumentForLog {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [AllowNull()]
+        [string[]] $ArgumentList
+    )
+    foreach ($argument in @($ArgumentList)) {
+        if ($null -eq $argument) { continue }
+        if ($argument -match '\s') {
+            '"' + ($argument -replace '"', '\"') + '"'
+        }
+        else {
+            $argument
+        }
+    }
+}
+
 function Invoke-NativeCommand {
     [CmdletBinding()]
     param(
@@ -399,7 +419,8 @@ function Invoke-NativeCommand {
 
     Assert-NativeArgumentFragment -ArgumentList $ArgumentList
     Write-StatusLog "Running: $Description" -Level Verbose
-    Write-StatusLog "  $FilePath $($ArgumentList -join ' ')" -Level Verbose
+    $logArguments = Format-NativeArgumentForLog -ArgumentList $ArgumentList
+    Write-StatusLog "  $FilePath $logArguments" -Level Verbose
 
     # In Windows PowerShell 5.1 native stderr may become a terminating error
     # when redirected by a caller using Stop. Inspect the process exit code instead.
@@ -414,7 +435,7 @@ function Invoke-NativeCommand {
     finally { $ErrorActionPreference = $savedPreference }
     if ($null -eq $code) { throw "$Description did not return an exit code; the process may not have started." }
     if ($code -ne 0) {
-        throw "$Description failed with exit code $code ($FilePath $($ArgumentList -join ' ')). See DISM/reg output above and C:\Windows\Logs\Dism\dism.log."
+        throw "$Description failed with exit code $code ($FilePath $logArguments). See DISM/reg output above and C:\Windows\Logs\Dism\dism.log."
     }
 }
 
@@ -509,17 +530,9 @@ function Get-ServicerFileHash {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         throw "Get-ServicerFileHash: path not found: $Path"
     }
-    $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
-    try {
-        $sha = [System.Security.Cryptography.SHA256]::Create()
-        try { $digest = $sha.ComputeHash($stream) }
-        finally { $sha.Dispose() }
-    }
-    finally {
-        $stream.Dispose()
-    }
-    # Same casing as Get-FileHash -Algorithm SHA256 so downstream comparisons are unchanged.
-    return ([System.BitConverter]::ToString($digest) -replace '-', '').ToUpperInvariant()
+    # Delegates to the shared WhatIf-safe implementation so the stream/crypto code exists once.
+    # It returns upper-case hex, matching Get-FileHash -Algorithm SHA256 and downstream comparisons.
+    return (Get-FileHashSha256Hex -Path $Path)
 }
 
 function Test-WimContainer {
@@ -599,7 +612,7 @@ function Get-OfflineNestedWs2PhaseResults {
     $planStatus = if ($RunCompleted) { 'Planned' } else { 'Blocked' }
     $configurationStatus = if ($Committed) { 'Applied' } elseif ($Discarded) { 'NotApplicable' } else { 'Blocked' }
     $verifyStatus = if (-not $VerificationEnabled) { 'Blocked' } elseif ($VerificationPassed) { 'Verified' } else { 'Blocked' }
-    $rollbackStatus = if ($Discarded) { 'Applied' } elseif ($Committed) { 'NotApplicable' } else { 'Blocked' }
+    $rollbackStatus = if ($Discarded) { 'Discarded' } elseif ($Committed) { 'NotApplicable' } else { 'Blocked' }
     $offlineRiskChecks = [ordered]@{
         source_hash_recorded = $SourceHashRecorded
         working_copy_hash_verified = $WorkingCopyHashVerified
@@ -709,15 +722,35 @@ function Write-EvidenceManifest {
 
     $enc = New-Object System.Text.UTF8Encoding($false)
     $sw = $null
+    $tempPath = $null
     try {
-        $sw = New-Object System.IO.StreamWriter($ManifestPath, $false, $enc)
+        # Write the complete JSONL document to a sibling temporary file, then move the
+        # finished file over the path reserved with CreateNew. A mid-write failure leaves
+        # only a temporary file; the reserved target is never presented as a complete
+        # manifest.
+        $manifestDir = [System.IO.Path]::GetDirectoryName($ManifestPath)
+        $manifestName = [System.IO.Path]::GetFileName($ManifestPath)
+        $tempPath = [System.IO.Path]::Combine($manifestDir, ($manifestName + '.tmp-' + [guid]::NewGuid().ToString('N')))
+        $sw = New-Object System.IO.StreamWriter($tempPath, $false, $enc)
         foreach ($line in $lines) {
             $sw.Write($line)
             $sw.Write([char]10)
         }
+        $sw.Dispose()
+        $sw = $null
+        if (Test-Path -LiteralPath $ManifestPath -PathType Leaf) {
+            [System.IO.File]::Replace($tempPath, $ManifestPath, $null)
+        }
+        else {
+            [System.IO.File]::Move($tempPath, $ManifestPath)
+        }
+        $tempPath = $null
     }
     finally {
         if ($null -ne $sw) { $sw.Dispose() }
+        if ($null -ne $tempPath -and (Test-Path -LiteralPath $tempPath -PathType Leaf)) {
+            Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -1401,7 +1434,7 @@ function Get-OfflineCertificateInventory {
         [ValidateRange(1, 4096)][int] $MaximumEntries = 256
     )
 
-    # SOURCED C-0019: machine and machine-policy store roots. See docs/certificate-inventory.md.
+    # Scope: machine and machine-policy store roots; see docs/offline-inventory-coverage.md (claim LOCAL-G3-INVENTORY-SCOPE-021).
     # INFERRED probe: Certificates child names only; never parse blobs or assert trust.
     $roots = @('Microsoft\SystemCertificates', 'Policies\Microsoft\SystemCertificates')
     # Project only names/statuses. Do not forward arbitrary reader fields or exception text.
@@ -2416,7 +2449,8 @@ function Get-PolicyCatalog {
     # This function is called more than once per run (plan/preview, then the SOFTWARE-hive
     # section). Reset the accumulators first, otherwise the disclosure counts would double.
     $script:CatalogueUnverifiedRows.Clear()
-    $script:CatalogueRowsRequiringRuntimeValidation = 0
+    $script:CatalogueRowsRequiringBeforeFirstBoot = 0
+    $script:CatalogueRowsWithRuntimeGate = 0
     $catalogueFile = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
     if (-not (Test-Path -LiteralPath $catalogueFile)) {
         throw "Offline-policy catalogue not found: $catalogueFile (expected next to WIM-Servicer-0.1.0.ps1). Refusing to apply a partially-populated catalogue."
@@ -2521,7 +2555,8 @@ function Get-PolicyCatalog {
         if ([string]::IsNullOrWhiteSpace([string]$setting.runtime_validation) -or [string]$setting.runtime_validation -notmatch 'R7|human gate|booted') {
             throw "Offline-policy catalogue row '$rowId' must state runtime validation (the R7 human gate); an offline write never proves enforced behaviour."
         }
-        if ($requiresFirstBoot) { $script:CatalogueRowsRequiringRuntimeValidation++ }
+        if ($requiresFirstBoot) { $script:CatalogueRowsRequiringBeforeFirstBoot++ }
+        $script:CatalogueRowsWithRuntimeGate++
         $staticByPosition[$pos] = $setting
         $targetKey = ([string]$setting.hive) + '|' + ([string]$setting.path) + '|' + ([string]$setting.name)
         if ($seenTargets.ContainsKey($targetKey)) {
@@ -2565,6 +2600,7 @@ function Get-PolicyCatalog {
                 RuntimeValidation = $row.RuntimeValidation
                 RequiresBeforeFirstBoot = $paramProvenance.RequiresBeforeFirstBoot
             })
+            $script:CatalogueRowsWithRuntimeGate++
             continue
         }
         $setting = $staticByPosition[$position]
@@ -2574,13 +2610,25 @@ function Get-PolicyCatalog {
         if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($name)) {
             throw "Offline-policy catalogue row '$([string]$setting.id)' is missing path or name."
         }
+        if ($path -match '(^|[\\/])\.\.([\\/]|$)' -or $path -match '^(?:[A-Za-z]:[\\/]|[\\/])' -or $path -match '^(?:HKLM|HKCU|HKCR|HKU|Registry|Registry::):' -or $path -notlike 'Microsoft\*') {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' has an unsafe registry path '$path'."
+        }
+        if ([string]$setting.hive -ne 'SOFTWARE') {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' targets unsupported hive '$([string]$setting.hive)'."
+        }
         if ($type -notin @('REG_DWORD', 'REG_SZ')) {
             throw "Offline-policy catalogue row '$([string]$setting.id)' has unsupported type '$type'."
         }
         if ($type -eq 'REG_DWORD') {
+            if ($setting.data -isnot [int] -and $setting.data -isnot [long]) {
+                throw "Offline-policy catalogue row '$([string]$setting.id)' has non-integer REG_DWORD data."
+            }
             $data = [int]$setting.data
         }
         else {
+            if ($setting.data -isnot [string]) {
+                throw "Offline-policy catalogue row '$([string]$setting.id)' has non-string REG_SZ data."
+            }
             $data = [string]$setting.data
         }
         # Assign to $null so the Add() return value (the index int) is not emitted
@@ -2775,7 +2823,7 @@ function Add-FileLine {
     )
     # UTF-8 without BOM keeps JSON Lines and transcripts diff-friendly.
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::AppendAllText($Path, $Line + [Environment]::NewLine, $utf8NoBom)
+    [System.IO.File]::AppendAllText($Path, $Line + [char]10, $utf8NoBom)
 }
 
 function Write-JsonEventLogLine {
@@ -3261,6 +3309,9 @@ function Assert-Preconditions {
     # IsWindows variable so this stays Windows PowerShell 5.1 compatible.
     if ($env:OS -and $env:OS -notlike '*Windows*') {
         throw "WS2 requires Windows. Current OS: $($env:OS)"
+    }
+    if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
+        throw 'WS2 requires Windows. The Windows identity APIs are unavailable on this platform.'
     }
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
@@ -3937,7 +3988,16 @@ function Backup-RegistryKey {
     # path containing a space would otherwise truncate the export silently.
     $arguments = @('export', ('"' + $nativePath + '"'), ('"' + $out + '"'), '/y')
     Assert-NativeArgumentFragment -ArgumentList $arguments
-    $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
+    $proc = $null
+    try {
+        $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait -ErrorAction Stop
+    }
+    catch {
+        throw "Backup failed: could not start reg.exe for '$nativePath'. $($_.Exception.Message)"
+    }
+    if ($null -eq $proc) {
+        throw 'Backup failed: reg.exe did not return a process handle.'
+    }
     if ($proc.ExitCode -ne 0) {
         throw "Backup failed: reg.exe export returned exit code $($proc.ExitCode) for '$nativePath'."
     }
@@ -3991,7 +4051,7 @@ function Invoke-Apply {
                     $xml = Export-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath
                     $xmlPath = Join-Path $backupDir ("task-$($task.TaskName).xml")
                     if (Test-Path -LiteralPath $xmlPath) { throw "Backup refused: task XML destination already exists: '$xmlPath'." }
-                    Set-Content -LiteralPath $xmlPath -Value $xml -Encoding UTF8 -ErrorAction Stop
+                    [System.IO.File]::WriteAllText($xmlPath, $xml, (New-Object System.Text.UTF8Encoding($false)))
                     if (-not (Test-Path -LiteralPath $xmlPath -PathType Leaf)) { throw 'Backup failed: task XML was not written.' }
                     $xmlSha = Get-Sha256FileHex -Path $xmlPath
                     Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction Stop
@@ -4131,7 +4191,14 @@ function Invoke-Rollback {
                 if (-not $PSCmdlet.ShouldProcess($backupPath, 'Re-import verified registry backup')) { continue }
                 $arguments = @('import', ('"' + $backupPath + '"'))
                 Assert-NativeArgumentFragment -ArgumentList $arguments
-                $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
+                $proc = $null
+                try {
+                    $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait -ErrorAction Stop
+                }
+                catch {
+                    throw "Rollback failed: could not start reg.exe for '$backupPath'. $($_.Exception.Message)"
+                }
+                if ($null -eq $proc) { throw 'Rollback failed: reg.exe did not return a process handle.' }
                 if ($proc.ExitCode -eq 0) { $restored++ } else { $failed++ }
             }
             elseif ($extension -eq '.xml' -and $result.Locator) {
@@ -4139,7 +4206,9 @@ function Invoke-Rollback {
                 $taskName = Split-Path -Leaf ([string]$result.Locator)
                 $taskPath = Split-Path -Parent ([string]$result.Locator)
                 if (-not $taskPath.EndsWith('\')) { $taskPath += '\' }
-                Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Xml (Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop) -ErrorAction Stop | Out-Null
+                $xmlText = [System.IO.File]::ReadAllText($backupPath)
+                if ($xmlText.Length -gt 0 -and $xmlText[0] -eq [char]0xFEFF) { $xmlText = $xmlText.Substring(1) }
+                Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Xml $xmlText -ErrorAction Stop | Out-Null
                 $restored++
             }
             elseif ($extension -eq '.cer') {
@@ -4157,8 +4226,12 @@ function Invoke-Rollback {
             Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'rollback-action'; locator = $result.Locator; outcome = 'failed'; error = $_.Exception.Message }
         }
     }
+    $reportPath = Join-Path $OutputDirectory 'rollback.json'
+    $report = @{ RunId = $script:RunId; Restored = $restored; Failed = $failed; Unrestorable = @($unrestorable) }
+    [System.IO.File]::WriteAllText($reportPath, ($report | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "Rollback report written: $reportPath"
     if ($unrestorable.Count -gt 0) {
-        Write-Host "Rollback: $($unrestorable.Count) artifact(s) require manual restore or remain unrestorable; see rollback report."
+        Write-Host "Rollback: $($unrestorable.Count) artifact(s) require manual restore or remain unrestorable; see rollback.json."
     }
     Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'rollback'; restored = $restored; failed = $failed; unrestorable = $unrestorable.Count }
     return @{ Restored = $restored; Failed = $failed; Unrestorable = $unrestorable }
@@ -4376,7 +4449,19 @@ try {
         }
         'Verify' {
             if (-not $PlanPath) { throw "Verify requires -PlanPath. ($ExitCode.PhaseGate)" }
-            $plan = [System.IO.File]::ReadAllText($PlanPath) | ConvertFrom-Json
+            if (-not $PlanHash) { throw "Verify requires -PlanHash (SHA-256 of the plan file). ($ExitCode.PhaseGate)" }
+            $planBytes = [System.IO.File]::ReadAllBytes($PlanPath)
+            $planSha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $actualPlanHash = ([System.BitConverter]::ToString($planSha.ComputeHash($planBytes)) -replace '-', '').ToLowerInvariant()
+            }
+            finally { $planSha.Dispose() }
+            if ($actualPlanHash -ne $PlanHash.ToLowerInvariant()) {
+                throw "Plan hash mismatch (expected $PlanHash, got $actualPlanHash). Refusing Verify. ($ExitCode.PlanHashMismatch)"
+            }
+            $planText = [System.Text.Encoding]::UTF8.GetString($planBytes)
+            if ($planText.Length -gt 0 -and $planText[0] -eq [char]0xFEFF) { $planText = $planText.Substring(1) }
+            $plan = $planText | ConvertFrom-Json -ErrorAction Stop
             $fresh = Invoke-Inventory -OutputDirectory $resolvedOutput -LogPath $resolvedEventLog
             $summary = Invoke-Verify -Plan $plan -FreshInventory $fresh
             if (-not $WhatIfPreference) {
@@ -4572,7 +4657,7 @@ try {
             Write-StatusLog ("  Unverified row: " + ($unverifiedRow | ConvertTo-Json -Compress -Depth 3)) -Level Warning
         }
     }
-    Write-StatusLog "Catalogue rows requiring runtime validation on a booted image (R7 human gate): $($script:CatalogueRowsRequiringRuntimeValidation). Readback proves bytes, not enforced behaviour." -Level Warning
+    Write-StatusLog "Catalogue rows requiring a write before first boot: $($script:CatalogueRowsRequiringBeforeFirstBoot). Every row carries an R7 runtime-validation gate; readback proves bytes, not enforced behaviour." -Level Warning
     if ($Backup) { Write-StatusLog "Planned backup: $plannedImage.bak" }
     Write-StatusLog 'Policy registry writes are not GPOs and may be ignored or overridden. Review README and catalog; restore the WIM backup to undo a commit.' -Level Warning
     if ($WhatIfPreference) {
@@ -5380,7 +5465,8 @@ finally {
                     settings_total            = $script:EvidenceRows.Count
                     catalogue_unverified_rows = $unverifiedIds
                     catalogue_unverified_detail = @($script:CatalogueUnverifiedRows)
-                    catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsRequiringRuntimeValidation
+                    catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsWithRuntimeGate
+                    catalogue_rows_requiring_before_first_boot = $script:CatalogueRowsRequiringBeforeFirstBoot
                     writes_ok                 = $script:WriteSuccess
                     writes_failed             = $script:WriteFailed
                     verify_pass               = $script:VerifyPassed

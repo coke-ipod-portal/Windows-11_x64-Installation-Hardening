@@ -255,6 +255,9 @@ function Assert-Preconditions {
     if ($env:OS -and $env:OS -notlike '*Windows*') {
         throw "WS2 requires Windows. Current OS: $($env:OS)"
     }
+    if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
+        throw 'WS2 requires Windows. The Windows identity APIs are unavailable on this platform.'
+    }
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
     $elevated = $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -956,7 +959,16 @@ function Backup-RegistryKey {
     # path containing a space would otherwise truncate the export silently.
     $arguments = @('export', ('"' + $nativePath + '"'), ('"' + $out + '"'), '/y')
     Assert-NativeArgumentFragment -ArgumentList $arguments
-    $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
+    $proc = $null
+    try {
+        $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait -ErrorAction Stop
+    }
+    catch {
+        throw "Backup failed: could not start reg.exe for '$nativePath'. $($_.Exception.Message)"
+    }
+    if ($null -eq $proc) {
+        throw 'Backup failed: reg.exe did not return a process handle.'
+    }
     if ($proc.ExitCode -ne 0) {
         throw "Backup failed: reg.exe export returned exit code $($proc.ExitCode) for '$nativePath'."
     }
@@ -1010,7 +1022,7 @@ function Invoke-Apply {
                     $xml = Export-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath
                     $xmlPath = Join-Path $backupDir ("task-$($task.TaskName).xml")
                     if (Test-Path -LiteralPath $xmlPath) { throw "Backup refused: task XML destination already exists: '$xmlPath'." }
-                    Set-Content -LiteralPath $xmlPath -Value $xml -Encoding UTF8 -ErrorAction Stop
+                    [System.IO.File]::WriteAllText($xmlPath, $xml, (New-Object System.Text.UTF8Encoding($false)))
                     if (-not (Test-Path -LiteralPath $xmlPath -PathType Leaf)) { throw 'Backup failed: task XML was not written.' }
                     $xmlSha = Get-Sha256FileHex -Path $xmlPath
                     Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction Stop
@@ -1150,7 +1162,14 @@ function Invoke-Rollback {
                 if (-not $PSCmdlet.ShouldProcess($backupPath, 'Re-import verified registry backup')) { continue }
                 $arguments = @('import', ('"' + $backupPath + '"'))
                 Assert-NativeArgumentFragment -ArgumentList $arguments
-                $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait
+                $proc = $null
+                try {
+                    $proc = Start-Process -FilePath 'reg.exe' -ArgumentList $arguments -NoNewWindow -PassThru -Wait -ErrorAction Stop
+                }
+                catch {
+                    throw "Rollback failed: could not start reg.exe for '$backupPath'. $($_.Exception.Message)"
+                }
+                if ($null -eq $proc) { throw 'Rollback failed: reg.exe did not return a process handle.' }
                 if ($proc.ExitCode -eq 0) { $restored++ } else { $failed++ }
             }
             elseif ($extension -eq '.xml' -and $result.Locator) {
@@ -1158,7 +1177,9 @@ function Invoke-Rollback {
                 $taskName = Split-Path -Leaf ([string]$result.Locator)
                 $taskPath = Split-Path -Parent ([string]$result.Locator)
                 if (-not $taskPath.EndsWith('\')) { $taskPath += '\' }
-                Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Xml (Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop) -ErrorAction Stop | Out-Null
+                $xmlText = [System.IO.File]::ReadAllText($backupPath)
+                if ($xmlText.Length -gt 0 -and $xmlText[0] -eq [char]0xFEFF) { $xmlText = $xmlText.Substring(1) }
+                Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Xml $xmlText -ErrorAction Stop | Out-Null
                 $restored++
             }
             elseif ($extension -eq '.cer') {
@@ -1176,8 +1197,12 @@ function Invoke-Rollback {
             Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'rollback-action'; locator = $result.Locator; outcome = 'failed'; error = $_.Exception.Message }
         }
     }
-    if ($unrestorable.Count -gt 0) {
-        Write-Host "Rollback: $($unrestorable.Count) artifact(s) require manual restore or remain unrestorable; see rollback report."
+    $reportPath = Join-Path $OutputDirectory 'rollback.json'
+    $report = @{ RunId = $script:RunId; Restored = $restored; Failed = $failed; Unrestorable = @($unrestorable) }
+    [System.IO.File]::WriteAllText($reportPath, ($report | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "Rollback report written: $reportPath"
+    if ($unresturable.Count -gt 0) {
+        Write-Host "Rollback: $($unresturable.Count) artifact(s) require manual restore or remain unrestorable; see rollback.json."
     }
     Write-JsonEventLogLine -LogPath $LogPath -Event @{ event = 'rollback'; restored = $restored; failed = $failed; unrestorable = $unrestorable.Count }
     return @{ Restored = $restored; Failed = $failed; Unrestorable = $unrestorable }
@@ -1364,7 +1389,19 @@ try {
         }
         'Verify' {
             if (-not $PlanPath) { throw "Verify requires -PlanPath. ($ExitCode.PhaseGate)" }
-            $plan = [System.IO.File]::ReadAllText($PlanPath) | ConvertFrom-Json
+            if (-not $PlanHash) { throw "Verify requires -PlanHash (SHA-256 of the plan file). ($ExitCode.PhaseGate)" }
+            $planBytes = [System.IO.File]::ReadAllBytes($PlanPath)
+            $planSha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $actualPlanHash = ([System.BitConverter]::ToString($planSha.ComputeHash($planBytes)) -replace '-', '').ToLowerInvariant()
+            }
+            finally { $planSha.Dispose() }
+            if ($actualPlanHash -ne $PlanHash.ToLowerInvariant()) {
+                throw "Plan hash mismatch (expected $PlanHash, got $actualPlanHash). Refusing Verify. ($ExitCode.PlanHashMismatch)"
+            }
+            $planText = [System.Text.Encoding]::UTF8.GetString($planBytes)
+            if ($planText.Length -gt 0 -and $planText[0] -eq [char]0xFEFF) { $planText = $planText.Substring(1) }
+            $plan = $planText | ConvertFrom-Json -ErrorAction Stop
             $fresh = Invoke-Inventory -OutputDirectory $resolvedOutput -LogPath $resolvedEventLog
             $summary = Invoke-Verify -Plan $plan -FreshInventory $fresh
             if (-not $WhatIfPreference) {

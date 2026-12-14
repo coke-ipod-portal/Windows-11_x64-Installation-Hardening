@@ -1,0 +1,154 @@
+"""Regression guards for the review-driven hardening fixes.
+
+These are portable source-contract checks; they do not execute PowerShell or
+Windows APIs. Each guard asserts the safety-relevant marker is present in both
+production copies where the behavior is duplicated.
+"""
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
+WS2 = ROOT / "Invoke-EnrollmentRemediation.ps1"
+ADAPTER = ROOT / "src" / "RegistryStateAdapter.psm1"
+MODULE = ROOT / "src" / "HardeningHelpers.psm1"
+
+
+def read(path):
+    return path.read_text(encoding="utf-8-sig")
+
+
+class ReviewFixGuards(unittest.TestCase):
+    def test_verify_requires_plan_hash_before_trusting_plan_bytes(self):
+        for path in (WS2, PRODUCT):
+            with self.subTest(source=path.name):
+                text = read(path)
+                self.assertIn("Verify requires -PlanHash", text)
+                self.assertIn("$actualPlanHash", text)
+                self.assertIn("Refusing Verify", text)
+                self.assertIn("$planBytes = [System.IO.File]::ReadAllBytes($PlanPath)", text)
+
+    def test_backup_launch_failures_are_not_masked_by_null_process(self):
+        for path in (WS2, PRODUCT):
+            with self.subTest(source=path.name):
+                text = read(path)
+                self.assertIn("could not start reg.exe", text)
+                self.assertIn("did not return a process handle", text)
+                self.assertIn("-ErrorAction Stop", text)
+
+    def test_task_xml_backup_is_utf8_without_bom(self):
+        for path in (WS2, PRODUCT):
+            with self.subTest(source=path.name):
+                text = read(path)
+                self.assertIn("[System.IO.File]::WriteAllText($xmlPath", text)
+                self.assertIn("UTF8Encoding($false)", text)
+                self.assertNotIn("Set-Content -LiteralPath $xmlPath -Value $xml -Encoding UTF8", text)
+
+    def test_rollback_writes_a_structured_report(self):
+        for path in (WS2, PRODUCT):
+            with self.subTest(source=path.name):
+                text = read(path)
+                self.assertIn("Join-Path $OutputDirectory 'rollback.json'", text)
+                self.assertIn("WriteAllText($reportPath", text)
+                self.assertIn("see rollback.json", text)
+
+    def test_discard_is_not_reported_as_an_applied_rollback(self):
+        text = read(PRODUCT)
+        self.assertIn("if ($Discarded) { 'Discarded' }", text)
+        self.assertNotIn("if ($Discarded) { 'Applied' }", text)
+
+    def test_appends_are_lf_only_and_bom_free(self):
+        for path in (MODULE, PRODUCT):
+            with self.subTest(source=path.name):
+                text = read(path)
+                self.assertIn("$Line + [char]10", text)
+                self.assertNotIn("$Line + [Environment]::NewLine", text)
+
+    def test_non_windows_precondition_is_detected_before_identity_api(self):
+        for path in (WS2, PRODUCT):
+            with self.subTest(source=path.name):
+                text = read(path)
+                self.assertIn("[System.Environment]::OSVersion.Platform", text)
+                self.assertIn("[System.PlatformID]::Win32NT", text)
+
+    def test_catalogue_loader_rejects_unsafe_targets(self):
+        text = read(PRODUCT)
+        self.assertIn("unsafe registry path", text)
+        self.assertIn("targets unsupported hive", text)
+        self.assertIn("non-integer REG_DWORD data", text)
+        self.assertIn("non-string REG_SZ data", text)
+
+    def test_adapter_schema_type_check_precedes_value_check(self):
+        text = read(ADAPTER)
+        type_check = text.index("Registry snapshot schema must be an integer")
+        value_check = text.index("Unsupported registry snapshot schema")
+        self.assertLess(type_check, value_check)
+        self.assertNotIn("'Binary' { $value", text)
+        self.assertNotIn("'MultiString' { $value", text)
+        self.assertNotIn("'QWord' { $value", text)
+
+
+    def test_catalogue_runtime_gate_counter_is_not_the_before_first_boot_counter(self):
+        text = read(PRODUCT)
+        self.assertIn("$script:CatalogueRowsWithRuntimeGate", text)
+        self.assertIn("catalogue_rows_requiring_before_first_boot", text)
+        self.assertNotIn("$script:CatalogueRowsRequiringRuntimeValidation", text)
+        self.assertIn("if ($requiresFirstBoot) { $script:CatalogueRowsRequiringBeforeFirstBoot++ }", text)
+
+
+    def test_status_log_delegates_to_the_lf_only_append_helper(self):
+        text = read(PRODUCT)
+        self.assertIn("Add-FileLine -Path $script:LogPathResolved -Line $line", text)
+        self.assertNotIn("Add-Content -LiteralPath $script:LogPathResolved", text)
+
+
+    def test_servicer_hash_delegates_to_the_shared_implementation(self):
+        text = read(PRODUCT)
+        self.assertIn("return (Get-FileHashSha256Hex -Path $Path)", text)
+        # The duplicated stream/crypto block must not be reintroduced.
+        start = text.index("function Get-ServicerFileHash {")
+        end = text.index("function Test-WimContainer {", start)
+        body = text[start:end]
+        self.assertNotIn("[System.IO.File]::Open", body)
+        self.assertNotIn("ComputeHash", body)
+
+    def test_manifest_and_appends_use_utf8_without_bom(self):
+        text = read(PRODUCT)
+        self.assertIn("New-Object System.Text.UTF8Encoding($false)", text)
+        self.assertIn("[System.IO.File]::WriteAllText($reportPath", text)
+
+    def test_manifest_write_uses_a_complete_temp_file(self):
+        text = read(PRODUCT)
+        self.assertIn(".tmp-", text)
+        self.assertIn("[System.IO.File]::Replace($tempPath, $ManifestPath, $null)", text)
+        self.assertIn("mid-write failure", text)
+
+    def test_workflow_guard_rejects_with_only_steps(self):
+        text = read(ROOT / "tests" / "test_workflow_structure.py")
+        self.assertNotIn('"with:"', text)
+        workflow = read(ROOT / ".github" / "workflows" / "windows-powershell51-parse.yml")
+        self.assertNotIn("tools/turn_check.py --fast", workflow)
+
+    def test_ci_claims_are_not_presented_as_current_branch_green(self):
+        readme = read(ROOT / "README.md")
+        self.assertIn("NOT RUN on this branch", readme)
+        claims = read(ROOT / "state" / "CLAIMS.csv")
+        self.assertIn("T112-CI-GREEN-CORRECTION", claims)
+        self.assertIn("not on the current branch", claims)
+
+    def test_active_state_references_use_the_current_branch(self):
+        handoff = read(ROOT / "state" / "HANDOFF.md")
+        blockers = read(ROOT / "state" / "BLOCKERS.md")
+        self.assertIn("arena/325f704a-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/325f704a-windows-11-x64-installation-ha", blockers)
+
+    def test_certificate_provenance_no_longer_points_at_missing_document(self):
+        text = read(PRODUCT)
+        self.assertNotIn("docs/certificate-inventory.md", text)
+        self.assertIn("docs/offline-inventory-coverage.md", text)
+        self.assertIn("LOCAL-G3-INVENTORY-SCOPE-021", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

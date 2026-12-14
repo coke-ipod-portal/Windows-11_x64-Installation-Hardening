@@ -77,7 +77,7 @@ def nested_phase_contract_issues(source):
     phase_records = [line for line in body.splitlines() if '[pscustomobject]@{ phase =' in line]
     if len(phase_records) != len(required):
         issues.append('offline nested phase record count differs from the seven required phases')
-    valid_statuses = ('Inventoried', 'Planned', 'NotApplicable', 'Blocked', 'Applied', 'Verified')
+    valid_statuses = ('Inventoried', 'Planned', 'NotApplicable', 'Blocked', 'Applied', 'Verified', 'Discarded')
     for record in phase_records:
         phase_match = re.search(r"phase = '([^']+)'", record)
         phase = phase_match.group(1) if phase_match else '<unknown>'
