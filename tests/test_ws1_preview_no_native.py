@@ -69,6 +69,25 @@ class Ws1PreviewNoNativeTests(unittest.TestCase):
         self.assertEqual(len(paths), 3)
         self.assertEqual(len({path for _, path in paths}), 3)
 
+    def test_windows_path_and_diagnostic_checks_tolerate_console_wrapping(self):
+        harness = (ROOT / 'tests/preview-powershell51.ps1').read_text(encoding='utf-8-sig')
+        for marker in (
+            "ComparableOutput = ($output -replace '\\s+', ' ')",
+            "GetUnresolvedProviderPathFromPSPath($Path, [ref]$provider, [ref]$drive)",
+            "($Text -replace '\\s', '')",
+            'Get-ServicerCompactText -Text $catalogueExpectedPath',
+            'Get-ServicerCompactText -Text $workingCopyExpectedPath',
+            '$envelope.image_file -cne $manifestCopyExpected',
+            '$envelope.catalogue_path -cne $catalogueExpectedPath',
+            '(Test-Path -LiteralPath $mountGuardCopy)',
+            'Get-FileHash -LiteralPath $scratchGuardCopy',
+            'Get-FileHash -LiteralPath $scratchCleanupCopy',
+        ):
+            self.assertIn(marker, harness)
+        damaged = harness.replace("ComparableOutput = ($output -replace '\\s+', ' ')", 'ComparableOutput = $output', 1)
+        self.assertNotEqual(damaged, harness)
+        self.assertNotIn("ComparableOutput = ($output -replace '\\s+', ' ')", damaged)
+
 
 if __name__ == "__main__":
     unittest.main()

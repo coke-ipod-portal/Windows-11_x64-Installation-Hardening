@@ -33,7 +33,23 @@ function Invoke-ServicerChild {
     finally {
         $ErrorActionPreference = $savedPreference
     }
-    return [pscustomobject]@{ ExitCode = $exitCode; Output = ($captured -join "`n") }
+    $output = $captured -join "`n"
+    return [pscustomobject]@{ ExitCode = $exitCode; Output = $output; ComparableOutput = ($output -replace '\s+', ' ') }
+}
+
+# Match paths without console line wrapping or short/long Windows component aliases.
+# Use the same provider translation as the servicer for not-yet-existing destinations.
+function Get-ServicerExpectedPath {
+    param([Parameter(Mandatory = $true)][string] $Path)
+    $provider = $null
+    $drive = $null
+    $result = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path, [ref]$provider, [ref]$drive)
+    return [System.IO.Path]::GetFullPath($result)
+}
+
+function Get-ServicerCompactText {
+    param([string] $Text)
+    return ($Text -replace '\s', '')
 }
 
 function Invoke-ServicerCommandChild {
@@ -94,6 +110,7 @@ function Assert-PreviewNoWrites {
 
     if ($BeforeWimHash -cne $AfterWimHash) { throw 'Preview changed the disposable WIM hash.' }
     if ($BeforeFixtureHash -cne $AfterFixtureHash) { throw 'Preview changed fixture source contents.' }
+    $PreviewOutput = $PreviewOutput -replace '\s+', ' '
     if ($PreviewOutput.IndexOf('Preview only: no log, backup, directory, mount or registry writes.', [System.StringComparison]::Ordinal) -lt 0) {
         throw 'Preview completion marker was absent.'
     }
@@ -217,13 +234,14 @@ try {
     New-Item -ItemType Directory -Path $scratchGuardMount | Out-Null
     New-Item -ItemType Junction -Path $junctionPath -Target $junctionTarget | Out-Null
 
+    $wimHashAfterCapture = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
     $mountGuardResult = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
         ImageFile = $wimPath; Index = '1'; Discard = $true; WorkingCopyPath = $mountGuardCopy; Confirm = $false; MountDir = $mountViaJunction
     })
     if ($mountGuardResult.ExitCode -eq 0 -or
-        $mountGuardResult.Output.IndexOf('MountDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
-        (Test-Path -LiteralPath $mountViaJunction)) {
-        throw "MountDir reparse-parent guard failed or created its target. Output: $($mountGuardResult.Output)"
+        $mountGuardResult.ComparableOutput.IndexOf('MountDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
+        (Test-Path -LiteralPath $mountViaJunction) -or (Test-Path -LiteralPath $mountGuardCopy)) {
+        throw "MountDir reparse-parent guard failed or created its target/working copy. Output: $($mountGuardResult.Output)"
     }
     Write-Host 'MountDir reparse-parent guard passed: rejected before creating redirected destination.'
 
@@ -232,10 +250,11 @@ try {
         WorkingCopyPath = $scratchGuardCopy; MountDir = $scratchGuardMount; ScratchDir = $scratchViaJunction
     })
     if ($scratchGuardResult.ExitCode -eq 0 -or
-        $scratchGuardResult.Output.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
+        $scratchGuardResult.ComparableOutput.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
         (Test-Path -LiteralPath $scratchViaJunction)) {
         throw "ScratchDir reparse-parent guard failed or created its target. Output: $($scratchGuardResult.Output)"
     }
+    Assert-EqualSha256 -Expected $wimHashAfterCapture -Actual (Get-FileHash -LiteralPath $scratchGuardCopy -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Scratch refusal working copy'
     Write-Host 'ScratchDir reparse-parent guard passed: rejected before creating redirected destination.'
 
     # If scratch validation fails after the script creates an explicit mount
@@ -246,10 +265,12 @@ try {
         WorkingCopyPath = $scratchCleanupCopy; MountDir = $createdMountOnScratchFailure; ScratchDir = $scratchViaJunction
     })
     if ($scratchCleanupResult.ExitCode -eq 0 -or
-        $scratchCleanupResult.Output.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
+        $scratchCleanupResult.ComparableOutput.IndexOf('ScratchDir path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0 -or
         (Test-Path -LiteralPath $createdMountOnScratchFailure)) {
         throw "Created MountDir was not cleaned after scratch validation refusal. Output: $($scratchCleanupResult.Output)"
     }
+    Assert-EqualSha256 -Expected $wimHashAfterCapture -Actual (Get-FileHash -LiteralPath $scratchCleanupCopy -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Scratch cleanup working copy'
+    Assert-EqualSha256 -Expected $wimHashAfterCapture -Actual (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Source after junction refusals'
     Write-Host 'Explicit MountDir cleanup passed: newly-created empty directory removed after scratch refusal.'
 
     $wimHashBefore = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
@@ -306,7 +327,9 @@ try {
     $cataloguePreview = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
         ImageFile = $wimPath; Index = '1'; WhatIf = $true; CataloguePath = $catalogueCopy; EvidenceManifestPath = $previewManifest
     })
-    if ($cataloguePreview.ExitCode -ne 0 -or $cataloguePreview.Output.IndexOf($catalogueCopy, [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or $cataloguePreview.Output.IndexOf($catalogueHash, [System.StringComparison]::Ordinal) -lt 0) {
+    $catalogueExpectedPath = Get-ServicerExpectedPath -Path $catalogueCopy
+    $cataloguePreviewCompact = Get-ServicerCompactText -Text $cataloguePreview.Output
+    if ($cataloguePreview.ExitCode -ne 0 -or $cataloguePreviewCompact.IndexOf((Get-ServicerCompactText -Text $catalogueExpectedPath), [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or $cataloguePreviewCompact.IndexOf($catalogueHash, [System.StringComparison]::Ordinal) -lt 0) {
         throw "Custom catalogue preview did not disclose its selected path and hash: $($cataloguePreview.Output)"
     }
     if (Test-Path -LiteralPath $previewManifest) { throw 'Custom catalogue preview wrote an evidence manifest.' }
@@ -319,7 +342,7 @@ try {
     $catalogueReparse = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
         ImageFile = $wimPath; Index = '1'; WhatIf = $true; CataloguePath = $junctionCatalogue
     })
-    if ($catalogueReparse.ExitCode -eq 0 -or $catalogueReparse.Output.IndexOf('CataloguePath path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0) {
+    if ($catalogueReparse.ExitCode -eq 0 -or $catalogueReparse.ComparableOutput.IndexOf('CataloguePath path contains a reparse-point directory', [System.StringComparison]::Ordinal) -lt 0) {
         throw "Catalogue reparse ancestor was not refused: $($catalogueReparse.Output)"
     }
     Assert-EqualSha256 -Expected $catalogueHash -Actual (Get-FileHash -LiteralPath $junctionCatalogueTarget -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Catalogue behind junction after refusal'
@@ -335,7 +358,7 @@ try {
     $noIndexPreview = Invoke-ServicerChild -Executable $childPowerShell -Arguments $noIndexArguments
     $nativeLogAfterNoIndex = Get-NativeDismLogSnapshot
     Assert-NativeDismLogUnchanged -Before $nativeLogBeforeNoIndex -After $nativeLogAfterNoIndex -Context 'Zero-index preview'
-    if ($noIndexPreview.ExitCode -eq 0 -or $noIndexPreview.Output.IndexOf('Preview requires -Index with a positive value; native DISM enumeration is suppressed.', [System.StringComparison]::Ordinal) -lt 0 -or $noIndexPreview.Output.IndexOf('Listing images in', [System.StringComparison]::Ordinal) -ge 0 -or $noIndexPreview.Output.IndexOf('Specify the index', [System.StringComparison]::Ordinal) -ge 0) {
+    if ($noIndexPreview.ExitCode -eq 0 -or $noIndexPreview.ComparableOutput.IndexOf('Preview requires -Index with a positive value; native DISM enumeration is suppressed.', [System.StringComparison]::Ordinal) -lt 0 -or $noIndexPreview.ComparableOutput.IndexOf('Listing images in', [System.StringComparison]::Ordinal) -ge 0 -or $noIndexPreview.ComparableOutput.IndexOf('Specify the index', [System.StringComparison]::Ordinal) -ge 0) {
         throw "Zero-index preview did not fail before native enumeration/prompt: $($noIndexPreview.Output)"
     }
     if ((Test-Path -LiteralPath $noIndexLog) -or (Test-Path -LiteralPath $noIndexMount)) { throw 'Zero-index preview created a log or mount directory.' }
@@ -357,7 +380,8 @@ try {
     $nativeLogAfterWorkingCopy = Get-NativeDismLogSnapshot
     Assert-NativeDismLogUnchanged -Before $nativeLogBeforeWorkingCopy -After $nativeLogAfterWorkingCopy -Context 'Working-copy preview'
     if ($workingCopyPreview.ExitCode -ne 0) { throw "Working-copy WhatIf failed: $($workingCopyPreview.Output)" }
-    if ($workingCopyPreview.Output.IndexOf($workingCopyPath, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+    $workingCopyExpectedPath = Get-ServicerExpectedPath -Path $workingCopyPath
+    if ((Get-ServicerCompactText -Text $workingCopyPreview.Output).IndexOf((Get-ServicerCompactText -Text $workingCopyExpectedPath), [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
         throw 'Working-copy WhatIf did not display the planned destination.'
     }
     $wimHashAfterWorkingCopyPreview = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
@@ -380,7 +404,7 @@ try {
         '-ImageFile', $wimPath, '-Index', '1', '-WhatIf', '-WorkingCopyPath', $collisionPath
     )
     $collisionResult = Invoke-ServicerChild -Executable $childPowerShell -Arguments $collisionArguments
-    if ($collisionResult.ExitCode -eq 0 -or $collisionResult.Output.IndexOf('WorkingCopyPath already exists', [System.StringComparison]::Ordinal) -lt 0) {
+    if ($collisionResult.ExitCode -eq 0 -or $collisionResult.ComparableOutput.IndexOf('WorkingCopyPath already exists', [System.StringComparison]::Ordinal) -lt 0) {
         throw "Existing working-copy destination was not refused: $($collisionResult.Output)"
     }
     Assert-EqualSha256 -Expected $collisionHash -Actual (Get-FileHash -LiteralPath $collisionPath -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Existing destination after refusal'
@@ -399,7 +423,7 @@ try {
         WorkingCopyPath = $backupCollisionCopy; LogPath = $backupCollisionLog
         EvidenceManifestPath = $backupCollisionManifest
     })
-    if ($backupCollisionResult.ExitCode -eq 0 -or $backupCollisionResult.Output.IndexOf('Backup destination already exists', [System.StringComparison]::Ordinal) -lt 0) {
+    if ($backupCollisionResult.ExitCode -eq 0 -or $backupCollisionResult.ComparableOutput.IndexOf('Backup destination already exists', [System.StringComparison]::Ordinal) -lt 0) {
         throw "Existing backup destination was not refused by preflight: $($backupCollisionResult.Output)"
     }
     foreach ($unexpected in @($backupCollisionCopy, $backupCollisionLog, $backupCollisionManifest)) {
@@ -419,10 +443,10 @@ try {
     })
     $discardOutput = $discardResult.Output
     if ($discardResult.ExitCode -eq 0) { throw "Synthetic image unexpectedly serviced successfully. Output: $discardOutput" }
-    if ($discardOutput.IndexOf('Mounted image is missing', [System.StringComparison]::Ordinal) -lt 0) {
+    if (($discardOutput -replace '\s+', ' ').IndexOf('Mounted image is missing', [System.StringComparison]::Ordinal) -lt 0) {
         throw "Synthetic image did not reach the expected missing-hive failure. Output: $discardOutput"
     }
-    if ($discardOutput.IndexOf('Cleanup discard succeeded.', [System.StringComparison]::Ordinal) -lt 0) {
+    if (($discardOutput -replace '\s+', ' ').IndexOf('Cleanup discard succeeded.', [System.StringComparison]::Ordinal) -lt 0) {
         throw "DISM discard cleanup did not report success. Output: $discardOutput"
     }
     if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { throw 'Expected independent backup was not created.' }
@@ -442,7 +466,7 @@ try {
     # ('Removed temporary mount directory' on the success path in the main flow,
     # 'Cleanup: removed temporary mount directory.' from the finally block), so match
     # case-insensitively on the phrase rather than pinning one path's wording.
-    $removalReported = $discardOutput.IndexOf('removed temporary mount directory', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+    $removalReported = ($discardOutput -replace '\s+', ' ').IndexOf('removed temporary mount directory', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
     if (Test-Path -LiteralPath $discardMountPath) {
         if (@(Get-ChildItem -LiteralPath $discardMountPath -Force -ErrorAction Stop).Count -ne 0) {
             throw 'Mount directory is not empty after discard cleanup.'
@@ -457,7 +481,7 @@ try {
     $mountedInfo = @(& $dismExe '/Get-MountedImageInfo' 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
     $mountedInfoExitCode = $LASTEXITCODE
     if ($mountedInfoExitCode -ne 0) { throw "DISM /Get-MountedImageInfo failed: $mountedInfo" }
-    if ($mountedInfo.IndexOf($discardMountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+    if ((Get-ServicerCompactText -Text $mountedInfo).IndexOf((Get-ServicerCompactText -Text (Get-ServicerExpectedPath -Path $discardMountPath)), [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
         throw "Synthetic image mount remains registered after discard: $discardMountPath"
     }
     Write-Host 'Discard failure-cleanup contract passed: synthetic WIM unchanged, backup matches source hash, and mount is discarded.'
@@ -478,9 +502,11 @@ try {
     $envelope = $manifestLines[0] | ConvertFrom-Json
     if ($envelope.schema -ne 'ws1-evidence-manifest/1') { throw "Manifest schema unexpected: $($envelope.schema)" }
     if ($envelope.source_sha256 -cne $wimHashBefore) { throw 'Manifest source_sha256 does not match the WIM source hash.' }
-    if ($envelope.source_image_file -cne $wimPath) { throw 'Manifest source_image_file does not match the original input WIM.' }
-    if ($envelope.image_file -cne $manifestWorkingCopyPath) { throw 'Manifest image_file does not match the working-copy target.' }
-    if ($envelope.catalogue_path -cne $catalogueCopy -or $envelope.catalogue_sha256 -cne $catalogueHash -or $envelope.catalogue_schema_version -cne '1') { throw 'Manifest catalogue path/hash/schema did not match the captured custom file.' }
+    $manifestSourceExpected = (Resolve-Path -LiteralPath (Get-ServicerExpectedPath -Path $wimPath) -ErrorAction Stop).ProviderPath
+    $manifestCopyExpected = Get-ServicerExpectedPath -Path $manifestWorkingCopyPath
+    if ($envelope.source_image_file -cne $manifestSourceExpected) { throw 'Manifest source_image_file does not match the original input WIM.' }
+    if ($envelope.image_file -cne $manifestCopyExpected) { throw 'Manifest image_file does not match the working-copy target.' }
+    if ($envelope.catalogue_path -cne $catalogueExpectedPath -or $envelope.catalogue_sha256 -cne $catalogueHash -or $envelope.catalogue_schema_version -cne '1') { throw 'Manifest catalogue path/hash/schema did not match the captured custom file.' }
     Assert-EqualSha256 -Expected $catalogueHash -Actual (Get-FileHash -LiteralPath $catalogueCopy -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Custom catalogue after manifest run'
     for ($li = 1; $li -lt $manifestLines.Count; $li++) {
         $null = $manifestLines[$li] | ConvertFrom-Json
@@ -499,7 +525,7 @@ try {
         MountDir = $manifestRetryMountPath
     })
     if ($manifestRetry.ExitCode -eq 0) { throw 'Reusing an existing manifest path unexpectedly succeeded.' }
-    if ($manifestRetry.Output.IndexOf('EvidenceManifestPath already exists', [System.StringComparison]::Ordinal) -lt 0) {
+    if ($manifestRetry.ComparableOutput.IndexOf('EvidenceManifestPath already exists', [System.StringComparison]::Ordinal) -lt 0) {
         throw "Reused manifest path was not refused: $($manifestRetry.Output)"
     }
     $reRead = @(Get-Content -LiteralPath $manifestPath -Encoding UTF8)
