@@ -108,7 +108,7 @@ foreach ($path in $bad) {
         $global:LASTEXITCODE = 0
         $mixedLiveOffline = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-ImageFile', $productPath))
         $liveOfflineExit = $LASTEXITCODE
-        $mixedLiveOfflineText = $mixedLiveOffline -join "`n"
+        $mixedLiveOfflineText = ($mixedLiveOffline -join ' ') -replace '\s+', ' '
         $liveOfflineExit | Should -Not -Be 0
         $mixedLiveOfflineText | Should -Match 'Parameter set cannot be resolved'
         $mixedLiveOfflineText | Should -Not -Match 'WS2 preview Inventory'
@@ -119,7 +119,7 @@ foreach ($path in $bad) {
         $global:LASTEXITCODE = 0
         $mixedOfflineLive = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot))
         $offlineLiveExit = $LASTEXITCODE
-        $mixedOfflineLiveText = $mixedOfflineLive -join "`n"
+        $mixedOfflineLiveText = ($mixedOfflineLive -join ' ') -replace '\s+', ' '
         $offlineLiveExit | Should -Not -Be 0
         $mixedOfflineLiveText | Should -Match 'Parameter set cannot be resolved'
         $mixedOfflineLiveText | Should -Not -Match 'WS2 preview Inventory'
@@ -128,7 +128,7 @@ foreach ($path in $bad) {
         $global:LASTEXITCODE = 0
         $mixedCatalogue = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-CataloguePath', $cataloguePath))
         $catalogueExit = $LASTEXITCODE
-        $catalogueText = $mixedCatalogue -join "`n"
+        $catalogueText = ($mixedCatalogue -join ' ') -replace '\s+', ' '
         $catalogueExit | Should -Not -Be 0
         $catalogueText | Should -Match 'Parameter set cannot be resolved'
         $catalogueText | Should -Not -Match 'WS2 preview Inventory'
@@ -138,7 +138,7 @@ foreach ($path in $bad) {
         # parameter cross-context failure.
         $global:LASTEXITCODE = 0
         $validLive = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-WhatIf'))
-        $validLiveText = $validLive -join "`n"
+        $validLiveText = ($validLive -join ' ') -replace '\s+', ' '
         $validLiveText | Should -Match 'WS2 preview Inventory'
         $validLiveText | Should -Match 'no endpoint was accessed'
 
@@ -146,7 +146,7 @@ foreach ($path in $bad) {
         # explicit no-write authorization boundary.
         $global:LASTEXITCODE = 0
         $validReduction = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'ReEnrollmentReduction'))
-        $validReductionText = $validReduction -join "`n"
+        $validReductionText = ($validReduction -join ' ') -replace '\s+', ' '
         $validReductionText | Should -Match 'WS2 phase refused before output or system changes'
         $validReductionText | Should -Match 'AuthorizeLivePolicyWrite'
         $global:LASTEXITCODE = 0
