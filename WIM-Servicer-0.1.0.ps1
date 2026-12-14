@@ -194,7 +194,7 @@ param(
     [Parameter(ParameterSetName = 'LiveRemediation', HelpMessage = 'Explicitly authorize only the three sourced live policy values.')]
     [switch] $AuthorizeLivePolicyWrite,
 
-    [Parameter(ParameterSetName = 'LiveRemediation', HelpMessage = 'Explicitly authorize restoration from this run’s verified local backups.')]
+    [Parameter(ParameterSetName = 'LiveRemediation', HelpMessage = 'Explicitly authorize restoration from verified local backups recorded for this run.')]
     [switch] $AuthorizeLiveRollback
 )
 

@@ -629,6 +629,21 @@ class PowerShellSourceContractTests(unittest.TestCase):
         self.assertNotEqual(mutated, product)
         self.assertFalse(source_contract_order_is_valid(mutated))
 
+    def test_product_code_avoids_smart_quotes_in_parameter_strings(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        # PowerShell treats U+2019 as a closing quote, even inside an ASCII
+        # single-quoted parameter HelpMessage. The resulting parse errors cascade.
+        smart_quotes = "\u2018\u2019\u201c\u201d"
+        def smart_quote_lines(source):
+            return [i for i, line in enumerate(source.splitlines(), 1)
+                    if not line.lstrip().startswith('#') and any(c in line for c in smart_quotes)]
+        self.assertEqual(smart_quote_lines(product), [])
+        marker = 'Explicitly authorize restoration from verified local backups recorded for this run.'
+        self.assertIn(marker, product)
+        mutated = product.replace(marker, 'Explicitly authorize restoration from this run\u2019s verified local backups.', 1)
+        self.assertNotEqual(mutated, product)
+        self.assertEqual(len(smart_quote_lines(mutated)), 1)
+
     def test_missing_backup_call_is_rejected_negative_control(self):
         product = PRODUCT.read_text(encoding="utf-8")
         backup_call = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"
