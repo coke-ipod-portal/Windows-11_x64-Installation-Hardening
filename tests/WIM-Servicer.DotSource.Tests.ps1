@@ -10,6 +10,20 @@
 $ErrorActionPreference = 'Stop'
 $global:WimDotSourceRepoRoot = Split-Path -Parent $PSScriptRoot
 
+function Invoke-WimPesterChild {
+    param([string] $Executable, [string[]] $Arguments)
+    $savedPreference = $ErrorActionPreference
+    try {
+        # Windows PowerShell 5.1 treats redirected native stderr as ErrorRecords.
+        # Expected refusals must reach assertions instead of terminating Pester.
+        $ErrorActionPreference = 'Continue'
+        $captured = @(& $Executable @Arguments 2>&1 | ForEach-Object { $_.ToString() })
+        $global:LASTEXITCODE = $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $savedPreference }
+    return $captured
+}
+
 Describe 'WIM-Servicer dot-source is definitions-only' {
     It 'loads without dispatching an operation or writing into the isolated directory' {
         $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.1.0.ps1'
@@ -27,7 +41,7 @@ Describe 'WIM-Servicer dot-source is definitions-only' {
         $before = @(Get-ChildItem -LiteralPath $isolated -Force -ErrorAction Stop | ForEach-Object { $_.Name } | Sort-Object)
         Push-Location -LiteralPath $isolated
         try {
-            $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+            $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
             $childExitCode = $LASTEXITCODE
         }
         finally { Pop-Location }
@@ -77,7 +91,7 @@ foreach ($path in $bad) {
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $escapedProduct).Replace('__CATALOGUE__', $escapedCatalogue)
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
-        $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'CATALOGUE_GUARD_OK' }).Count | Should -Be 1
     }
@@ -91,7 +105,7 @@ foreach ($path in $bad) {
         # Live-only Phase plus an OfflineImage-only ImageFile must fail in parameter
         # binding before the script can reach its guarded operation body.
         $global:LASTEXITCODE = 0
-        $mixedLiveOffline = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $productPath -Phase Inventory -ImageFile $productPath 2>&1 | ForEach-Object { $_.ToString() })
+        $mixedLiveOffline = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-ImageFile', $productPath))
         $liveOfflineExit = $LASTEXITCODE
         $mixedLiveOfflineText = $mixedLiveOffline -join "`n"
         $liveOfflineExit | Should -Not -Be 0
@@ -102,7 +116,7 @@ foreach ($path in $bad) {
         # fail in binding. The existing directory is passed only as data; no operation
         # executes; the live branch must not run.
         $global:LASTEXITCODE = 0
-        $mixedOfflineLive = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $productPath -Index 1 -OutputDirectory $global:WimDotSourceRepoRoot 2>&1 | ForEach-Object { $_.ToString() })
+        $mixedOfflineLive = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot))
         $offlineLiveExit = $LASTEXITCODE
         $mixedOfflineLiveText = $mixedOfflineLive -join "`n"
         $offlineLiveExit | Should -Not -Be 0
@@ -111,7 +125,7 @@ foreach ($path in $bad) {
 
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $global:LASTEXITCODE = 0
-        $mixedCatalogue = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $productPath -Phase Inventory -CataloguePath $cataloguePath 2>&1 | ForEach-Object { $_.ToString() })
+        $mixedCatalogue = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-CataloguePath', $cataloguePath))
         $catalogueExit = $LASTEXITCODE
         $catalogueText = $mixedCatalogue -join "`n"
         $catalogueExit | Should -Not -Be 0
@@ -122,7 +136,7 @@ foreach ($path in $bad) {
         # and reaches the guarded no-enumeration preview, distinguishing that from a
         # parameter cross-context failure.
         $global:LASTEXITCODE = 0
-        $validLive = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $productPath -Phase Inventory -WhatIf 2>&1 | ForEach-Object { $_.ToString() })
+        $validLive = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-WhatIf'))
         $validLiveText = $validLive -join "`n"
         $validLiveText | Should -Match 'WS2 preview Inventory'
         $validLiveText | Should -Match 'no endpoint was accessed'
@@ -130,10 +144,11 @@ foreach ($path in $bad) {
         # The explicit reduction phase is a valid phase name but remains behind an
         # explicit no-write authorization boundary.
         $global:LASTEXITCODE = 0
-        $validReduction = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $productPath -Phase ReEnrollmentReduction 2>&1 | ForEach-Object { $_.ToString() })
+        $validReduction = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'ReEnrollmentReduction'))
         $validReductionText = $validReduction -join "`n"
         $validReductionText | Should -Match 'WS2 phase refused before output or system changes'
         $validReductionText | Should -Match 'AuthorizeLivePolicyWrite'
+        $global:LASTEXITCODE = 0
     }
 }
 
@@ -183,7 +198,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $empty.Root 'rollback.json'))) { thr
 if (-not (Test-Path -LiteralPath $empty.Log)) { throw 'Empty rollback event log missing.' }
 $good = New-TestCase -Name 'good' -Kind 'reg' -Header $header
 $goodResult = Invoke-Rollback -OutputDirectory $good.Root -LogPath $good.Log -Confirm:$false
-if ($goodResult.Restored -ne 1 -or $goodResult.Failed -ne 0 -or $global:Ws2MockCalls -ne 1) { throw 'Verified registry rollback did not call mocked native import exactly once.' }
+if ($goodResult.Restored -ne 1 -or $goodResult.Failed -ne 0 -or $global:Ws2MockCalls -ne 1) {
+    $diagnostic = if (Test-Path -LiteralPath $good.Log) { Get-Content -LiteralPath $good.Log -Raw } else { '' }
+    throw "Verified registry rollback did not call mocked native import exactly once (restored=$($goodResult.Restored), failed=$($goodResult.Failed), calls=$global:Ws2MockCalls). $diagnostic"
+}
 $public = New-TestCase -Name 'public' -Kind 'cer'
 $publicResult = Invoke-Rollback -OutputDirectory $public.Root -LogPath $public.Log -Confirm:$false
 if ($publicResult.Restored -ne 0 -or $publicResult.Unrestorable.Count -ne 1) { throw 'Public certificate rollback was not honestly classified.' }
@@ -218,7 +236,7 @@ if ((Get-Sha256FileHex -Path (Join-Path $good.Root 'rollback.json')) -ne $before
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
-        $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'ROLLBACK_MOCK_OK' }).Count | Should -Be 1
     }
@@ -268,7 +286,7 @@ if ($join.Parsed.WorkplaceJoined -notlike '*current-user key only*' -or $join.Pa
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
-        $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'DISCOVERY_MOCK_OK' }).Count | Should -Be 1
     }
@@ -325,7 +343,7 @@ if ($verify.status -ne 'Blocked') { throw 'Interrupted verification was not bloc
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
-        $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'OFFLINE_PHASE_MOCK_OK' }).Count | Should -Be 1
     }
@@ -356,7 +374,7 @@ if ($index -ne 1 -or $global:Ws1IndexMockCalls -ne 2) { throw 'Real servicing di
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
-        $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'STRICT_PREVIEW_MOCK_OK' }).Count | Should -Be 1
     }
@@ -456,7 +474,7 @@ if (-not $live) { throw 'WS2 accepted an offline catalogue path.' }
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__CATALOGUE__', $cataloguePath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
-        $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'CATALOGUE_SNAPSHOT_MOCK_OK' }).Count | Should -Be 1
     }
@@ -493,7 +511,7 @@ if (@($captured | Where-Object { $_ -like '*NEVER contacts, authenticates to, pr
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__SPEC__', $specPath.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
-        $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'IR_WARNING_EXACT_OK' }).Count | Should -Be 1
     }
@@ -559,7 +577,7 @@ if (@($ancestor | Where-Object { $_.Status -eq 'SkippedReparsePoint' -and $_.Loc
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__ROOT__', $root.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
-        $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'PROVISIONING_INVENTORY_OK' }).Count | Should -Be 1
     }

@@ -4509,7 +4509,7 @@ function Get-WS2RegistryBackupTarget {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $Path)
     $content = [System.IO.File]::ReadAllText($Path)
-    $headers = [regex]::Matches($content, '(?im)^[ \t]*\[(-{0,1}[^\r\n\]]*)\][ \t]*$')
+    $headers = [regex]::Matches($content, '(?im)^[ \t]*\[(-{0,1}[^\r\n\]]*)\][ \t]*\r?$')
     if ($headers.Count -eq 0) { throw 'Rollback refused: registry backup has no HKLM target header.' }
     $native = $null
     foreach ($header in $headers) {

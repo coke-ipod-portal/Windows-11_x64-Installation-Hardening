@@ -644,6 +644,16 @@ class PowerShellSourceContractTests(unittest.TestCase):
         self.assertNotEqual(mutated, product)
         self.assertEqual(len(smart_quote_lines(mutated)), 1)
 
+    def test_pester_child_capture_preserves_expected_native_stderr(self):
+        pester = (ROOT / 'tests/WIM-Servicer.DotSource.Tests.ps1').read_text(encoding='utf-8-sig')
+        self.assertIn('function Invoke-WimPesterChild {', pester)
+        self.assertIn('$savedPreference = $ErrorActionPreference', pester)
+        self.assertIn("$ErrorActionPreference = 'Continue'", pester)
+        self.assertIn('$global:LASTEXITCODE = $LASTEXITCODE', pester)
+        self.assertIn('finally { $ErrorActionPreference = $savedPreference }', pester)
+        self.assertNotIn('& $powershell -NoLogo', pester)
+        self.assertIn('Invoke-WimPesterChild -Executable $powershell -Arguments', pester)
+
     def test_missing_backup_call_is_rejected_negative_control(self):
         product = PRODUCT.read_text(encoding="utf-8")
         backup_call = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"

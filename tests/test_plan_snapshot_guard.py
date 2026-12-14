@@ -1,5 +1,6 @@
 """Ensure WS2 verifies and consumes the same serialized authorization plan bytes."""
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -106,7 +107,7 @@ class PlanSnapshotGuardTests(unittest.TestCase):
             "Rollback refused: registry backup contains an unsupported or deletion target.",
             "$target = $header.Groups[1].Value.Trim()",
             r"^[ \t]*\[",
-            r"\][ \t]*$",
+            r"\][ \t]*\r?$",
             "Rollback refused: registry backup target does not match recorded native target.",
             "Rollback refused: registry backup target does not match the action locator.",
             "if ($WhatIfPreference) { Write-Host 'WS2 preview Rollback: no backup evidence was read or written.'; return",
@@ -114,6 +115,22 @@ class PlanSnapshotGuardTests(unittest.TestCase):
         self.assertTrue(all(marker in source for marker in markers))
         damaged = source.replace(markers[1], "target check removed", 1)
         self.assertFalse(all(marker in damaged for marker in markers), "negative control must catch missing registry target binding")
+
+    def test_registry_backup_headers_accept_crlf_and_lf(self):
+        source = (ROOT / 'WIM-Servicer-0.1.0.ps1').read_text(encoding='utf-8-sig')
+        match = re.search(r"\$headers = \[regex\]::Matches\(\$content, '([^']+)'\)", source)
+        self.assertIsNotNone(match)
+        pattern = match.group(1)
+        # Python and .NET both place multiline $ before LF, leaving CR in CRLF.
+        for newline in ('\r\n', '\n'):
+            with self.subTest(newline=repr(newline)):
+                fixture = 'Windows Registry Editor Version 5.00' + newline + newline + '[HKEY_LOCAL_MACHINE\\SOFTWARE\\Example]' + newline
+                self.assertEqual([m.group(1) for m in re.finditer(pattern, fixture)], ['HKEY_LOCAL_MACHINE\\SOFTWARE\\Example'])
+        fixture = '[HKEY_LOCAL_MACHINE\\SOFTWARE\\Example]\r\n  [-HKEY_LOCAL_MACHINE\\SOFTWARE\\Example\\Child]  \r\n'
+        self.assertEqual([m.group(1) for m in re.finditer(pattern, fixture)],
+                         ['HKEY_LOCAL_MACHINE\\SOFTWARE\\Example', '-HKEY_LOCAL_MACHINE\\SOFTWARE\\Example\\Child'])
+        broken = pattern.replace(r'\r?', '')
+        self.assertEqual(list(re.finditer(broken, '[HKEY_LOCAL_MACHINE\\SOFTWARE\\Example]\r\n')), [])
 
     def test_unvalidated_task_and_service_actions_are_planned_as_retained(self):
         for source_path in (ROOT / "WIM-Servicer-0.1.0.ps1",):

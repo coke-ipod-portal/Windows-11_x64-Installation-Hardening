@@ -47,8 +47,13 @@ def has_live_reenrollment_block_guard(text):
 
 
 def has_cross_context_pester_guard(text):
-    required = ("-Phase Inventory -ImageFile $productPath", "-Index 1 -OutputDirectory $global:WimDotSourceRepoRoot", "-Phase Inventory -CataloguePath $cataloguePath", "Parameter set cannot be resolved", "WS2 preview Inventory", "Negative control: a valid LiveRemediation-only invocation")
-    return all(marker in text for marker in required)
+    pairs = (
+        ("-Phase Inventory -ImageFile $productPath", "'-Phase', 'Inventory', '-ImageFile', $productPath"),
+        ("-Index 1 -OutputDirectory $global:WimDotSourceRepoRoot", "'-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot"),
+        ("-Phase Inventory -CataloguePath $cataloguePath", "'-Phase', 'Inventory', '-CataloguePath', $cataloguePath"),
+    )
+    required = ("Parameter set cannot be resolved", "WS2 preview Inventory", "Negative control: a valid LiveRemediation-only invocation")
+    return all(any(marker in text for marker in pair) for pair in pairs) and all(marker in text for marker in required)
 
 
 def parameter_stanza(source, name):
@@ -154,7 +159,8 @@ class TestSingleFileArchitecture(unittest.TestCase):
     def test_pester_contains_runtime_context_crossing_cases(self):
         pester = (ROOT / "tests/WIM-Servicer.DotSource.Tests.ps1").read_text(encoding="utf-8-sig")
         self.assertTrue(has_cross_context_pester_guard(pester))
-        damaged = pester.replace("-Phase Inventory -ImageFile $productPath", "-Phase Inventory", 1)
+        damaged = pester.replace("'-Phase', 'Inventory', '-ImageFile', $productPath", "'-Phase', 'Inventory'", 1)
+        self.assertNotEqual(damaged, pester)
         self.assertFalse(has_cross_context_pester_guard(damaged))
 
     def test_live_operation_parameter_boundary_remains_guarded(self):
