@@ -1,6 +1,6 @@
 # Offline persistence inventory coverage
 
-**Review basis:** direct inspection of `WIM-Servicer-0.1.0.ps1` on 2026-12-10 (inventory functions and mounted-image orchestration). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
+**Review basis:** direct inspection of `WIM-Servicer-0.1.0.ps1` on 2026-12-14 (inventory functions and mounted-image orchestration). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
 
 ## What the current pass inspects
 
@@ -9,6 +9,7 @@
 | Scheduled tasks | Walks `Windows\System32\Tasks`, parses bounded task XML, and records task URI, selected principal, action type, command, arguments, working directory, and trigger count. | Reparse points are skipped; files over 1 MiB and XML parse failures are reported, not inspected. Extracted command arguments may contain sensitive values; protect logs as system evidence. No task is classified or removed. |
 | Startup folders | Recursively inventories the common Startup folder and conventional per-profile `Users\*\AppData\Roaming\...\Startup` folders as file/directory metadata. | Reparse points skipped; capped at 512 profile folders, 10,000 inspected entries and depth 32. Shortcuts are not resolved or launched. It does not inspect all shell startup mechanisms. |
 | Default profile | Checks metadata for the conventional `Users\Default\NTUSER.DAT` candidate. | Candidate presence only; no hive load, byte read, profile enumeration guarantee, or user-hive inventory. |
+| Provisioning packages | At `Windows\Provisioning\Packages`, inspects immediate `.ppkg` entries (redacted filename, extension, length and status); bounded to 256 directory entries by default, no recursion. | Conventional path is INFERRED from the existing live WS2 helper; no primary target-build contract was opened. Reparse points are skipped; no package contents are opened, parsed, hashed or executed; attribution remains unknown and no deletion occurs. Missing/limit is not clean. |
 | Services/drivers | Reads raw values at each service child under the selected SYSTEM control set's `Services`, and reports immediate subkey presence; reads values under `Parameters` only. | Bounded service/subkey/value reads; does not recursively inspect arbitrary subkeys, classify drivers/services, or inspect every control set. |
 | LSA SSP/AP packages | Reads named SYSTEM `ControlSet\Control\Lsa` values (`Authentication Packages`, `Notification Packages`, `Security Packages`) for operator review. | Read-only, bounded to these names only; no package loading, no classification, no cleanup, no other LSA settings. |
 | Print monitors | Reads SYSTEM `ControlSet\Control\Print\Monitors` monitor subkeys and their values for operator review. | Read-only, bounded; no print spooler interaction, no driver loading, no classification or cleanup. |
@@ -25,9 +26,9 @@
 
 ## Explicit exclusions and interpretation
 
-This is a finite set of probes, not a recursive filesystem/registry scan. It does not cover all user `NTUSER.DAT`/`UsrClass.dat` hives, arbitrary `%ProgramData%` content, WMI event subscriptions, browser/app persistence, every service/task registry detail, certificates beyond the named machine stores, or tenant-side enrollment state. The SOFTWARE-hive `Microsoft\Enrollments` probe reports presence/count metadata only (no entry names or values, no cleanup) because Microsoft documents stale enrollment entries there as a troubleshooting condition (claim `MS-MDM-ENROLLMENT-DIAGNOSTICS-024`); it does not enumerate every enrollment artifact or prove absence of tenant-side state.
+This is a finite set of probes, not a recursive filesystem/registry scan. It does not cover all user `NTUSER.DAT`/`UsrClass.dat` hives, arbitrary `%ProgramData%` content, WMI event subscriptions, browser/app persistence, every service/task registry detail, certificates beyond the named machine stores, provisioning-package contents or alternate package locations, or tenant-side enrollment state. The SOFTWARE-hive `Microsoft\Enrollments` probe reports presence/count metadata only (no entry names or values, no cleanup) because Microsoft documents stale enrollment entries there as a troubleshooting condition (claim `MS-MDM-ENROLLMENT-DIAGNOSTICS-024`); it does not enumerate every enrollment artifact or prove absence of tenant-side state.
 
-Records are leads for human review, not malware verdicts. Missing, inaccessible, parse-error, limit-reached, and skipped-reparse-point statuses must not be interpreted as clean. The servicing pass makes no persistence cleanup; inventories are read-only. Logs contain some raw values and task command-line fields, so retain them with appropriate confidentiality and avoid sharing them indiscriminately. The enrollment inventory deliberately omits entry names/values because they can contain tenant/device/user identifiers.
+Records are leads for human review, not malware verdicts. Missing, inaccessible, parse-error, limit-reached, and skipped-reparse-point statuses must not be interpreted as clean. The servicing pass makes no persistence cleanup; inventories are read-only. Logs contain some raw values and task command-line fields, so retain them with appropriate confidentiality and avoid sharing them indiscriminately. The enrollment inventory deliberately omits entry names/values because they can contain tenant/device/user identifiers. Provisioning filenames are also redacted by a deterministic ID hash; package contents are never opened.
 
 ## Runtime evidence boundary
 

@@ -609,6 +609,51 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(harness_marker, harness)
         self.assertTrue(source_contract_order_is_valid(product))
 
+    def test_windows_harness_scopes_order_to_ws1_main_dispatch(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        harness = POWERSHELL_HARNESS.read_text(encoding="utf-8")
+        # The harness's original whole-file first-match search selected a WS2
+        # helper's ShouldProcess before the WS1 preview marker and failed CI.
+        self.assertIn("$mainMarker = '# Main'", harness)
+        self.assertIn("$mainIndex = $SourceText.IndexOf($mainMarker, [System.StringComparison]::Ordinal)", harness)
+        self.assertIn("if ($mainIndex -lt 0) { return $false }", harness)
+        self.assertIn("$mainText = $SourceText.Substring($mainIndex)", harness)
+        for variable in ("previewIndex", "previewReturnIndex", "approvalIndex", "backupIndex"):
+            self.assertIn(f"${variable} = $mainText.IndexOf(", harness)
+        main_at = product.find("# Main\n")
+        preview = "Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'"
+        self.assertLess(product.find("$PSCmdlet.ShouldProcess("), product.find(preview))
+        self.assertGreater(product.find("$PSCmdlet.ShouldProcess(", main_at), product.find(preview, main_at))
+        self.assertTrue(source_contract_order_is_valid(product))
+        mutated = product[:main_at] + product[main_at:].replace("$PSCmdlet.ShouldProcess(", "", 1)
+        self.assertNotEqual(mutated, product)
+        self.assertFalse(source_contract_order_is_valid(mutated))
+
+    def test_product_code_avoids_smart_quotes_in_parameter_strings(self):
+        product = PRODUCT.read_text(encoding="utf-8")
+        # PowerShell treats U+2019 as a closing quote, even inside an ASCII
+        # single-quoted parameter HelpMessage. The resulting parse errors cascade.
+        smart_quotes = "\u2018\u2019\u201c\u201d"
+        def smart_quote_lines(source):
+            return [i for i, line in enumerate(source.splitlines(), 1)
+                    if not line.lstrip().startswith('#') and any(c in line for c in smart_quotes)]
+        self.assertEqual(smart_quote_lines(product), [])
+        marker = 'Explicitly authorize restoration from verified local backups recorded for this run.'
+        self.assertIn(marker, product)
+        mutated = product.replace(marker, 'Explicitly authorize restoration from this run\u2019s verified local backups.', 1)
+        self.assertNotEqual(mutated, product)
+        self.assertEqual(len(smart_quote_lines(mutated)), 1)
+
+    def test_pester_child_capture_preserves_expected_native_stderr(self):
+        pester = (ROOT / 'tests/WIM-Servicer.DotSource.Tests.ps1').read_text(encoding='utf-8-sig')
+        self.assertIn('function global:Invoke-WimPesterChild {', pester)
+        self.assertIn('$savedPreference = $ErrorActionPreference', pester)
+        self.assertIn("$ErrorActionPreference = 'Continue'", pester)
+        self.assertIn('$global:LASTEXITCODE = $LASTEXITCODE', pester)
+        self.assertIn('finally { $ErrorActionPreference = $savedPreference }', pester)
+        self.assertNotIn('& $powershell -NoLogo', pester)
+        self.assertIn('Invoke-WimPesterChild -Executable $powershell -Arguments', pester)
+
     def test_missing_backup_call_is_rejected_negative_control(self):
         product = PRODUCT.read_text(encoding="utf-8")
         backup_call = "[System.IO.File]::Copy($ImageFile, $backupPath, $false)"

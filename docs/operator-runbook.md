@@ -1,17 +1,17 @@
 # Operator Runbook — WIM-Servicer-0.1.0.ps1 (offline WIM servicing)
 
-**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-12. Re-validated against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remain not run.
+**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remain not run.
 
 ## 1) Scope (binding, unless explicitly changed)
 
 - Target (reference only; confirm before relying): Windows 11 IoT Enterprise LTSC 2024, x64, build 26100.1742.
-- In scope: **one index of one installation `.wim`**. Script operates on the path you pass as `-ImageFile`; it never commits to that path. A commit-capable run requires `-WorkingCopyPath`, and the commit applies to the working copy.
+- In scope: **one index of one installation `.wim`**. Script operates on the path you pass as `-ImageFile`; it never commits to that path. A commit-capable run and `-Discard` require a distinct `-WorkingCopyPath`; only `-WhatIf` may omit it. The commit applies to the working copy.
 - Out of scope: `.esd` (script rejects; export to WIM first), `.vhd`/`.vhdx`, `.ffu`, split media, `boot.wim`, firmware, installed/running PCs, all-index servicing, direct `Registry.pol` editing.
 - Safety contracts (source-guarded in tests/CI): `-Force` is rejected (backups are never overwritten); `-WhatIf` previews with no log/backup/directory/mount/registry writes; backup copy + SHA-256 match happens before DISM mount when `-Backup` is used; offline hives are unloaded before DISM `/Commit`; a failed unload rejects commit; Discard/WhatIf do not take the commit path.
 
 ## 2) What the script does / does not prove
 
-- Writes: only the catalogued SOFTWARE-hive policy registry values selected by scope/skip flags. No MDM/Workplace Join enrollment policy values are currently written by this script. The UNVERIFIED `DisableWpbtExecution=1` (`REG_DWORD`) SYSTEM-hive write is available only with `-EnableUnverifiedWpbtValue`; default behavior leaves the value unchanged.
+- Writes: only the catalogued SOFTWARE-hive policy registry values selected by scope/skip flags. The default catalogue writes three documented MDM/Workplace Join Policies rows; unsourced settings are opt-in. The UNVERIFIED `DisableWpbtExecution=1` (`REG_DWORD`) SYSTEM-hive write is available only with `-EnableUnverifiedWpbtValue`; default behavior leaves the value unchanged.
 - **WPBT (C-0012, UNVERIFIED / community-consistent):** explicit opt-in writes a value under `HKLM\SYSTEM\<resolved ControlSet>\Control\Session Manager`. Registry readback confirms bytes/value presence, **not** WPBT suppression/behavior. It does not remediate firmware persistence or previously run payloads. Do not treat as proven hardening.
 - **MDM/enrollment boundary (G2):** the default catalogue **does** write `AutoEnrollMDM=0` and
   `DisableRegistration=1` under `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM`, and
@@ -26,33 +26,33 @@
 
 ## 2a) Offline-policy catalogue (data-driven)
 
-The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside the script (schema_version 1). Each row carries its original v3 `original_line` provenance, a source label (`VERIFIED-LOCAL` / `SOURCED` / `UNVERIFIED`) and a `claims` array that resolves to `state/CLAIMS.csv` (e.g. C-0013..C-0018 for the six AntiMDM rows). The four parameter-driven rows (`AllowTelemetry`, `DODownloadMode`, `DeferFeatureUpdatesPeriodInDays`, `DeferQualityUpdatesPeriodInDays`) and the opt-in `TargetReleaseVersion` pin remain code-side in `Get-PolicyCatalog` because their data depends on operator-supplied parameters. WPBT stays in main (Core category, SYSTEM hive), intentionally outside the catalogue, and its write is disabled unless `-EnableUnverifiedWpbtValue` is supplied.
+The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside the script (schema_version 1). WS1 optionally accepts `-CataloguePath C:\work\catalogue.json` (`-CatalogPath` alias); it defaults to that adjacent file only when omitted. Relative explicit paths resolve against the current PowerShell location. An explicit path must resolve through FileSystem to an existing normal `.json` leaf; directories, reparse points/ancestors, non-filesystem providers, invalid JSON/UTF-8 and missing files refuse, never fall back. The script captures raw bytes once, computes SHA-256 from those bytes and parses the same UTF-8 snapshot. Plan, apply and manifest reuse it, so a file changed after capture does not silently replace the selected data. The manifest envelope reports `catalogue_path`, `catalogue_sha256` and `catalogue_schema_version`; a custom file is still subject to all row/path/evidence guards and is not an evidence override. WS2 rejects this offline-only parameter; preview reads it but writes no output. Each row carries its original v3 `original_line` provenance, a source label (`VERIFIED-LOCAL` / `SOURCED` / `UNVERIFIED`) and a `claims` array that resolves to `state/CLAIMS.csv` (e.g. C-0013..C-0018 for the six AntiMDM rows). The four parameter-driven rows (`AllowTelemetry`, `DODownloadMode`, `DeferFeatureUpdatesPeriodInDays`, `DeferQualityUpdatesPeriodInDays`) and the opt-in `TargetReleaseVersion` pin remain code-side in `Get-PolicyCatalog` because their data depends on operator-supplied parameters. WPBT stays in main (Core category, SYSTEM hive), intentionally outside the catalogue, and its write is disabled unless `-EnableUnverifiedWpbtValue` is supplied.
 
-- Every row must carry the documented decision fields (`goal`, `scope`, `role`, `purpose`, `mechanism`, `skip_switch`, `default_state`, `impact`, `uncovered`, `offline_validation`, `runtime_validation`, `requires_before_first_boot`), at least one claim anchor, and a runtime-validation statement naming the R7 human gate. `Get-PolicyCatalog` **throws** on a row that breaks any of those rules, so an undocumented row cannot be applied. The code-side parameter rows and the opt-in `TargetReleaseVersion` pin carry the same provenance under the `OPERATOR-PARAM` label.
-- Before any write, the plan names every row whose evidence label is `UNVERIFIED` and counts the rows that still need runtime validation; `-WhatIf` marks those values `[UNVERIFIED: <catalogue id>]`. The evidence manifest repeats the same information per setting (`catalogue_id`, `claims`, `evidence_label`, `goal`, `runtime_validation`, `still_needs_runtime_validation`). Disclosure is not a fix: an `UNVERIFIED` row is still written unless you skip its category, so decide deliberately.
+- Every row must carry the documented decision fields (`goal`, `scope`, `role`, `purpose`, `mechanism`, `skip_switch`, `default_state`, `impact`, `uncovered`, `offline_validation`, `runtime_validation`, `requires_before_first_boot`, `applicability`), at least one claim anchor, and a runtime-validation statement naming the R7 human gate. `Get-PolicyCatalog` **throws** on a row that breaks any of those rules, so an undocumented row cannot be applied. The code-side parameter rows and the opt-in `TargetReleaseVersion` pin carry the same provenance under the `OPERATOR-PARAM` label.
+- Before any write, the plan names every row whose evidence label is `UNVERIFIED` and counts the rows that still need runtime validation; `-WhatIf` marks those values `[UNVERIFIED: <catalogue id>]`. The evidence manifest repeats the same information per setting (`catalogue_id`, `claims`, `evidence_label`, `goal`, `runtime_validation`, `still_needs_runtime_validation`). Disclosure is not a fix: only explicitly opted-in `UNVERIFIED` rows are selected; decide deliberately.
 - The applied order, paths, types and values are byte-identical to the pre-refactor inline catalogue (proven by `tests/test_ws1_catalogue_contract.py` against `tests/ws1-catalogue-golden.json`, the pre-refactor snapshot).
 - The three WindowsAI rows (`DisableImageCreator` / `DisableCocreator` / `DisableGenerativeFill`) inherit a non-`Policies\...` path convention (`Microsoft\Windows\CurrentVersion\Policies\Paint`) from the pre-refactor script and are preserved verbatim, not silently normalized. **Confirm the intended path with the operator before production use** (see claim `WS1-CATALOGUE-PAINT-001`).
-- Adding/editing rows: edit `WIM-Servicer-Catalogue.json` only (never the inline globals). The loader re-validates on every run (schema, contiguous positions, path/name non-empty, type/data consistency, unique hive+path+name, contiguous position slots 0..162) and **throws** on any violation rather than applying a partially-populated catalogue. Always re-run `python3 verify.py` (or, for a narrower rerun, `python3 tools/turn_check.py --fast`) after editing the catalogue.
+- Adding/editing rows: edit `WIM-Servicer-Catalogue.json` or an explicitly reviewed custom file (never the inline globals). The loader re-validates the captured snapshot on every run (schema, contiguous positions, path/name non-empty, type/data consistency, unique hive+path+name, contiguous position slots 0..162) and **throws** on any violation rather than applying a partially-populated catalogue. Always re-run `python3 verify.py` (or, for a narrower rerun, `python3 tools/turn_check.py --fast`) after editing the catalogue.
 
 ## 3) Prerequisites (operator/human gate)
 
 - Windows host, elevated PowerShell ("Run as administrator"), **Windows PowerShell 5.1 Desktop x64** (script enforces). DISM available (`$env:SystemRoot\System32\dism.exe`) and must support the target image.
-- Work on a **disposable copy** of the WIM on local NTFS. Keep an independent backup outside the working path (the script's `-Backup` creates `<ImageFile>.bak` next to the image; it never overwrites an existing backup and fails if the destination exists).
+- Work on a **disposable copy** of the WIM on local NTFS. Keep an independent backup outside the working path (the script's `-Backup` creates `<WorkingCopyPath>.bak` next to the servicing copy, not next to the original input; it never overwrites an existing backup and fails if the destination exists).
 - Mount directory must be empty/local/normal directory (not a root, not a reparse point). If specifying `-ScratchDir`, use a separate empty local directory (DISM may delete scratch contents). The script creates/removes a temp mount dir only when it created it.
 - Check mount and optional scratch drive free-space observations in the log. Microsoft documents that image servicing requires additional temporary storage, but the inspected guidance gives no general free-space threshold. The script does not enforce a universal threshold; the operator must assess capacity for the intended operation (claim `MS-DISM-TEMP-SPACE-087-CORR`).
 - Confirm the selected image index matches the intended OS/version/architecture/edition/role before apply. The script does **not** validate target OS version/edition/role/policy applicability.
 - Hardening note: if `-SkipHardening` is not used, catalog may include `RestrictRemoteClients=2` (RPC hardening) — **do not apply to a domain controller**; validate role/RPC compatibility first.
-- Store auto-update note: unless `-SkipWindowsUpdate` or `-SkipStoreAutoUpdate` is set, the catalog plans Store `AutoDownload=2` (can disable automatic Store app updates, including security fixes); maintain an alternative patch plan or use `-SkipStoreAutoUpdate`.
+- Store auto-update note: `AutoDownload=2` is off by default; only `-EnableStoreAutoUpdateRestriction` selects it (and `-SkipStoreAutoUpdate` still omits it). It can disable Store app security updates; Windows Update is separate and remains enabled.
 - No secrets, tenant IDs, device IDs, or private data in command lines/log paths you retain.
 
 ## 4) Preflight checklist (complete before apply)
 
 - [ ] Independent backup of the source WIM exists (separate location) and its SHA-256 recorded.
 - [ ] Working WIM is a disposable copy; you accept that **commit modifies the working copy**, never the source path.
-- [ ] Image index confirmed (`dism /Get-ImageInfo /ImageFile:<wim>` reviewed; script also lists/validates).
+- [ ] Image index independently confirmed (`dism /Get-ImageInfo /ImageFile:<wim>` reviewed; real script runs also list/validate, but preview does not).
 - [ ] Target role confirmed (not a domain controller if hardening RPC restriction applies; not a scenario requiring Store auto-update unless planned).
 - [ ] Disk space adequate; mount/scratch paths are local empty directories.
-- [ ] Operator understands: `-WhatIf` = no writes; `-Discard` = real servicing but no commit; default (no `-Discard`, no `-WhatIf`) = commit to the working copy after confirmation.
+- [ ] Operator understands: `-WhatIf` = no script-owned or native writes (native DISM suppressed; positive index required); `-Discard` = real servicing but no commit; default (no `-Discard`, no `-WhatIf`) = commit to the working copy after confirmation.
 - [ ] Human gate items acknowledged (Section 8).
 
 ## 5) Preview (no-write) — run first
@@ -62,15 +62,15 @@ The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WhatIf
 ```
 
-Expected: script validates host/admin/args, resolves index, prints plan (including omissions and planned paths), lists "Would set ..." entries, prints `Preview only: no log, backup, directory, mount or registry writes.` and exits without creating log/backup/mount/registry changes. If you pass `-LogPath` with `-WhatIf`, preview still performs no writes.
+Expected: script validates host/admin/args, accepts the positive operator-supplied index without native DISM enumeration/metadata validation, prints plan (including omissions and planned paths), lists "Would set ..." entries, prints `Preview only: no log, backup, directory, mount or registry writes.` and exits without creating script-owned log/backup/working-copy/mount/registry changes. It emits `Preview: no native DISM command is invoked`. An omitted/zero index is refused before prompting; a positive index is not evidence of validity. If you pass `-LogPath` with `-WhatIf`, preview still performs no script-owned writes.
 
 ## 6) Discard rehearsal (real servicing, no commit) — recommended before commit
 
 ```powershell
-.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
 ```
 
-Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerShell preference; script sets confirm behavior only after approval for cleanup safety), creates `<ImageFile>.bak` (fails if exists) and verifies SHA-256 match before mount, mounts image, performs read-only inventories, loads/unloads hives, applies registry writes to mounted offline hives, verifies readback (unless `-SkipVerification`), unloads hives before unmount, then DISM unmounts with `/Discard`. Source WIM content should remain unchanged; verify by comparing source hash before/after. Treat "DISM reported successful discard" as requiring your own hash/check before use.
+Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerShell preference; script sets confirm behavior only after approval for cleanup safety), creates `<WorkingCopyPath>.bak` (fails if it exists) and verifies SHA-256 match before mount, mounts image, performs read-only inventories, loads/unloads hives, applies registry writes to mounted offline hives, verifies readback (unless `-SkipVerification`), unloads hives before unmount, then DISM unmounts with `/Discard`. Source WIM content should remain unchanged; verify by comparing source hash before/after. Treat "DISM reported successful discard" as requiring your own hash/check before use.
 
 ## 7) Apply (commit) — only after preview + discard rehearsal + backups verified
 
@@ -116,6 +116,6 @@ Manual recovery (conservative): close open handles; run `DISM /Get-MountedImageI
 
 ## 11) Rollback
 
-- If commit was taken and result is unwanted/suspect: stop using the modified WIM; restore the independent backup (or the `.bak` created by `-Backup`, after verifying its hash matches the recorded pre-change source hash).
+- If commit was taken and result is unwanted/suspect: stop using the modified WIM; restore the independent backup (or the `<WorkingCopyPath>.bak` created by `-Backup`, after verifying its hash matches the recorded pre-change source hash).
 - If no commit was taken (preview/discard or failed before commit): verify source WIM hash is unchanged before reuse.
 - Do not "fix forward" an uncertain partially serviced image for deployment.

@@ -9,6 +9,7 @@ assert the validator raises.
 from pathlib import Path
 import csv
 import json
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGUE = ROOT / "WIM-Servicer-Catalogue.json"
@@ -65,7 +66,7 @@ class CatalogueSchemaError(ValueError):
 REQUIRED_ROW_FIELDS = (
     "goal", "scope", "role", "purpose", "mechanism", "skip_switch", "default_state",
     "impact", "uncovered", "offline_validation", "runtime_validation",
-    "requires_before_first_boot",
+    "requires_before_first_boot", "applicability",
 )
 ALLOWED_GOALS = {"G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"}
 ALLOWED_DEFAULT_STATES = {"on", "off", "opt-in"}
@@ -96,12 +97,21 @@ def row_documentation_issues(row):
         issues.append(f"default_state {row.get('default_state')!r} is not on/off/opt-in")
     if row.get("scope") not in ALLOWED_SCOPES:
         issues.append(f"scope {row.get('scope')!r} is not machine/default-user")
-    # A default-on row whose evidence label is UNVERIFIED is a decision the operator must
-    # see, not a schema error: the shipped catalogue contains exactly one such row and the
-    # product discloses it in the plan/preview output. tests/test_ws1_unverified_disclosure.py
-    # holds the allowlist and proves the product prints the warning; keeping the check out of
-    # this validator avoids "fixing" the finding by silently changing catalogue behaviour.
+    if row.get("label") == "SOURCED" and (not isinstance(row.get("source_mapping"), dict) or not row.get("source_mapping")):
+        issues.append("SOURCED row is missing source_mapping")
     return issues
+
+
+def catalogue_path_allowed(path):
+    """Portable mirror of Test-CatalogueRegistryPath (relative SOFTWARE paths only)."""
+    if not isinstance(path, str) or not path or path != path.strip():
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9_. -]+(?:\\[A-Za-z0-9_. -]+)*", path):
+        return False
+    if any(segment in (".", "..") or segment != segment.strip() for segment in path.split("\\")):
+        return False
+    return (re.match(r"^Policies\\Microsoft(?:\\|$)", path, re.IGNORECASE) is not None or
+            path.lower() in (r"policies\windowsnotepad", r"microsoft\windows\currentversion\policies\paint"))
 
 
 def validate_catalogue(doc, claims_ids=None):
@@ -150,6 +160,8 @@ def validate_catalogue(doc, claims_ids=None):
         path = row.get("path")
         if not isinstance(path, str) or not path or path != path.strip():
             raise CatalogueSchemaError(f"{where}: 'path' must be a non-empty trimmed string")
+        if not catalogue_path_allowed(path):
+            raise CatalogueSchemaError(f"{where}: 'path' is outside the reviewed relative SOFTWARE allow-list: {path!r}")
         segments = [s for s in path.split("\\") if s]
         if len(segments) < 1 or any(s != s.strip() for s in segments):
             raise CatalogueSchemaError(f"{where}: 'path' has an empty or mis-formatted segment")

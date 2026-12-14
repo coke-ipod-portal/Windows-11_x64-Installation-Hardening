@@ -1,6 +1,6 @@
 # Anti-MDM policy scope and evidence
 
-**Reviewed:** 2026-12-10<br>
+**Reviewed:** 2026-12-14<br>
 **Target context:** offline Windows 11 IoT Enterprise LTSC 2024 image servicing; the script does not validate exact image build, edition, or policy applicability.
 
 ## Microsoft-documented Group Policy paths
@@ -14,6 +14,10 @@ Microsoft's official Windows 11 24H2 Group Policy Settings Reference workbook li
 The workbook says enabling the policy creates a task to initiate enrollment, disabling the policy means MDM will be unenrolled, and leaving it unconfigured does not initiate automatic enrollment. This documents the GPO policy and its policy metadata. It does **not** document a direct non-`Policies` registry path.
 
 Microsoft separately documents **Disable MDM Enrollment** at the same MDM GPO location, using `DisableRegistration`; the article says this policy disables enrollment for domain-joined PCs and does not unenroll existing MDM enrollments. This is a distinct setting from `AutoEnrollMDM`.
+
+## Workplace Join and live-policy boundary
+
+The Microsoft Entra FAQ documents `BlockAADWorkplaceJoin=1` under `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` to prevent additional corporate work accounts on corporate joined devices. The catalogue W1-0146 is `SOURCED` (`C-0017`/`WS2-WPJ-005`) and is default-on; it is not a universal enrollment block. W1-0157 (`autoWorkplaceJoin=0`) is a separate `UNVERIFIED` opt-in: the supplied template establishes an exact legacy mapping but not current behavior or target applicability. The canonical live `ReEnrollmentReduction` phase writes only the three sourced local Policies values with explicit authorization, snapshots and readback; it does not leave a tenant or delete `MS-Organization-Access`.
 
 ## Numeric mapping and non-GPO path limits
 

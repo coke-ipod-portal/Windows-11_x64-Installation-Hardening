@@ -72,6 +72,10 @@ def nested_phase_contract_issues(source):
         issues.append('offline/live distinction missing')
     if 'Get-ServicerFileHash -Path $script:SourceImageFile' not in source or '-RecoverySourceAvailable ([bool]$sourceRecoveryVerified)' not in source:
         issues.append('offline risk gate does not verify the unchanged recovery-source hash')
+    if "$record['checks'] = $phaseResult.checks" not in source:
+        issues.append('offline risk gate checks are not serialized into the evidence manifest')
+    if "$rollbackStatus = if ($Discarded) { 'Discarded' }" not in body:
+        issues.append('completed discard is not distinct from an applied rollback')
     if 'foreach ($phaseResult in $script:NestedWs2PhaseResults)' not in source:
         issues.append('nested phase outcomes are not emitted in the manifest')
     phase_records = [line for line in body.splitlines() if '[pscustomobject]@{ phase =' in line]
@@ -129,6 +133,15 @@ class FormatValidationSourceContract(unittest.TestCase):
         damaged = self.text.replace('Get-OfflineNestedWs2PhaseResults -RunCompleted', 'RemovedNestedPhaseDispatcher', 1)
         self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
         self.assertIn('offline nested phase dispatcher or manifest gate missing', nested_phase_execution_issues(damaged))
+
+    def test_nested_phase_manifest_serializes_passing_and_failing_checks(self):
+        pester = (ROOT / 'tests' / 'WIM-Servicer.DotSource.Tests.ps1').read_text(encoding='utf-8-sig')
+        self.assertIn("$serializedRisk.checks.hive_cleanup_complete -ne $false", pester)
+        self.assertIn("$serializedRisk.checks.recovery_source_available -ne $false", pester)
+        self.assertIn("$serializedRisk.checks.commit_or_discard_resolved -ne $true", pester)
+        self.assertIn("$serializedRisk.checks.source_hash_recorded -ne $true", pester)
+        self.assertIn("$serializedRisk.checks.recovery_source_available -ne $true", pester)
+        self.assertIn("if ($rollback.status -ne 'Discarded')", pester)
 
     def test_nested_ws2_offline_phases_are_explicit_and_emitted(self):
         self.assertEqual(nested_phase_contract_issues(self.text), [])
@@ -500,6 +513,21 @@ class FormatValidationSourceContract(unittest.TestCase):
             self.text,
             "Evidence manifest must be documented as never overwritten",
         )
+
+    def test_evidence_manifest_accepts_ordered_run_dictionaries(self):
+        start = self.text.index('function Write-EvidenceManifest {')
+        end = self.text.index('\nfunction Get-OfflineScheduledTaskInventory', start)
+        body = self.text[start:end]
+        marker = '[Parameter(Mandatory = $true)][System.Collections.IDictionary] $Run'
+        self.assertIn(marker, body)
+        self.assertIn('$run = [ordered]@{', self.text)
+        self.assertIn('Write-EvidenceManifest -ManifestPath $script:ManifestPathResolved -Run $run -Confirm:$false', self.text)
+        pester = (ROOT / 'tests/WIM-Servicer.DotSource.Tests.ps1').read_text(encoding='utf-8-sig')
+        for fixture in ('$run = [ordered]@{', 'Write-EvidenceManifest -ManifestPath $orderedPath -Run $run -Confirm:$false', 'Write-EvidenceManifest -ManifestPath $ordinaryPath -Run @{', 'MANIFEST_DICTIONARY_OK'):
+            self.assertIn(fixture, pester)
+        damaged = body.replace(marker, '[Parameter(Mandatory = $true)][hashtable] $Run', 1)
+        self.assertNotEqual(damaged, body)
+        self.assertNotIn(marker, damaged)
 
     def test_evidence_manifest_reserved_with_createnew(self):
         # Reserve the path with CreateNew so an existing file cannot be clobbered.

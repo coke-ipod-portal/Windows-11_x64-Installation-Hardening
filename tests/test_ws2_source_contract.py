@@ -110,7 +110,7 @@ def human_checklist_claim_issues(checklist_text):
         "`BlockAADWorkplaceJoin=1`",
         "their presence proves only value state, not runtime enrollment prevention",
         "Record each observed path as `blocked`, `not blocked`, `not applicable`, or `not tested`",
-        "WS2 has no live setter for these rows",
+        "WS2 has a guarded live setter for these rows",
         "their presence proves only value state, not runtime enrollment prevention",
     )
     for phrase in required:
@@ -133,7 +133,7 @@ def registry_adapter_issues(adapter_text):
         "AutoEnrollMDM",
         "DisableRegistration",
         "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WorkplaceJoin",
-        "BlockAADWorkplaceJoin",
+        "'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WorkplaceJoin' = @('BlockAADWorkplaceJoin')",
         "FileMode]::CreateNew",
         "SupportsShouldProcess = $true",
         "Registry snapshot hash mismatch; refusing restore.",
@@ -167,7 +167,7 @@ def registry_snapshot_helper_issues(module_text):
 
 class TestWs2RegistryAdapterContract(unittest.TestCase):
     def setUp(self):
-        self.adapter_text = read_text(ROOT / "src" / "RegistryStateAdapter.psm1")
+        self.adapter_text = read_text(PRODUCT)
 
     def test_adapter_is_allow_listed_hashed_and_shouldprocess_gated(self):
         self.assertEqual(registry_adapter_issues(self.adapter_text), [])
@@ -194,14 +194,15 @@ class TestWs2RegistryAdapterContract(unittest.TestCase):
         self.assertIn("Registry snapshot existence fields must be JSON booleans.", registry_adapter_issues(damaged))
 
     def test_workplace_join_allowlist_negative_control(self):
-        damaged = self.adapter_text.replace("'BlockAADWorkplaceJoin'", "'WrongValue'", 1)
+        marker = "'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WorkplaceJoin' = @('BlockAADWorkplaceJoin')"
+        damaged = self.adapter_text.replace(marker, "'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WorkplaceJoin' = @('WrongValue')", 1)
         self.assertNotEqual(damaged, self.adapter_text, "negative control must mutate its fixture")
-        self.assertIn("BlockAADWorkplaceJoin", registry_adapter_issues(damaged))
+        self.assertIn(marker, registry_adapter_issues(damaged))
 
 
 class TestWs2RegistrySnapshotContract(unittest.TestCase):
     def setUp(self):
-        self.module_text = read_text(MODULE)
+        self.module_text = read_text(PRODUCT) + "\n" + read_text(MODULE)
 
     def test_snapshot_helpers_are_defined_and_exported(self):
         self.assertEqual(registry_snapshot_helper_issues(self.module_text), [])
@@ -209,7 +210,7 @@ class TestWs2RegistrySnapshotContract(unittest.TestCase):
         self.assertIn("remove_key_if_empty", self.module_text)
 
     def test_missing_export_negative_control(self):
-        damaged = self.module_text.replace("    'Get-RegistryValueRestorePlan'", "    'RemovedRestorePlan'", 1)
+        damaged = self.module_text.replace("'Get-RegistryValueRestorePlan'", "'RemovedRestorePlan'", 1)
         self.assertNotEqual(damaged, self.module_text, "negative control must mutate its fixture")
         issues = registry_snapshot_helper_issues(damaged)
         self.assertTrue(any("not exported: Get-RegistryValueRestorePlan" in item for item in issues))
@@ -219,7 +220,7 @@ class TestWs2ArtifactCrosswalk(unittest.TestCase):
     def setUp(self):
         self.matrix = read_text(ROOT / "docs" / "ws2-artifact-matrix.md")
         self.offline = read_text(PRODUCT)
-        self.live = read_text(WS2)
+        self.live = read_text(PRODUCT)
 
     def test_human_checklist_does_not_claim_unimplemented_enrollment_controls(self):
         checklist = read_text(ROOT / "docs" / "human-validation-checklist.md")
@@ -238,7 +239,7 @@ class TestWs2ArtifactCrosswalk(unittest.TestCase):
         checklist = read_text(checklist_path)
         required = (
             "`-Phase ReEnrollmentReduction`",
-            "public route refuses every LiveRemediation invocation",
+            "public route dispatches guarded live phases",
             "parameter binding only",
             "ReEnrollmentReduction may report only the actual catalogue commit/discard disposition",
             "ArtifactRemoval must be Blocked",
@@ -306,11 +307,12 @@ class TestWs2Bom(unittest.TestCase):
 
 class TestWs2BannedSyntax(unittest.TestCase):
     def setUp(self):
-        self.text = read_text(WS2)
+        self.text = read_text(PRODUCT)
         self.module_text = read_text(MODULE)
+        self.shim_text = read_text(WS2)
 
     def test_ws2_script_has_no_banned_syntax(self):
-        hits = find_banned(self.text)
+        hits = find_banned(self.text) + find_banned(self.shim_text)
         self.assertEqual(hits, [], "WS2 script contains PS 7-only syntax: %r" % hits)
 
     def test_helper_module_has_no_banned_syntax(self):
@@ -336,7 +338,7 @@ class TestWs2BannedSyntax(unittest.TestCase):
 
 class TestWs2GuardMarkers(unittest.TestCase):
     def setUp(self):
-        self.text = read_text(WS2)
+        self.text = read_text(PRODUCT)
 
     def test_supports_should_process_high_present(self):
         self.assertIn(
@@ -395,7 +397,15 @@ class TestWs2GuardMarkers(unittest.TestCase):
         self.assertIn("AuthorizedIRPlan", self.text)
 
     def test_ir_warning_banner_present(self):
-        self.assertIn("NOT a complete APT response", self.text)
+        self.assertIn("This is not a complete APT response.", self.text)
+        self.assertIn("In-place remediation is a containment stopgap.", self.text)
+
+    def test_live_parameter_exit_codes_are_expanded_and_reachable(self):
+        source = self.text
+        markers = ("(ParamError $($ExitCode.ParamError))", "(PhaseGate $($ExitCode.PhaseGate))", "if ($failureMessage -like '*ParamError*') { $code = $ExitCode.ParamError }")
+        self.assertTrue(all(marker in source for marker in markers))
+        damaged = source.replace(markers[0], "(ParamError)")
+        self.assertFalse(all(marker in damaged for marker in markers), "negative control must catch unexpanded parameter exit code")
 
     def test_no_tenant_contact_clause_present(self):
         self.assertIn("NEVER contacts, authenticates to, probes, or modifies tenant", self.text)
@@ -411,6 +421,11 @@ class TestWs2GuardMarkers(unittest.TestCase):
 def exit_code_contract_issues(ws2_text):
     """The documented exit-code table must be reachable, not dead code."""
     issues = []
+    start = ws2_text.find("function Invoke-WS2LiveRemediation {")
+    end = ws2_text.find("# Main\n", start)
+    if start < 0 or end < 0:
+        return ["live orchestrator boundary missing"]
+    ws2_text = ws2_text[start:end]
     catch_start = ws2_text.rfind("\ncatch {")
     if catch_start < 0:
         return ["no top-level catch block found"]
@@ -549,7 +564,7 @@ class TestWs2ParseHarness(unittest.TestCase):
 
 class TestWs2ExitCodeContract(unittest.TestCase):
     def setUp(self):
-        self.text = read_text(WS2)
+        self.text = read_text(PRODUCT)
 
     def test_documented_exit_codes_are_reachable(self):
         self.assertEqual(exit_code_contract_issues(self.text), [])
@@ -566,7 +581,7 @@ class TestWs2ExitCodeContract(unittest.TestCase):
 
 class TestWs2BackupOrAbort(unittest.TestCase):
     def setUp(self):
-        self.text = read_text(WS2)
+        self.text = read_text(PRODUCT)
 
     def test_removal_requires_a_verified_backup(self):
         self.assertEqual(backup_or_abort_issues(self.text), [])
@@ -596,27 +611,27 @@ class TestWs2BackupOrAbort(unittest.TestCase):
 
 class TestWs2InventoryPrivacy(unittest.TestCase):
     def setUp(self):
-        self.text = read_text(WS2)
+        self.text = read_text(PRODUCT)
 
     def test_inventory_redacts_identifiers_by_default(self):
         self.assertEqual(inventory_privacy_issues(self.text), [])
 
     def test_raw_dsregcmd_retention_negative_control(self):
         damaged = self.text.replace(
-            "$result.Hash = Get-Sha256StringHex -Text $raw",
-            "$result.RawText = $raw\n        $result.Hash = Get-Sha256StringHex -Text $raw",
+            "$upnShown = if ($IncludeIncidentIdentifiers)",
+            "$result.RawText = $raw\n        $upnShown = if ($IncludeIncidentIdentifiers)",
             1,
         )
         self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
         self.assertIn("raw dsregcmd output", " ".join(inventory_privacy_issues(damaged)))
 
     def test_redaction_wrapper_issues(self):
-        self.assertIn("function Get-RedactedIdentifierValue", WS2.read_text(encoding="utf-8"))
+        self.assertIn("function Get-RedactedIdentifierValue", self.text)
 
 
 class TestWs2WhatIfPreview(unittest.TestCase):
     def setUp(self):
-        self.text = read_text(WS2)
+        self.text = read_text(PRODUCT)
 
     def test_whatif_preview_has_an_intended_output_path(self):
         self.assertEqual(whatif_preview_issues(self.text), [])
@@ -633,7 +648,7 @@ class TestWs2WhatIfPreview(unittest.TestCase):
 
 class TestWs2FailClosedSelection(unittest.TestCase):
     def setUp(self):
-        self.text = read_text(WS2)
+        self.text = read_text(PRODUCT)
 
     def test_no_selection_means_no_auto_removal(self):
         self.assertEqual(fail_closed_selection_issues(self.text), [])
@@ -650,7 +665,7 @@ class TestWs2FailClosedSelection(unittest.TestCase):
 
 class TestWs2RollbackHonesty(unittest.TestCase):
     def setUp(self):
-        self.text = read_text(WS2)
+        self.text = read_text(PRODUCT)
 
     def test_rollback_reports_what_it_cannot_restore(self):
         self.assertEqual(rollback_honesty_issues(self.text), [])
@@ -703,28 +718,24 @@ if __name__ == "__main__":
 
 
 class TestWs2DotSourceGuard(unittest.TestCase):
-    """The dot-source guard is what makes the offline adapter path testable at all.
-
-    Without it, loading WS2 to call Test-RiskGate / Invoke-Apply offline would run the
-    live main flow (banner, elevation check, phase dispatch) as a side effect.
-    """
+    """The shim and canonical script both expose definitions without dispatching."""
 
     def setUp(self):
         self.text = read_text(WS2)
 
     def test_guard_present_before_main_flow(self):
         guard = self.text.find("if ($MyInvocation.InvocationName -eq '.')")
-        main = self.text.find('$script:RunId = New-HardeningRunId')
+        main = self.text.find('& $product @forward')
         self.assertGreater(guard, 0, 'dot-source guard missing')
         self.assertGreater(main, 0, 'main flow anchor missing')
         self.assertLess(guard, main, 'dot-source guard must precede the main flow')
-        self.assertIn("Write-Verbose 'WS2 loaded as a module", self.text)
+        self.assertIn(". $product", self.text)
+        self.assertIn("if ($MyInvocation.InvocationName -ne '.') {", read_text(PRODUCT))
 
     def test_guard_is_last_statement_effect(self):
-        # The guard must `return` (not `exit`): exit would tear down the caller's session
-        # and break the Pester host that dot-sources the script.
+        # The guard must `return` (not `exit`): exit would tear down the caller's session.
         window = self.text[self.text.find("if ($MyInvocation.InvocationName -eq '.')"):
-                           self.text.find('$script:RunId = New-HardeningRunId')]
+                           self.text.find('& $product @forward')]
         self.assertIn('return', window)
         self.assertNotIn('exit ', window)
 
@@ -733,7 +744,7 @@ class TestWs2DotSourceGuard(unittest.TestCase):
         self.assertNotEqual(damaged, self.text, 'negative control must mutate its fixture')
         with self.assertRaises(AssertionError):
             guard = damaged.find("if ($MyInvocation.InvocationName -eq '.')")
-            main = damaged.find('$script:RunId = New-HardeningRunId')
+            main = damaged.find('& $product @forward')
             self.assertGreater(guard, 0, 'dot-source guard missing')
             self.assertLess(guard, main)
 
@@ -957,8 +968,8 @@ class TestPesterImportContract(unittest.TestCase):
 
     def test_negative_control_forced_helper_reload_detected(self):
         damaged = self.adapter.replace(
-            "Import-Module (Join-Path $PSScriptRoot 'HardeningHelpers.psm1') -ErrorAction Stop",
-            "Import-Module (Join-Path $PSScriptRoot 'HardeningHelpers.psm1') -Force -ErrorAction Stop",
+            ". $product",
+            ". $product\nImport-Module (Join-Path $PSScriptRoot 'HardeningHelpers.psm1') -Force -ErrorAction Stop",
             1,
         )
         self.assertNotEqual(damaged, self.adapter, 'negative control must mutate its fixture')
@@ -1067,8 +1078,8 @@ def whatif_hash_issues(product_text, helpers_text):
         issues.append("product has no WhatIf-safe file hasher")
     if "System.Security.Cryptography.SHA256" not in product_text:
         issues.append("product hasher does not use the .NET crypto stack")
-    if "function Get-FileHashSha256Hex {" not in helpers_text:
-        issues.append("shared helper module has no WhatIf-safe file hasher")
+    if "function Get-FileHashSha256Hex {" not in product_text or ". $product" not in helpers_text or "'Get-FileHashSha256Hex'" not in helpers_text:
+        issues.append("shared helper shim does not forward the canonical WhatIf-safe file hasher")
     return issues
 
 

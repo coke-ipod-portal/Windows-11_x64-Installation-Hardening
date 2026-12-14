@@ -13,7 +13,11 @@ $productAst = [System.Management.Automation.Language.Parser]::ParseFile(
     [ref] $parseErrors
 )
 if ($parseErrors.Count -ne 0) {
-    $details = ($parseErrors | ForEach-Object { $_.Message }) -join '; '
+    $details = ($parseErrors | ForEach-Object {
+        $message = $_.Message -replace '[\r\n]+', ' '
+        if ($message.Length -gt 300) { $message = $message.Substring(0, 300) + '...' }
+        '{0}:{1}:{2} {3}: {4}' -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Extent.EndColumnNumber, $_.ErrorId, $message
+    }) -join '; '
     throw "Product script failed Windows PowerShell parsing: $details"
 }
 Write-Host 'Product script parsed successfully with Windows PowerShell parser.'
@@ -54,10 +58,16 @@ foreach ($contract in $requiredContracts) {
 function Test-SourceContractOrder {
     param([string] $SourceText)
 
-    $previewIndex = $SourceText.IndexOf('if ($WhatIfPreference) {', [System.StringComparison]::Ordinal)
-    $previewReturnIndex = $SourceText.IndexOf("Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'", [System.StringComparison]::Ordinal)
-    $approvalIndex = $SourceText.IndexOf('$PSCmdlet.ShouldProcess(', [System.StringComparison]::Ordinal)
-    $backupIndex = $SourceText.IndexOf('[System.IO.File]::Copy($ImageFile, $backupPath, $false)', [System.StringComparison]::Ordinal)
+    # The in-file WS2 helpers can use ShouldProcess before WS1 dispatch. Assess
+    # only the operational block; the standalone marker is shared with portable tests.
+    $mainMarker = '# Main'
+    $mainIndex = $SourceText.IndexOf($mainMarker, [System.StringComparison]::Ordinal)
+    if ($mainIndex -lt 0) { return $false }
+    $mainText = $SourceText.Substring($mainIndex)
+    $previewIndex = $mainText.IndexOf('if ($WhatIfPreference) {', [System.StringComparison]::Ordinal)
+    $previewReturnIndex = $mainText.IndexOf("Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'", [System.StringComparison]::Ordinal)
+    $approvalIndex = $mainText.IndexOf('$PSCmdlet.ShouldProcess(', [System.StringComparison]::Ordinal)
+    $backupIndex = $mainText.IndexOf('[System.IO.File]::Copy($ImageFile, $backupPath, $false)', [System.StringComparison]::Ordinal)
     return ($previewIndex -ge 0 -and $previewIndex -lt $previewReturnIndex -and $previewReturnIndex -lt $approvalIndex -and $approvalIndex -lt $backupIndex)
 }
 if (-not (Test-SourceContractOrder -SourceText $productText)) {
@@ -432,6 +442,32 @@ if (-not ($mutatedServiceWiringIndex -lt 0 -or $mutatedServiceWpbtPolicyIndex -l
     throw 'Static source-contract negative control failed: missing service/driver wiring was accepted.'
 }
 Write-Host 'Static service/driver source-contract checks and negative control passed (not runtime safety verification).'
+
+# Source-contract only: provisioning inventory must stay metadata-only and wired
+# before WPBT/SYSTEM writes. Does not execute the script or open package contents.
+$provisioningWiringMarker = '$provisioningInventory = @(Get-OfflineProvisioningPackageInventory -ImageRoot $script:MountDirPath)'
+$provisioningContractMarkers = @(
+    'function Get-OfflineProvisioningPackageInventory {'
+    $provisioningWiringMarker
+    'no package contents were opened and no package was changed'
+)
+foreach ($contract in $provisioningContractMarkers) {
+    if ($productText.IndexOf($contract, [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Static source-contract check failed: expected provisioning inventory token not found: $contract"
+    }
+}
+$provisioningWiringIndex = $productText.IndexOf($provisioningWiringMarker, [System.StringComparison]::Ordinal)
+$wpbtPolicyIndexProvisioning = $productText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if ($provisioningWiringIndex -lt 0 -or $wpbtPolicyIndexProvisioning -lt 0 -or $provisioningWiringIndex -ge $wpbtPolicyIndexProvisioning) {
+    throw 'Static source-contract ordering check failed: provisioning inventory must be wired before WPBT write.'
+}
+$mutatedProvisioningText = $productText.Replace($provisioningWiringMarker, '')
+$mutatedProvisioningWiringIndex = $mutatedProvisioningText.IndexOf($provisioningWiringMarker, [System.StringComparison]::Ordinal)
+$mutatedProvisioningWpbtIndex = $mutatedProvisioningText.IndexOf('$wpbtPolicy = @{ Hive = ''SYSTEM''; Path = "$controlSet\Control\Session Manager"; Name = ''DisableWpbtExecution''', [System.StringComparison]::Ordinal)
+if (-not ($mutatedProvisioningWiringIndex -lt 0 -or $mutatedProvisioningWpbtIndex -lt 0 -or $mutatedProvisioningWiringIndex -ge $mutatedProvisioningWpbtIndex)) {
+    throw 'Static source-contract negative control failed: missing provisioning inventory wiring was accepted.'
+}
+Write-Host 'Static provisioning-inventory source-contract checks and negative control passed (not runtime safety verification).'
 
 # Source-contract only: default-hive candidate must remain metadata-only and be
 # discovered before WPBT/SYSTEM writes. Does not execute the script.

@@ -19,19 +19,18 @@
   },
   {
     "id": "WS1-WS2-SINGLE-FILE-MIGRATION-103",
-    "title": "Migrate production WS2 behavior into the WIM single-file operation safely",
+    "title": "Validate Windows equivalence of canonical WS1/WS2 migration",
     "goal": "WS1+WS2",
     "dependencies": [
       "WS2-REENROLL-POLICY-IMPLEMENT-098"
     ],
     "status": "blocked",
-    "blocked_reason": "gate:human - final parameter dispatch equivalence and retirement of separate WS2 production files requires Windows PowerShell 5.1 parser/Pester/runtime validation; public LiveRemediation remains deliberately fail-closed.",
+    "blocked_reason": "gate:human - canonical dispatch and compatibility shims are implemented; Windows PowerShell 5.1 parameter binding, mocked behavior and runtime equivalence remain unexecuted.",
     "done_when": [
-      "Design non-crossing operation parameter sets in WIM-Servicer-0.1.0.ps1",
-      "Port WS2 inventory/plan/risk/apply/verify/rollback logic into functions in the WIM script without executing on dot-source",
-      "Retain live/offline distinctions and guarded offline refusals; add phase outcomes for every nested WS2 phase",
-      "Retire separate production entry/module only after contracts, Windows Pester, parser, and docs prove equivalence",
-      "Run portable suite and Windows validation before claiming completion"
+      "Canonical WS1/WS2 logic is implemented with disjoint parameter sets and guarded live dispatch",
+      "Standalone and module files forward to canonical WIM without duplicate production implementations",
+      "Offline artifact removal remains Blocked and nested phase evidence is truthful",
+      "Run current-tree Windows parser/Pester/parameter-binding and mocked equivalence before claiming runtime validation"
     ],
     "evidence": [
       "Current repository has WS1 production logic in WIM-Servicer-0.1.0.ps1, WS2 production logic in Invoke-EnrollmentRemediation.ps1, and registry adapter in src/RegistryStateAdapter.psm1. T103 adds dot-source dispatch/exit guard only; it does not complete single-file migration. Broad migration is not safe to pretend complete without Windows runtime tests.",
@@ -46,7 +45,9 @@
       "2026-12-13 parameter tests: Pester child process now checks both invalid cross-context combinations (Live Phase + Offline ImageFile; Offline Index + Live OutputDirectory) and a valid Phase-only negative control reaches the intentional no-write fail-closed guard. Python contract verifies cases/negative control. Pester itself remains UNEXECUTED; current branch has no CI run.",
       "2026-12-13 nested phase safety: WIM now has a complete `Get-WS2LiveReEnrollmentReductionDisposition` refusal (`Blocked`, explicit no-registry-write reason) and its copied live Apply orchestrator refuses before output or artifact changes; The copied orchestrator emits the blocked disposition and returns on WhatIf if invoked; it is not dispatched. Offline ReEnrollmentReduction statuses remain tied to WS1 catalogue commit/discard. Portable test checks guard plus a negative control. Actual supported live policy adapter still unimplemented; the public LiveRemediation route remains fail-closed.",
       "2026-12-13: Added ReEnrollmentReduction as an explicit LiveRemediation phase name. Its internal orchestration branch previews a Blocked/no-write reason under WhatIf and otherwise refuses before output/log resolution; public route still fails closed and does not dispatch. Portable contract plus negative control and Pester valid-phase binding check added. 326 Python tests, fast/mutation/state/diff gates passed; Windows/Pester runtime unexecuted.",
-      "2026-12-13: strengthened offline nested RiskGate output: reports source hash, working-copy hash, hive/mount cleanup, verification, commit/discard, and recovery-source integrity; `Planned` only after all checks and completed run, otherwise `Blocked`. Rehashes original source before treating it as recovery source. Matrix/checklist and portable negative-control contract updated; 330 portable tests pass. Static only; Windows execution remains unverified."
+      "2026-12-13: strengthened offline nested RiskGate output: reports source hash, working-copy hash, hive/mount cleanup, verification, commit/discard, and recovery-source integrity; `Planned` only after all checks and completed run, otherwise `Blocked`. Rehashes original source before treating it as recovery source. Matrix/checklist and portable negative-control contract updated; 330 portable tests pass. Static only; Windows execution remains unverified.",
+      "2026-12-14 follow-up: canonical WIM contains guarded live dispatch and a three-policy adapter; standalone and modules are forwarding shims. Public Apply, policy reduction and rollback require distinct authorization switches; task/service mutation stays refused. Portable tests and authored Windows mocks cover the implementation; Windows runtime remains unexecuted.",
+      "2026-12-14: earlier entries are historical migration stages; current canonical dispatch/shims are in place. Remaining blocker is Windows parser/Pester/behavioral equivalence, not missing production dispatch."
     ]
   },
   {
@@ -99,10 +100,10 @@
     ],
     "status": "blocked",
     "done_when": [
-      "Get-PolicyCatalog runs on PS 5.1 and returns 163 entries with the new provenance keys present on every entry",
-      "A mutated catalogue (missing documented field, bad goal, UNVERIFIED label typo, malformed claim id) throws with the row id in the message",
-      "-WhatIf prints the UNVERIFIED marker for W1-0157 and the runtime-validation count",
-      "The evidence manifest shows catalogue_id/claims/evidence_label on every setting line"
+      "Get-PolicyCatalog runs on PS 5.1 and returns 94 default effective entries (90 sourced static plus 4 parameter rows) with applicability and provenance",
+      "A mutated catalogue (missing documented field, bad goal, missing source mapping for SOURCED rows, malformed claim id) throws with the row id",
+      "-WhatIf prints W1-0157 only when explicitly opted in; unsourced rows remain opt-in",
+      "Evidence manifest includes catalogue_id, claims, evidence_label, applicability and provenance_role on setting lines"
     ],
     "evidence": [
       "Blocked on a Windows PowerShell 5.1 host: the new loader checks use PSObject.Properties, ConvertFrom-Json and $setting.$field dispatch, which are only statically reviewed here (UNEXECUTED)",
@@ -110,5 +111,41 @@
     ],
     "gate": "human",
     "blocked_reason": "gate:human - execution specifically requires Windows PowerShell 5.1; portable static checks cannot establish PSObject.Properties, ConvertFrom-Json, or dynamic-property runtime behavior."
+  },
+  {
+    "id": "WS1-TARGET-METADATA-001",
+    "title": "Capture and validate actual image edition/architecture/build/UBR/languages/index",
+    "goal": "G6/G7",
+    "dependencies": [
+      "WS1-REAL-IMAGE-SERVICE-113"
+    ],
+    "status": "blocked",
+    "blocked_reason": "gate:human - no licensed Windows 11 image or Windows DISM/hive runtime is available; current code displays native index details but explicitly does not validate target OS/arch/edition or read offline SOFTWARE build/UBR metadata.",
+    "done_when": [
+      "Capture actual selected-index DISM metadata and offline SOFTWARE build/UBR/language evidence on a disposable Windows host",
+      "Record target-build applicability and refuse unsupported target when evidence permits; never infer from preview index alone",
+      "Run Windows parser/fixture and real-image validation; preserve source/copy hashes"
+    ],
+    "evidence": [
+      "Current Resolve-ImageIndex warning explicitly says target OS version, architecture, edition, intended role and applicability are not validated; SPEC_WS1 requires actual image evidence."
+    ]
+  },
+  {
+    "id": "WS1-DEFAULT-USER-HIVE-001",
+    "title": "Validate default-user hive handling against the offline pipeline requirement",
+    "goal": "G3/G5",
+    "dependencies": [
+      "WS1-REAL-IMAGE-SERVICE-113"
+    ],
+    "status": "blocked",
+    "blocked_reason": "gate:human - current code inventories only conventional NTUSER.DAT metadata and never loads it; no Windows hive fixture/target image exists, and no default-user catalogue row is currently selected.",
+    "done_when": [
+      "Determine whether default-user hive loading is required for selected target and catalogue scope",
+      "If required, add unique offline alias and cleanup/verification with mocked Windows tests; never touch live HKCU",
+      "Run Windows fixture/real image evidence before claiming default-user behavior"
+    ],
+    "evidence": [
+      "SPEC_WS1 requests SYSTEM, SOFTWARE and Default User NTUSER.DAT under unique names; current code and docs explicitly retain metadata-only default-profile behavior."
+    ]
   }
 ]

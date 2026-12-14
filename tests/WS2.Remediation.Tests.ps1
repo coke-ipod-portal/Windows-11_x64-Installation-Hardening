@@ -3,13 +3,12 @@
     Pester tests for the WS2 shared helper module (HardeningHelpers.psm1).
 
 .DESCRIPTION
-    R4 (Pester) with destructive operations NOT exercised here: these tests cover the
-    PURE helpers only. The main script's phase functions (live registry/cert/task inventory
-    and removal) require a Windows host and are covered structurally by
-    tests/parse-ws2-powershell51.ps1 + the Python source-contract tests; full runtime
-    coverage is a human/Windows gate (R7).
+    R4 (Pester): this file covers the compatibility modules, pure helpers and mocked
+    adapter behavior; destructive operations are not executed here. The separate
+    WIM-Servicer.DotSource.Tests.ps1 covers mocked rollback, discovery and offline
+    phase outcomes. Windows runtime and real endpoint/image coverage remain an R7 gate.
 
-    Run on windows-latest CI (green, R4) or a Windows host with Pester 5 installed:
+    Run on Windows CI or a Windows host with Pester 5 installed:
         Install-Module Pester -RequiredVersion 5.* -Force -SkipPublisherCheck
         Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1 -CI
     NOTE: Pester 5 does NOT reliably expose $PSScriptRoot inside Describe/BeforeAll
@@ -126,7 +125,7 @@ Describe 'WS2 HardeningHelpers pure helpers' {
 
     It 'Export-EvidenceManifest writes UTF-8 JSON with generated_utc' {
         $tmp = Join-Path $env:TEMP ('ws2-manifest-' + [guid]::NewGuid().ToString('N') + '.json')
-        Export-EvidenceManifest -ManifestPath $tmp -Manifest @{ run = 'x'; items = @(1, 2) }
+        Export-EvidenceManifest -ManifestPath $tmp -Manifest @{ run = 'x'; items = @(1, 2) } -Confirm:$false
         $raw = [System.IO.File]::ReadAllBytes($tmp)
         # No BOM (UTF-8 without signature).
         $raw[0] | Should -Not -Be 0xEF
