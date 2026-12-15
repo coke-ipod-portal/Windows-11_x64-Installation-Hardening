@@ -1,6 +1,6 @@
 # GUARDS (compiled, <=20 lines; read before acting)
 
-- G-STATE [STATE-CSV-FIELDCOUNT-001]: confirm `git branch --show-current` + HEAD match INTENT/HANDOFF before acting; CLAIMS.csv is 11-col LF-only; `git diff --check` + `turn_check.py --fast` before closeout.
+- G-STATE [STATE-CSV-FIELDCOUNT-001,GH-PR-BODY-REST-FALLBACK-001]: confirm `git branch --show-current` + HEAD match INTENT/HANDOFF before acting; CLAIMS.csv is 11-col LF-only; `git diff --check` + `turn_check.py --fast` before closeout; write PR Markdown via a quoted body file (not inline double-quoted backticks), verify with `gh pr view`, and use REST JSON PATCH if gh pr edit fails.
 - G-SAFETY [contract]: no `-Force`; copy+hash before apply; discard/rollback preserved; never delete or weaken an assertion for green; `-WhatIf` performs no log/backup/mount/dir/registry write.
 - G-BOM [TOOL-BOM-STRIP-001]: after editing any *.ps1 verify the UTF-8 BOM survived (`edit_file` strips it); `.gitattributes` keeps checkout LF/BOM-safe.
 - G-ASSERT-REAL [T111,R0-WS1-ORDER-GUARD-SCOPE-2026-12-13]: never compare a value with itself or echo a pre-state hash into a post-state slot; anchor inserts on a module boundary; re-run the suite in the same command as the commit. Scope WS1 ShouldProcess/order assertions to the WS1 `# Main` dispatch; keep product-level SupportsShouldProcess assertion global.
