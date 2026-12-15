@@ -39,6 +39,16 @@ def mutation_check():
         # the malformed CSV row this control exists to prove.
         (state / "HANDOFF.md").write_text("# HANDOFF\n\n- line\n", encoding="utf-8")
         (state / "GUARDS.md").write_text("# GUARDS\n\n- G-ONE: line\n", encoding="utf-8")
+        # validate() now enforces the LEDGER.jsonl row contract too; the fixture must
+        # carry a valid ledger, otherwise it fails there before reaching the malformed
+        # CSV row this control exists to prove.
+        (state / "LEDGER.jsonl").write_text(
+            json.dumps(
+                {"id": "L-1", "date": "2026-12-10", "category": "tool",
+                 "fp": "0123456789ab", "status": "fixed"}
+            ) + "\n",
+            encoding="utf-8",
+        )
         with (state / "CLAIMS.csv").open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             # Header must be the real 11-field schema, otherwise validate() rejects the
@@ -58,6 +68,70 @@ def mutation_check():
             raise
         print("mutation check failed: malformed row was accepted", file=sys.stderr)
         return 1
+
+
+def ledger_mutation_check():
+    """Negative controls for the append-only LEDGER.jsonl row contract.
+
+    Proves that validate() rejects a malformed fingerprint on an unsuperseded
+    row AND a supersedes pointer that does not reference an earlier row. A
+    guard without a demonstrated rejection is a suggestion.
+    """
+    def build_state(root: Path, ledger_text: str) -> None:
+        state = root / "state"
+        state.mkdir()
+        (state / "QUEUE.json").write_text("[]", encoding="utf-8")
+        (state / "INTENT.json").write_text("{}", encoding="utf-8")
+        (state / "HANDOFF.md").write_text("# HANDOFF\n\n- line\n", encoding="utf-8")
+        (state / "GUARDS.md").write_text("# GUARDS\n\n- G-ONE: line\n", encoding="utf-8")
+        with (state / "CLAIMS.csv").open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow([
+                "id", "date", "label", "claim", "source_url", "publisher",
+                "published_or_updated", "accessed", "supporting_excerpt", "limits",
+                "recheck_by",
+            ])
+        (state / "LEDGER.jsonl").write_text(ledger_text, encoding="utf-8")
+
+    valid_row = json.dumps(
+        {"id": "L-1", "date": "2026-12-10", "category": "tool",
+         "fp": "0123456789ab", "status": "fixed"}
+    )
+    bad_fp_row = json.dumps(
+        {"id": "L-2", "date": "2026-12-10", "category": "tool",
+         "fp": "not-a-fingerprint", "status": "fixed"}
+    )
+    dangling_row = json.dumps(
+        {"id": "L-3", "date": "2026-12-10", "category": "tool",
+         "supersedes": "NO-SUCH-ROW"}
+    )
+
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        build_state(root, bad_fp_row + "\n")
+        try:
+            validate(root)
+        except ValueError as error:
+            if "fp must be 12 lowercase hex characters" not in str(error):
+                raise
+        else:
+            print("ledger mutation check failed: malformed fp was accepted", file=sys.stderr)
+            return 1
+
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        build_state(root, valid_row + "\n" + dangling_row + "\n")
+        try:
+            validate(root)
+        except ValueError as error:
+            if "does not appear earlier in the ledger" not in str(error):
+                raise
+        else:
+            print("ledger mutation check failed: dangling supersedes was accepted", file=sys.stderr)
+            return 1
+
+    print("mutation check passed: malformed ledger fp and dangling supersedes rejected")
+    return 0
 
 
 def queue_mutation_check():
@@ -85,9 +159,10 @@ def main():
     if args.mutate:
         csv_result = mutation_check()
         queue_result = queue_mutation_check()
-        return csv_result or queue_result
+        ledger_result = ledger_mutation_check()
+        return csv_result or queue_result or ledger_result
     validate(ROOT)
-    print("state JSON and claims CSV are valid")
+    print("state JSON, LEDGER.jsonl, and claims CSV are valid")
     if args.strict:
         strict_json()
         print("all state JSON files are valid")

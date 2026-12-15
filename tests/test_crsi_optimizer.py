@@ -655,7 +655,11 @@ class TestCRSILoop(unittest.TestCase):
             )
             self.assertEqual(rc2, 0)
             dst_summary = json.loads((dst_out / "summary.json").read_text(encoding="utf-8"))
-            self.assertAlmostEqual(dst_summary["start_evolve_score"], 33.33, places=2)
+            # 2/4 safety_docs evolve tasks pass on the injected-bug copy
+            # (repo-validate-state and repo-ledger-contract are state gates the
+            # product bugs do not touch); was 1/3 before repo-ledger-contract
+            # joined the suite.
+            self.assertAlmostEqual(dst_summary["start_evolve_score"], 50.0, places=2)
             self.assertEqual(dst_summary["final_evolve_score"], 100.0)
             # True root-cause fix preserved test_w3_first_logon.py + verify.py inside incumbent/.
             self.assertGreaterEqual(dst_summary["final_held_out_score"], 66.67)

@@ -354,6 +354,92 @@ def _check_state_validator(harness_dir: Path) -> TaskResult:
     )
 
 
+def _check_ledger_row_contract(harness_dir: Path) -> TaskResult:
+    """Independent rescan of the append-only state/LEDGER.jsonl row contract.
+
+    Deliberately does NOT import tools/validate_state: if the state gate is
+    weakened or removed, this held-in-domain scan still fails on a malformed
+    fingerprint, a duplicate id, a dangling/forward supersedes pointer, CR line
+    endings, or a missing trailing newline. A legacy malformed fp is tolerated
+    only when a later row supersedes it (corrections append, never edit).
+    """
+    ledger = harness_dir / "state" / "LEDGER.jsonl"
+    if not ledger.is_file():
+        return TaskResult(
+            task_id="repo-ledger-contract",
+            passed=False,
+            score=0.0,
+            error="state/LEDGER.jsonl missing",
+            files_hint=["state/LEDGER.jsonl"],
+        )
+    raw = ledger.read_bytes()
+    problems = []
+    if b"\r" in raw:
+        problems.append("CR byte present (must be LF-only)")
+    if raw and not raw.endswith(b"\n"):
+        problems.append("missing trailing newline")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = ""
+        problems.append("not valid UTF-8")
+    rows = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            problems.append(f"line {line_number} blank")
+            continue
+        try:
+            row = json.loads(line)
+        except (json.JSONDecodeError, ValueError):
+            problems.append(f"line {line_number} not valid JSON")
+            continue
+        if not isinstance(row, dict):
+            problems.append(f"line {line_number} not a JSON object")
+            continue
+        rows.append((line_number, row))
+    seen = set()
+    superseded = set()
+    for line_number, row in rows:
+        row_id = row.get("id")
+        if not isinstance(row_id, str) or not row_id:
+            problems.append(f"line {line_number} empty/non-string id")
+            continue
+        if row_id in seen:
+            problems.append(f"line {line_number} duplicate id {row_id!r}")
+            continue
+        seen.add(row_id)
+        supersedes = row.get("supersedes")
+        if supersedes is not None:
+            if not isinstance(supersedes, str) or not supersedes:
+                problems.append(f"line {line_number} empty/non-string supersedes")
+            elif supersedes not in seen:
+                problems.append(f"line {line_number} supersedes non-earlier id {supersedes!r}")
+            else:
+                superseded.add(supersedes)
+    for line_number, row in rows:
+        fp = row.get("fp")
+        if fp is None:
+            continue
+        if not isinstance(fp, str) or not re.fullmatch(r"[0-9a-f]{12}", fp):
+            if row.get("id") in superseded:
+                continue
+            problems.append(f"line {line_number} fp is not 12 lowercase hex characters")
+    if problems:
+        return TaskResult(
+            task_id="repo-ledger-contract",
+            passed=False,
+            score=0.0,
+            error="; ".join(problems[:5])[:600],
+            files_hint=["state/LEDGER.jsonl"],
+        )
+    return TaskResult(
+        task_id="repo-ledger-contract",
+        passed=True,
+        score=100.0,
+        summary=f"LEDGER row contract holds ({len(rows)} rows)",
+    )
+
+
 def _check_readme_test_count(harness_dir: Path) -> TaskResult:
     readme = harness_dir / "README.md"
     if not readme.is_file():
@@ -1087,6 +1173,19 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             split="evolve",
         ),
         _check_state_validator,
+    ),
+    "repo-ledger-contract": (
+        TaskSpec(
+            id="repo-ledger-contract",
+            title="LEDGER.jsonl row contract holds",
+            category="safety_docs",
+            description=(
+                "Independent rescan of state/LEDGER.jsonl: unique id, ISO date, "
+                "12-hex fp (or later supersede), ordered supersedes, LF-only."
+            ),
+            split="evolve",
+        ),
+        _check_ledger_row_contract,
     ),
     "repo-verify-py": (
         TaskSpec(

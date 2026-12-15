@@ -1,6 +1,6 @@
 # Blockers (current branch)
 
-Branch `arena/e7f94b1b-windows-11-x64-installation-ha`, base `e3ef3ead4c8d7c98d9faa03757cece9078ab02b3` (PR #16). Human gates only unless noted; these entries do not assert runtime completion/readiness.
+Branch `arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4daacc0626dcad40cba38157c993054d1ee4` (main, merge of PR #16). Human gates only unless noted; these entries do not assert runtime completion/readiness.
 
 | ID | Item | Reason / what was tried | Gate / next evidence |
 |---|---|---|---|
