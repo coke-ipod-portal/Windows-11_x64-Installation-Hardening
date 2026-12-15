@@ -111,6 +111,19 @@ class TestWorkflowStructure(unittest.TestCase):
                     )
                     self.assertIn("Split-Path -Parent $PSScriptRoot", text)
 
+    def test_pester_files_dot_source_product_inside_beforeall_not_discovery(self):
+        tests_dir = REPO_ROOT / "tests"
+        for pf in sorted(tests_dir.glob("*.Tests.ps1")):
+            text = pf.read_text(encoding="utf-8-sig")
+            # A bare script-scope `. $global:...ProductScript` runs in Pester 5
+            # Discovery scope and disappears before Describe/It Run scope.
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                if re.match(r"^\.\s+\$global:\w*ProductScript\b", line):
+                    self.fail(
+                        f"{pf.name}:{lineno} dot-sources product script at Pester 5 Discovery scope; "
+                        "move it inside BeforeAll"
+                    )
+
     def test_every_step_has_action_key(self):
         files = sorted(WORKFLOWS_DIR.glob("*.yml")) + sorted(WORKFLOWS_DIR.glob("*.yaml"))
         self.assertTrue(files, "no workflow files found")

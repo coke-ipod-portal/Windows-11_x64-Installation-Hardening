@@ -27,7 +27,6 @@ $global:FirstBootProductScript = Join-Path $global:FirstBootTestRepoRoot 'WIM-Se
 if (-not (Test-Path -LiteralPath $global:FirstBootProductScript -PathType Leaf)) {
     throw ('Product script not found: {0}' -f $global:FirstBootProductScript)
 }
-. $global:FirstBootProductScript
 
 function global:New-FirstBootFakeImageRoot {
     param([string] $Parent)
@@ -40,6 +39,10 @@ $global:FirstBootFixedSha = ('ab' * 32)
 $global:FirstBootFixedRunId = 'RUN-20260101T000000Z-00000000'
 
 Describe 'first-boot payload emission on Windows PowerShell 5.1' {
+    BeforeAll {
+        # Dot-source in Pester 5 Run scope (Discovery-scope definitions are not visible to It blocks).
+        . $global:FirstBootProductScript
+    }
     It 'emits a byte-stable payload for a fixed servicer hash' {
         $rootA = New-FirstBootFakeImageRoot -Parent $TestDrive
         $rootB = New-FirstBootFakeImageRoot -Parent $TestDrive

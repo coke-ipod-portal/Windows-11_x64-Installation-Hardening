@@ -29,19 +29,20 @@ if ($PSScriptRoot) { $global:WS2TestRepoRoot = Split-Path -Parent $PSScriptRoot 
 elseif ($PSCommandPath) { $global:WS2TestRepoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath) }
 else { $global:WS2TestRepoRoot = (Get-Location).Path }
 
-# Dot-source the single production script so its functions are available to every
-# Describe block in this file. The script's entry dispatch is guarded by
-# `if ($MyInvocation.InvocationName -ne '.')`, so this performs no operation.
+# Note: Pester 5 discards functions defined during Discovery (file scope) before
+# executing Describe/It (Run scope). Each Describe block dot-sources the script
+# inside its own BeforeAll so functions and Mock targets share the Run scope.
 $global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-0.1.0.ps1'
 if (-not (Test-Path -LiteralPath $global:WS2ProductScript -PathType Leaf)) {
     throw ('WS2 product script not found: {0}' -f $global:WS2ProductScript)
 }
-. $global:WS2ProductScript
 
 Describe 'WS2 product script dot-source' {
-    # A dedicated test makes a load failure report ITS OWN error, once. If the
-    # dot-source lived in the shared BeforeAll, Pester marks every other test failed
-    # with an empty ErrorRecord and 'Executed : False', which hides the real cause.
+    BeforeAll {
+        . $global:WS2ProductScript
+    }
+
+    # A dedicated test makes a load failure report ITS OWN error, once.
     It 'loads the product script and exposes every required function' {
         $requiredCommandNames = @(
             'New-HardeningRunId', 'Get-Sha256FileHex', 'Get-Sha256StringHex', 'Add-FileLine',
@@ -65,11 +66,10 @@ Describe 'WS2 product script dot-source' {
 
 Describe 'WS2 shared helper functions' {
     BeforeAll {
-        # Ensure the dot-source test ran first (Pester runs Describe blocks in file order)
-        # and re-assert, so a missing load fails here with a clear message rather than
-        # cascading into assertion failures.
+        # Dot-source in Run scope so every helper and Pester Mock resolves cleanly.
+        . $global:WS2ProductScript
         if (-not (Get-Command -Name New-HardeningRunId -CommandType Function -ErrorAction SilentlyContinue)) {
-            throw 'Product script functions are not loaded; the dot-source Describe block must pass first.'
+            throw 'Product script functions failed to load inside BeforeAll.'
         }
     }
 
