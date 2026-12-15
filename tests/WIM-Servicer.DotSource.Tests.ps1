@@ -118,12 +118,30 @@ foreach ($path in $bad) {
         Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-CataloguePath', $cataloguePath)
 
         # Negative control: a valid mounted-WIM parameter set reaches only the no-write preview.
+        # The product validates that the supplied mount has offline SYSTEM/SOFTWARE hive paths,
+        # so give the child a synthetic image-shaped fixture; WhatIf must leave it byte-identical.
+        $previewRoot = Join-Path $TestDrive 'mounted-wim-preview-fixture'
+        $configRoot = Join-Path $previewRoot 'Windows\System32\config'
+        New-Item -ItemType Directory -Path $configRoot -Force -ErrorAction Stop | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $configRoot 'SYSTEM'), 'synthetic SYSTEM fixture', [System.Text.Encoding]::ASCII)
+        [System.IO.File]::WriteAllText((Join-Path $configRoot 'SOFTWARE'), 'synthetic SOFTWARE fixture', [System.Text.Encoding]::ASCII)
+        $beforePreview = @(Get-ChildItem -LiteralPath $previewRoot -Recurse -Force | Sort-Object FullName | ForEach-Object {
+            $relative = $_.FullName.Substring($previewRoot.Length).TrimStart('\\')
+            if ($_.PSIsContainer) { $relative + '|directory' }
+            else { $relative + '|file|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+        })
         $global:LASTEXITCODE = 0
-        $valid = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageRoot', 'C:\offline-test-mount', '-Phase', 'Inventory', '-WhatIf'))
+        $valid = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageRoot', $previewRoot, '-Phase', 'Inventory', '-WhatIf'))
         $validText = ($valid -join ' ') -replace '\s+', ' '
         $validText | Should -Match 'WS2 offline preview'
         $validText | Should -Match 'No hives loaded, no writes performed'
         $validText | Should -Not -Match 'live preview'
+        $afterPreview = @(Get-ChildItem -LiteralPath $previewRoot -Recurse -Force | Sort-Object FullName | ForEach-Object {
+            $relative = $_.FullName.Substring($previewRoot.Length).TrimStart('\\')
+            if ($_.PSIsContainer) { $relative + '|directory' }
+            else { $relative + '|file|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+        })
+        ($afterPreview -join "`n") | Should -Be ($beforePreview -join "`n")
 
         # A valid phase still requires ImageRoot; removed live-only phase names fail validation.
         $global:LASTEXITCODE = 0

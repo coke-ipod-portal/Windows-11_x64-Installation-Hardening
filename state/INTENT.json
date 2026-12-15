@@ -1,14 +1,15 @@
 {
   "schema": "intent/1",
   "task": "Address the nine review findings; make WS2 target the mounted WIM image (WHIM) instead of a live endpoint.",
-  "current_slice": "Fix R4 failures discovered by PR #14 Windows CI: define the missing canonical inventory redactor and pass explicit string[] arguments to offline/live parameter-set rejection cases.",
+  "current_slice": "Complete the current PR #14 R4 repair: replace the nonexistent offline preview root with a synthetic image-shaped fixture and verify WhatIf leaves its path/hash snapshot unchanged.",
   "scope": "Extend existing single-file WIM-Servicer-0.1.0.ps1; preserve shims; no new production entry points; all writes data-driven via existing offline helpers.",
   "acceptance_checks": [
-    "python3 -m unittest discover -s tests passes after the fix.",
+    "python3 -m unittest discover -s tests passes after all R4 fixture corrections.",
     "python3 verify.py passes with only the documented Windows-runtime skip.",
-    "Pester provisioning inventory proves stable hashed redaction and no raw identifier disclosure.",
-    "Pester cross-context cases reach a real parameter-set conflict and produce no offline preview.",
-    "Current-branch CI R4 parse/Pester gate passes after the follow-up commit; Windows servicing remains human-gated."
+    "Pester inventory verifies stable hashed identifier redaction without disclosure.",
+    "Pester context-mix cases use explicit string[] arguments and reject cross-parameter sets.",
+    "Mounted-image WhatIf Pester fixture contains SYSTEM/SOFTWARE paths and has identical before/after filesystem snapshot.",
+    "New current-branch CI result is inspected; real DISM/image/boot-OOBE remain human-gated."
   ],
   "rollback": "Follow-up is isolated to the canonical PowerShell helper, its Pester fixtures, and state records; inspect/revert the follow-up commit only if the corrected contracts fail.",
   "final_status": "IN_PROGRESS",

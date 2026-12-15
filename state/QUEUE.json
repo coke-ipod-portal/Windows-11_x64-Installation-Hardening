@@ -25,7 +25,7 @@
       "WS2-REENROLL-POLICY-IMPLEMENT-098"
     ],
     "status": "in_progress",
-    "blocked_reason": "CI repair in progress; after the current-tree Windows CI rerun, real DISM/image/boot-OOBE behavior remains gate:human.",
+    "blocked_reason": "Current R4 fix is committed locally only after fixture-snapshot validation; inspect the next automatic PR check. Real DISM/image/boot-OOBE behavior remains gate:human.",
     "done_when": [
       "Canonical WS1 and mounted-image-only WS2 production logic remain in WIM-Servicer-0.1.0.ps1; no live-endpoint WS2 dispatch or setter is implemented",
       "Compatibility shims forward only mounted-image operations and do not duplicate production logic",
@@ -48,7 +48,8 @@
       "2026-12-13: strengthened offline nested RiskGate output: reports source hash, working-copy hash, hive/mount cleanup, verification, commit/discard, and recovery-source integrity; `Planned` only after all checks and completed run, otherwise `Blocked`. Rehashes original source before treating it as recovery source. Matrix/checklist and portable negative-control contract updated; 330 portable tests pass. Static only; Windows execution remains unverified.",
       "2026-12-14 follow-up: canonical WIM contains guarded live dispatch and a three-policy adapter; standalone and modules are forwarding shims. Public Apply, policy reduction and rollback require distinct authorization switches; task/service mutation stays refused. Portable tests and authored Windows mocks cover the implementation; Windows runtime remains unexecuted.",
       "2026-12-14: earlier entries are historical migration stages; current canonical dispatch/shims are in place. Remaining blocker is Windows parser/Pester/behavioral equivalence, not missing production dispatch.",
-      "2026-12-14 PR #14 CI run 49536527503 (also 49536501811) passed parse, R2, portable tests, R5b and state, but R4 Pester exposed two defects: undefined Get-RedactedIdentifierValue and malformed nested argument vectors in the context-boundary test. Canonical hashed redactor and explicit string[] test vectors are now patched; portable suite and verify.py pass locally; fresh Windows CI is pending."
+      "2026-12-14 PR #14 CI run 49536527503 (also 49536501811) passed parse, R2, portable tests, R5b and state, but R4 Pester exposed two defects: undefined Get-RedactedIdentifierValue and malformed nested argument vectors in the context-boundary test. Canonical hashed redactor and explicit string[] test vectors are now patched; portable suite and verify.py pass locally; fresh Windows CI is pending.",
+      "Follow-up CI run 49537251810 on cf3140a: parser, PSScriptAnalyzer, state, portable-tests and R5b passed; R4 advanced past the corrected parameter-set/redaction cases and then correctly refused the preview fixture because it lacked Windows\\System32\\config\\SYSTEM. The Pester fixture now builds placeholder SYSTEM/SOFTWARE files and compares recursive before/after snapshots. Local 305-test suite and verify.py pass; fresh CI result pending."
     ]
   },
   {
@@ -69,7 +70,8 @@
     "evidence": [
       "T111/T112: the same Windows gates now run green in CI (run 49129663035): R1 parse, R2 PSScriptAnalyzer, R4 Pester (16 tests), R5 preview/discard harness, R5b regipy hive check.",
       "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human.",
-      "2026-12-13 reconciliation: local capability probe confirms Linux x86_64 and no powershell.exe/powershell/pwsh/Pester/PSScriptAnalyzer/DISM/reg.exe; no current-branch CI run was dispatched. Human gate only; no runtime result inferred."
+      "2026-12-13 reconciliation: local capability probe confirms Linux x86_64 and no powershell.exe/powershell/pwsh/Pester/PSScriptAnalyzer/DISM/reg.exe; no current-branch CI run was dispatched. Human gate only; no runtime result inferred.",
+      "2026-12-14: current PR CI R4 detected an invalid WhatIf fixture (missing offline SYSTEM hive); test-only fixture corrected to represent mounted-image hive paths and snapshot them before/after. No real image was accessed."
     ],
     "blocked_reason": "gate:human - local sandbox has no Windows PowerShell 5.1, DISM, mounted Windows image or independent hive fixture; authored Pester has not yet been rerun on Windows CI after the current R4 correction."
   },
