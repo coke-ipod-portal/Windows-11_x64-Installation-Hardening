@@ -13,8 +13,10 @@ Local: verify.py 19 pass / 1 PS skip; 394/394 unittest; validate_state OK; 3 mut
 controls OK; optimizer all suite 16/16 evolve + 16/16 held_out; diff --check clean.
 Arena docs: arena.ai/agent fetched (generic homepage body, no capability detail — UNVERIFIED);
 arena.ai/help 404; source class exhausted after 2 attempts.
-CI GREEN: run 49675435026 on head 73ee60d (this slice's product commit) — state, parse
-(R1/R2/R4/R5 on windows-latest), portable-tests, r5b all success; annotations are upstream
-Node-20 deprecation only. State-record commit pushed after; next intake verifies its run.
+CI GREEN: run 49675435026 on head 73ee60d (product commit) and run 49676033496 on head
+e91e25b (state record) — state, parse (R1/R2/R4/R5 on windows-latest), portable-tests, r5b
+all success on both; annotations are upstream Node-20 deprecation only. This record commit
+repeats the same state-only change class; its own run is checked in-session and reported
+to the operator.
 Open items: 6 blocked (5 gate:human, 1 evidence-exhausted SEC-MDM-AUTOENROLL-DIRECTPATH-004).
 Next: operator executes docs/human-validation-checklist.md (R7) on an authorized Windows host.
