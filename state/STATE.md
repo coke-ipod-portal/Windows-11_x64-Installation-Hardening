@@ -9,7 +9,7 @@
 - DATA: the 2 violating rows were NOT edited — appended `...-FP-CORRECTION-2026-12-15` supersede rows (append-only honored), plus `LEDGER-CONTRACT-GUARD-2026-12-15` and 2 failure/fix rows for real failures hit this slice (calendar-date weakness; safety_docs start-baseline 33.33→50.0 shift).
 - VERIFIED (local): `python3 -m unittest discover -s tests` → 394 OK; `validate_state.py` OK; `turn_check --mutate` 3/3 controls; `verify.py` → 19 pass / 1 PowerShell-runtime skip; optimizer `all` → 16/16 + 16/16; `safety_docs` → 100/100; `git diff --check` clean. Product `.ps1` untouched (no BOM surface).
 - Arena docs: `https://arena.ai/agent` fetched 2026-12-15 — generic homepage body, no tool/capability detail → capabilities UNVERIFIED from docs; `https://arena.ai/help` 404; source class exhausted (2 attempts). Capability truth = tools exposed this session.
-- UNEXECUTED: R1/R2/R4/R5/R5b (Windows CI only), R7 human gate. No image, endpoint, tenant, firmware, or live registry touched. Push + CI run ID for this head recorded next.
+- CI R6 GREEN: push of head `73ee60d` -> Actions run `49675435026` conclusion `success` (jobs `state`, `parse` = R1/R2/R4/R5 on windows-latest, `portable-tests`, `r5b`); annotations are upstream `actions/checkout@v4` Node-20 deprecation only. UNEXECUTED: R7 human gate. No image, endpoint, tenant, firmware, or live registry touched.
 - Prior branch sections below are historical and retain their own branch attribution.
 
 ## 2026-12-15 current branch (`arena/e7f94b1b-windows-11-x64-installation-ha`, base `e3ef3ea`)

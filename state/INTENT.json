@@ -1,7 +1,7 @@
 {
   "schema": "intent/1",
   "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 outer + mounted-image-only nested WS2), CRSI+SIM optimizer, LEDGER row-contract guard, R4/R5/R5b CI gates, and honest state/R7 docs.",
-  "current_slice": "arena/9db1fc72-windows-11-x64-installation-ha (base f99e4da, merge of PR #16): added the section-18 LEDGER.jsonl row-contract guard (validate_ledger + turn_check --mutate controls + 11 unittests + optimizer repo-ledger-contract task), superseded 2 legacy fp-violating rows via appended correction rows, reconciled stale branch references across state files, README count 383->394. Product .ps1 untouched.",
+  "current_slice": "arena/9db1fc72-windows-11-x64-installation-ha (base f99e4da, merge of PR #16): added the section-18 LEDGER.jsonl row-contract guard (validate_ledger + turn_check --mutate controls + 11 unittests + optimizer repo-ledger-contract task), superseded 2 legacy fp-violating rows via appended correction rows, reconciled stale branch references across state files, README count 383->394. Product .ps1 untouched. Push 73ee60d -> Actions run 49675435026: state/parse/portable-tests/r5b all success.",
   "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
   "acceptance_checks": [
     "python3 -m unittest discover -s tests passes (394 tests).",
@@ -13,6 +13,6 @@
     "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
   ],
   "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited.",
-  "final_status": "LOCAL_GATES_PASS_CI_PENDING",
+  "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
   "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human."
 }
