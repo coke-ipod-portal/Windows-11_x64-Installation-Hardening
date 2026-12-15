@@ -352,6 +352,26 @@ class TestProvenanceReachesEvidence(unittest.TestCase):
         self.assertIn("release pin omits 'DefaultState = 'opt-in''",
                       " ".join(target_release_pin_issues(damaged)))
 
+    def test_all_rows_declare_valid_tier_and_window_with_negative_controls(self):
+        import copy
+        from ws1_catalogue_schema import CatalogueSchemaError, validate_catalogue
+        doc = load_json(CATALOGUE)
+        for row in doc["settings"]:
+            self.assertIn(row.get("tier"), ("A", "B", "C"), row["id"])
+            self.assertIn(row.get("window"), ("W1", "W2", "W3"), row["id"])
+        bad_tier = copy.deepcopy(doc)
+        bad_tier["settings"][0]["tier"] = "Z"
+        with self.assertRaisesRegex(CatalogueSchemaError, "tier"):
+            validate_catalogue(bad_tier)
+        bad_window = copy.deepcopy(doc)
+        bad_window["settings"][0]["window"] = "W9"
+        with self.assertRaisesRegex(CatalogueSchemaError, "window"):
+            validate_catalogue(bad_window)
+        missing_tier = copy.deepcopy(doc)
+        del missing_tier["settings"][0]["tier"]
+        with self.assertRaisesRegex(CatalogueSchemaError, "missing 'tier'"):
+            validate_catalogue(missing_tier)
+
 
 if __name__ == "__main__":
     unittest.main()

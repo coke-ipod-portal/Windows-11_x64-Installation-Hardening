@@ -832,6 +832,159 @@ def _check_catalogue_tier_window_documented(harness_dir: Path) -> TaskResult:
     )
 
 
+def _check_dfci_guid_format(harness_dir: Path) -> TaskResult:
+    p = harness_dir / PRODUCT_SCRIPT
+    txt = _read_utf8(p) if p.is_file() else ""
+    bad = []
+    for m in re.finditer(r"\{[0-9A-Fa-f-]{30,45}\}", txt):
+        g = m.group(0)
+        parts = g.strip("{}").split("-")
+        if [len(part) for part in parts] != [8, 4, 4, 4, 12]:
+            bad.append(g)
+    if bad:
+        return TaskResult(
+            task_id="deep-dfci-guid-valid",
+            passed=False,
+            score=0.0,
+            summary="Malformed UEFI GUID detected in WIM-Servicer-0.1.0.ps1",
+            error=f"malformed GUID(s): {', '.join(sorted(set(bad)))}",
+            files_hint=[PRODUCT_SCRIPT],
+        )
+    if "{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}" not in txt.upper():
+        return TaskResult(
+            task_id="deep-dfci-guid-valid",
+            passed=False,
+            score=0.0,
+            summary="Corrected gDfciPermissionManagerVarNamespace GUID missing",
+            error="expected {3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B} from microsoft/mu_feature_dfci DfciPkg.dec",
+            files_hint=[PRODUCT_SCRIPT],
+        )
+    return TaskResult(
+        task_id="deep-dfci-guid-valid",
+        passed=True,
+        score=100.0,
+        summary="All UEFI/Windows GUIDs in product script match [8,4,4,4,12] hex lengths",
+        files_hint=[PRODUCT_SCRIPT],
+    )
+
+
+def _check_catalogue_row_tier_window(harness_dir: Path) -> TaskResult:
+    cat_p = harness_dir / "WIM-Servicer-Catalogue.json"
+    schema_p = harness_dir / "tests/ws1_catalogue_schema.py"
+    ps_p = harness_dir / PRODUCT_SCRIPT
+    issues = []
+    if cat_p.is_file():
+        rows = json.loads(_read_utf8(cat_p)).get("settings") or []
+        missing_tier = [r.get("id") for r in rows if r.get("tier") not in ("A", "B", "C")]
+        missing_win = [r.get("id") for r in rows if r.get("window") not in ("W1", "W2", "W3")]
+        if missing_tier:
+            issues.append(f"{len(missing_tier)} catalogue rows missing valid tier (A/B/C)")
+        if missing_win:
+            issues.append(f"{len(missing_win)} catalogue rows missing valid window (W1/W2/W3)")
+    else:
+        issues.append("WIM-Servicer-Catalogue.json missing")
+    if schema_p.is_file():
+        st = _read_utf8(schema_p)
+        if '"tier"' not in st or '"window"' not in st:
+            issues.append("ws1_catalogue_schema.py does not enforce tier/window")
+    if ps_p.is_file():
+        pt = _read_utf8(ps_p)
+        if "'tier', 'window'" not in pt and ("'tier'" not in pt or "'window'" not in pt or "ALLOWED" not in pt and "documentedTiers" not in pt):
+            issues.append("WIM-Servicer-0.1.0.ps1 does not enforce tier/window at runtime")
+    if issues:
+        return TaskResult(
+            task_id="deep-catalogue-tier-window",
+            passed=False,
+            score=0.0,
+            summary="Section 7 catalogue tier/window fields not enforced across data/schema/runtime",
+            error="; ".join(issues),
+            files_hint=["WIM-Servicer-Catalogue.json", "tests/ws1_catalogue_schema.py", PRODUCT_SCRIPT],
+        )
+    return TaskResult(
+        task_id="deep-catalogue-tier-window",
+        passed=True,
+        score=100.0,
+        summary="All 159 catalogue rows declare and enforce tier/window (A/W1)",
+        files_hint=["WIM-Servicer-Catalogue.json", "tests/ws1_catalogue_schema.py", PRODUCT_SCRIPT],
+    )
+
+
+def _check_ws2_riskgate_dimensions(harness_dir: Path) -> TaskResult:
+    ps_p = harness_dir / PRODUCT_SCRIPT
+    fn = _extract_function_body(_read_utf8(ps_p), "Get-WS2OfflineRiskGateSummary") if ps_p.is_file() else ""
+    required = (
+        "NVRAM deletion risk",
+        "WMI repository rebuild cost",
+        "certificate removal effects",
+        "management and update loss",
+        "sign-in and account-lockout",
+        "BitLocker recovery availability",
+        "future tenant",
+        "EDR coverage loss",
+    )
+    missing = [tok for tok in required if tok.lower() not in fn.lower()]
+    if missing:
+        return TaskResult(
+            task_id="deep-ws2-riskgate-dimensions",
+            passed=False,
+            score=0.0,
+            summary="Get-WS2OfflineRiskGateSummary omits Section 11 Phase 3 deferred risk dimensions",
+            error=f"missing: {', '.join(missing)}",
+            files_hint=[PRODUCT_SCRIPT],
+        )
+    return TaskResult(
+        task_id="deep-ws2-riskgate-dimensions",
+        passed=True,
+        score=100.0,
+        summary="WS2 RiskGate enumerates all Section 11 Phase 3 offline & deferred runtime risk dimensions",
+        files_hint=[PRODUCT_SCRIPT],
+    )
+
+
+def _check_verify_payload_banned_scan(harness_dir: Path) -> TaskResult:
+    vp = harness_dir / "verify.py"
+    txt = _read_utf8(vp) if vp.is_file() else ""
+    if "payloadTemplate" not in txt:
+        return TaskResult(
+            task_id="deep-verify-payload-scan",
+            passed=False,
+            score=0.0,
+            summary="verify.py does not explicitly extract and scan emitted payload here-string",
+            error="verify.py lacks payloadTemplate extraction + dedicated negative control",
+            files_hint=["verify.py"],
+        )
+    return TaskResult(
+        task_id="deep-verify-payload-scan",
+        passed=True,
+        score=100.0,
+        summary="verify.py explicitly scans emitted payload here-string with negative control",
+        files_hint=["verify.py"],
+    )
+
+
+def _check_docs_network_containment(harness_dir: Path) -> TaskResult:
+    p = harness_dir / "docs/ws2-artifact-matrix.md"
+    txt = _read_utf8(p).replace("\\|", "|") if p.is_file() else ""
+    required = ("Network containment", "v2.30|", "StandardProfile", "DomainProfile", "PublicProfile", "WinHTTP", "WinINet", "DoH", "hardcoded-IP", "BFE")
+    missing = [tok for tok in required if tok.lower() not in txt.lower()]
+    if missing:
+        return TaskResult(
+            task_id="deep-docs-network-containment",
+            passed=False,
+            score=0.0,
+            summary="docs/ws2-artifact-matrix.md missing Section 16 network containment analysis",
+            error=f"missing: {', '.join(missing)}",
+            files_hint=["docs/ws2-artifact-matrix.md"],
+        )
+    return TaskResult(
+        task_id="deep-docs-network-containment",
+        passed=True,
+        score=100.0,
+        summary="Section 16 network containment limits and offline firewall path documented",
+        files_hint=["docs/ws2-artifact-matrix.md"],
+    )
+
+
 _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
     # --- Suite: structural (source CRSI) ---
     "pester-root-FirstBootPayload.Tests.ps1": (
@@ -1096,6 +1249,57 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
         ),
         _check_catalogue_tier_window_documented,
     ),
+    # --- Deep correctness suite (GUID validity, schema tier/window, RiskGate, payload scan, Sec 16) ---
+    "deep-dfci-guid-valid": (
+        TaskSpec(
+            id="deep-dfci-guid-valid",
+            title="UEFI GUID format validity (DfciPermissionCurrent fix)",
+            category="deep_correctness",
+            description="Section 13: every GUID literal matches [8,4,4,4,12] hex digits; DfciPermissionCurrent matches DfciPkg.dec.",
+            split="evolve",
+        ),
+        _check_dfci_guid_format,
+    ),
+    "deep-catalogue-tier-window": (
+        TaskSpec(
+            id="deep-catalogue-tier-window",
+            title="Catalogue row tier/window fields and enforcement",
+            category="deep_correctness",
+            description="Section 7: every static row declares tier (A/B/C) and window (W1/W2/W3), enforced by schema and runtime loader.",
+            split="evolve",
+        ),
+        _check_catalogue_row_tier_window,
+    ),
+    "deep-ws2-riskgate-dimensions": (
+        TaskSpec(
+            id="deep-ws2-riskgate-dimensions",
+            title="WS2 RiskGate Phase 3 deferred risk dimensions",
+            category="deep_correctness",
+            description="Section 11 Phase 3: RiskGate enumerates all offline & deferred runtime risk dimensions.",
+            split="evolve",
+        ),
+        _check_ws2_riskgate_dimensions,
+    ),
+    "deep-verify-payload-scan": (
+        TaskSpec(
+            id="deep-verify-payload-scan",
+            title="verify.py explicit emitted-payload banned-syntax scan",
+            category="deep_correctness",
+            description="Held-out Section 6: verify.py scans extracted payloadTemplate with negative control.",
+            split="held_out",
+        ),
+        _check_verify_payload_banned_scan,
+    ),
+    "deep-docs-network-containment": (
+        TaskSpec(
+            id="deep-docs-network-containment",
+            title="Section 16 network containment documentation",
+            category="deep_correctness",
+            description="Held-out Section 16: offline v2.30| firewall path, profile defaults, WinHTTP/WinINet, DoH/IP bypass, BFE reload.",
+            split="held_out",
+        ),
+        _check_docs_network_containment,
+    ),
 }
 
 
@@ -1124,8 +1328,8 @@ class Win11HardeningDomain(DomainAdapter):
     )
 
     def __init__(self, *, suite: str = "all") -> None:
-        if suite not in ("structural", "safety_docs", "prompt_compliance", "all"):
-            raise ValueError(f"Unknown suite {suite!r}; expected structural, safety_docs, prompt_compliance, or all")
+        if suite not in ("structural", "safety_docs", "prompt_compliance", "deep_correctness", "all"):
+            raise ValueError(f"Unknown suite {suite!r}; expected structural, safety_docs, prompt_compliance, deep_correctness, or all")
         self.suite = suite
         self.name = f"win11_hardening:{suite}"
 

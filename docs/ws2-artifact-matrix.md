@@ -130,3 +130,15 @@ policy, firmware, or online workflow later enables it.
 | Event logs | DeviceManagement and AAD operational channels (names must be verified on exact target build) | B / C (runtime only) | W3 | Unprovable offline (no EVTX parser) | **Uncovered offline:** deferred to R7 build-specific channel enumeration. |
 
 **Required conclusion:** offline servicing disables specific researched local triggers (`AutoEnrollMDM=0`, `DisableRegistration=1`, `BlockAADWorkplaceJoin=1`, plus opt-in unverified WPBT value) and classifies `golden` vs `captured` image indicators read-only. It does **not** guarantee future non-enrollment, remove server-side enrollment, or replace professional IR escalation and reimaging from trusted media.
+
+## Network containment (Section 16)
+
+Offline servicing does **not** emit or apply a generic endpoint block list for shared Microsoft multi-tenant endpoints (`login.microsoftonline.com`, Graph, WNS, Windows Update, CRL/OCSP, or equivalent). Those endpoints serve tenant-agnostic authentication, revocation, patching, and core OS functions; blocking them broadly causes breakages without guaranteeing containment.
+
+| Mechanism / surface | Tier | Window | Status & limits |
+|---|---|---|---|
+| Offline Windows Firewall registry (`SYSTEM\<CS>\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules` using `v2.30\|` rule strings; profiles `StandardProfile`, `DomainProfile`, `PublicProfile`) | A (inspect) / B (BFE reload) | W1 / W2 | **Read-only inventory only** (`Get-OfflineFirewallRuleInventory`). No firewall rules are written offline by default. When a future scoped rule is researched for a target build, Windows Filtering Platform / Base Filtering Engine (`BFE`) reloads registry rules at boot; explicit-block precedence over allow rules must be validated on the exact target build (R7). |
+| Per-program / per-service scoping | A / B | W1 / W2 | Preferred over shared-endpoint FQDN/IP blocks when containment is explicitly authorized on a dedicated IR image; requires confirmed binary path/service identity on the target build (not assumed). |
+| Machine proxy layers (`WinHTTP` vs `WinINet` vs per-user proxy) | A (inspect) / C (effective routing) | W1 / W3 | Proxy settings are separate across `WinHTTP`, `WinINet`, and per-user contexts; offline proxy values never provide complete network containment and are **never** mutated silently. |
+| Bypass channels | C (uncontained) | W2 / W3 | **DoH** (DNS-over-HTTPS), **hardcoded-IP** connections, non-HTTP/TLS sockets, QUIC, and alternate DNS resolvers bypass HTTP-proxy or hostname-based containment. |
+| Required backup / rollback contract before any firewall write | A | W1 | Any future offline firewall mutation must export the existing `FirewallRules` key and profile subkeys beforehand, record a semantic diff (added/removed rule IDs and profiles), and provide a tested rollback path (`reg` restore / WIM discard). |

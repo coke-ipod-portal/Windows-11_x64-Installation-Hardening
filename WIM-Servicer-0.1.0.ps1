@@ -2759,7 +2759,7 @@ function Get-PolicyCatalog {
     # still carry the same provenance shape as catalogue rows so the evidence manifest never
     # shows a written value with no reviewable origin: the label states that the VALUE is an
     # operator parameter and only the path/policy identity is the documented part.
-    $paramProvenance = @{ Label = 'SOURCED'; Role = 'OPERATOR-PARAM'; Goal = 'G5'; Scope = 'machine'; DefaultState = 'on'; RequiresBeforeFirstBoot = $false }
+    $paramProvenance = @{ Label = 'SOURCED'; Role = 'OPERATOR-PARAM'; Goal = 'G5'; Scope = 'machine'; DefaultState = 'on'; RequiresBeforeFirstBoot = $false; Tier = 'A'; Window = 'W1' }
     $paramByPosition = @{
         81  = @{ Name = 'AllowTelemetry'; Path = 'Policies\Microsoft\Windows\DataCollection'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135; CatalogueId = 'PARAM-ALLOWTELEMETRY'; Claims = @('WS1-CATALOGUE-PRIVACY-001'); RuntimeValidation = 'R7 human gate: confirm effective diagnostic level on a booted image; the OS may ignore 0.' }
         87  = @{ Name = 'DODownloadMode'; Path = 'Policies\Microsoft\Windows\DeliveryOptimization'; Data = $DODownloadMode; Category = 'Privacy'; OriginalLine = 141; CatalogueId = 'PARAM-DODOWNLOADMODE'; Claims = @('WS1-CATALOGUE-PRIVACY-001'); RuntimeValidation = 'R7 human gate: confirm Delivery Optimization behavior on a booted image.' }
@@ -2775,9 +2775,11 @@ function Get-PolicyCatalog {
     # and its default. The Python schema test enforces the same shape, but the product must
     # refuse an under-documented row at runtime too: an undocumented row cannot be reviewed,
     # and silently applying it would make the catalogue the single unreviewable authority.
-    $documentedFields = @('goal', 'scope', 'role', 'purpose', 'mechanism', 'skip_switch', 'default_state', 'impact', 'uncovered', 'offline_validation', 'runtime_validation', 'requires_before_first_boot', 'applicability')
+    $documentedFields = @('goal', 'scope', 'role', 'purpose', 'mechanism', 'skip_switch', 'default_state', 'impact', 'uncovered', 'offline_validation', 'runtime_validation', 'requires_before_first_boot', 'applicability', 'tier', 'window')
     $documentedGoals = @('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9')
     $documentedDefaults = @('on', 'off', 'opt-in')
+    $documentedTiers = @('A', 'B', 'C')
+    $documentedWindows = @('W1', 'W2', 'W3')
     # Longest prefixes are listed first so a specific label cannot be shadowed. OPERATOR-PARAM
     # is reserved for the code-side rows whose VALUE comes from a parameter (not catalogue data).
     $documentedLabels = @('SOURCED-THIRD-PARTY', 'VERIFIED-LOCAL', 'OPERATOR-PARAM', 'CONFIRMED', 'UNVERIFIED', 'SOURCED', 'INFERRED')
@@ -2813,6 +2815,12 @@ function Get-PolicyCatalog {
         }
         if ($documentedDefaults -notcontains [string]$setting.default_state) {
             throw "Offline-policy catalogue row '$rowId' declares default_state '$([string]$setting.default_state)'; expected on, off or opt-in."
+        }
+        if ($documentedTiers -notcontains [string]$setting.tier) {
+            throw "Offline-policy catalogue row '$rowId' declares tier '$([string]$setting.tier)'; expected A, B or C."
+        }
+        if ($documentedWindows -notcontains [string]$setting.window) {
+            throw "Offline-policy catalogue row '$rowId' declares window '$([string]$setting.window)'; expected W1, W2 or W3."
         }
         $rowLabel = [string]$setting.label
         if ($rowLabel -eq 'SOURCED' -and ($setting.PSObject.Properties.Name -notcontains 'source_mapping' -or $null -eq $setting.source_mapping -or -not @($setting.source_mapping.PSObject.Properties.Name).Count)) {
@@ -3648,6 +3656,16 @@ function Get-WS2OfflineRiskGateSummary {
         override_acknowledged = $overrideAcknowledged
         override_reason_category = if ($overrideAcknowledged) { $RiskGateOverrideReason } else { $null }
         offline_checks = @('source-copy integrity', 'mount and hive cleanup', 'commit/discard state', 'verified working-copy recovery')
+        deferred_runtime_risks = @(
+            'NVRAM deletion risk including boot-critical variables',
+            'WMI repository rebuild cost',
+            'certificate removal effects on TLS and applications',
+            'management and update loss',
+            'sign-in and account-lockout exposure',
+            'BitLocker recovery availability',
+            'network reachability of operator future tenant',
+            'EDR coverage loss'
+        )
         live_risk_assessable = $false
         secret_material_collected = $false
     }
@@ -4534,9 +4552,11 @@ function Get-NvramClassification {
         if ($deviceLink -contains $Name) { return 'enrollment-candidate' }
         return 'unknown'
     }
+    # Exact GUID+Name allowlist verified from microsoft/mu_feature_dfci DfciPkg/DfciPkg.dec
+    # (no wildcard DFCI_* matching: unresearched vendor DFCI variables stay 'unknown').
     $dfciVars = @(
         @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Names = @('UEFISettingsCurrent', 'DfciSettingsCurrent') },
-        @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}'; Names = @('DfciPermissionCurrent') },
+        @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Names = @('DfciPermissionCurrent') },
         @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Names = @('DfciIdentityCurrent') },
         @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Names = @('DfciDeviceIdentifier') }
     )
@@ -4635,7 +4655,7 @@ function Get-NvramEnumeration {
     foreach ($n in @('UEFISettingsCurrent', 'DfciSettingsCurrent')) {
         $probes += @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = $n }
     }
-    $probes += @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}'; Name = 'DfciPermissionCurrent' }
+    $probes += @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Name = 'DfciPermissionCurrent' }
     $probes += @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Name = 'DfciIdentityCurrent' }
     $probes += @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Name = 'DfciDeviceIdentifier' }
     $variables = @()

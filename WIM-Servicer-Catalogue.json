@@ -41,7 +41,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOARM; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0002",
@@ -81,7 +83,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0003",
@@ -121,7 +125,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0004",
@@ -161,7 +167,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_22H2_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0005",
@@ -201,7 +209,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_22H2_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0006",
@@ -231,7 +241,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0007",
@@ -261,7 +273,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0008",
@@ -291,7 +305,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0009",
@@ -321,7 +337,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0010",
@@ -351,7 +369,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0011",
@@ -381,7 +401,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0012",
@@ -411,7 +433,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0013",
@@ -441,7 +465,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0014",
@@ -471,7 +497,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0015",
@@ -501,7 +529,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0016",
@@ -531,7 +561,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0017",
@@ -561,7 +593,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0018",
@@ -591,7 +625,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0019",
@@ -621,7 +657,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0020",
@@ -651,7 +689,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0021",
@@ -681,7 +721,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0022",
@@ -711,7 +753,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0023",
@@ -741,7 +785,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0024",
@@ -771,7 +817,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0025",
@@ -801,7 +849,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0026",
@@ -831,7 +881,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0027",
@@ -861,7 +913,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0028",
@@ -891,7 +945,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0029",
@@ -921,7 +977,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0030",
@@ -951,7 +1009,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0031",
@@ -981,7 +1041,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0032",
@@ -1011,7 +1073,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0033",
@@ -1041,7 +1105,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0034",
@@ -1071,7 +1137,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0035",
@@ -1101,7 +1169,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0036",
@@ -1131,7 +1201,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0037",
@@ -1161,7 +1233,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0038",
@@ -1191,7 +1265,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0039",
@@ -1221,7 +1297,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0040",
@@ -1251,7 +1329,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0041",
@@ -1281,7 +1361,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0042",
@@ -1311,7 +1393,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0043",
@@ -1341,7 +1425,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0044",
@@ -1371,7 +1457,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0045",
@@ -1401,7 +1489,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0046",
@@ -1431,7 +1521,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0047",
@@ -1461,7 +1553,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0048",
@@ -1491,7 +1585,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0049",
@@ -1521,7 +1617,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0050",
@@ -1551,7 +1649,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0051",
@@ -1581,7 +1681,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0052",
@@ -1611,7 +1713,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0053",
@@ -1641,7 +1745,9 @@
       "runtime_validation": "R7 human gate: check edge://policy on the booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0054",
@@ -1681,7 +1787,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=edge:SUPPORTED_INTERNET_BROWSER_WIN10; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0055",
@@ -1721,7 +1829,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0056",
@@ -1761,7 +1871,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0057",
@@ -1801,7 +1913,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS2; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0058",
@@ -1831,7 +1945,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0059",
@@ -1861,7 +1977,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0060",
@@ -1902,7 +2020,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_22H2; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0061",
@@ -1943,7 +2063,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_22H2; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0062",
@@ -1984,7 +2106,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_22H2; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0063",
@@ -2024,7 +2148,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0064",
@@ -2064,7 +2190,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0065",
@@ -2104,7 +2232,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0066",
@@ -2144,7 +2274,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7ToVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0067",
@@ -2184,7 +2316,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7ToVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0068",
@@ -2224,7 +2358,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_6_3; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0069",
@@ -2254,7 +2390,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0070",
@@ -2294,7 +2432,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0071",
@@ -2334,7 +2474,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0072",
@@ -2364,7 +2506,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0073",
@@ -2404,7 +2548,9 @@
         "value": "2"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Element value"
+      "policy_state": "Element value",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0074",
@@ -2444,7 +2590,9 @@
         "value": "2"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Element value"
+      "policy_state": "Element value",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0075",
@@ -2484,7 +2632,9 @@
         "value": "2"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Element value"
+      "policy_state": "Element value",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0076",
@@ -2524,7 +2674,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0077",
@@ -2564,7 +2716,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0078",
@@ -2604,7 +2758,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0079",
@@ -2644,7 +2800,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows8_Or_IE10; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0080",
@@ -2684,7 +2842,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0081",
@@ -2724,7 +2884,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0082",
@@ -2764,7 +2926,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0083",
@@ -2804,7 +2968,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0084",
@@ -2844,7 +3010,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0085",
@@ -2884,7 +3052,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS4; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0086",
@@ -2924,7 +3094,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0087",
@@ -2964,7 +3136,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0088",
@@ -3004,7 +3178,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0089",
@@ -3034,7 +3210,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0090",
@@ -3074,7 +3252,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_22H2_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0091",
@@ -3104,7 +3284,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0092",
@@ -3144,7 +3326,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsXPSP2; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0093",
@@ -3184,7 +3368,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows8; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0094",
@@ -3214,7 +3400,9 @@
       "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0095",
@@ -3254,7 +3442,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=SUPPORTED_Windows_Server_2025_Windows_11_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0096",
@@ -3294,7 +3484,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0097",
@@ -3334,7 +3526,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0098",
@@ -3374,7 +3568,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows8_Or_Windows_6_3_Only; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0099",
@@ -3414,7 +3610,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0100",
@@ -3454,7 +3652,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0101",
@@ -3494,7 +3694,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0102",
@@ -3534,7 +3736,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0103",
@@ -3574,7 +3778,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS3; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0104",
@@ -3614,7 +3820,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0105",
@@ -3644,7 +3852,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0106",
@@ -3684,7 +3894,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOSERVER; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0107",
@@ -3724,7 +3936,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS6; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0108",
@@ -3764,7 +3978,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_RS4; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0109",
@@ -3804,7 +4020,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0110",
@@ -3844,7 +4062,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0111",
@@ -3884,7 +4104,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0112",
@@ -3924,7 +4146,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0113",
@@ -3964,7 +4188,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0114",
@@ -4004,7 +4230,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0115",
@@ -4044,7 +4272,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsXPSP2; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0116",
@@ -4084,7 +4314,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_6_3only; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0117",
@@ -4124,7 +4356,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0118",
@@ -4164,7 +4398,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0119",
@@ -4204,7 +4440,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0120",
@@ -4234,7 +4472,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0121",
@@ -4264,7 +4504,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0122",
@@ -4294,7 +4536,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0123",
@@ -4324,7 +4568,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0124",
@@ -4354,7 +4600,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0125",
@@ -4384,7 +4632,9 @@
       "runtime_validation": "R7 human gate: confirm effective telemetry level and note honest 'ineffective' results.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0126",
@@ -4424,7 +4674,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_NOSERVER_ENTERPRISE_EDUCATION_PRO_SANDBOX; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0127",
@@ -4464,7 +4716,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_NOSERVER_ENTERPRISE_EDUCATION_PRO_SANDBOX; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0128",
@@ -4504,7 +4758,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_NOSERVER_ENTERPRISE_EDUCATION_PRO_SANDBOX; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0129",
@@ -4544,7 +4800,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_11_0_NOSERVER_ENTERPRISE_EDUCATION_PRO_SANDBOX; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0130",
@@ -4584,7 +4842,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=WU_SUPPORTED_WinServer2025_Win1021H2_Win1122H2; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0131",
@@ -4624,7 +4884,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Win2kSP3_Or_XPSP1; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0132",
@@ -4664,7 +4926,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0133",
@@ -4704,7 +4968,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0134",
@@ -4744,7 +5010,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0135",
@@ -4784,7 +5052,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0136",
@@ -4824,7 +5094,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0137",
@@ -4864,7 +5136,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0138",
@@ -4904,7 +5178,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0139",
@@ -4934,7 +5210,9 @@
       "runtime_validation": "R7 human gate: confirm the component honours the value on a booted image.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0140",
@@ -4974,7 +5252,9 @@
         "value": "Strict"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Element value"
+      "policy_state": "Element value",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0141",
@@ -5014,7 +5294,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0142",
@@ -5054,7 +5336,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0143",
@@ -5094,7 +5378,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0144",
@@ -5134,7 +5420,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0145",
@@ -5174,7 +5462,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows7; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0146",
@@ -5211,7 +5501,9 @@
         "scope": "additional corporate work accounts"
       },
       "applicability": "SOURCED: additional corporate work accounts on corporate domain/Entra/hybrid joined devices; not universal enrollment prevention or deregistration. Exact target applicability remains UNVERIFIED.",
-      "policy_state": "See source_mapping"
+      "policy_state": "See source_mapping",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0147",
@@ -5253,7 +5545,9 @@
       "applicability": "SOURCED mapping only; blocked from writes to avoid disabling security-adjacent or update controls. Exact target applicability remains UNVERIFIED.",
       "blocked_reason": "Defender-adjacent data collection is never disabled by this product.",
       "policy_state": "Disabled",
-      "opt_in_switch": "none (blocked)"
+      "opt_in_switch": "none (blocked)",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0148",
@@ -5293,7 +5587,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Element value"
+      "policy_state": "Element value",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0149",
@@ -5333,7 +5629,9 @@
         "value": "2"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsXPSP2; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Element value"
+      "policy_state": "Element value",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0150",
@@ -5373,7 +5671,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsXP; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0151",
@@ -5415,7 +5715,9 @@
       "applicability": "SOURCED disabledList mapping only; intentionally blocked from writes. Validate remote access independently (R7).",
       "policy_state": "Disabled",
       "blocked_reason": "Remote Desktop disabling is unrelated to enrollment reduction and could break break-glass access; never written by this product.",
-      "opt_in_switch": "none (blocked)"
+      "opt_in_switch": "none (blocked)",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0152",
@@ -5456,7 +5758,9 @@
       },
       "applicability": "SOURCED mapping only; Store automatic app updates can include security fixes. Default off; explicit -EnableStoreAutoUpdateRestriction required. Not Windows Update servicing.",
       "policy_state": "Enabled",
-      "opt_in_switch": "-EnableStoreAutoUpdateRestriction"
+      "opt_in_switch": "-EnableStoreAutoUpdateRestriction",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0153",
@@ -5498,7 +5802,9 @@
       "applicability": "SOURCED mapping only; blocked from writes to avoid disabling security-adjacent or update controls. Exact target applicability remains UNVERIFIED.",
       "blocked_reason": "Store OS upgrade is never disabled by this product; Windows Update remains outside the write scope.",
       "policy_state": "Enabled",
-      "opt_in_switch": "none (blocked)"
+      "opt_in_switch": "none (blocked)",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0154",
@@ -5538,7 +5844,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0155",
@@ -5568,7 +5876,9 @@
       "runtime_validation": "R7 human gate, and expect some rows to be reported ineffective.",
       "requires_before_first_boot": false,
       "applicability": "UNVERIFIED: no exact first-party mapping for this value in the supplied corpus; machine target Windows 11 x64, exact edition/build/app/role applicability requires R7. Explicit -EnableUnsourcedCatalogueRows only.",
-      "opt_in_switch": "-EnableUnsourcedCatalogueRows"
+      "opt_in_switch": "-EnableUnsourcedCatalogueRows",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0156",
@@ -5608,7 +5918,9 @@
         "value": "0"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_WindowsVista; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0157",
@@ -5648,7 +5960,9 @@
         "registry_type": "decimal",
         "value": "0"
       },
-      "policy_state": "Disabled"
+      "policy_state": "Disabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0158",
@@ -5688,7 +6002,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOARM; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     },
     {
       "id": "W1-0159",
@@ -5728,7 +6044,9 @@
         "value": "1"
       },
       "applicability": "SOURCED mapping only; machine target Windows 11 x64. Template supportedOn=windows:SUPPORTED_Windows_10_0_NOARM; exact IoT Enterprise LTSC 2024 build/edition/role applicability remains UNVERIFIED and requires R7.",
-      "policy_state": "Enabled"
+      "policy_state": "Enabled",
+      "tier": "A",
+      "window": "W1"
     }
   ]
 }
