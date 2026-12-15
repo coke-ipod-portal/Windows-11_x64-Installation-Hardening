@@ -262,3 +262,13 @@
 - Post-fix evaluation: `prompt_compliance` `evolve: 100.00 (5/5)`, `held_out: 100.00 (5/5)`; `all` `evolve: 100.00 (12/12)`, `held_out: 100.00 (14/14)`.
 - Local checks: `verify.py` PASS (16 pass, 1 PS skip), `377/377` unittest OK (4.263s), `validate_state.py` valid, `git diff --check` clean.
 - Windows CI `49666774031` (`pull_request`, `57a4f19`): **ALL 4 JOBS GREEN** — `state` (7s), `portable-tests` (12s), `r5b` (21s), `parse` (1m38s: R1 parse + neg controls, R2 PSScriptAnalyzer, R4 Pester incl. 3 new `Get-OfflineImageShapeClassification` tests, R5 synthetic preview). Synthetic fixtures only; real image/VM/firmware/tenant remain `gate:human`.
+
+## 2026-12-15 — Optimizer-driven deep_correctness pass (`f0b237d`, PR #16)
+
+- Added `deep_correctness` suite (3 evolve + 2 held_out) to `optimizer/domains/win11_hardening.py` and `optimizer/cli.py`.
+- Baseline (`deterministic:offline` before fixes): `evolve: 0.00 (0/3)`, `held_out: 0.00 (0/2)`.
+- Post-fix evaluation: `deep_correctness` `evolve: 100.00 (3/3)`, `held_out: 100.00 (2/2)`; `all` `evolve: 100.00 (15/15)`, `held_out: 100.00 (16/16)`.
+- Fixed real production bug `DFCI-GUID-HEX-LENGTH-001` (`{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}` -> `{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}`, verified via `microsoft/mu_feature_dfci` `DfciPkg/DfciPkg.dec` lines 115/120/125/170; superseding `SOURCED` claim `NVRAM-DFCI-VARS-006`).
+- Added `tier`/`window` to all 159 static catalogue rows + schema + runtime loader, 8 `deferred_runtime_risks` in `Get-WS2OfflineRiskGateSummary`, separate `payloadTemplate` banned-syntax scan + negative control in `verify.py`, and Section 16 network containment documentation in `docs/ws2-artifact-matrix.md`.
+- Local checks: `verify.py` PASS (19 pass, 1 PS skip), `381/381` unittest OK (7.482s), `validate_state.py` valid, `git diff --check` clean.
+- Windows CI `49668385003` (`push`, `f0b237d`): **ALL 4 JOBS GREEN** — `state` (3s), `portable-tests` (11s), `r5b` (26s), `parse` (1m17s: R1 parse + neg controls, R2 PSScriptAnalyzer, R4 Pester, R5 synthetic preview). Synthetic fixtures only; real image/VM/firmware/tenant remain `gate:human`.
