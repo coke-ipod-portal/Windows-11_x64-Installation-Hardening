@@ -17,7 +17,7 @@ Microsoft separately documents **Disable MDM Enrollment** at the same MDM GPO lo
 
 ## Workplace Join and live-policy boundary
 
-The Microsoft Entra FAQ documents `BlockAADWorkplaceJoin=1` under `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` to prevent additional corporate work accounts on corporate joined devices. The catalogue W1-0146 is `SOURCED` (`C-0017`/`WS2-WPJ-005`) and is default-on; it is not a universal enrollment block. W1-0157 (`autoWorkplaceJoin=0`) is a separate `UNVERIFIED` opt-in: the supplied template establishes an exact legacy mapping but not current behavior or target applicability. The canonical live `ReEnrollmentReduction` phase writes only the three sourced local Policies values with explicit authorization, snapshots and readback; it does not leave a tenant or delete `MS-Organization-Access`.
+The Microsoft Entra FAQ documents `BlockAADWorkplaceJoin=1` under `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` to prevent additional corporate work accounts on corporate joined devices. The catalogue W1-0146 is `SOURCED` (`C-0017`/`WS2-WPJ-005`) and is default-on; it is not a universal enrollment block. W1-0157 (`autoWorkplaceJoin=0`) is a separate `UNVERIFIED` opt-in: the supplied template establishes an exact legacy mapping but not current behavior or target applicability. The mounted-image `OfflineRemediation` path (and the guarded live reduction helper) writes only the three sourced local Policies values with explicit authorization, snapshots and readback; it does not leave a tenant or delete `MS-Organization-Access`.
 
 ## Numeric mapping and non-GPO path limits
 
@@ -42,6 +42,10 @@ An offline WIM registry edit cannot be treated as deregistration, deletion of a 
 ## Operational boundary
 
 Offline registry writes do not establish that every MDM enrollment route is blocked, that an already enrolled device is unenrolled, or that tenant-side Autopilot or enrollment configuration is changed. The `AutoEnrollMDM` setting is scoped to the documented Group Policy auto-enrollment mechanism. Do not describe it as universal enrollment prevention.
+
+## WPBT evidence boundary (R3 exception)
+
+`DisableWpbtExecution` (under `SYSTEM\ControlSet00N\Control\Session Manager`) is written inline as an opt-in UNVERIFIED value (claim `C-0012`); it is intentionally NOT a catalogue row. The servicing catalogue is a SOFTWARE-hive-only data set (`EXPECTED_HIVE = "SOFTWARE"` in `tests/ws1_catalogue_schema.py`), so a SYSTEM-hive WPBT entry cannot satisfy the rule that every registry setting in code has a matrix row. This is the documented **R3 exception**: the WPBT control is handled separately in code (behind `-EnableUnverifiedWpbtValue`), readback proves only the DWORD's presence, and no firmware/ESP/SPI persistence or previously run payload is remediated. Do not add a WPBT row to the catalogue; document it here instead.
 
 ## Sources
 

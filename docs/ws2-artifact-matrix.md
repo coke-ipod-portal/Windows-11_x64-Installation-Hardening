@@ -1,55 +1,87 @@
-# WS2 artifact-category matrix (live remediation with offline applicability)
+# WS2 artifact-category matrix (mounted-image-only; live path retired)
 
-Discovery is **read-only** during Inventory. Each live artifact is recorded with locator, type,
-observed data (redacted where sensitive), linkage to a selected enrollment, attribution, and
-proposed action. Only artifacts with recorded linkage evidence to a selected enrollment are eligible
-for removal in Apply. `unknown` attribution means **retained and reported**.
+> **STATUS — CODE-AUDITED, NOT RUNTIME-VERIFIED.** WS2 is restricted to an already-mounted
+> Windows image (`-ImageRoot`). The former live-endpoint parameter set, dispatcher, orchestrator,
+> and live inventory/apply helpers have been removed from the canonical script. This matrix documents
+> bounded offline surfaces only; it does not claim runtime coverage.
 
-Source labels: SOURCED = primary Microsoft source; UNVERIFIED (community-consistent) = community
-write-up, not a primary Microsoft contract. The offline column below is a code-surface audit, not a
-claim of runtime coverage or artifact attribution.
+Offline Inventory is read-only. Artifacts are image observations, not linked to an active incident
+enrollment. No enrollment selection, incident-identifier input, live endpoint write, or artifact
+deletion is supported. WS1 persistence inventory remains finite and read-only.
 
-| # | WS2 category / live locator | Offline WIM path (code-audited) | Live WS2 path | Convergence and offline limit |
+| # | Category / locator of interest | Mounted-image handling | Live endpoint handling | Limits / action boundary |
 |---|---|---|---|---|
-| 1 | Entra join / registration (`dsregcmd /status`) | No dsregcmd or live join-state reader; offline SOFTWARE enrollment count is separate metadata only. | Local registry/CIM indicators only; dsregcmd is intentionally not invoked because DeviceAuthStatus can require network access. No tenant operation. | Both are inventory contexts only; offline image cannot establish current join state or tenant registration. |
-| 2 | MDM enrollment (`HKLM\SOFTWARE\Microsoft\Enrollments\{GUID}`) | `Get-OfflineEnrollmentInventory`: count/presence only; names and values intentionally omitted; no removal. | Inventory and selected linked key removal with backup per plan. | Both preserve unknown state; offline count cannot attribute entries to a selected live enrollment. |
-| 3 | OMADM account (`...\Provisioning\OMADM\Accounts\{GUID}`) | No dedicated offline OMADM inventory/removal path identified in WIM code. | WS2 inventory/action path per locally correlated plan, if supported. | No offline handling currently; do not infer equivalence from an enrollment count. |
-| 4 | Enrollment scheduled tasks (`\Microsoft\Windows\EnterpriseMgmt\{GUID}\*`) | `Get-OfflineScheduledTaskInventory` parses task files read-only and reports metadata; no task deletion. | Plan records linked tasks as retained with a reason; Apply independently refuses task removal until exact task identity and rollback/re-registration are validated. | Same evidence-preservation intent; offline parser does not establish current task registration or selected-enrollment linkage. |
-| 5 | MDM device certificates (`Cert:\LocalMachine\My`) | `Get-OfflineCertificateInventory` reports store/entry names only; no certificate data, issuer, trust, or removal. | Live certificate metadata inventory; subject/issuer are redacted by default. Removal only if linked and backed up; MS-Organization-Access is always retained. | Offline names cannot prove certificate identity/linkage; never export private keys. |
-| 6 | Root / intermediate CAs (`Root`, `CA`) | Limited offline certificate-store name inventory only; no trust assessment/removal. | Inventory/flag for human investigation; do not auto-remove. | Both require careful trust/linkage analysis; offline inventory does not prove a CA is malicious or enrollment-delivered. |
-| 7 | Management agent / IME (service + registry) | WIM `Get-OfflineServiceInventory` and generic registry inventory surfaces do not provide verified IME-specific attribution or removal. | Registry artifact planning is scoped separately; Apply refuses service stop/disable until a durable, tested service-state rollback is implemented. | Generic offline service metadata is not proof of tenant linkage; no offline stop/disable equivalent. |
-| 8 | Pushed policies (`PolicyManager\Providers\{GUID}` etc.) | Offline registry inventories/policy readback may observe selected hive data; no provider-attributed cleanup. | WS2 records provider-linked evidence; selected cleanup may leave tattooed settings. | Local policy values can be shared/overridden; offline state cannot prove which tenant delivered a value. |
-| 9 | Per-user WAM / Workplace Join (`HKCU` paths) | No user-profile hive targeting in current WIM remediation path; no token-content inspection. | WS2 inventory is metadata-only and context-limited; token contents are never read/exported. | A generic image cannot safely select an incident user/profile; offline token/cache cleanup is not implemented. |
-| 10 | Provisioning packages (`C:\Windows\Provisioning\Packages\*.ppkg`) | `Get-OfflineProvisioningPackageInventory`: immediate `.ppkg` metadata-only (redacted filename, length, status); reparse/limit/missing reported; no package contents opened, attribution unknown, no deletion. | WS2 inventory/action only where a specific package is linked and removal is authorized/researched. | Conventional root is INFERRED from the live WS2 path, not a primary target-build contract; generic presence does not prove malicious/enrollment linkage or package behavior. |
-| 11 | Event logs (DeviceManagement, AAD, TaskScheduler) | WIM does not export/hash these channels from an offline image. | WS2 may preserve selected live event-log evidence before actions. | Offline event-log parsing/export is not implemented; channel availability varies. |
+| 1 | Entra join / registration (`dsregcmd /status`) | No `dsregcmd`; offline SOFTWARE metadata is not interpreted as current join state. | Not implemented. | Cannot establish current join state, tenant registration, or device association. |
+| 2 | MDM enrollment (`SOFTWARE\Microsoft\Enrollments\{GUID}`) | `Get-OfflineEnrollmentInventory` reports bounded presence/count metadata only; no deletion. | Not implemented. | No active enrollment linkage or incident selection can be inferred offline. |
+| 3 | OMADM accounts (`...\Provisioning\OMADM\Accounts\{GUID}`) | No separately attributed cleanup; generic offline registry surfaces remain read-only. | Not implemented. | No account removal; unknown state retained. |
+| 4 | Enrollment scheduled tasks (`EnterpriseMgmt`) | `Get-OfflineScheduledTaskInventory` inspects task files read-only. | Not implemented. | Does not establish task registration or safely unregister/re-register tasks. |
+| 5 | MDM device certificates (`LocalMachine\My`) | `Get-OfflineCertificateInventory` reports bounded offline store metadata only. | Not implemented. | No trust/linkage assessment, private-key export, or certificate removal. |
+| 6 | Root/intermediate CAs (`Root`, `CA`) | Limited offline certificate-store metadata only. | Not implemented. | Cannot prove a CA is malicious/enrollment-delivered; no trust removal. |
+| 7 | Management agent / IME (services and files) | Generic offline service/file metadata only; no verified IME-specific attribution. | Not implemented. | No service stop, disable, or agent removal. |
+| 8 | Pushed policies (`PolicyManager\Providers\{GUID}`) | Offline registry metadata may be observed; no provider-attributed cleanup. | Not implemented. | Cannot prove which tenant delivered a value or remove tattooed policy state. |
+| 9 | Per-user WAM / Workplace Join | No profile hive loading or token inspection. | Not implemented. | Cannot select an incident user or inspect token contents. |
+| 10 | Provisioning packages (`Windows\Provisioning\Packages\*.ppkg`) | `Get-OfflineProvisioningPackageInventory` reports immediate metadata-only package entries with redacted names; no content read; no deletion; attribution unknown. | Not implemented. | Package presence does not prove enrollment linkage or behavior. |
+| 11 | Device-management / AAD / Task Scheduler event logs | No offline event-log export/parser. | Not implemented. | Event-channel names and runtime events cannot be validated offline. |
+| 12 | Re-enrollment policy values | Three researched machine-policy values may be applied to mounted SOFTWARE after plan/hash/authorization/recovery gates. | Not implemented. | Local policy presence does not guarantee enrollment prevention; user/domain/provisioning/online paths remain. |
 
-**Interpretation:** this is a code-surface crosswalk, not a claim that every live action is supported or
-that offline and live results are interchangeable. Where the offline column says no dedicated path,
-that category remains outside WIM's current scope. WS1's researched local re-enrollment policy
-catalogue is shared by the guarded `ReEnrollmentReduction` phase for exactly three sourced
-Policies rows; generic artifact Apply remains separate and offline artifact removal stays `Blocked`. The optional `-CataloguePath` is offline-only and refuses in WS2. WS1 captures one normal FileSystem JSON leaf snapshot (path/hash/schema) for planning, apply and manifest; a custom path does not bypass row validation or change live parameter context.
-
-## Nested phase outcomes: live and offline contexts
-
-| WS2 phase | Live-machine path | Offline-image path in `WIM-Servicer-0.1.0.ps1` | Shared functions / convergence | Cannot be done offline |
-|---|---|---|---|---|
-| Inventory | `Invoke-Inventory` collects local enrollment/artifact observations; evidence export is phase-specific. | Existing finite file/hive inventory helpers run against the mounted image. Manifest reports `Inventoried` only when the servicing run completes. | Reuse explicit artifact categories and evidence/report conventions; offline reads do not claim live state. | `dsregcmd`, running services, current user, live tasks/cert stores, and token/WAM contents are not simulated. |
-| Plan | `Invoke-Plan` consumes a prior inventory and local enrollment selection; unknown/unlinked items remain retained. | `Get-PolicyCatalog` selects image configuration; phase result is `Planned`, not a selected incident-enrollment deletion plan. | Catalogue/configuration planning converges on supported local policy intent only. | No incident-specific enrollment selection or linkage can be established from a generic image. |
-| Risk gate | `Get-ApplyRiskGateSummary` gates live Apply on acknowledged break-glass and BitLocker recovery prerequisites or categorized override. | `Get-OfflineNestedWs2PhaseResults` reports `Planned` only when source hash is recorded, the working copy hash matched, hive and mount cleanup completed, verification passed, commit/discard is resolved, and the original source still exists with a hash matching its pre-run value; otherwise `Blocked` with failed check names. This complements, but does not replace, WS1 host/image preflight. | Both gate writes, but the assessed risks and evidence are context-specific. | Sign-in lockout, tenant-management loss, live BitLocker recovery access, VPN/network, and EDR coverage cannot be assessed offline. |
-| Apply | `Invoke-Apply` applies only backed-up, selected, linked plan actions under confirmation. | Policy writes occur only in loaded offline hives; the nested `ArtifactRemoval` outcome is always `Blocked`. No provisioning package, enrollment leftover, certificate, or persistence item is deleted. | Supported policy values may converge where the same researched catalogue applies; live artifact actions do not. | Live disconnect/leave behavior, selected enrollment cleanup, certificate/task/service changes and tenant-side state are unavailable offline. |
-| Re-enrollment reduction | Canonical WS2 has a guarded three-value setter with prior-state snapshots and rollback; explicit `-AuthorizeLivePolicyWrite` is required. | The image policy catalogue applies only its selected sourced settings. Phase outcome states whether settings were committed, discarded, or blocked. | Shared paths are exact; runtime equivalence and enrollment prevention are not claimed. | User/app-triggered enrollment, tenant assignment, domain policy, provisioning actions and online workflows remain outside offline control. |
-| Verify | `Invoke-Verify` compares fresh local inventory with the authorized plan. | WIM rereads offline values before hive unload; manifest reports `Applied` only when verification ran and passed. Runtime/OOBE behavior remains unverified. | Typed value validation and evidence concepts converge; no live enrollment status is inferred. | Boot behavior, OOBE, active join state, policy refresh, and effectiveness on a running endpoint. |
-| Rollback | `Invoke-Rollback` restores available local backups; server-side enrollment cannot be recreated locally. | WS1 discards the mounted image on discard/failure or relies on the independent verified copy/backup for recovery; manifest reports `Discarded` after a completed discard and `NotApplicable` after a commit (no live rollback is claimed). | Preserve evidence, verify hashes, and report recovery outcomes. | Recreating tenant enrollment or restoring server-side assignments and associations. |
-
-The WIM manifest's nested phase records are outcomes for the offline execution only. They do not
-represent invocation of the live functions. `ArtifactRemoval=Blocked` is intentional: WS1 inventory
-is read-only and there is no safe image-level enrollment attribution/removal adapter.
+**Interpretation:** this matrix is a source-scope inventory, not a claim that image metadata is
+complete or behaviorally equivalent to a live endpoint. The only WS2 writes are the three sourced
+local Policies values also used by WS1; generic artifact removal remains prohibited. See the phase
+mapping below for shared helpers and offline limitations.
 
 ## IR boundaries (mandatory)
 
-- This is **not** a complete APT response. Forensic preservation (memory/disk) must precede
-  cleanup. Suspected nation-state compromise -> professional IR + reimage from trusted media.
+- This is **not** a complete APT response. Preserve evidence first; suspected nation-state compromise
+  defaults to professional IR escalation and reimaging from trusted media.
 - Never contact, authenticate to, probe, or modify tenant/attacker infrastructure.
-- Local OS may be untrustworthy; inventory can be incomplete or deceived.
-- `MS-Organization-Access` (Entra device identity cert) must never be deleted.
-- Unrelated accounts, certificates, management components, and configuration are never touched.
+- Offline inventory is bounded and cannot establish current endpoint state or prove a finding.
+- Never delete `MS-Organization-Access` certificates or unrelated accounts/configuration.
+
+## WS2 mounted-image-only (WHIM) remediation model — live path retired
+
+The correction point for WS2 is the **Windows image already mounted by WS1**, not a live endpoint.
+The `LiveRemediation` parameter set, dispatcher, orchestrator, and compatibility wrapper route have
+been retired. `Invoke-WS2OfflineRemediation` is the only supported WS2 adapter. It performs bounded
+file/hive inventory and image-applicable configuration work; it does not fabricate live state.
+
+### Phase mapping and limits
+
+| WS2 phase | Live-machine path | Mounted-image path | Shared logic / convergence | What cannot be done offline |
+|---|---|---|---|---|
+| Inventory | Not implemented; live endpoint execution retired. | Read-only `Get-Offline*Inventory` of the mounted file tree and loaded SYSTEM/SOFTWARE hives; optional JSON report plus digest. | Reuses WS1's offline inventory and hive readers; no incident-selection semantics. | Current join/tenant state, tokens/WAM, current user, running services, event logs, or live policy state. |
+| Plan | Not implemented. | Hash-bound, image-root-bound configuration plan containing only curated policy rows; no incident identifiers or enrollment selection. | Same `Get-WS2ReEnrollmentPolicyRows` catalogue, evidence labels, and offline inventory hash. | Linkage of artifacts to an active live enrollment or plan of local endpoint removal. |
+| Risk gate | Not implemented. | `Get-WS2OfflineRiskGateSummary` checks/records an operator acknowledgment of an independent image recovery source, mount/hive cleanup, and commit/discard recovery. | Shared general refusal mechanics only; live sign-in risk is not reused. | Sign-in, account lockout, management, BitLocker escrow, network/VPN, and EDR risk. |
+| Apply | Not implemented. | Requires reviewed `-PlanPath` + matching `-PlanHash`, matching current offline inventory, explicit offline policy authorizations, recovery-source gate, `ShouldProcess`, and writes only the three allowlisted values. Artifact deletion is refused/not implemented. | Same policy row helper and offline add/readback validators as WS1. | Unenrollment, join leave, tenant-side changes, incident-specific artifact removal, runtime behaviors. |
+| Re-enrollment reduction | Not implemented. | Writes `AutoEnrollMDM=0`, `DisableRegistration=1`, and `BlockAADWorkplaceJoin=1` only to the mounted SOFTWARE hive. | Same three sourced Policies rows as WS1; subset of WS1 AntiMDM catalogue. | Guaranteed enrollment prevention or control over user, domain, provisioning, firmware, or online tenant workflows. |
+| Verify | Not implemented. | Rereads the three values from the mounted SOFTWARE hive and reports pass/fail; hives are unloaded in `finally`. | `Test-OfflinePolicyValue` and same row definitions as Apply. | Runtime effectiveness, boot/OOBE behavior, or server-side state. |
+| Rollback | Not implemented. | Discard the mount or restore the verified WS1 working copy; no live artifact rollback is claimed. | WS1 image recovery path. | Recreating server-side enrollment or undoing runtime actions that have not occurred. |
+
+### The three sourced Policies values (the only offline writes)
+
+All three are real Microsoft **machine** policy values (`class="Machine"` in the Windows ADMX),
+written under `HKLM\SOFTWARE\Policies\...` in the mounted hive — identical path/type/data to the live
+reduction, so the image receives the same researched local baseline that is valid before first boot.
+
+| Value | Path | Data | Evidence |
+|---|---|---|---|
+| `AutoEnrollMDM` | `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM` | `REG_DWORD 0` | ADMX `MDM.admx` policy `MDM_JoinMDM_DisplayName` (valueName `AutoEnrollMDM`); Microsoft Learn "Enroll a Windows 10 device automatically using Group Policy" (GPO = automatic MDM enrollment using default Entra credentials). `SOURCED` (C-0014). |
+| `DisableRegistration` | `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM` | `REG_DWORD 1` | ADMX `MDM.admx` policy `MDM_MDM_DisplayName` (valueName `DisableRegistration`); Microsoft Learn "Mobile device enrollment": "Corresponding registry key: HKLM\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM\DisableRegistration (REG_DWORD)." `SOURCED` (C-0015, WS1-ADMX-EXACT-MAPPING-001). |
+| `BlockAADWorkplaceJoin` | `SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` | `REG_DWORD 1` | ADMX `WorkplaceJoin.admx`; Microsoft Learn "Device identity and desktop virtualization": set `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin: "BlockAADWorkplaceJoin"=dword:00000001` (Windows 10 1803+); Microsoft Entra FAQ (WS2-WPJ-005, C-0017). `SOURCED`. |
+
+ADMX contract verified locally on 2026-12-14 by inspecting `vendor/admx/staging_MDM.admx.txt` and
+`vendor/admx/staging_WorkplaceJoin.admx.txt` (`VERIFIED-LOCAL`; package authenticity is
+operator-asserted per WS1-ADMX-EXACT-MAPPING-001).
+
+### What the mounted-image path cannot do (must not be simulated)
+
+- Establish or read current join state, tenant registration, or Entra/Workplace Join status (no `dsregcmd`, no live token/WAM content).
+- Enroll, unenroll, leave, or contact any tenant/attacker infrastructure.
+- Remove provisioning packages, enrollment leftovers, certificates, tasks, services, or persistence findings (always `Blocked`; rollback is image-level only).
+- Guarantee future non-enrollment: a tenant, user, provisioning package, domain GPO, firmware, or online workflow can still enable registration later.
+- Prove runtime/OOBE behavior from offline byte presence.
+
+### Honesty boundaries
+
+The image receives the same researched *local policy baseline* as WS1 before first boot. This is **not**
+identical runtime state, **not** server-side enrollment removal, and **not** guaranteed future-enrollment
+prevention. Every claim is labeled; Windows runtime (R7) remains a human gate.

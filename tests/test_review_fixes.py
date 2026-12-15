@@ -20,39 +20,33 @@ def read(path):
 
 
 class ReviewFixGuards(unittest.TestCase):
-    def test_verify_requires_plan_hash_before_trusting_plan_bytes(self):
-        for path in (PRODUCT,):
-            with self.subTest(source=path.name):
-                text = read(path)
-                self.assertIn("Verify requires -PlanHash", text)
-                self.assertIn("$actualPlanHash", text)
-                self.assertIn("Refusing Verify", text)
-                self.assertIn("$planBytes = [System.IO.File]::ReadAllBytes($PlanPath)", text)
+    def test_offline_apply_requires_hash_verified_reviewed_plan(self):
+        text = read(PRODUCT)
+        for marker in ("Offline WS2 Apply requires both -PlanPath and -PlanHash", "$actualPlanHash", "Offline WS2 Plan hash mismatch", "$reviewedPlan.Target -ne 'mounted-image'", "$reviewedPlan.InventoryHash -ne [string]$invHash"):
+            self.assertIn(marker, text)
+        adapter = text[text.index("function Invoke-WS2OfflineRemediation {"):text.index("# Main\n")]
+        self.assertLess(adapter.index("$reviewedPlan.InventoryHash"), adapter.index("New-Item -ItemType Directory -Path $OutputDirectory"))
 
-    def test_backup_launch_failures_are_not_masked_by_null_process(self):
-        for path in (PRODUCT,):
-            with self.subTest(source=path.name):
-                text = read(path)
-                self.assertIn("could not start reg.exe", text)
-                self.assertIn("did not return a process handle", text)
-                self.assertIn("-ErrorAction Stop", text)
+    def test_live_regexe_apply_and_backup_surface_is_retired(self):
+        text = read(PRODUCT)
+        self.assertNotIn("function Backup-RegistryKey {", text)
+        self.assertNotIn("function Invoke-Apply {", text)
+        self.assertNotIn("function Invoke-WS2LiveRemediation {", text)
+        self.assertIn("Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName", text)
 
-    def test_task_xml_backup_is_utf8_without_bom(self):
-        for path in (PRODUCT,):
-            with self.subTest(source=path.name):
-                text = read(path)
-                self.assertIn("[System.IO.File]::WriteAllText($xmlPath", text)
-                self.assertIn("UTF8Encoding($false)", text)
-                self.assertNotIn("Set-Content -LiteralPath $xmlPath -Value $xml -Encoding UTF8", text)
+    def test_offline_tasks_are_inventory_only_and_not_re_registered(self):
+        text = read(PRODUCT)
+        adapter = text[text.index("function Invoke-WS2OfflineRemediation {"):text.index("# Main\n")]
+        self.assertIn("Get-OfflineScheduledTaskInventory", adapter)
+        self.assertNotIn("Register-ScheduledTask", text)
+        self.assertNotIn("Start-ScheduledTask", text)
+        self.assertNotIn("WriteAllText($xmlPath", text)
 
-    def test_rollback_writes_a_structured_report(self):
-        for path in (PRODUCT,):
-            with self.subTest(source=path.name):
-                text = read(path)
-                self.assertIn("Join-Path $OutputDirectory 'rollback.json'", text)
-                self.assertIn("[System.IO.File]::Open($reportPath, [System.IO.FileMode]::CreateNew", text)
-                self.assertIn("$reportStream.Write($reportBytes", text)
-                self.assertIn("see rollback.json", text)
+    def test_offline_rollback_is_discard_or_verified_copy_not_live_restore(self):
+        text = read(PRODUCT)
+        self.assertIn("WS2 offline Rollback: offline policy writes live only in the mounted image", text)
+        self.assertIn("restore the verified working copy", text)
+        self.assertNotIn("function Invoke-Rollback {", text)
 
     def test_discard_is_not_reported_as_an_applied_rollback(self):
         text = read(PRODUCT)
@@ -122,10 +116,12 @@ class ReviewFixGuards(unittest.TestCase):
         self.assertNotIn("[System.IO.File]::Open", body)
         self.assertNotIn("ComputeHash", body)
 
-    def test_manifest_and_appends_use_utf8_without_bom(self):
+    def test_ws1_manifest_and_offline_reports_use_utf8_without_bom(self):
         text = read(PRODUCT)
         self.assertIn("New-Object System.Text.UTF8Encoding($false)", text)
-        self.assertIn("[System.IO.File]::Open($reportPath, [System.IO.FileMode]::CreateNew", text)
+        self.assertIn("Write-EvidenceManifest -ManifestPath", text)
+        self.assertIn("ws2-offline-inventory.json", text)
+        self.assertNotIn("WriteAllText($reportPath", text)
 
     def test_manifest_write_uses_a_complete_temp_file(self):
         text = read(PRODUCT)
@@ -140,18 +136,22 @@ class ReviewFixGuards(unittest.TestCase):
         workflow = read(ROOT / ".github" / "workflows" / "windows-powershell51-parse.yml")
         self.assertNotIn("tools/turn_check.py --fast", workflow)
 
-    def test_ci_claims_are_not_presented_as_current_branch_green(self):
+    def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("NOT RUN on this branch", readme)
+        self.assertIn("current-branch Windows CI run 49537740759", readme)
+        self.assertIn("product commit `ac84538`", readme)
+        self.assertIn("commit `6f72270` passed current-branch CI", readme)
+        self.assertIn("Future changes still require their own check", readme)
         claims = read(ROOT / "state" / "CLAIMS.csv")
         self.assertIn("T112-CI-GREEN-CORRECTION", claims)
         self.assertIn("not on the current branch", claims)
+        self.assertIn("T115-CURRENT-BRANCH-CI", claims)
 
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
         blockers = read(ROOT / "state" / "BLOCKERS.md")
-        self.assertIn("arena/0db274e1-windows-11-x64-installation-ha", handoff)
-        self.assertIn("arena/0db274e1-windows-11-x64-installation-ha", blockers)
+        self.assertIn("arena/d8681be2-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/d8681be2-windows-11-x64-installation-ha", blockers)
 
     def test_certificate_provenance_no_longer_points_at_missing_document(self):
         text = read(PRODUCT)

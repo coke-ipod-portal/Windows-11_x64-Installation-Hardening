@@ -1,67 +1,61 @@
-# Research-and-coverage matrix (G1-G9 + WS2)
+# Research-and-coverage matrix (G1-G9 + mounted-image WS2)
 
-**Scope:** Windows 11 x64 offline image servicing (WS1) and live enrollment remediation
-(WS2) for an endpoint enrolled to attacker-controlled tenant infrastructure. All claims are
-labeled per the evidence-label rules. This document is a coverage map, not a claim of
-completeness or guaranteed prevention.
+**Scope:** Windows 11 x64 offline image servicing (WS1) and nested WS2 against the Windows image
+already mounted by WS1. The user clarified that remediation must target a mounted WIM, not a live
+endpoint. The `LiveRemediation` parameter set, dispatcher, orchestrator, live inventory/apply helpers,
+and live-compatible forwarding route were removed. This document does not claim live endpoint
+remediation capability. All technical claims retain the evidence labels recorded in `state/CLAIMS.csv`.
 
-Legend: SOURCED = opened primary source this session; SOURCED-THIRD-PARTY = reputable
-non-vendor research; UNVERIFIED (community-consistent) = community source, not a primary
-Microsoft contract; UNVERIFIED (prior-knowledge) = not established; VERIFIED-LOCAL =
-observed in this sandbox; INFERRED = reasoned from cited facts.
+Legend: SOURCED = opened primary source this session; SOURCED-THIRD-PARTY = reputable non-vendor
+research; UNVERIFIED = not established; VERIFIED-LOCAL = observed in this sandbox; INFERRED = reasoned
+from cited facts. Static code presence is not runtime behavior.
 
 | ID | Goal | Implementation (file / function) | Tests | Label | Residual gap |
 |----|------|----------------------------------|-------|-------|--------------|
-| G1 | WPBT execution control (offline) | `WIM-Servicer-0.1.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under `SYSTEM\ControlSet00N\Control\Session Manager`; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side `DisableWpbtExecution` behavior for this build; default run leaves it unchanged and readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. |
-| G2 | MDM / Entra / Workplace Join enrollment control (offline) | `WIM-Servicer-0.1.0.ps1` `AutoEnrollMDM=0` + `DisableRegistration=1` under `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM`; `BlockAADWorkplaceJoin=1` under `SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` | parse + source-contract + preview harness | SOURCED (GPO/Policies path) | Direct non-`Policies` `AutoEnrollMDM` path is evidence-exhausted (blocked). Offline edit cannot guarantee non-enrollment (tenant/GPO/provisioning/firmware can re-enable). |
-| G3 | Persistence inventory (offline, read-only) | `WIM-Servicer-0.1.0.ps1` `Get-Offline*Inventory` (17 surfaces including bounded provisioning-package metadata) | source-contract ordering + negative controls; provisioning fixture authored, unexecuted | VERIFIED-LOCAL (code presence); INFERRED conventional package path | Finite, not exhaustive; offline hive/files only. Package names are redacted; contents, attribution and deletion are outside scope. |
-| G4 | Network containment | not implemented | n/a | UNVERIFIED | Part 13 limits: shared Microsoft endpoints cannot be cleanly separated; no automatic blocks. Deferred to operator decision. |
-| G5 | Functionality-impact matrix | `WIM-Servicer-0.1.0.ps1` skip switches (`-SkipEdge`, `-SkipWindowsAI`, `-SkipPrivacy`, `-SkipAntiMDM`, `-SkipHardening`, `-SkipWindowsUpdate`, `-SkipStoreAutoUpdate`) | parse harness | VERIFIED-LOCAL (code presence) | Per-category runtime regression still needs a Windows host (R7). |
-| G6 | Preview / discard / backup / rollback demonstrated | `WIM-Servicer-0.1.0.ps1` `-WhatIf` (no native DISM; positive index required), `-Discard`, backup-before-mount, unload-before-commit, doCommit gate | preview-powershell51.ps1 + native-DISM source contracts + negative controls (claim `WS1-STRICT-WHATIF-001`) | VERIFIED-LOCAL (source/portable for strict preview; fixture tests authored but unexecuted on current tree) | A positive preview index does not prove metadata; Apply/rollback on a real image still R7. |
-| G7 | Evidence manifest | `WIM-Servicer-0.1.0.ps1` canonical JSON Lines log + hashes; `HardeningHelpers.psm1` forwards `Export-EvidenceManifest`. Optional offline `-CataloguePath` captures one FileSystem leaf snapshot for plan/apply and manifest path/hash/schema. | Python snapshot and WS2 contracts; Windows mock authored, unexecuted | VERIFIED-LOCAL (code/portable) | Cross-artifact manifest correlation needs operator review; Windows runtime and file mutation behavior remain human gates. |
-| G8 | WPBT vs DFCI vs firmware distinction | `WIM-Servicer-0.1.0.ps1` comments; `docs/antimdm-scope.md` | n/a | INFERRED from MS DFCI docs | DFCI is tenant/device-managed; out of scope for offline WIM. |
-| G9 | Runbook | `docs/operator-runbook.md` | n/a | VERIFIED-LOCAL (doc) | Human-gated items remain. |
-| WS2-INV | Read-only local inventory | `WIM-Servicer-0.1.0.ps1` `Invoke-Inventory` (10 categories; standalone forwards) | Python contract + parse harness | SOURCED (locations) / UNVERIFIED (community-consistent) for some | Live OS may deceive; per-user requires user context; R7 for runtime. |
-| WS2-PLAN | Plan from inventory + selection | `WIM-Servicer-0.1.0.ps1` `Invoke-Plan` | parse harness | INFERRED | Only linked/selected artifacts are planned; `unknown` retained. |
-| WS2-RISK | Risk gate (break-glass, lockout) | `WIM-Servicer-0.1.0.ps1` `Get-ApplyRiskGateSummary` (before output/log creation) | `tests/test_ws2_source_contract.py` | VERIFIED-LOCAL (source contract only) | Operator acknowledgments are Boolean claims, not independent proof; Windows runtime unverified. |
-| WS2-APPLY | Remove selected, linked artifacts (gated, backed up) | `WIM-Servicer-0.1.0.ps1` `Invoke-Apply` | parse harness + Pester (UNEXECUTED) | UNVERIFIED (runtime) | Destructive; R7 only. Server-side enrollment cannot be recreated locally. |
-| WS2-VERIFY | Idempotence / post-checks | `WIM-Servicer-0.1.0.ps1` `Invoke-Verify` | parse harness | INFERRED | R7. |
-| WS2-ROLLBACK | Re-import backups | `WIM-Servicer-0.1.0.ps1` `Invoke-Rollback` | parse harness | INFERRED | Server-side state not restorable. |
-| WS2-REENROLL | Re-enrollment reduction (local policy) | Canonical `Invoke-WS2LivePolicyReduction` writes only the three sourced Policies rows when `-AuthorizeLivePolicyWrite` is explicit; snapshots precede writes and rollback restores verified snapshots | Source guards plus authored mocked/Pester tests (Windows unexecuted) | SOURCED mappings; VERIFIED-LOCAL static implementation | No runtime enrollment-prevention claim; target state, policy refresh and live rollback require R7. |
-| WS2-WARN | Exact IR warning and tenant boundary | `WIM-Servicer-0.1.0.ps1` `Show-IrWarning`; `README.md` | `tests/test_ws2_ir_warning.py` exact/negative controls; authored Pester console capture (Windows unexecuted) | VERIFIED-LOCAL (source/portable; SPEC_WS2 wording) | Exact console output is not Windows-runtime verified; this is not an APT response or a tenant-operation authorization. |
-| WS2-NET | Network containment (live) | not implemented (per Part 13) | n/a | UNVERIFIED | Deferred; see G4. |
+| G1 | WPBT execution control (offline) | `WIM-Servicer-0.1.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
+| G2 | MDM / Entra / Workplace Join enrollment controls | Three sourced values: `AutoEnrollMDM=0`, `DisableRegistration=1` under MDM Policies; `BlockAADWorkplaceJoin=1` under WorkplaceJoin Policies | catalogue/convergence tests + source contract + preview harness | SOURCED mappings | Offline edit cannot guarantee non-enrollment; tenant/user/GPO/provisioning/firmware/online workflows may enable it. |
+| G3 | Persistence inventory (offline, read-only) | `Get-Offline*Inventory` finite file/hive surfaces including bounded provisioning-package metadata | source-contract ordering + negative controls; provisioning fixture authored, Windows execution gated | VERIFIED-LOCAL code presence; INFERRED conventional package path | Not exhaustive; offline hive/files only. Package names redacted; content, attribution, and deletion out of scope. |
+| G4 | Network containment | deliberate non-goal; no firewall/DNS/IP write | n/a | UNVERIFIED/deferred | Shared Microsoft endpoints and bypasses prevent a safe generic block list; no offline firewall-writing mechanism is implemented. |
+| G5 | Functionality-impact matrix | WS1 catalogue and skip switches (`-SkipEdge`, `-SkipWindowsAI`, `-SkipPrivacy`, `-SkipAntiMDM`, `-SkipHardening`, `-SkipWindowsUpdate`, `-SkipStoreAutoUpdate`) | parse/static tests | VERIFIED-LOCAL code presence | Runtime regression testing requires a Windows host (R7). |
+| G6 | Preview / discard / backup / rollback | WS1 `-WhatIf`, `-Discard`, backup-before-mount, unload-before-commit, commit gate | preview harness + native-DISM source contracts + negative controls | VERIFIED-LOCAL source/portable | Real image servicing and recovery remain Windows human gates. |
+| G7 | Evidence manifest | Canonical JSON Lines log, hashes, and optional catalogue snapshot | Python contracts; Windows Pester authored, not run here | VERIFIED-LOCAL source/portable | Manifest correlation and native file behavior require Windows review. |
+| G8 | WPBT vs DFCI vs firmware distinction | implementation comments, `docs/antimdm-scope.md` | documentation/source checks | INFERRED from Microsoft DFCI sources | DFCI is device/tenant managed and out of WIM scope. |
+| G9 | Runbook | `docs/operator-runbook.md` | documentation checks | VERIFIED-LOCAL | Human-gated items remain. |
+| WS2-INV | Mounted-image inventory | `Invoke-WS2OfflineRemediation` calls bounded `Get-Offline*Inventory` against mounted files and loaded offline hives | `test_single_file_architecture`, portable source contracts; Pester Windows gate | VERIFIED-LOCAL (static) | Does not establish live join, tenant, token, running-service, current-user, or event-log state. No incident identifiers. |
+| WS2-PLAN | Image-applicable plan | `Invoke-WS2OfflineRemediation` plan binds policy rows to normalized mounted-image path and inventory hash, then writes `ws2-offline-plan.json` | plan/hash source contracts + negative controls | VERIFIED-LOCAL (static) | Not an incident enrollment plan; no live artifact linkage or selected enrollment. |
+| WS2-RISK | Offline recovery gate | `Get-WS2OfflineRiskGateSummary` requires recovery-source acknowledgment or categorized override | source contract + negative controls | VERIFIED-LOCAL (static) | Mount/hive/working-copy checks are not a live risk assessment; sign-in, network, tenant, and EDR risks are unassessable offline. |
+| WS2-APPLY | Apply local configuration only | Requires reviewed Plan path/hash, matching current inventory, exact allowlisted rows, offline authorization, recovery acknowledgment, and `ShouldProcess`; `Add-OfflinePolicyValue` writes only three sourced values | static guards + authored Pester parameter/dot-source tests; Windows runtime gate | SOURCED mappings; VERIFIED-LOCAL static code | No artifact removal, unenrollment, or tenant action. Actual hive behavior requires Windows. |
+| WS2-VERIFY | Offline readback | `Test-OfflinePolicyValue` rereads mounted SOFTWARE rows; hives dismounted in `finally` | source-contract and cleanup guard tests | VERIFIED-LOCAL static | Does not prove OOBE, runtime policy processing, or server-side state. |
+| WS2-ROLLBACK | Image-level recovery | Discard mount or restore verified WS1 working copy; no local live-artifact restore | source-contract tests | VERIFIED-LOCAL static | No server-side enrollment recreation or endpoint rollback. |
+| WS2-REENROLL | Re-enrollment reduction | `Get-WS2ReEnrollmentPolicyRows` drives three sourced rows also in WS1 catalogue | `test_offline_ws2_reduction_converges_with_ws1_antimdm_catalogue` + negative control | SOURCED mappings; VERIFIED-LOCAL catalogue subset | Only local policy state converges; no guaranteed prevention or runtime claim. |
+| WS2-WARN | IR warning and tenant boundary | `Show-IrWarning`; README warning and mounted-image-only clarification | portable exact-warning/source checks; Pester authored, Windows gate | VERIFIED-LOCAL source | Warning is not an APT response, authorization, or live incident action. |
+| WS2-NET | Network containment | Not implemented | n/a | UNVERIFIED/deferred | No offline firewall mechanism or live network action. |
 
-## Nested WS1/WS2 applicability crosswalk (code audit, 2026-12-14)
+## Nested WS1/WS2 applicability crosswalk
 
-WS2 is the live remediation workflow; WS1 carries forward only controls meaningful and
-supportable in a generalized offline image. `WIM-Servicer-0.1.0.ps1` is the single canonical
-implementation and uses distinct `OfflineImage` and `LiveRemediation` parameter sets. The
-standalone script and modules are compatibility forwarding shims. Offline inventory remains
-read-only and offline artifact removal is `Blocked`; generic image contents cannot establish
-incident enrollment linkage, live join state, user context, or tenant-side state.
+WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
+The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
+parameter sets. The compatibility shim `Invoke-EnrollmentRemediation.ps1` requires `-ImageRoot` and
+forwards only to the offline adapter. Generic artifact removal remains `Blocked`; an image cannot
+establish incident-enrollment linkage or live state.
 
-| WS2 step/category | Offline-image path in this repo | Live endpoint path | Convergence / limit |
-|---|---|---|---|
-| Enrollment and persistence inventory | WIM script's `Get-OfflineEnrollmentInventory` plus finite offline registry/certificate/task/persistence readers; metadata/read-only only | WS2 Inventory discovers runtime state, exports evidence, and may inspect live task/certificate/policy metadata | Both preserve evidence before action; offline image does not identify a specific incident tenant enrollment. |
-| Plan and attribution | No automated destructive plan from offline inventory | WS2 Plan selects only artifacts linked to the locally selected enrollment; unknown retained | Cannot infer incident-specific linkage from generic image contents; no offline deletion plan is implemented. |
-| Risk gate | `Get-OfflineNestedWs2PhaseResults` reports `Planned` only after source-hash, working-copy hash, hive/mount cleanup, verification, disposition, and recovery-source checks; otherwise `Blocked`. WS1 host/image preflight remains separate. | WS2 Apply risk gate requires availability acknowledgments or categorized override | Different risk surfaces; offline checks do not establish endpoint break-glass, BitLocker recovery access, sign-in, network, or EDR safety. |
-| Artifact removal / supported leave | Not performed by WIM servicing; no endpoint identity or supported live leave operation is invoked | WS2 Apply is gated, backed up, and local-only under its plan | Live-only operations; must not be simulated against offline registry hives as though equivalent. Server-side state remains outside scope. |
-| Enrollment-reduction policy | WS1 applies its catalogue policy rows during offline servicing | WS2 has a guarded setter for exactly the same three sourced local Policies values; it snapshots prior state and requires explicit authorization | No runtime parity or comprehensive enrollment prevention is claimed. |
-| Verification and rollback | WS1 verifies offline value readback and can discard/restore image servicing; no boot/OOBE effect proven | WS2 post-checks live artifacts and restores available local backups | Artifacts and recovery differ; offline byte presence does not establish live behavior. |
-| Tenant registration, Autopilot, cloud policies, live EDR/IME behavior, WAM/token state | Cannot be acted on by this offline WIM workflow; some image-resident metadata may be inventoried, not resolved | Some local metadata can be inventoried; tenant-side actions remain prohibited here | Not offline-capable or not safely inferable; no tenant contact or token-content access. |
+| WS2 phase | WS1 / mounted-image implementation | Live endpoint path | Shared functions / convergence | Cannot be done offline |
+|---|---|---|---|---|
+| Inventory | Finite offline file/hive readers; metadata-only package inventory; no deletion. | Not implemented by explicit scope decision. | `Get-Offline*Inventory` and offline hive readers. | Current join state, tenant registration, tokens/WAM, current-user context, running services, event channels. |
+| Plan | Image-applicable policy plan bound to the current offline inventory digest; no enrollment selection. | Not implemented. | `Get-WS2ReEnrollmentPolicyRows`, evidence labels, hash validation. | Link artifacts to a selected incident enrollment. |
+| Risk gate | `Get-WS2OfflineRiskGateSummary`; operator acknowledgment for independent image recovery or categorized override. | Not implemented. | Shared fail-closed validation patterns only. | Sign-in/lockout, management loss, BitLocker escrow access, networking/VPN, EDR. |
+| Apply | Explicitly authorized write of three sourced local policy rows into mounted SOFTWARE; no artifact deletion. | Not implemented. | `Add-OfflinePolicyValue`, `Test-OfflinePolicyValue`, same rows as WS1. | Leave/un-enroll, certificate/task/service/package removal, tenant-side changes. |
+| Re-enrollment reduction | Same three machine Policies values in both WS1 catalogue and WS2 curated reduction. | Not implemented. | Shared row mapping and claims. | Guaranteed enrollment prevention; user, domain, provisioning, firmware, or online paths. |
+| Verify | Offline registry readback, unload hives, report; defer runtime claims. | Not implemented. | Offline value type/data validation. | OOBE, runtime policy processing, active join state, tenant state. |
+| Rollback | Discard mount or restore verified working copy. | Not implemented. | WS1 image recovery. | Recreate enrollment or rollback live endpoint artifacts. |
 
-**Scope decision:** the canonical script contains both live and offline dispatches but never
-crosses their state targets. WS1 continues to carry forward its own local policy controls and
-read-only image inventory; live removal/verification/rollback require live parameters and
-explicit authorization. Offline artifact removal stays `Blocked`. No image or endpoint was
-modified during this audit; Windows runtime equivalence remains a human gate.
+## Sources and research provenance
 
-## Primary sources consulted (this session)
-
-- Microsoft, *Troubleshoot devices by using the dsregcmd command*, Microsoft Entra ID / Microsoft Learn. (WS2-DSREGCMD-001)
-- Microsoft, *Troubleshoot Windows 10 Group Policy auto-enrollment in Microsoft Intune*, Intune / Microsoft Learn. (WS2-MDM-ENT-002; confirms `EnterpriseMgmt` auto-enrollment task + Event 75/76 + TaskScheduler Operational 107/102.)
-- Microsoft, *Microsoft Entra device management FAQ*, Microsoft Entra ID / Microsoft Learn. (WS2-WPJ-004; `BlockAADWorkplaceJoin` DWORD 1 under `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin`; MS-Organization-Access must not be deleted; `dsregcmd.exe /debug /leave` noted.)
-- Microsoft, *24H2 Group Policy Settings Reference* + operator-confirmed Sep 2026 ADMX corpus (236 files). (G2 GPO/Policies mapping; direct non-`Policies` path absent from corpus -> blocked.)
-- Community write-ups (Maxime Rastello; Mert Ali Yilmaz) documenting the MDM/Intune enrollment registry tree and `Microsoft Intune MDM Device CA` / `SC_Online_Issuing` certificate. (WS2-MDM-REG-002, WS2-MDM-CERT-003; community-consistent, not primary Microsoft contracts.)
-
-Access date for all: 2026-12-11. URLs are recorded in `state/CLAIMS.csv`.
+Research backing the three local policy rows is recorded in `state/CLAIMS.csv` (C-0014, C-0015,
+C-0017, WS2-WPJ-005) and in the ADMX crosswalk in this repository. The exact MDM and Workplace Join
+mappings were inspected in `vendor/admx/staging_MDM.admx.txt` and
+`vendor/admx/staging_WorkplaceJoin.admx.txt` on 2026-12-14 (`VERIFIED-LOCAL`, not a claim about runtime
+behavior or the corpus's vendor authenticity). Microsoft Learn sources opened this session support
+the exact policy names/paths and their documented scope; the limits above are retained. Network
+containment remains a deliberate non-goal because shared endpoints and bypasses make generic blocking
+unsafe. URLs and supporting excerpts live in `state/CLAIMS.csv`.

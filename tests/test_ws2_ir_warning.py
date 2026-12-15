@@ -1,51 +1,46 @@
-"""Portable, exact wording guards for the operator-specified WS2 IR warning.
-
-These checks compare the canonical console and README with SPEC_WS2; they do not
-execute PowerShell or assert Windows runtime behavior.
-"""
+"""Exact defensive warning and explicit mounted-image-only scope contracts."""
 import re
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = ROOT / 'SPEC_WS2.md'
-README = ROOT / 'README.md'
-PRODUCT = ROOT / 'WIM-Servicer-0.1.0.ps1'
+SPEC = ROOT / "SPEC_WS2.md"
+README = ROOT / "README.md"
+PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
 
 
 def read(path):
-    return path.read_text(encoding='utf-8-sig')
+    return path.read_text(encoding="utf-8-sig")
 
 
 def normalized(text):
-    return ' '.join(text.split())
+    return " ".join(text.split())
 
 
 def required_warning(spec):
-    match = re.search(r'## Warning \(README \+ console banner, verbatim\)\s*\n\s*(.*?)\n\s*\n## Principles', spec, re.S)
-    return normalized(match.group(1)) if match else ''
+    match = re.search(r"## Warning \(README \+ console banner, verbatim\)\s*\n\s*(.*?)\n\s*\n## Principles", spec, re.S)
+    return normalized(match.group(1)) if match else ""
 
 
 def readme_warning(text):
-    prefix = '> **IR WARNING (WS2):**'
+    prefix = "> **IR WARNING (WS2):**"
     lines = text.splitlines()
     for index, line in enumerate(lines):
         if line.startswith(prefix):
             pieces = [line[len(prefix):].strip()]
             for continuation in lines[index + 1:]:
-                if not continuation.startswith('> '):
+                if not continuation.startswith("> "):
                     break
                 pieces.append(continuation[2:].strip())
-            return normalized(' '.join(pieces))
-    return ''
+            return normalized(" ".join(pieces))
+    return ""
 
 
 def console_warning(text):
-    start = text.find('function Show-IrWarning {')
-    end = text.find('\nfunction ', start + 1)
+    start = text.find("function Show-IrWarning {")
+    end = text.find("\nfunction ", start + 1)
     if start < 0 or end < 0:
-        return ''
+        return ""
     pieces = []
     collecting = False
     for line in text[start:end].splitlines():
@@ -53,69 +48,53 @@ def console_warning(text):
         if not match:
             continue
         value = match.group(1)
-        if value.startswith('This is '):
+        if value.startswith("This is "):
             collecting = True
-        if value.startswith('This tool '):
+        if value.startswith("Scope:"):
             break
         if collecting:
             pieces.append(value)
-    return normalized(' '.join(pieces))
+    return normalized(" ".join(pieces))
 
 
-class IrWarningExactContract(unittest.TestCase):
-    def test_spec_warning_is_the_exact_requirement(self):
-        self.assertEqual(required_warning(read(SPEC)),
-                         'This is not a complete APT response. Use an authorized incident-response plan, '
-                         'qualified forensic preservation before cleanup, out-of-band communications, and '
-                         'credential/secret rotation. Local inventory may be incomplete or deceived because '
-                         'the endpoint OS may be untrustworthy. For suspected nation-state compromise, '
-                         'professional IR escalation and reimaging from trusted media are the default '
-                         'recommendation. In-place remediation is a containment stopgap.')
-
-    def test_readme_reproduces_exact_operator_warning(self):
-        self.assertEqual(readme_warning(read(README)), required_warning(read(SPEC)))
-
-    def test_console_reproduces_exact_operator_warning(self):
-        self.assertEqual(console_warning(read(PRODUCT)), required_warning(read(SPEC)))
-
-    def test_readme_case_or_paraphrase_mutation_is_rejected(self):
+class IrWarningContract(unittest.TestCase):
+    def test_spec_and_readme_retain_operator_warning_verbatim(self):
         expected = required_warning(read(SPEC))
-        original = read(README)
-        mutated = original.replace('This is not a complete APT response.', 'This is NOT a complete APT response.', 1)
-        self.assertTrue(mutated != original, 'negative control must change warning case')
-        self.assertNotEqual(readme_warning(mutated), expected)
-        mutated = original.replace('In-place remediation is a containment stopgap.', 'In-place remediation is an optional fallback.', 1)
-        self.assertTrue(mutated != original, 'negative control must change the final sentence')
+        self.assertTrue(expected)
+        self.assertEqual(readme_warning(read(README)), expected)
+        mutated = read(README).replace("In-place remediation is a containment stopgap.", "In-place remediation is an optional fallback.", 1)
         self.assertNotEqual(readme_warning(mutated), expected)
 
-    def test_console_final_sentence_removal_is_rejected(self):
+    def test_console_retains_exact_warning_and_adds_offline_scope_clarification(self):
+        product = read(PRODUCT)
         expected = required_warning(read(SPEC))
-        mutated = read(PRODUCT).replace('In-place remediation is a containment stopgap.', '', 1)
-        self.assertTrue(mutated != read(PRODUCT), 'negative control must actually remove the final sentence')
+        self.assertEqual(console_warning(product), expected)
+        self.assertIn("Scope: this script only targets an already-mounted image", product)
+        self.assertIn("This script NEVER contacts, authenticates to, probes, or modifies tenant/attacker infrastructure.", product)
+        mutated = product.replace("In-place remediation is a containment stopgap.", "", 1)
         self.assertNotEqual(console_warning(mutated), expected)
 
-    def test_separate_tenant_boundary_and_live_wiring_remain(self):
-        readme = read(README)
+    def test_live_entrypoint_wiring_is_absent(self):
         product = read(PRODUCT)
-        self.assertIn('WS2 **never** contacts, authenticates to, probes, or modifies tenant / attacker infrastructure.', normalized(readme))
-        boundary = 'NEVER contacts, authenticates to, probes, or modifies tenant/attacker'
-        self.assertIn(boundary, product)
-        self.assertIn('infrastructure. No counter-actions. No collection beyond local defense needs.', product)
-        self.assertIn('\nShow-IrWarning\n', product)
+        wrapper = read(ROOT / "Invoke-EnrollmentRemediation.ps1")
+        self.assertNotIn("LiveRemediation", product)
+        self.assertNotIn("Invoke-WS2LiveRemediation", product)
+        self.assertIn("only targets an already-mounted image", product)
+        self.assertIn("requires -ImageRoot", wrapper)
+        self.assertNotIn("AuthorizeLiveApply", wrapper)
+        damaged = product + "\nfunction Invoke-WS2LiveRemediation { }"
+        self.assertIn("Invoke-WS2LiveRemediation", damaged)
 
-    def test_authored_windows_console_capture_and_negative_control_are_present(self):
-        text = read(ROOT / 'tests' / 'WIM-Servicer.DotSource.Tests.ps1')
-        start = text.find("Describe 'WS2 exact IR console warning'")
+    def test_windows_pester_warning_guard_has_negative_control(self):
+        text = read(ROOT / "tests" / "WIM-Servicer.DotSource.Tests.ps1")
+        start = text.find("Describe 'WS2 mounted-image incident-response warning'")
         self.assertGreaterEqual(start, 0)
         block = text[start:]
-        for marker in ('Show-IrWarning } 6>&1', '[System.StringComparison]::Ordinal',
-                       'IR_WARNING_EXACT_OK', "'containment stopgap', 'optional fallback'",
-                       'NEVER contacts, authenticates to, probes, or modifies tenant/attacker'):
+        for marker in ("Show-IrWarning } 6>&1", "IR_WARNING_SCOPE_OK", "mounted image", "NEVER contacts,"):
             self.assertIn(marker, block)
-        self.assertNotIn('Invoke-WS2LiveRemediation', block)
-        damaged = block.replace('Show-IrWarning } 6>&1', 'Show-IrWarning }', 1)
-        self.assertNotIn('Show-IrWarning } 6>&1', damaged)
+        damaged = block.replace("NEVER contacts,", "contacts,")
+        self.assertNotEqual(block, damaged)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
