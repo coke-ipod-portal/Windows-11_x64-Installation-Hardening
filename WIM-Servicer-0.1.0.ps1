@@ -5430,7 +5430,6 @@ exit 0
                 if (-not (Test-Path -LiteralPath $w3MarkerDir -PathType Container)) { New-Item -ItemType Directory -Path $w3MarkerDir -Force | Out-Null }
                 $w3MarkerPath = Join-Path $w3MarkerDir 'FirstLogon-Marker.ps1'
                 $w3MarkerText = "`$stateDir = Join-Path `$env:ProgramData 'WimServicer'; if (-not (Test-Path -LiteralPath `$stateDir)) { New-Item -ItemType Directory -Path `$stateDir -Force | Out-Null }; `$marker = [ordered]@{ schema = 'wimservicer-firstlogon-marker/1'; first_logon_utc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); note = 'First-logon marker written by the opt-in W3 task; presence proves the task ran, nothing more.' }; `$marker | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path `$stateDir 'firstlogon.json') -Encoding UTF8"
-                [System.IO.File]::WriteAllText($w3MarkerPath, $w3MarkerText, (New-Object System.Text.UTF8Encoding($false)))
                 $w3TaskPath = Join-Path $w3TaskDir 'FirstBoot-User.xml'
                 $w3TaskLines = @(
                     '<?xml version="1.0" encoding="UTF-16"?>'
@@ -5480,8 +5479,35 @@ exit 0
                     '</Task>'
                 )
                 $w3TaskXml = ($w3TaskLines -join "`r`n")
-                [System.IO.File]::WriteAllText($w3TaskPath, $w3TaskXml, [System.Text.Encoding]::Unicode)
-                $actions += 'w3-staged'
+                $w3MarkerBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($w3MarkerText)
+                $w3TaskBytes = [System.Text.Encoding]::Unicode.GetBytes($w3TaskXml)
+                $w3MarkerSame = $false
+                if (Test-Path -LiteralPath $w3MarkerPath -PathType Leaf) {
+                    $existingW3MarkerSha = Get-Sha256FileHex -Path $w3MarkerPath
+                    $w3MarkerSame = ($existingW3MarkerSha -eq (Get-Sha256StringHex -Text $w3MarkerText))
+                }
+                $w3TaskSame = $false
+                if (Test-Path -LiteralPath $w3TaskPath -PathType Leaf) {
+                    $existingW3TaskBytes = [System.IO.File]::ReadAllBytes($w3TaskPath)
+                    if ($existingW3TaskBytes.Length -eq $w3TaskBytes.Length) {
+                        $w3TaskSame = $true
+                        for ($i = 0; $i -lt $w3TaskBytes.Length; $i++) {
+                            if ($existingW3TaskBytes[$i] -ne $w3TaskBytes[$i]) { $w3TaskSame = $false; break }
+                        }
+                    }
+                }
+                if (-not $w3MarkerSame) {
+                    [System.IO.File]::WriteAllBytes($w3MarkerPath, $w3MarkerBytes)
+                }
+                if (-not $w3TaskSame) {
+                    [System.IO.File]::WriteAllBytes($w3TaskPath, $w3TaskBytes)
+                }
+                if ($w3MarkerSame -and $w3TaskSame) {
+                    $actions += 'w3-already-staged'
+                }
+                else {
+                    $actions += 'w3-staged'
+                }
                 $w3Result = 'StagedFirstBoot'
                 $w3Reason = 'first-logon task XML and marker script staged (opt-in); TaskCache registration and first-logon execution remain UNVERIFIED until observed (OFFLINE-TASK-REGISTRATION-UNVERIFIED)'
             }
@@ -5579,7 +5605,7 @@ exit 0
 
         Write-StatusLog "First-boot payload staged: $payloadPath (sha256 $payloadSha)." -Level Success
         Write-StatusLog "SetupComplete.cmd action: $setupActionFinal." -Level Success
-        $materialActions = @($actions | Where-Object { $_ -ne 'setup-already-staged' })
+        $materialActions = @($actions | Where-Object { $_ -notin @('setup-already-staged', 'w3-not-requested', 'w3-already-staged') })
         return [pscustomobject]@{
             Result                     = $(if ($materialActions.Count -gt 0) { 'Staged' } else { 'AlreadyStaged' })
             ImageRoot                  = $root

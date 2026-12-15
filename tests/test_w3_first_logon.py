@@ -118,6 +118,16 @@ class TestW3FirstLogonOptIn(unittest.TestCase):
 
     def test_orchestrator_passes_the_opt_in_to_emission(self):
         self.assertIn('StageFirstLogonTask = [bool]$Context.StageFirstLogonTask', self.src)
+
+    def test_material_actions_excludes_non_mutating_markers(self):
+        # Otherwise a second identical emission reports 'Staged' instead of
+        # 'AlreadyStaged' (caught by Windows CI run 49657165274).
+        match = re.search(r'\$materialActions\s*=\s*@\(\$actions\s*\|\s*Where-Object\s*\{([^}]+)\}\)', self.fn_text)
+        self.assertIsNotNone(match, '$materialActions filter missing')
+        expr = match.group(1)
+        for non_mutating in ('setup-already-staged', 'w3-not-requested', 'w3-already-staged'):
+            with self.subTest(marker=non_mutating):
+                self.assertIn(f"'{non_mutating}'", expr)
         self.assertIn('StageFirstLogonTask         = [bool]$StageFirstLogonTask', self.src)
         # The stale risk-gate param must not be splatted into the emission call.
         emit = self.src[self.src.find('$emitParams = @{'):self.src.find('$emitParams = @{') + 500]
