@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Windows PowerShell 5.1 parse + source-contract checks for the WS2 files.
 .DESCRIPTION
@@ -54,8 +54,8 @@ function Test-ParseAndContracts {
 # Per-file required contract markers (source-contract only; not runtime safety).
 $ws2Markers = @(
     '[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = ''High'')]'
-    '-Force is no longer supported: backups are never overwritten.'
-    'WS2 refuses WS1 parameter'
+    '[string] $ImageRoot'
+    'Live-endpoint inventory and remediation are intentionally not exposed'
     '. $product'
     '& $product @forward'
 )
@@ -84,15 +84,19 @@ Test-ParseAndContracts -Path $files[2] -RequiredMarkers $adapterMarkers
 $canonicalMarkers = @(
     'function Assert-NotWs1Parameters'
     'function Assert-NotMountedImagePath'
-    'function Invoke-WS2LiveRemediation'
-    'WS2 refuses WS1 parameter'
-    'WS2 refuses to operate on'
-    'WS2 preview: no log, manifest, or system writes performed.'
-    'Plan hash mismatch'
-    'Apply requires -PlanPath'
-    'Registry snapshot hash mismatch; refusing restore.'
+    'function Get-WS2OfflineRiskGateSummary'
+    'function Get-WS2ReEnrollmentPolicyRows'
+    'function Invoke-WS2OfflineRemediation'
+    'Get-OfflineEnrollmentInventory'
+    'Offline WS2 Apply requires both -PlanPath and -PlanHash'
+    'Offline WS2 Plan hash mismatch'
+    'Dismount-OfflineHive -HiveName $offlineSysHive'
 )
 Test-ParseAndContracts -Path $files[3] -RequiredMarkers $canonicalMarkers
+$canonicalText = [System.IO.File]::ReadAllText($files[3])
+foreach ($retiredMarker in @('LiveRemediation', 'Invoke-WS2LiveRemediation', 'Get-WS2LivePolicyRows')) {
+    if ($canonicalText.Contains($retiredMarker)) { throw "Retired live WS2 marker still present: $retiredMarker" }
+}
 
 # Negative control: a deliberately malformed script body must be rejected by the parser.
 $negTokens = $null

@@ -1,5 +1,11 @@
 # Offline persistence inventory coverage
 
+> **STATUS — CODE-AUDITED, NOT RUNTIME-VERIFIED.** This is a source-code coverage map. The probes
+> listed below are **aspirational until executed**: they describe what `WIM-Servicer-0.1.0.ps1`
+> *attempts* to enumerate against a mounted WIM, not behavior that has been validated against a real
+> image. Windows PowerShell 5.1 runtime and fixture coverage require Windows CI this repository does
+> not perform.
+
 **Review basis:** direct inspection of `WIM-Servicer-0.1.0.ps1` on 2026-12-14 (inventory functions and mounted-image orchestration). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
 
 ## What the current pass inspects

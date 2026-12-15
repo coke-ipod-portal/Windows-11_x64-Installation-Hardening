@@ -97,201 +97,46 @@ foreach ($path in $bad) {
         @($output | Where-Object { $_ -eq 'CATALOGUE_GUARD_OK' }).Count | Should -Be 1
     }
 
-    It 'rejects mixing LiveRemediation parameters with OfflineImage parameters in either direction' {
+    It 'rejects crossing OfflineImage and mounted-WIM parameter sets, and permits only a valid mounted-WIM preview' {
         $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.1.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         if (-not (Test-Path -LiteralPath $productPath -PathType Leaf)) { throw 'WIM product script missing.' }
         if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
-
-        # Live-only Phase plus an OfflineImage-only ImageFile must fail in parameter
-        # binding before the script can reach its guarded operation body.
-        $global:LASTEXITCODE = 0
-        $mixedLiveOffline = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-ImageFile', $productPath))
-        $liveOfflineExit = $LASTEXITCODE
-        $mixedLiveOfflineText = ($mixedLiveOffline -join ' ') -replace '\s+', ' '
-        $liveOfflineExit | Should -Not -Be 0
-        $mixedLiveOfflineText | Should -Match 'Parameter set cannot be resolved'
-        $mixedLiveOfflineText | Should -Not -Match 'WS2 preview Inventory'
-
-        # OfflineImage-only Index plus a LiveRemediation-only output path must also
-        # fail in binding. The existing directory is passed only as data; no operation
-        # executes; the live branch must not run.
-        $global:LASTEXITCODE = 0
-        $mixedOfflineLive = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot))
-        $offlineLiveExit = $LASTEXITCODE
-        $mixedOfflineLiveText = ($mixedOfflineLive -join ' ') -replace '\s+', ' '
-        $offlineLiveExit | Should -Not -Be 0
-        $mixedOfflineLiveText | Should -Match 'Parameter set cannot be resolved'
-        $mixedOfflineLiveText | Should -Not -Match 'WS2 preview Inventory'
-
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
-        $global:LASTEXITCODE = 0
-        $mixedCatalogue = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-CataloguePath', $cataloguePath))
-        $catalogueExit = $LASTEXITCODE
-        $catalogueText = ($mixedCatalogue -join ' ') -replace '\s+', ' '
-        $catalogueExit | Should -Not -Be 0
-        $catalogueText | Should -Match 'Parameter set cannot be resolved'
-        $catalogueText | Should -Not -Match 'WS2 preview Inventory'
+        $cases = @(
+            ,@('-Phase', 'Inventory', '-ImageFile', $productPath),
+            ,@('-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot),
+            ,@('-Phase', 'Inventory', '-CataloguePath', $cataloguePath)
+        )
+        foreach ($case in $cases) {
+            $global:LASTEXITCODE = 0
+            $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments (@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath) + $case))
+            $text = ($output -join ' ') -replace '\s+', ' '
+            $LASTEXITCODE | Should -Not -Be 0
+            $text | Should -Match 'Parameter set cannot be resolved'
+            $text | Should -Not -Match 'WS2 offline preview'
+        }
 
-        # Negative control: a valid LiveRemediation-only invocation passes binding
-        # and reaches the guarded no-enumeration preview, distinguishing that from a
-        # parameter cross-context failure.
+        # Negative control: a valid mounted-WIM parameter set reaches only the no-write preview.
         $global:LASTEXITCODE = 0
-        $validLive = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-WhatIf'))
-        $validLiveText = ($validLive -join ' ') -replace '\s+', ' '
-        $validLiveText | Should -Match 'WS2 preview Inventory'
-        $validLiveText | Should -Match 'no endpoint was accessed'
+        $valid = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageRoot', 'C:\offline-test-mount', '-Phase', 'Inventory', '-WhatIf'))
+        $validText = ($valid -join ' ') -replace '\s+', ' '
+        $validText | Should -Match 'WS2 offline preview'
+        $validText | Should -Match 'No hives loaded, no writes performed'
+        $validText | Should -Not -Match 'live preview'
 
-        # The explicit reduction phase is a valid phase name but remains behind an
-        # explicit no-write authorization boundary.
+        # A valid phase still requires ImageRoot; removed live-only phase names fail validation.
         $global:LASTEXITCODE = 0
-        $validReduction = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'ReEnrollmentReduction'))
-        $validReductionText = ($validReduction -join ' ') -replace '\s+', ' '
-        $validReductionText | Should -Match 'WS2 phase refused before output or system changes'
-        $validReductionText | Should -Match 'AuthorizeLivePolicyWrite'
+        $withoutRoot = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-WhatIf'))
+        $global:LASTEXITCODE | Should -BeGreaterThan 0
+        ($withoutRoot -join ' ') | Should -Not -Match 'WS2 offline preview'
         $global:LASTEXITCODE = 0
+        $retired = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageRoot', 'C:\offline-test-mount', '-Phase', 'ReEnrollmentReduction'))
+        $global:LASTEXITCODE | Should -BeGreaterThan 0
+        ($retired -join ' ') | Should -Not -Match 'WS2 offline Apply'
     }
 }
 
-
-Describe 'WS2 canonical rollback and local discovery contracts' {
-    It 'keeps rollback reports, hash checks, and native calls truthful with mocked fixtures' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.1.0.ps1'
-        $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        $isolated = Join-Path $TestDrive 'ws2-rollback-contract'
-        New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
-        $wrapper = Join-Path $isolated 'rollback.ps1'
-        $wrapperText = @'
-$ErrorActionPreference = 'Stop'
-. '__PRODUCT__'
-$script:RunId = 'RUN-rollback-test'
-$global:Ws2MockCalls = 0
-function Start-Process {
-    [CmdletBinding()]
-    param([string] $FilePath, [string[]] $ArgumentList, [switch] $NoNewWindow, [switch] $PassThru, [switch] $Wait)
-    $global:Ws2MockCalls++
-    return [pscustomobject]@{ ExitCode = if ($env:WS2_MOCK_FAIL -eq '1') { 7 } else { 0 } }
-}
-function New-TestCase {
-    param([string] $Name, [string] $Kind, [string] $Header, [string] $ExtraHeader, [switch] $Mismatch)
-    $root = Join-Path '__OUT__' $Name
-    $backups = Join-Path $root 'backups'
-    $null = New-Item -ItemType Directory -Path $backups -Force
-    $log = Join-Path $root 'event.jsonl'
-    $results = @()
-    if ($Kind) {
-        $path = Join-Path $backups ('fixture.' + $Kind)
-        if ($Kind -eq 'reg') { $content = "Windows Registry Editor Version 5.00`r`n`r`n[$Header]`r`n"; if ($ExtraHeader) { $content += "`r`n  [$ExtraHeader]  `r`n" }; [System.IO.File]::WriteAllText($path, $content, [System.Text.Encoding]::Unicode) }
-        else { [System.IO.File]::WriteAllText($path, 'public certificate fixture', (New-Object System.Text.UTF8Encoding($false))) }
-        $hash = Get-Sha256FileHex -Path $path
-        if ($Mismatch) { $hash = '0' * 64 }
-        $results += @{ Outcome = 'removed'; Backup = $path; BackupSha256 = $hash; Locator = 'HKLM:\SOFTWARE\Microsoft\Enrollments\11111111-1111-1111-1111-111111111111'; NativePath = 'HKLM\SOFTWARE\Microsoft\Enrollments\11111111-1111-1111-1111-111111111111' }
-    }
-    $manifest = Join-Path $root 'apply-results.json'
-    [System.IO.File]::WriteAllText($manifest, (@{ Results = @($results) } | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
-    return @{ Root = $root; Log = $log }
-}
-$header = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Enrollments\11111111-1111-1111-1111-111111111111'
-$empty = New-TestCase -Name 'empty'
-$emptyResult = Invoke-Rollback -OutputDirectory $empty.Root -LogPath $empty.Log -Confirm:$false
-if ($emptyResult.Restored -ne 0 -or $emptyResult.Failed -ne 0 -or $emptyResult.Unrestorable.Count -ne 0) { throw 'Empty rollback counts were wrong.' }
-if (-not (Test-Path -LiteralPath (Join-Path $empty.Root 'rollback.json'))) { throw 'Empty rollback report missing.' }
-if (-not (Test-Path -LiteralPath $empty.Log)) { throw 'Empty rollback event log missing.' }
-$good = New-TestCase -Name 'good' -Kind 'reg' -Header $header
-$goodResult = Invoke-Rollback -OutputDirectory $good.Root -LogPath $good.Log -Confirm:$false
-if ($goodResult.Restored -ne 1 -or $goodResult.Failed -ne 0 -or $global:Ws2MockCalls -ne 1) {
-    $diagnostic = if (Test-Path -LiteralPath $good.Log) { Get-Content -LiteralPath $good.Log -Raw } else { '' }
-    throw "Verified registry rollback did not call mocked native import exactly once (restored=$($goodResult.Restored), failed=$($goodResult.Failed), calls=$global:Ws2MockCalls). $diagnostic"
-}
-$public = New-TestCase -Name 'public' -Kind 'cer'
-$publicResult = Invoke-Rollback -OutputDirectory $public.Root -LogPath $public.Log -Confirm:$false
-if ($publicResult.Restored -ne 0 -or $publicResult.Unrestorable.Count -ne 1) { throw 'Public certificate rollback was not honestly classified.' }
-$bad = New-TestCase -Name 'bad-hash' -Kind 'reg' -Header $header -Mismatch
-$badResult = Invoke-Rollback -OutputDirectory $bad.Root -LogPath $bad.Log -Confirm:$false
-if ($badResult.Failed -ne 1 -or $global:Ws2MockCalls -ne 1) { throw 'Hash mismatch reached native import or was not counted as failure.' }
-$wrong = New-TestCase -Name 'wrong-target' -Kind 'reg' -Header 'HKEY_LOCAL_MACHINE\SOFTWARE\Other'
-$wrongResult = Invoke-Rollback -OutputDirectory $wrong.Root -LogPath $wrong.Log -Confirm:$false
-if ($wrongResult.Failed -ne 1 -or $global:Ws2MockCalls -ne 1) { throw 'Mismatched backup target reached native import.' }
-$mixed = New-TestCase -Name 'mixed-hive' -Kind 'reg' -Header $header -ExtraHeader 'HKEY_CURRENT_USER\SOFTWARE\Other'
-$mixedResult = Invoke-Rollback -OutputDirectory $mixed.Root -LogPath $mixed.Log -Confirm:$false
-if ($mixedResult.Failed -ne 1 -or $global:Ws2MockCalls -ne 1) { throw 'An unrelated hive in a backup reached native import.' }
-$deletion = New-TestCase -Name 'deletion' -Kind 'reg' -Header $header -ExtraHeader ('-' + $header + '\Child')
-$deletionResult = Invoke-Rollback -OutputDirectory $deletion.Root -LogPath $deletion.Log -Confirm:$false
-if ($deletionResult.Failed -ne 1 -or $global:Ws2MockCalls -ne 1) { throw 'A deletion directive in a backup reached native import.' }
-$spaced = New-TestCase -Name 'spaced-deletion' -Kind 'reg' -Header $header -ExtraHeader (' -' + $header + '\Child')
-$spacedResult = Invoke-Rollback -OutputDirectory $spaced.Root -LogPath $spaced.Log -Confirm:$false
-if ($spacedResult.Failed -ne 1 -or $global:Ws2MockCalls -ne 1) { throw 'An indented/spaced deletion directive reached native import.' }
-$emptyHeader = New-TestCase -Name 'empty-header' -Kind 'reg' -Header $header -ExtraHeader ' '
-$emptyResult = Invoke-Rollback -OutputDirectory $emptyHeader.Root -LogPath $emptyHeader.Log -Confirm:$false
-if ($emptyResult.Failed -ne 1 -or $global:Ws2MockCalls -ne 1) { throw 'An empty registry header reached native import.' }
-$env:WS2_MOCK_FAIL = '1'
-$failed = New-TestCase -Name 'native-failed' -Kind 'reg' -Header $header
-$failedResult = Invoke-Rollback -OutputDirectory $failed.Root -LogPath $failed.Log -Confirm:$false
-if ($failedResult.Failed -ne 1 -or $global:Ws2MockCalls -ne 2) { throw 'Native failure was not counted.' }
-$before = Get-Sha256FileHex -Path (Join-Path $good.Root 'rollback.json')
-$logBefore = Get-Sha256FileHex -Path $good.Log
-$null = Invoke-Rollback -OutputDirectory $good.Root -LogPath $good.Log -WhatIf
-if ((Get-Sha256FileHex -Path (Join-Path $good.Root 'rollback.json')) -ne $before -or (Get-Sha256FileHex -Path $good.Log) -ne $logBefore) { throw 'Rollback preview altered evidence.' }
-[Console]::WriteLine('ROLLBACK_MOCK_OK')
-'@
-        $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
-        [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
-        $global:LASTEXITCODE = 0
-        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
-        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
-        @($output | Where-Object { $_ -eq 'ROLLBACK_MOCK_OK' }).Count | Should -Be 1
-    }
-
-    It 'enumerates direct and GUID task descendants and treats join state as local hints' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.1.0.ps1'
-        $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        $isolated = Join-Path $TestDrive 'ws2-discovery-contract'
-        New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
-        $wrapper = Join-Path $isolated 'discovery.ps1'
-        $wrapperText = @'
-$ErrorActionPreference = 'Stop'
-. '__PRODUCT__'
-$global:Ws2TaskPaths = @()
-function Get-ScheduledTask {
-    [CmdletBinding()]
-    param([string[]] $TaskPath)
-    $global:Ws2TaskPaths = @($TaskPath)
-    $parent = [pscustomobject]@{ TaskPath = '\Microsoft\Windows\EnterpriseMgmt\'; TaskName = 'Parent'; State = 'Ready' }
-    $child = [pscustomobject]@{ TaskPath = '\Microsoft\Windows\EnterpriseMgmt\11111111-1111-1111-1111-111111111111\'; TaskName = 'Child'; State = 'Ready' }
-    $outside = [pscustomobject]@{ TaskPath = '\Other\'; TaskName = 'Ignore'; State = 'Ready' }
-    return @($parent, $child, $child, $outside)
-}
-function Test-Path {
-    [CmdletBinding()]
-    param([string] $LiteralPath)
-    return ($LiteralPath -like 'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo' -or $LiteralPath -like 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\WorkplaceJoin')
-}
-function Get-ChildItem {
-    [CmdletBinding()]
-    param([string] $LiteralPath)
-    return @([pscustomobject]@{ Name = 'synthetic-child' })
-}
-function Get-CimInstance {
-    [CmdletBinding()]
-    param([string] $ClassName)
-    return [pscustomobject]@{ PartOfDomain = $true }
-}
-function Start-Process { [CmdletBinding()] param(); throw 'Discovery must not invoke a native or network-capable diagnostic.' }
-$tasks = @(Get-EnrollmentScheduledTaskInventory)
-if ($tasks.Count -ne 2 -or $global:Ws2TaskPaths.Count -ne 2 -or $global:Ws2TaskPaths[1] -ne '\Microsoft\Windows\EnterpriseMgmt\*') { throw 'Task parent/child discovery or de-duplication failed.' }
-if ($tasks[1].Locator -notmatch '<redacted id>#[a-f0-9]{12}') { throw 'Task GUID was not redacted.' }
-$join = Get-EntraJoinState
-if ($join.Parsed.WorkplaceJoined -notlike '*current-user key only*' -or $join.Parsed.DomainJoined -notlike 'YES*' -or $join.Parsed.DeviceAuthStatus -notlike '*not collected*') { throw 'Join context or network boundary was misreported.' }
-[Console]::WriteLine('DISCOVERY_MOCK_OK')
-'@
-        $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''"))
-        [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
-        $global:LASTEXITCODE = 0
-        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
-        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
-        @($output | Where-Object { $_ -eq 'DISCOVERY_MOCK_OK' }).Count | Should -Be 1
-    }
-}
 
 Describe 'WS1 offline risk manifest and phase outcomes' {
     It 'writes reserved manifests from ordered and ordinary run dictionaries' {
@@ -516,39 +361,28 @@ if (-not $live) { throw 'WS2 accepted an offline catalogue path.' }
 }
 
 
-Describe 'WS2 exact IR console warning' {
-    It 'prints the exact operator wording and preserves the tenant boundary without an operation' {
+Describe 'WS2 mounted-image incident-response warning' {
+    It 'prints the required IR caution and states that WS2 only targets a mounted image' {
         $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.1.0.ps1'
-        $specPath = Join-Path $global:WimDotSourceRepoRoot 'SPEC_WS2.md'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'ir-warning.ps1'
         $wrapperText = @'
 $ErrorActionPreference = 'Stop'
 . '__PRODUCT__'
-$spec = [System.IO.File]::ReadAllText('__SPEC__')
-$expected = [regex]::Match($spec, '(?m)^This is not a complete APT response\..*$').Value
-if ([string]::IsNullOrWhiteSpace($expected)) { throw 'SPEC warning was not located.' }
 $captured = @(& { Show-IrWarning } 6>&1 | ForEach-Object { $_.ToString() })
-$warning = @(); $collect = $false
-foreach ($line in $captured) {
-    $trimmed = $line.Trim()
-    if ($trimmed.StartsWith('This is ', [System.StringComparison]::Ordinal)) { $collect = $true }
-    if ($trimmed.StartsWith('This tool ', [System.StringComparison]::Ordinal)) { break }
-    if ($collect) { $warning += $trimmed }
+$text = [regex]::Replace(($captured -join ' '), '\s+', ' ')
+foreach ($required in @('This is not a complete APT response.', 'authorized incident-response plan', 'qualified forensic preservation', 'out-of-band communications', 'credential/secret rotation', 'professional IR escalation', 'reimaging from trusted media', 'only targets an already-mounted image', 'NEVER contacts,')) {
+    if ($text -notlike "*$required*") { throw "Required IR warning text missing: $required" }
 }
-$actual = [regex]::Replace(($warning -join ' '), '\s+', ' ').Trim()
-$expected = [regex]::Replace($expected, '\s+', ' ').Trim()
-if (-not [string]::Equals($actual, $expected, [System.StringComparison]::Ordinal)) { throw "IR warning differs: $actual" }
-if ([string]::Equals($actual.Replace('containment stopgap', 'optional fallback'), $expected, [System.StringComparison]::Ordinal)) { throw 'IR warning negative control accepted a paraphrase.' }
-if (@($captured | Where-Object { $_ -like '*NEVER contacts, authenticates to, probes, or modifies tenant/attacker*' }).Count -ne 1) { throw 'Separate tenant boundary missing.' }
-[Console]::WriteLine('IR_WARNING_EXACT_OK')
+if ($text -match 'This tool only targets a live endpoint') { throw 'Negative control: incorrect live scope accepted.' }
+[Console]::WriteLine('IR_WARNING_SCOPE_OK')
 '@
-        $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__SPEC__', $specPath.Replace("'", "''"))
+        $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
         $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
-        @($output | Where-Object { $_ -eq 'IR_WARNING_EXACT_OK' }).Count | Should -Be 1
+        @($output | Where-Object { $_ -eq 'IR_WARNING_SCOPE_OK' }).Count | Should -Be 1
     }
 }
 

@@ -1,10 +1,22 @@
-# HANDOFF
+# HANDOFF (<=25 lines) — current slice
+Branch: arena/d8681be2-windows-11-x64-installation-ha (current).
+Task: WS2 targets the WIM image mounted by WS1 (WHIM), not a live endpoint; nine review findings
+(F1-F9) + F1a closed; live WS2 path retired by operator scope clarification.
+Sandbox: Linux, no Windows PowerShell 5.1/DISM. Reachable: R0/R3 portable checks (verify.py, unittest).
+Not reachable here: R1/R2/R4/R5/R5b/R6/R7 -> gate:human (commands in README and BLOCKERS).
 
-- Branch `arena/0db274e1-windows-11-x64-installation-ha`, base `8a4009b9aa0fe0bbaf246a950c642f83efb08d5d` (main); PR requested: commit/push of this current branch is authorized solely to open the PR; no branch change, merge or unrelated external write is authorized. Preserve untracked `docs/repository-review-and-roadmap.md`, `tests/test_ws1_preview_no_native.py`, `tests/test_ws1_catalogue_snapshot.py`, `tests/test_ws2_ir_warning.py` and `tests/test_ws1_provisioning_inventory.py`.
-- Canonical WS1/WS2 is `WIM-Servicer-0.1.0.ps1`; standalone and two modules are forwarding shims. Live Apply, policy reduction and Rollback require explicit authorization; offline artifact removal remains `Blocked`.
-- Catalogue: default 90 sourced static + 4 parameter rows; offline-only `-CataloguePath` captures a FileSystem JSON leaf once for plan/apply/manifest path/hash/schema; invalid/provider/reparse paths refuse and WS2 rejects the parameter. Implicit `Get-PolicyCatalog` reuses the captured snapshot (explicit snapshot/path wins); selected count is recomputed after filtering.
-- Live plan hashes/parses identical inventory/plan snapshots and validates targets before output; rollback only consumes recorded/hash-verified backups and policy snapshots. Discovery uses local registry/CIM indicators (no dsregcmd), direct plus GUID task descendants, and redacted identifiers; task/service mutation stays refused.
-- Offline commit/discard require distinct working-copy paths; source/working-copy hashes, cleanup and F7 checks are recorded. Strict preview invokes no native DISM; positive explicit index required, real runs retain native listing/validation. No image/endpoint/tenant/firmware was accessed.
-- Exact SPEC_WS2 IR warning now appears in README and canonical `Show-IrWarning`, including the in-place containment-stopgap sentence; separate tenant/attacker non-contact boundary remains. New bounded offline provisioning-package inventory reports immediate `.ppkg` metadata only with redacted filenames, reparse/limit guards, unknown attribution and no content access/deletion.
-- Portable: 383 passed; combined warning+provisioning 15; catalogue+snapshot 58; strict+catalogue+snapshot 60; `verify.py`: 16 pass / 1 explicit PowerShell skip; `turn_check.py --fast`: 383, `--mutate`: both passed; `git diff --check`: clean. Authored Pester: 27 (17 WS2 + 10 WIM); Windows PowerShell/parser/analyzer/Pester/DISM/hives, real image/endpoint/tenant/firmware remain human gates; fresh current-branch Actions query `[]`.
-- Broader mission remains in progress. Seven queue entries are blocked: direct MDM evidence, Windows equivalence/runtime, real image/OOBE, catalogue runtime, actual image metadata, and default-user hive handling. The package path is INFERRED from existing live WS2 convention; primary GitHub lookup returned 404/0 and no source body was opened. No image/endpoint/tenant/firmware operation occurred; the PR request authorizes commit/push of this branch only.
+Latest verification: `python3 -m unittest discover -s tests` = 305 pass;
+`python3 verify.py` = 16 pass / 1 explicit Windows-only skip. `git diff --check` passed.
+PowerShell 5.1 parser, PSScriptAnalyzer, Pester and Windows servicing/runtime validation remain unexecuted.
+
+Offline Apply is bound to hash-verified reviewed plan bytes, normalized mounted-image path, and
+current inventory; only three sourced local Policies rows can be written. Explicit offline
+authorization, recovery acknowledgment, and ShouldProcess are required. Artifact deletion remains
+prohibited; scheduled-task inventory is read-only. No live endpoint remediation is implemented.
+
+The mounted-image model and source citations are documented in `docs/ws2-artifact-matrix.md`;
+operator validation steps are in `docs/human-validation-checklist.md`. Human gates are tracked in
+`state/BLOCKERS.md`; do not claim runtime certification from portable source-contract checks.
+
+Next safe action: authorized Windows 5.1 validation of the current tree and WS1 servicing flow on a
+disposable image/VM. No Windows host, DISM, licensed image, or authorized endpoint is available here.

@@ -38,7 +38,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 
 - **Live phases are guarded, not runtime-certified.** `WIM-Servicer-0.1.0.ps1` is canonical;
   the standalone entry point and modules are compatibility forwarding shims. Real Apply,
-  ReEnrollmentReduction and Rollback require separate explicit authorization switches and
+  The mounted-image OfflineRemediation Apply and Rollback require separate explicit authorization switches and
   the risk gate. Task and service mutation remains refused. The live reduction setter
   covers exactly three sourced Policies values and preserves prior state in snapshots.
 - **Apply/Verify/Rollback are not runtime-validated by the automated checks.** They are
@@ -61,6 +61,9 @@ the runbook, and the research matrix. It does not certify production readiness.
 
 - No automatic network blocks. Attacker and legitimate tenant traffic may share
   Microsoft multi-tenant endpoints; blocking shared infrastructure would break Update,
-  Entra, or M365 connectivity.
+  Entra, or M365 connectivity. G4 (network containment) is a deliberate non-goal:
+  researched and deferred because shared Microsoft/365/Entra endpoints and DoH/IP-literal/DNS
+  bypass cannot be cleanly separated without breaking Windows Update/Entra/365. No automatic
+  network blocks are implemented; operator decision only.
 - No production endpoint, tenant infrastructure, firmware, or external destructive
   testing is authorized by this repository. Human lab validation remains a separate gate.

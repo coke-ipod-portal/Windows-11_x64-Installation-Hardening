@@ -8,7 +8,7 @@ on:
     # The tracked Administrative Template corpus is 4.6 MB of vendor data that no gate
     # reads, so skip those pushes entirely.
     paths-ignore:
-      - 'Administrative Templates (.admx) for Windows 11 Sep 2026 Update/**'
+      - 'vendor/admx/**'
   pull_request:
 
 # Least privilege: this workflow only reads the repository.

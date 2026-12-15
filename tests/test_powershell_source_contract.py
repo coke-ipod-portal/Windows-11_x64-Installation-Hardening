@@ -638,7 +638,7 @@ class PowerShellSourceContractTests(unittest.TestCase):
             return [i for i, line in enumerate(source.splitlines(), 1)
                     if not line.lstrip().startswith('#') and any(c in line for c in smart_quotes)]
         self.assertEqual(smart_quote_lines(product), [])
-        marker = 'Explicitly authorize restoration from verified local backups recorded for this run.'
+        marker = 'Authorize the offline Apply of selected re-enrollment-reduction policy values to the mounted image.'
         self.assertIn(marker, product)
         mutated = product.replace(marker, 'Explicitly authorize restoration from this run\u2019s verified local backups.', 1)
         self.assertNotEqual(mutated, product)
