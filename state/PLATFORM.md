@@ -193,3 +193,57 @@
 - Branch `arena/d8681be2-windows-11-x64-installation-ha`, head at verification `6f72270fbc5a55f927025a8d2c26515451fad509`; PR #14 remained OPEN against `main`.
 - `gh run watch 49539069381 --exit-status` -> exit 0. Current-head Windows `parse` job passed both parser negative controls, PSScriptAnalyzer, authored R4 Pester and synthetic preview/discard; `r5b`, `portable-tests`, and `state` passed. Duplicate pull_request run 49539080667 also completed successfully.
 - Current local verification from the committed head: `python3 -m unittest discover -s tests` -> 305 passed; `python3 verify.py` -> 16 passed / 1 explicit Windows-only skip; `python3 tools/validate_state.py` and `git diff --check` -> pass. No local Windows PowerShell/DISM/real image; actual servicing and runtime remain human-gated.
+
+## 2026-12-15 (Tier B payload + single-file consolidation work, branch arena/303c6ee7...)
+
+- Capability probe: `uname -srm` -> `Linux 6.1.158+ x86_64`; `command -v pwsh powershell powershell.exe Pester PSScriptAnalyzer dism reg.exe` -> none; `python3 --version` -> `Python 3.11.2`; `git --version` -> `git version 2.39.5`. No Windows runtime, so R1/R2/R4/R5/R5b are CI-only (windows-latest); R0/R3 run locally.
+- Pre-change baseline: `python3 -m unittest discover -s tests` -> 305 passed; `python3 verify.py` -> 16 passed / 1 Windows-only skip; `git diff --check` clean.
+- Work started per the full prompt: (a) single-file consolidation — delete Invoke-EnrollmentRemediation.ps1 and src/HardeningHelpers.psm1, src/RegistryStateAdapter.psm1; tests repointed to dot-source WIM-Servicer-0.1.0.ps1; (b) Tier B first-boot payload emitted from an in-file here-string + SetupComplete.cmd chaining + NVRAM staging (EnrollmentOnly default) + W3 opt-in task; (c) WS2 nested inside WS1 using the live mount path + unique hive aliases; (d) load Default-User NTUSER.DAT under a unique alias and read offline target metadata (edition/arch/build/UBR) from SOFTWARE hive; (e) prune 189 unreferenced vendor ADMX files (presence test only requires referenced files).
+- Portability label for this turn: VERIFIED-LOCAL (python3 unittest + verify.py). All PowerShell/R4-R7 claims remain UNEXECUTED pending the windows-latest runner. No runtime/registry/DISM behavior is claimed.
+
+## 2026-12-15 slice work log (continued)
+- Slice 2 (single-file consolidation) completed: deleted Invoke-EnrollmentRemediation.ps1,
+  src/HardeningHelpers.psm1, src/RegistryStateAdapter.psm1; repointed tests/WS2.Remediation.Tests.ps1
+  (dot-sources canonical script), tests/parse-ws2-powershell51.ps1, tests/ps-analyzer-check.ps1,
+  tests/test_review_fixes.py, tests/test_ws2_ir_warning.py, tests/test_single_file_architecture.py,
+  tests/test_ws2_source_contract.py, verify.py, docs links (roadmap dead-link rewrite), README,
+  docs/human-validation-checklist.md, docs/research-and-coverage-matrix.md, PROGRESS.md note.
+- Slice 3 (Tier B first-boot payload) completed: inserted New-WimServicerFirstBootPayload before
+  `# Main` in WIM-Servicer-0.1.0.ps1 (file now 6268 lines, BOM preserved ef bb bf, LF-only).
+  Payload template: 1046 lines / 55239 bytes, ASCII, single placeholder __WIM_SERVICER_SHA256__,
+  structurally balanced (python lexer check), no PS7-only constructs, no line starts with '@.
+  Local structural checks: template parse-balance OK; forbidden-token region scan OK.
+- New tests: tests/test_first_boot_payload.py (11 tests, portable) + tests/FirstBootPayload.Tests.ps1
+  (Windows CI Pester: byte-stability, PS 5.1 parse, WhatIf no-writes, chain/preserve, idempotence;
+  wired into .github/workflows/windows-powershell51-parse.yml Invoke-Pester array).
+- Research (web, 2026-12-15): NtEnumerateSystemEnvironmentValuesEx semantics (SO + UEFIv2 module +
+  phnt; prompt's singular name corrected to plural — recorded in claim limits); Microsoft Learn
+  DeviceLink UEFI namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7} + 4 variable names (SOURCED);
+  DFCI variable GUID/name table (SOURCED-THIRD-PARTY, mu_feature_dfci discussion #125);
+  SetupComplete.cmd timing/OEM-key limits (SOURCED, Microsoft Learn). 5 claims appended to
+  state/CLAIMS.csv (NVRAM-ENUM-NT-001, NVRAM-DEVICELINK-002, NVRAM-DFCI-VARS-003,
+  SETUPCOMPLETE-RUNTIME-004, NVRAM-DELETE-ZERO-005).
+- Verification after Slice 3: `python3 -m unittest discover -s tests` = 316 passed;
+  `python3 verify.py` = 16 passed / 1 Windows-only skip; `python3 tools/validate_state.py` valid;
+  `git diff --check` clean. R1/R2/R4 (incl. new FirstBootPayload.Tests.ps1) UNEXECUTED locally —
+  Windows CI only.
+- Slice 4 (WS1 outer stream) completed: nested WS2 phase orchestrator
+  (Invoke-Ws1NestedWs2Phases/Add-Ws1NestedPhaseRecord) invoked while the WS1 mount is live; phases
+  Inventory/Plan/RiskGate/Apply/Re-enrollment reduction/Verify/First-boot staging recorded with the
+  prompt's 7-code vocabulary (ValidateSet), Rollback recorded after commit/discard; manifest key
+  `nested_ws2_phases`; new WS1 params -StageFirstBootPayload (default off) + -NvramMode
+  (Off/EnrollmentOnly/Aggressive, default EnrollmentOnly) added to Assert-NotWs1Parameters refusal
+  list. Tier B emission invoked from the orchestrator via splatting (Confirm=$false; -Discard and
+  not-requested paths record truthful NotApplicable). New tests/test_ws1_nesting.py (11 tests).
+  Local battery after Slice 4: unittest 327 passed; verify.py 16/1; git diff --check clean.
+  Nested behavior on a real mount run is Windows-CI/human-gated (no local DISM/pwsh).
+- Small-backlog closure: (1) reviewed -Force — NOT dead: it is an intentional WS1 compat-refusal
+  switch that throws explicit guidance (line ~5580); kept as-is, and 'Force' added to
+  Assert-NotWs1Parameters so WS2 refuses it with the WS1-directed message. (2)
+  CatalogueRowsWithRuntimeGate now recounts from the FILTERED catalogue next to
+  CatalogueSelectedCount (post -Skip* filters), so the manifest's
+  catalogue_rows_requiring_runtime_validation describes the effective plan rather than the raw
+  catalogue (pre-filter tallies overcounted when skips were active; the static-Add rows were
+  already counted by the load-time pass). Regression tests added in tests/test_review_fixes.py
+  (post-filter recount position + Force refusal). Local battery: unittest 348 passed; verify.py
+  16/1; git diff --check clean.

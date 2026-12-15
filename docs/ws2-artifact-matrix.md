@@ -85,3 +85,16 @@ operator-asserted per WS1-ADMX-EXACT-MAPPING-001).
 The image receives the same researched *local policy baseline* as WS1 before first boot. This is **not**
 identical runtime state, **not** server-side enrollment removal, and **not** guaranteed future-enrollment
 prevention. Every claim is labeled; Windows runtime (R7) remains a human gate.
+
+## UEFI NVRAM enrollment artifacts (Tier B, window W2 — added 2026-12-15)
+
+NVRAM lives on the endpoint, not in the image bytes; only the removal action is baked into the
+image as first-boot payload (`WimServicer-FirstBoot.ps1`, emitted from the in-file here-string).
+Absence is provable only when enumeration succeeds or a per-name probe resolves; otherwise it is
+`blocked(unfalsifiable-by-available-artifacts)`.
+
+| # | Category / locator | Tier / window | Offline (mounted-image) handling | First-boot handling | Provability of absence | Action boundary |
+|---|---|---|---|---|---|---|
+| 13 | Autopilot device-association tenant affinity: UEFI `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` → `DeviceLinkId`, `DeviceLinkJwtCompressed`, `DeviceLinkJwtLastWrite`, `DeviceLinkCreationTimeUtc` (SOURCED NVRAM-DEVICELINK-002) | B / W2 (SetupComplete) | Not present in image bytes; inventoried only via payload at first boot | Dump-before-delete to `ProgramData\WimServicer\Nvram\<runid>.json` + `.bin`, then delete under default `EnrollmentOnly` mode; success only after readback returns `ERROR_ENVVAR_NOT_FOUND`; restore via `-RestoreNvram` | Provable per variable when enumeration/probe resolves at runtime | Never touches TPM, server-side association records, or Intune device lists; firmware-locked variables recorded Blocked with exact error; classification default is `keep` for everything else |
+| 14 | DFCI management variables (`UEFISettingsCurrent`, `DfciSettingsCurrent`, `DfciPermissionCurrent`, `DfciIdentityCurrent`, `DfciDeviceIdentifier` — SOURCED-THIRD-PARTY NVRAM-DFCI-VARS-003) | B / W2 (SetupComplete) | Not present in image bytes | Same dump-before-delete flow; classified `enrollment-candidate`; deleted only in `EnrollmentOnly`/`Aggressive` modes after dump | Provable per variable when enumeration/probe resolves | Per-vendor GUID sets beyond the researched table stay `unknown` (retained); `Aggressive` also covers secure-boot-class variables only with operator ack at emission; boot-critical variables (`BootOrder`, `Boot####`, …) are never deleted by default |
+| 15 | First-boot staging surface: `\Windows\Setup\Scripts\SetupComplete.cmd` + `\Windows\Setup\Scripts\WimServicer\*` | B / W2 | Written into the mounted image by `New-WimServicerFirstBootPayload` (ShouldProcess-gated; `-WhatIf` writes nothing) | Chain preserves any pre-existing script as `SetupComplete.cmd.oem.<sha256-12>` and ends in unconditional `exit /b 0`; payload is idempotent via `ProgramData\WimServicer\state.json` | Emission-time: byte-stability + PS 5.1 parse (FirstBootPayload.Tests.ps1, UNEXECUTED locally) | W3 first-logon task and specialize `RunSynchronous` recorded `DeferredBlocked` until offline registration/merge is proven; payload never embeds device IDs, UPNs or enrollment IDs |
