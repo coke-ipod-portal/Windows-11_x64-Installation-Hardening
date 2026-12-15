@@ -4895,14 +4895,24 @@ function Invoke-BcdEditEnumStep {
             if ($raw.Length -gt 65536) { $raw = $raw.Substring(0, 65536) }
             $text = $raw
         }
+        $errText = ''
+        if (Test-Path -LiteralPath $errFile -PathType Leaf) {
+            $errRaw = [System.IO.File]::ReadAllText($errFile)
+            if ($errRaw.Length -gt 4096) { $errRaw = $errRaw.Substring(0, 4096) }
+            $errText = $errRaw.Trim()
+        }
         $target = Join-Path $script:LogDir ('bcdedit-' + $script:RunId + '.txt')
         Ensure-PayloadDirectory -Path $script:LogDir
         [System.IO.File]::WriteAllText($target, $text, (New-Object System.Text.UTF8Encoding($false)))
         $mirror = Join-Path $script:ProgramDataDir ('bcdedit-' + $script:RunId + '.txt')
         [System.IO.File]::WriteAllText($mirror, $text, (New-Object System.Text.UTF8Encoding($false)))
         $status = 'ok'
-        if ($proc.ExitCode -ne 0) { $status = 'failed' }
-        return [ordered]@{ status = $status; detail = ('bcdedit /enum firmware exit=' + $proc.ExitCode); data = @{ output_path = $target; output_sha256 = (Get-Sha256StringHex -Text $text) } }
+        $detail = 'bcdedit /enum firmware exit=' + $proc.ExitCode
+        if ($proc.ExitCode -ne 0) {
+            $status = 'failed'
+            if ($errText) { $detail = $detail + '; stderr=' + $errText }
+        }
+        return [ordered]@{ status = $status; detail = $detail; data = @{ output_path = $target; output_sha256 = (Get-Sha256StringHex -Text $text); stderr = $errText } }
     }
     catch { return [ordered]@{ status = 'failed'; detail = ('bcdedit failed: ' + $_.Exception.Message) } }
     finally {
@@ -4998,7 +5008,7 @@ function Invoke-BootRepairStep {
     $outFile = Join-Path $env:TEMP ('wimservicer-bcdboot-' + [Guid]::NewGuid().ToString('N') + '.txt')
     $errFile = Join-Path $env:TEMP ('wimservicer-bcdboot-' + [Guid]::NewGuid().ToString('N') + '.err')
     try {
-        $argList = [string[]]@($env:SystemRoot)
+        $argList = [string[]]@(('"{0}"' -f $env:SystemRoot))
         $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
         $text = ''
         if (Test-Path -LiteralPath $outFile -PathType Leaf) {
@@ -5006,9 +5016,19 @@ function Invoke-BootRepairStep {
             if ($raw.Length -gt 32768) { $raw = $raw.Substring(0, 32768) }
             $text = $raw
         }
+        $errText = ''
+        if (Test-Path -LiteralPath $errFile -PathType Leaf) {
+            $errRaw = [System.IO.File]::ReadAllText($errFile)
+            if ($errRaw.Length -gt 4096) { $errRaw = $errRaw.Substring(0, 4096) }
+            $errText = $errRaw.Trim()
+        }
         $status = 'ok'
-        if ($proc.ExitCode -ne 0) { $status = 'failed' }
-        return [ordered]@{ status = $status; detail = ('bcdboot exit=' + $proc.ExitCode); data = @{ output = $text } }
+        $detail = 'bcdboot exit=' + $proc.ExitCode
+        if ($proc.ExitCode -ne 0) {
+            $status = 'failed'
+            if ($errText) { $detail = $detail + '; stderr=' + $errText }
+        }
+        return [ordered]@{ status = $status; detail = $detail; data = @{ output = $text; stderr = $errText } }
     }
     catch { return [ordered]@{ status = 'failed'; detail = ('bcdboot failed: ' + $_.Exception.Message) } }
     finally {

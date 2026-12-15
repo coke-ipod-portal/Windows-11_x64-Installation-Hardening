@@ -241,6 +241,35 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         # Negative control: poisoned payload snippet triggers detector.
         self.assertTrue(ws2_contract.find_banned(extracted + "\n$z = $a ?? $b\n"))
 
+    def test_bcdedit_and_bcdboot_argument_arrays_and_stderr_capture(self):
+        import re
+        full_src = PRODUCT.read_text(encoding="utf-8-sig")
+        bcdedit_start = full_src.find("function Invoke-BcdEditEnumStep")
+        bcdboot_start = full_src.find("function Invoke-BootRepairStep")
+        self.assertGreater(bcdedit_start, -1)
+        self.assertGreater(bcdboot_start, -1)
+        bcdedit_blk = full_src[bcdedit_start:bcdedit_start + 2200]
+        bcdboot_blk = full_src[bcdboot_start:bcdboot_start + 2200]
+        self.assertIn("$argList = [string[]]@('/enum', 'firmware')", bcdedit_blk)
+        self.assertIn("$errRaw = [System.IO.File]::ReadAllText($errFile)", bcdedit_blk)
+        self.assertIn("stderr = $errText", bcdedit_blk)
+        quoted_re = re.compile(r'\$argList\s*=\s*\[string\[\]\]@\(\(\'"\{0\}"\'\s*-f\s*\$env:SystemRoot\)\)')
+        self.assertRegex(bcdboot_blk, quoted_re)
+        self.assertIn("$errRaw = [System.IO.File]::ReadAllText($errFile)", bcdboot_blk)
+        self.assertIn("stderr = $errText", bcdboot_blk)
+        # Negative control: unquoted $env:SystemRoot must not pass the quoting guard.
+        poisoned = "$argList = [string[]]@($env:SystemRoot)"
+        self.assertNotRegex(poisoned, quoted_re)
+
+    def test_setupcomplete_chaining_exact_invocation_contract(self):
+        full_src = PRODUCT.read_text(encoding="utf-8-sig")
+        self.assertIn("'call \"%SystemRoot%\\Setup\\Scripts\\' + $preservedName + '\"'", full_src)
+        self.assertIn(
+            'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%SystemRoot%\\Setup\\Scripts\\WimServicer\\WimServicer-FirstBoot.ps1" -RunId "',
+            full_src,
+        )
+        self.assertIn("$chainLines += 'exit /b 0'", full_src)
+
 
 if __name__ == "__main__":
     unittest.main()
