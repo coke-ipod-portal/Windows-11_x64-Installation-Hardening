@@ -6918,6 +6918,8 @@ finally {
                     image_index               = $resolvedIndex
                     source_sha256             = $script:SourceSha256
                     reference_sha256          = $refSha
+                    reference_hash_status     = if ($null -eq $refSha) { 'no reference hash' } else { 'operator-supplied-reference' }
+                    source_authenticity_claim = if ($null -eq $refSha) { 'none (no reference hash supplied)' } elseif ($script:SourceSha256 -and ($script:SourceSha256.ToUpperInvariant() -eq $refSha)) { 'matches operator-supplied reference only (not vendor-authenticated unless sourced from vendor)' } else { 'mismatch or unverified against reference' }
                     powershell_version        = "$($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"
                     os_version                = [System.Environment]::OSVersion.VersionString
                     dism_path                 = $script:DismExe

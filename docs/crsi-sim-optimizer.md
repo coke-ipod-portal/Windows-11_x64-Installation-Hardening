@@ -25,7 +25,7 @@ during verification.
 | Paired statistical testing (t-test, 95% CI, exact Wilcoxon signed-rank, Cohen's `dz`) | arXiv:2611.18856v2 Table 3 | [optimizer/stats.py](../optimizer/stats.py) |
 | Cosine-annealed edit budget `b_t`, noise floor `delta`, cost rule, `STOP` / resume | RRSI (arXiv:2609.24972) | [optimizer/guards.py](../optimizer/guards.py), [optimizer/loop.py](../optimizer/loop.py) |
 | Protected paths, editable allowlist, test-weakening/skip/leakage/PS7/secret screening, legal `abstain` | ModularRSI & anti-reward-hacking | [optimizer/guards.py](../optimizer/guards.py) |
-| Disjoint evolve/held-out domain suites (`structural`, `safety_docs`, `all`) | Repository invariants | [optimizer/domains/win11_hardening.py](../optimizer/domains/win11_hardening.py) |
+| Disjoint evolve/held-out domain suites (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | Repository invariants | [optimizer/domains/win11_hardening.py](../optimizer/domains/win11_hardening.py) |
 
 ## Zero-Dependency LLM Backends
 
