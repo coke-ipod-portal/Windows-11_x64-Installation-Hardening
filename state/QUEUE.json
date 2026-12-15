@@ -38,9 +38,10 @@
       "2026-12-13 reconciliation: local capability probe confirms Linux x86_64 and no powershell.exe/powershell/pwsh/Pester/PSScriptAnalyzer/DISM/reg.exe; no current-branch CI run was dispatched. Human gate only; no runtime result inferred.",
       "2026-12-14: current PR CI R4 detected an invalid WhatIf fixture (missing offline SYSTEM hive); test-only fixture corrected to represent mounted-image hive paths and snapshot them before/after. No real image was accessed.",
       "Current-branch CI run 49537740759 passed Windows PowerShell 5.1 parse, PSScriptAnalyzer, authored Pester, WhatIf/discard and R5b fixture tests. This does not test a real mounted WIM or actual WS1 servicing.",
-      "Current branch head 6f72270 passed run 49539069381 (duplicate 49539080667 also green): Windows parser, PSScriptAnalyzer, Pester, preview/discard, R5b fixture, portable tests and state validation. Real-image Apply/Verify/Rollback remains gate:human."
+      "Current branch head 6f72270 passed run 49539069381 (duplicate 49539080667 also green): Windows parser, PSScriptAnalyzer, Pester, preview/discard, R5b fixture, portable tests and state validation. Real-image Apply/Verify/Rollback remains gate:human.",
+      "2026-12-15 PR #16 product commit aaae6e8 passed Actions run 49657621552: state, portable-tests, r5b, and parse (R1 parse + neg controls, R2 PSScriptAnalyzer, hardened R4 Pester incl. FirstBootPayload/WS2/DotSource, and R5 synthetic preview). Real-image Apply/Verify/Rollback remains gate:human."
     ],
-    "blocked_reason": "gate:human - current-head Windows CI parse/analyzer/Pester/preview and R5b fixture gates passed; this remaining item requires an authorized disposable real mounted image/hive to observe servicing and Apply/Verify/Rollback cleanup."
+    "blocked_reason": "gate:human - product commit aaae6e8 (run 49657621552) passed all Windows CI synthetic parse/analyzer/Pester/preview and R5b fixture gates; remaining item requires an authorized disposable real mounted image/hive to observe servicing and Apply/Verify/Rollback cleanup."
   },
   {
     "id": "WS1-REAL-IMAGE-SERVICE-113",
