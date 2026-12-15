@@ -2122,6 +2122,19 @@ function Get-OfflineDefaultHiveCandidate {
     return [pscustomobject]$row
 }
 
+function Get-RedactedIdentifierValue {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Value,
+        [Parameter(Mandatory = $true)][ValidateSet('Id')][string] $Kind
+    )
+
+    # Preserve stable correlation without disclosing the package's locally discovered name.
+    # This hash is a pseudonymous locator, not proof of attribution or secret protection.
+    $digest = Get-Sha256StringHex -Text $Value
+    return ('<redacted {0}>#{1}' -f $Kind.ToLowerInvariant(), $digest.Substring(0, 12))
+}
+
 function Get-OfflineProvisioningPackageInventory {
     [CmdletBinding()]
     param(

@@ -1,17 +1,16 @@
 {
   "schema": "intent/1",
   "task": "Address the nine review findings; make WS2 target the mounted WIM image (WHIM) instead of a live endpoint.",
-  "current_slice": "Research-verify the WS2 mounted-WHIM remediation model: confirm Invoke-WS2OfflineRemediation is the technical-equivalent of each live WS2 phase against the mounted image; validate the three sourced Policies values against the canonical ADMX + Microsoft Learn.",
+  "current_slice": "Fix R4 failures discovered by PR #14 Windows CI: define the missing canonical inventory redactor and pass explicit string[] arguments to offline/live parameter-set rejection cases.",
   "scope": "Extend existing single-file WIM-Servicer-0.1.0.ps1; preserve shims; no new production entry points; all writes data-driven via existing offline helpers.",
   "acceptance_checks": [
-    "python3 verify.py reports PASS (16/1-skip) after edits.",
-    "python3 -m unittest discover -s tests passes.",
-    "New WPBT catalogue row validates under ws1_catalogue_schema.",
-    "Offline WS2 functions present; source-contract test proves no live-function calls.",
-    "Mount-OfflineHive flag set only after successful reg LOAD (F5).",
-    "ADMX files moved to vendor/admx; existence test passes."
+    "python3 -m unittest discover -s tests passes after the fix.",
+    "python3 verify.py passes with only the documented Windows-runtime skip.",
+    "Pester provisioning inventory proves stable hashed redaction and no raw identifier disclosure.",
+    "Pester cross-context cases reach a real parameter-set conflict and produce no offline preview.",
+    "Current-branch CI R4 parse/Pester gate passes after the follow-up commit; Windows servicing remains human-gated."
   ],
-  "rollback": "All edits are file writes on feature branch; `git diff` reviewable; `git checkout -- <file>` restores any file.",
-  "final_status": "RESEARCH_VERIFIED",
+  "rollback": "Follow-up is isolated to the canonical PowerShell helper, its Pester fixtures, and state records; inspect/revert the follow-up commit only if the corrected contracts fail.",
+  "final_status": "IN_PROGRESS",
   "sandbox_constraints": "No Windows PowerShell 5.1/DISM/live registry; R1/R2/R4/R5/R6/R7 are gate:human. PowerShell edits verified by portable checks + exact operator commands in README."
 }

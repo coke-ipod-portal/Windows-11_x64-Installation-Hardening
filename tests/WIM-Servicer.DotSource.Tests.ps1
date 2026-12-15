@@ -103,19 +103,19 @@ foreach ($path in $bad) {
         if (-not (Test-Path -LiteralPath $productPath -PathType Leaf)) { throw 'WIM product script missing.' }
         if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
-        $cases = @(
-            ,@('-Phase', 'Inventory', '-ImageFile', $productPath),
-            ,@('-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot),
-            ,@('-Phase', 'Inventory', '-CataloguePath', $cataloguePath)
-        )
-        foreach ($case in $cases) {
+        function Assert-OfflineContextMixRejected {
+            param([Parameter(Mandatory = $true)][string[]] $ContextArguments)
             $global:LASTEXITCODE = 0
-            $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments (@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath) + $case))
+            $childArguments = [string[]]@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath) + $ContextArguments
+            $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments $childArguments)
             $text = ($output -join ' ') -replace '\s+', ' '
-            $LASTEXITCODE | Should -Not -Be 0
+            $global:LASTEXITCODE | Should -Not -Be 0
             $text | Should -Match 'Parameter set cannot be resolved'
             $text | Should -Not -Match 'WS2 offline preview'
         }
+        Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-ImageFile', $productPath)
+        Assert-OfflineContextMixRejected -ContextArguments @('-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot)
+        Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-CataloguePath', $cataloguePath)
 
         # Negative control: a valid mounted-WIM parameter set reaches only the no-write preview.
         $global:LASTEXITCODE = 0
@@ -413,6 +413,9 @@ New-Item -ItemType Directory -Path (Join-Path $packageRoot 'folder.ppkg') -Error
 function Get-FileHashSha256Hex { throw 'Package contents must not be hashed/opened.' }
 function Get-Content { throw 'Package contents must not be read.' }
 $rows = @(Get-OfflineProvisioningPackageInventory -ImageRoot $root)
+$redactedName = Get-RedactedIdentifierValue -Value 'fixture.PPKG' -Kind 'Id'
+$expectedDigest = (Get-Sha256StringHex -Text 'fixture.PPKG').Substring(0, 12)
+if ($redactedName -ne ('<redacted id>#{0}' -f $expectedDigest) -or $redactedName -like '*fixture*') { throw 'Identifier redaction is not stable or disclosed the raw value.' }
 $package = @($rows | Where-Object { $_.Status -eq 'PackagePresent' })
 if ($package.Count -ne 1) { throw 'Immediate .ppkg leaf was not observed.' }
 if ($package[0].Locator -notlike '*<redacted id>#*' -or $package[0].Locator -like '*fixture*') { throw 'Raw package filename leaked.' }

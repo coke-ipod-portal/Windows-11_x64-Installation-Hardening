@@ -1,22 +1,19 @@
 # HANDOFF (<=25 lines) — current slice
-Branch: arena/d8681be2-windows-11-x64-installation-ha (current).
-Task: WS2 targets the WIM image mounted by WS1 (WHIM), not a live endpoint; nine review findings
-(F1-F9) + F1a closed; live WS2 path retired by operator scope clarification.
-Sandbox: Linux, no Windows PowerShell 5.1/DISM. Reachable: R0/R3 portable checks (verify.py, unittest).
-Not reachable here: R1/R2/R4/R5/R5b/R6/R7 -> gate:human (commands in README and BLOCKERS).
+Branch: arena/d8681be2-windows-11-x64-installation-ha; PR #14 is open against `main`.
+Task: WS2 is mounted-image-only; live endpoint remediation is retired by operator scope correction.
 
-Latest verification: `python3 -m unittest discover -s tests` = 305 pass;
-`python3 verify.py` = 16 pass / 1 explicit Windows-only skip. `git diff --check` passed.
-PowerShell 5.1 parser, PSScriptAnalyzer, Pester and Windows servicing/runtime validation remain unexecuted.
+PR #14 CI at commit `dd8253482eae561b73a31539027bbb4972e27432`: portable-tests, R5b, state,
+parser and PSScriptAnalyzer passed; R4 Pester failed twice (runs 49536501811, 49536527503).
+Annotations identified a missing canonical `Get-RedactedIdentifierValue` helper and malformed
+nested test arguments that prevented a real cross-parameter-set assertion. Both are patched locally.
 
-Offline Apply is bound to hash-verified reviewed plan bytes, normalized mounted-image path, and
-current inventory; only three sourced local Policies rows can be written. Explicit offline
-authorization, recovery acknowledgment, and ShouldProcess are required. Artifact deletion remains
-prohibited; scheduled-task inventory is read-only. No live endpoint remediation is implemented.
+After the patch: `python3 -m unittest discover -s tests` = 305 passed;
+`python3 verify.py` = 16 checks passed / 1 explicit Windows-only skip; `git diff --check` clean.
+Pester has not yet rerun against the patch. Linux has no Windows PowerShell 5.1/DISM.
 
-The mounted-image model and source citations are documented in `docs/ws2-artifact-matrix.md`;
-operator validation steps are in `docs/human-validation-checklist.md`. Human gates are tracked in
-`state/BLOCKERS.md`; do not claim runtime certification from portable source-contract checks.
+Offline Apply remains bound to reviewed plan bytes, normalized mounted-image path and current
+inventory; only the three allowlisted local Policies rows can be written. Explicit authorization,
+recovery acknowledgment and ShouldProcess remain required; generic artifact deletion is prohibited.
 
-Next safe action: authorized Windows 5.1 validation of the current tree and WS1 servicing flow on a
-disposable image/VM. No Windows host, DISM, licensed image, or authorized endpoint is available here.
+Next: commit/push this follow-up on this branch and inspect PR #14's new CI, then leave real image,
+boot/OOBE and servicing validation as `gate:human` in `state/BLOCKERS.md`.
