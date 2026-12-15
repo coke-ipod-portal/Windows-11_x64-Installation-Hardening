@@ -178,3 +178,10 @@
 - Run `49537251810` at commit `cf3140a`: Windows parse and PSScriptAnalyzer succeeded; the R4 Pester job progressed through corrected context-boundary and inventory-redaction checks, then failed because the valid preview test supplied a nonexistent mount root without `Windows\\System32\\config\\SYSTEM`. The product correctly refused the invalid target. Check-run annotation supplied the exact failure; no raw runner log was needed.
 - Updated the Pester fixture to create synthetic SYSTEM/SOFTWARE hive-path placeholders and assert the recursive path/hash snapshot is unchanged by mounted-image WhatIf. This is a test fixture only; no real image or hive is read or written.
 - Local verification after the fixture correction: `python3 -m unittest discover -s tests` -> 305 passed; `python3 verify.py` -> 16 passed / 1 explicit PowerShell skip; BOM/LF and `git diff --check` clean. Windows CI has not rerun this latest edit.
+
+## 2026-12-14 (PR #14 current-head CI verification)
+
+- `gh run watch 49537740759 --exit-status` -> exit 0 on head `ac84538bbcc85e6798d5f7320f60796ae87902d0`. Windows `parse` job passed product and WS2 PowerShell parser negative controls, PSScriptAnalyzer, R4 Pester, and the synthetic preview/discard harness; `r5b`, `portable-tests`, and `state` jobs passed. The workflow emitted only the existing `actions/checkout@v4` Node.js runtime deprecation warnings.
+- The current Pester run verifies the canonical redaction helper, correctly formed cross-parameter-set calls, and WhatIf no-write behavior against a synthetic image-shaped fixture. This is CI evidence, not real WIM servicing or boot/OOBE behavior.
+- No local Windows PowerShell 5.1, DISM, or licensed image is available. Real WS1 servicing, mounted-hive Apply/Verify/Rollback and runtime policy behavior remain `gate:human`.
+- Tool note: `gh run list --commit <sha>` is unsupported by the installed gh 2.23.0 (`unknown flag: --commit`); commit-specific runs were successfully queried with the Actions runs REST endpoint filtered by `head_sha`.

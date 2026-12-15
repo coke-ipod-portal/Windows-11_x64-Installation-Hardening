@@ -24,8 +24,7 @@
     "dependencies": [
       "WS2-REENROLL-POLICY-IMPLEMENT-098"
     ],
-    "status": "in_progress",
-    "blocked_reason": "Current R4 fix is committed locally only after fixture-snapshot validation; inspect the next automatic PR check. Real DISM/image/boot-OOBE behavior remains gate:human.",
+    "status": "done",
     "done_when": [
       "Canonical WS1 and mounted-image-only WS2 production logic remain in WIM-Servicer-0.1.0.ps1; no live-endpoint WS2 dispatch or setter is implemented",
       "Compatibility shims forward only mounted-image operations and do not duplicate production logic",
@@ -49,7 +48,8 @@
       "2026-12-14 follow-up: canonical WIM contains guarded live dispatch and a three-policy adapter; standalone and modules are forwarding shims. Public Apply, policy reduction and rollback require distinct authorization switches; task/service mutation stays refused. Portable tests and authored Windows mocks cover the implementation; Windows runtime remains unexecuted.",
       "2026-12-14: earlier entries are historical migration stages; current canonical dispatch/shims are in place. Remaining blocker is Windows parser/Pester/behavioral equivalence, not missing production dispatch.",
       "2026-12-14 PR #14 CI run 49536527503 (also 49536501811) passed parse, R2, portable tests, R5b and state, but R4 Pester exposed two defects: undefined Get-RedactedIdentifierValue and malformed nested argument vectors in the context-boundary test. Canonical hashed redactor and explicit string[] test vectors are now patched; portable suite and verify.py pass locally; fresh Windows CI is pending.",
-      "Follow-up CI run 49537251810 on cf3140a: parser, PSScriptAnalyzer, state, portable-tests and R5b passed; R4 advanced past the corrected parameter-set/redaction cases and then correctly refused the preview fixture because it lacked Windows\\System32\\config\\SYSTEM. The Pester fixture now builds placeholder SYSTEM/SOFTWARE files and compares recursive before/after snapshots. Local 305-test suite and verify.py pass; fresh CI result pending."
+      "Follow-up CI run 49537251810 on cf3140a: parser, PSScriptAnalyzer, state, portable-tests and R5b passed; R4 advanced past the corrected parameter-set/redaction cases and then correctly refused the preview fixture because it lacked Windows\\System32\\config\\SYSTEM. The Pester fixture now builds placeholder SYSTEM/SOFTWARE files and compares recursive before/after snapshots. Local 305-test suite and verify.py pass; fresh CI result pending.",
+      "Resolved on current branch: CI run 49537740759 at ac84538 passed Windows PowerShell parse, PSScriptAnalyzer, WS2/WIM Pester, WhatIf/discard preview, R5b independent hive fixture, portable-tests and state. The Pester preview fixture now has synthetic SYSTEM/SOFTWARE paths and asserts no filesystem changes. No live-endpoint path is in scope or implemented."
     ]
   },
   {
@@ -71,9 +71,10 @@
       "T111/T112: the same Windows gates now run green in CI (run 49129663035): R1 parse, R2 PSScriptAnalyzer, R4 Pester (16 tests), R5 preview/discard harness, R5b regipy hive check.",
       "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human.",
       "2026-12-13 reconciliation: local capability probe confirms Linux x86_64 and no powershell.exe/powershell/pwsh/Pester/PSScriptAnalyzer/DISM/reg.exe; no current-branch CI run was dispatched. Human gate only; no runtime result inferred.",
-      "2026-12-14: current PR CI R4 detected an invalid WhatIf fixture (missing offline SYSTEM hive); test-only fixture corrected to represent mounted-image hive paths and snapshot them before/after. No real image was accessed."
+      "2026-12-14: current PR CI R4 detected an invalid WhatIf fixture (missing offline SYSTEM hive); test-only fixture corrected to represent mounted-image hive paths and snapshot them before/after. No real image was accessed.",
+      "Current-branch CI run 49537740759 passed Windows PowerShell 5.1 parse, PSScriptAnalyzer, authored Pester, WhatIf/discard and R5b fixture tests. This does not test a real mounted WIM or actual WS1 servicing."
     ],
-    "blocked_reason": "gate:human - local sandbox has no Windows PowerShell 5.1, DISM, mounted Windows image or independent hive fixture; authored Pester has not yet been rerun on Windows CI after the current R4 correction."
+    "blocked_reason": "gate:human - CI parse/analyzer/Pester/preview and fixture-hive gates passed on run 49537740759; this remaining item requires an authorized disposable mounted Windows image/hive to observe Apply/Verify/Rollback and servicing cleanup, unavailable in this Linux sandbox."
   },
   {
     "id": "WS1-REAL-IMAGE-SERVICE-113",

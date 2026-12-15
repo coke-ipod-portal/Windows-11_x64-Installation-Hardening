@@ -136,12 +136,15 @@ class ReviewFixGuards(unittest.TestCase):
         workflow = read(ROOT / ".github" / "workflows" / "windows-powershell51-parse.yml")
         self.assertNotIn("tools/turn_check.py --fast", workflow)
 
-    def test_ci_claims_are_not_presented_as_current_branch_green(self):
+    def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("NOT RUN on this branch", readme)
+        self.assertIn("current-branch Windows CI run 49537740759", readme)
+        self.assertIn("product commit `ac84538`", readme)
+        self.assertIn("later documentation/state-only commits should be checked for their own status", readme)
         claims = read(ROOT / "state" / "CLAIMS.csv")
         self.assertIn("T112-CI-GREEN-CORRECTION", claims)
         self.assertIn("not on the current branch", claims)
+        self.assertIn("T115-CURRENT-BRANCH-CI", claims)
 
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
