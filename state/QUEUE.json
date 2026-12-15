@@ -18,41 +18,6 @@
     "blocked_reason": "evidence-exhausted: no authoritative Microsoft contract for direct non-Policies AutoEnrollMDM path/value/applicability; GPO/Policies mapping remains the only evidenced write (gate:human/authoritative-source)."
   },
   {
-    "id": "WS1-WS2-SINGLE-FILE-MIGRATION-103",
-    "title": "Validate Windows behavior of canonical WS1 and mounted-image-only WS2",
-    "goal": "WS1+WS2",
-    "dependencies": [
-      "WS2-REENROLL-POLICY-IMPLEMENT-098"
-    ],
-    "status": "done",
-    "done_when": [
-      "Canonical WS1 and mounted-image-only WS2 production logic remain in WIM-Servicer-0.1.0.ps1; no live-endpoint WS2 dispatch or setter is implemented",
-      "Compatibility shims forward only mounted-image operations and do not duplicate production logic",
-      "Pester proves dot-sourcing is definitions-only, offline parameter sets reject WS1-only parameters, and Apply remains bound to reviewed image plan/inventory plus authorization and recovery gates",
-      "Run current-tree Windows PowerShell 5.1 parser, PSScriptAnalyzer and Pester; separately retain the real image servicing and runtime human gate"
-    ],
-    "evidence": [
-      "Current repository has WS1 production logic in WIM-Servicer-0.1.0.ps1, WS2 production logic in Invoke-EnrollmentRemediation.ps1, and registry adapter in src/RegistryStateAdapter.psm1. T103 adds dot-source dispatch/exit guard only; it does not complete single-file migration. Broad migration is not safe to pretend complete without Windows runtime tests.",
-      "T104 adds structured offline nested-phase outcomes to the WIM evidence manifest; this is partial convergence only and does not migrate live WS2 production logic.",
-      "T105 adds the seven-phase live/offline path, convergence, and limitation matrix; WS2 production remains outside WIM pending staged migration.",
-      "T106 ensures offline nested-phase adapters are invoked/logged for actual servicing runs even when no manifest path is requested; WhatIf remains excluded.",
-      "2026-12-13 review follow-up: WS2 plans include SHA-256 of the source inventory; Plan parses/hashes the same byte snapshot, and Apply requires the matching inventory before mutation. Apply also hashes/parses the same plan byte snapshot to avoid hash-then-read replacement races. Plan/Apply/Verify signatures accept object-shaped JSON results rather than only hashtables. Windows CI now invokes a Pester child-process test that dot-sources WIM with no image arguments and checks for clean no-write behavior plus a negative control. Single-file migration remains incomplete and cannot be certified in this non-Windows turn.",
-      "2026-12-13 staged migration: embedded source-equivalent definitions for all 11 HardeningHelpers functions and all 9 RegistryStateAdapter functions in WIM-Servicer-0.1.0.ps1. tests/test_single_file_architecture.py checks presence with a removal negative control. The WS2 phase workflows and entrypoint are still separate; no architecture-completion claim. Portable Windows PowerShell runtime validation unavailable.",
-      "Additional migration increment: copied all 23 WS2 context-guard, inventory, plan, risk, apply, verify, and rollback function bodies into WIM. The shared Assert-NativeArgumentFragment implementation was not duplicated; existing WS1 validator is stricter. `tests/test_single_file_architecture.py` checks the complete WS2 function-name set plus a negative control. This is static presence evidence only: live parameter dispatch, standalone wrapper retirement, Pester and PS 5.1 behavior remain open.",
-      "2026-12-13: WIM now declares disjoint OfflineImage/LiveRemediation parameter sets (25 WS1-only inputs, 13 WS2-only inputs; LogPath is shared) and LiveRemediation throws before the WS1 operation. Static contract test checks set assignment and has a negative control. This is a fail-closed boundary, not live dispatch; full migration remains in progress.",
-      "2026-12-13 additional increment: copied WS2 top-level phase orchestration into `Invoke-WS2LiveRemediation` inside WIM. It is not called: public LiveRemediation parameter set still fails closed until Windows parser/Pester review. Architecture-presence test asserts the phase switch, all phase calls, cleanup-finally markers, and has a missing-Rollback negative control. Separate script remains in place; no architecture completion claim.",
-      "2026-12-13 parameter tests: Pester child process now checks both invalid cross-context combinations (Live Phase + Offline ImageFile; Offline Index + Live OutputDirectory) and a valid Phase-only negative control reaches the intentional no-write fail-closed guard. Python contract verifies cases/negative control. Pester itself remains UNEXECUTED; current branch has no CI run.",
-      "2026-12-13 nested phase safety: WIM now has a complete `Get-WS2LiveReEnrollmentReductionDisposition` refusal (`Blocked`, explicit no-registry-write reason) and its copied live Apply orchestrator refuses before output or artifact changes; The copied orchestrator emits the blocked disposition and returns on WhatIf if invoked; it is not dispatched. Offline ReEnrollmentReduction statuses remain tied to WS1 catalogue commit/discard. Portable test checks guard plus a negative control. Actual supported live policy adapter still unimplemented; the public LiveRemediation route remains fail-closed.",
-      "2026-12-13: Added ReEnrollmentReduction as an explicit LiveRemediation phase name. Its internal orchestration branch previews a Blocked/no-write reason under WhatIf and otherwise refuses before output/log resolution; public route still fails closed and does not dispatch. Portable contract plus negative control and Pester valid-phase binding check added. 326 Python tests, fast/mutation/state/diff gates passed; Windows/Pester runtime unexecuted.",
-      "2026-12-13: strengthened offline nested RiskGate output: reports source hash, working-copy hash, hive/mount cleanup, verification, commit/discard, and recovery-source integrity; `Planned` only after all checks and completed run, otherwise `Blocked`. Rehashes original source before treating it as recovery source. Matrix/checklist and portable negative-control contract updated; 330 portable tests pass. Static only; Windows execution remains unverified.",
-      "2026-12-14 follow-up: canonical WIM contains guarded live dispatch and a three-policy adapter; standalone and modules are forwarding shims. Public Apply, policy reduction and rollback require distinct authorization switches; task/service mutation stays refused. Portable tests and authored Windows mocks cover the implementation; Windows runtime remains unexecuted.",
-      "2026-12-14: earlier entries are historical migration stages; current canonical dispatch/shims are in place. Remaining blocker is Windows parser/Pester/behavioral equivalence, not missing production dispatch.",
-      "2026-12-14 PR #14 CI run 49536527503 (also 49536501811) passed parse, R2, portable tests, R5b and state, but R4 Pester exposed two defects: undefined Get-RedactedIdentifierValue and malformed nested argument vectors in the context-boundary test. Canonical hashed redactor and explicit string[] test vectors are now patched; portable suite and verify.py pass locally; fresh Windows CI is pending.",
-      "Follow-up CI run 49537251810 on cf3140a: parser, PSScriptAnalyzer, state, portable-tests and R5b passed; R4 advanced past the corrected parameter-set/redaction cases and then correctly refused the preview fixture because it lacked Windows\\System32\\config\\SYSTEM. The Pester fixture now builds placeholder SYSTEM/SOFTWARE files and compares recursive before/after snapshots. Local 305-test suite and verify.py pass; fresh CI result pending.",
-      "Resolved on current branch: CI run 49537740759 at ac84538 passed Windows PowerShell parse, PSScriptAnalyzer, WS2/WIM Pester, WhatIf/discard preview, R5b independent hive fixture, portable-tests and state. The Pester preview fixture now has synthetic SYSTEM/SOFTWARE paths and asserts no filesystem changes. No live-endpoint path is in scope or implemented."
-    ]
-  },
-  {
     "id": "WS2-RUNTIME-VALIDATE-112",
     "title": "Validate the mounted-image WS2 phase contracts on Windows and record real results",
     "goal": "WS2",
@@ -72,9 +37,10 @@
       "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human.",
       "2026-12-13 reconciliation: local capability probe confirms Linux x86_64 and no powershell.exe/powershell/pwsh/Pester/PSScriptAnalyzer/DISM/reg.exe; no current-branch CI run was dispatched. Human gate only; no runtime result inferred.",
       "2026-12-14: current PR CI R4 detected an invalid WhatIf fixture (missing offline SYSTEM hive); test-only fixture corrected to represent mounted-image hive paths and snapshot them before/after. No real image was accessed.",
-      "Current-branch CI run 49537740759 passed Windows PowerShell 5.1 parse, PSScriptAnalyzer, authored Pester, WhatIf/discard and R5b fixture tests. This does not test a real mounted WIM or actual WS1 servicing."
+      "Current-branch CI run 49537740759 passed Windows PowerShell 5.1 parse, PSScriptAnalyzer, authored Pester, WhatIf/discard and R5b fixture tests. This does not test a real mounted WIM or actual WS1 servicing.",
+      "Current branch head 6f72270 passed run 49539069381 (duplicate 49539080667 also green): Windows parser, PSScriptAnalyzer, Pester, preview/discard, R5b fixture, portable tests and state validation. Real-image Apply/Verify/Rollback remains gate:human."
     ],
-    "blocked_reason": "gate:human - CI parse/analyzer/Pester/preview and fixture-hive gates passed on run 49537740759; this remaining item requires an authorized disposable mounted Windows image/hive to observe Apply/Verify/Rollback and servicing cleanup, unavailable in this Linux sandbox."
+    "blocked_reason": "gate:human - current-head Windows CI parse/analyzer/Pester/preview and R5b fixture gates passed; this remaining item requires an authorized disposable real mounted image/hive to observe servicing and Apply/Verify/Rollback cleanup."
   },
   {
     "id": "WS1-REAL-IMAGE-SERVICE-113",

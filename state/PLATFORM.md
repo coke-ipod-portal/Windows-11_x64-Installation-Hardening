@@ -187,3 +187,9 @@
 - Tool note: `gh run list --commit <sha>` is unsupported by the installed gh 2.23.0 (`unknown flag: --commit`); commit-specific runs were successfully queried with the Actions runs REST endpoint filtered by `head_sha`.
 - Follow-up `gh pr edit 14 --body-file ...` hit the installed CLI's GraphQL `repository.pullRequest.projectCards` deprecation error; PR body was verified unchanged/corrupted after the attempt, then successfully corrected with `gh api .../pulls/14 --method PATCH --input <json>` and re-read with `gh pr view`. Full sanitized root cause and mitigation are in the engineering ledger.
 - After README/state closeout commit `476cb6a1c620e70c54c9750ca1b1400b27e925e3`, Actions run 49538530069 passed state, portable-tests, Windows parse/PSScriptAnalyzer/Pester/preview, and R5b. `gh run watch 49538530069 --exit-status` -> exit 0. It used synthetic fixtures and does not establish real-image behavior.
+
+## 2026-12-14 (current-branch CI verification at commit 6f72270)
+
+- Branch `arena/d8681be2-windows-11-x64-installation-ha`, head at verification `6f72270fbc5a55f927025a8d2c26515451fad509`; PR #14 remained OPEN against `main`.
+- `gh run watch 49539069381 --exit-status` -> exit 0. Current-head Windows `parse` job passed both parser negative controls, PSScriptAnalyzer, authored R4 Pester and synthetic preview/discard; `r5b`, `portable-tests`, and `state` passed. Duplicate pull_request run 49539080667 also completed successfully.
+- Current local verification from the committed head: `python3 -m unittest discover -s tests` -> 305 passed; `python3 verify.py` -> 16 passed / 1 explicit Windows-only skip; `python3 tools/validate_state.py` and `git diff --check` -> pass. No local Windows PowerShell/DISM/real image; actual servicing and runtime remain human-gated.

@@ -1,7 +1,7 @@
 {
   "schema": "intent/1",
   "task": "Address the nine review findings; make WS2 target the mounted WIM image (WHIM) instead of a live endpoint.",
-  "current_slice": "PR #14 CI repairs are verified: current branch Windows parse, PSScriptAnalyzer, R4 Pester, preview/discard, R5b fixture, portable tests and state checks passed; only real image/runtime human gates remain.",
+  "current_slice": "Current PR #14 product commit 6f72270 passed R6 CI; current turn reconciles handoff, queue archive and exact run evidence. WS2 remains mounted-image-only. Only human runtime gates and the evidence-exhausted no-write registry-path question remain.",
   "scope": "Extend existing single-file WIM-Servicer-0.1.0.ps1; preserve shims; no new production entry points; all writes data-driven via existing offline helpers.",
   "acceptance_checks": [
     "python3 -m unittest discover -s tests passes after all R4 fixture corrections.",
@@ -11,7 +11,7 @@
     "Mounted-image WhatIf Pester fixture contains SYSTEM/SOFTWARE paths and has identical before/after filesystem snapshot.",
     "New current-branch CI result is inspected; real DISM/image/boot-OOBE remain human-gated."
   ],
-  "rollback": "Follow-up is isolated to the canonical PowerShell helper, its Pester fixtures, and state records; inspect/revert the follow-up commit only if the corrected contracts fail.",
+  "rollback": "Changes are isolated on the current feature branch and documented by commits; if a later review identifies a regression, review and revert only the affected current-branch commit. No source WIM or live endpoint was modified.",
   "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
   "sandbox_constraints": "No Windows PowerShell 5.1/DISM/live registry; R1/R2/R4/R5/R6/R7 are gate:human. PowerShell edits verified by portable checks + exact operator commands in README."
 }
