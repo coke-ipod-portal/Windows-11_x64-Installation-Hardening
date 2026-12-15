@@ -25,8 +25,8 @@ $ErrorActionPreference = 'Stop'
 # Stored GLOBAL, not script-scope: Pester 5 runs BeforeAll in a scope whose `script:`
 # maps to Pester's own module scope, so a $script: value set here is invisible there.
 $global:WS2TestRepoRoot = $null
-if ($PSScriptRoot) { $global:WS2TestRepoRoot = $PSScriptRoot }
-elseif ($PSCommandPath) { $global:WS2TestRepoRoot = Split-Path -Parent $PSCommandPath }
+if ($PSScriptRoot) { $global:WS2TestRepoRoot = Split-Path -Parent $PSScriptRoot }
+elseif ($PSCommandPath) { $global:WS2TestRepoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath) }
 else { $global:WS2TestRepoRoot = (Get-Location).Path }
 
 # Dot-source the single production script so its functions are available to every

@@ -104,8 +104,8 @@ jobs:
               $global:LASTEXITCODE = 0
             }
             $failed = @($result.Failed)
-            Write-Host ('Pester: {0} passed, {1} failed, {2} skipped.' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount)
-            if ($result.FailedCount -gt 0 -or $failed.Count -gt 0) {
+            Write-Host ('Pester: {0} passed, {1} failed, {2} skipped, {3} failed containers, {4} failed blocks, result={5}.' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount, $result.FailedContainersCount, $result.FailedBlocksCount, $result.Result)
+            if ($result.FailedCount -gt 0 -or $failed.Count -gt 0 -or $result.FailedContainersCount -gt 0 -or $result.FailedBlocksCount -gt 0 -or $result.Result -ne 'Passed') {
               # A BeforeAll/BeforeEach failure is reported as every test failing with no
               # ErrorRecord of its own; the real cause lives on the container/block. Emit
               # those first so the annotation is diagnostic instead of 16 identical lines.

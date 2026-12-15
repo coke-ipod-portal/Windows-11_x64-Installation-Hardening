@@ -19,8 +19,8 @@
 $ErrorActionPreference = 'Stop'
 
 $global:FirstBootTestRepoRoot = $null
-if ($PSScriptRoot) { $global:FirstBootTestRepoRoot = $PSScriptRoot }
-elseif ($PSCommandPath) { $global:FirstBootTestRepoRoot = Split-Path -Parent $PSCommandPath }
+if ($PSScriptRoot) { $global:FirstBootTestRepoRoot = Split-Path -Parent $PSScriptRoot }
+elseif ($PSCommandPath) { $global:FirstBootTestRepoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath) }
 else { $global:FirstBootTestRepoRoot = (Get-Location).Path }
 
 $global:FirstBootProductScript = Join-Path $global:FirstBootTestRepoRoot 'WIM-Servicer-0.1.0.ps1'

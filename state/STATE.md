@@ -1,5 +1,11 @@
 # STATE (digest, overwrite each turn)
 
+## 2026-12-15 current branch (`arena/e7f94b1b-windows-11-x64-installation-ha`, base `e3ef3ea`)
+
+- Added zero-dependency LLM-agnostic CRSI + SIM recursive optimizer package (`optimizer/`), documentation (`docs/crsi-sim-optimizer.md`), contributor guide (`CONTRIBUTING.md`), and regression tests (`tests/test_crsi_optimizer.py`, `tests/test_audit_fixes.py`).
+- Double-checked and fixed confirmed defects across `tests/FirstBootPayload.Tests.ps1`, `tests/WS2.Remediation.Tests.ps1`, `.github/workflows/windows-powershell51-parse.yml`, `tests/parse-ws2-powershell51.ps1`, `WIM-Servicer-0.1.0.ps1`, `tests/test_w3_first_logon.py`, `tests/test_workflow_structure.py`, `docs/repository-review-and-roadmap.md`, `state/QUEUE.json`, and `README.md`.
+- Note: Linux x86_64 sandbox has no PowerShell, DISM, or `reg.exe`; R1/R2/R4/R5/R5b remain Windows CI checks and R7 real-image servicing remains `gate:human`.
+
 ## 2026-12-14 current branch (offline package inventory, exact warning and catalogue snapshot)
 
 - Branch `arena/0db274e1-windows-11-x64-installation-ha`, base `8a4009b9aa0fe0bbaf246a950c642f83efb08d5d` (main); PR requested: commit/push of this current branch is authorized solely to open the PR; no branch change, merge or unrelated external write is authorized. Canonical WS1/WS2: `WIM-Servicer-0.1.0.ps1`; standalone/modules are forwarding shims. Preserve untracked `docs/repository-review-and-roadmap.md` and `tests/test_ws1_preview_no_native.py`; preserve `tests/test_ws1_catalogue_snapshot.py` and newly authored `tests/test_ws2_ir_warning.py`.

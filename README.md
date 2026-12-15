@@ -310,7 +310,7 @@ does not replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, claims provenance | **RUN — 305 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot` checks, audit-fix regression guards, claims provenance, and CRSI+SIM optimizer tests | **RUN — 370 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
@@ -352,6 +352,8 @@ the bullets below summarize the highest-impact boundaries.
 - `docs/live-lab-validation-plan.md` — WPBT / DFCI / live-lab plan and its limits.
 - `docs/residual-risk.md` — consolidated limitations, scope boundaries, and what is not proven.
 - `verify.py` — one-command portable verifier (suite, state validation, mutation controls, encoding and deliverable checks).
+- `CONTRIBUTING.md` — contributor guide (encodings, PS 5.1 rules, R0 vs Windows CI vs R7 gates).
+- `docs/crsi-sim-optimizer.md` — zero-dependency, LLM-agnostic CRSI + SIM recursive optimizer (`optimizer/`).
 - `Windows_PowerShell_5.1_SKILL.md` — PowerShell 5.1 authoring constraints used by the servicer and emitted payload.
 - `state/` — engineering ledger, claims, guards, queue, handoff.
 

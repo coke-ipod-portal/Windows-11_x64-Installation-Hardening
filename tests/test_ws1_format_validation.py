@@ -163,7 +163,7 @@ class FormatValidationSourceContract(unittest.TestCase):
         self.assertIn('offline risk gate missing check: source_hash_recorded', nested_phase_contract_issues(damaged))
 
     def test_recovery_source_hash_negative_control(self):
-        damaged = self.text.replace('Get-ServicerFileHash -Path $script:SourceImageFile', 'RemovedRecoveryHash', 1)
+        damaged = self.text.replace('Get-ServicerFileHash -Path $script:SourceImageFile', 'RemovedRecoveryHash')
         self.assertNotEqual(damaged, self.text, "negative control must mutate its fixture")
         self.assertIn('offline risk gate does not verify the unchanged recovery-source hash', nested_phase_contract_issues(damaged))
 

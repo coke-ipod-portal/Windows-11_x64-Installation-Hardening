@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Windows PowerShell 5.1 parse + source-contract checks for the single-file product.
 .DESCRIPTION
@@ -76,23 +76,30 @@ if ($negErrors.Count -eq 0) {
 }
 Write-Host 'Parser negative control passed: malformed syntax was rejected.'
 
-# Negative control: removing a required marker must fail the contract check.
+# Negative control: removing a required marker must fail the contract check (preserving UTF-8 BOM
+# so the failure comes from the missing marker, not from Test-BomPresent).
 $mutatedPath = Join-Path $env:TEMP ('ws2-mutated-' + [guid]::NewGuid().ToString('N') + '.ps1')
 try {
     $original = [System.IO.File]::ReadAllText($files[0])
-    $mutated = $original.Replace('WS2 refuses WS1 parameter', 'WS2 does NOT refuse')
-    [System.IO.File]::WriteAllText($mutatedPath, $mutated)
+    $markerToDrop = 'function Assert-NotWs1Parameters'
+    if (-not $original.Contains($markerToDrop)) {
+        throw "Negative control precondition failed: marker not present in source: $markerToDrop"
+    }
+    $mutated = $original.Replace($markerToDrop, 'function Removed-AssertNotWs1Parameters')
+    [System.IO.File]::WriteAllText($mutatedPath, $mutated, (New-Object System.Text.UTF8Encoding($true)))
     $threw = $false
+    $caughtMessage = ''
     try {
         Test-ParseAndContracts -Path $mutatedPath -RequiredMarkers $canonicalMarkers
     }
     catch {
         $threw = $true
+        $caughtMessage = $_.Exception.Message
     }
-    if (-not $threw) {
-        throw 'Static source-contract negative control failed: missing WS1-refusal marker was accepted.'
+    if (-not $threw -or $caughtMessage -notmatch 'expected marker not found') {
+        throw "Static source-contract negative control failed: expected missing-marker refusal, got: $caughtMessage"
     }
-    Write-Host 'Static source-contract negative control passed: missing WS1-refusal marker was rejected.'
+    Write-Host 'Static source-contract negative control passed: missing required marker was rejected.'
 }
 finally {
     if (Test-Path -LiteralPath $mutatedPath) { Remove-Item -LiteralPath $mutatedPath -Force }

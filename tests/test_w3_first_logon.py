@@ -95,7 +95,8 @@ class TestW3FirstLogonOptIn(unittest.TestCase):
         self.assertNotIn('schtasks', self.fn_text.lower())
 
     def test_config_text_is_built_after_w3_staging(self):
-        # The config must record the actual W3 outcome, not the intent.
+        # The config must record the actual W3 outcome, not the intent, and every
+        # read/hash/action comparison of $configText must follow its assignment.
         w3_assign = self.fn_text.find("$configObject['windows']['w3_first_logon'] = $w3Result")
         config_text = self.fn_text.find('$configText = ($configObject | ConvertTo-Json -Depth 8)')
         early_config_text = self.fn_text.find('$configText = ($configObject | ConvertTo-Json -Depth 8)',
@@ -103,6 +104,17 @@ class TestW3FirstLogonOptIn(unittest.TestCase):
         self.assertGreater(w3_assign, 0)
         self.assertGreater(config_text, w3_assign)
         self.assertEqual(-1, early_config_text, 'config text built before W3 outcome is known')
+        for usage in (
+            'GetBytes($configText)',
+            'Get-Sha256StringHex -Text $configText',
+            "$configAction = 'Create'",
+        ):
+            pos = self.fn_text.find(usage)
+            if pos >= 0:
+                self.assertGreater(
+                    pos, config_text,
+                    f'{usage} appears before $configText assignment (StrictMode crash)',
+                )
 
     def test_orchestrator_passes_the_opt_in_to_emission(self):
         self.assertIn('StageFirstLogonTask = [bool]$Context.StageFirstLogonTask', self.src)

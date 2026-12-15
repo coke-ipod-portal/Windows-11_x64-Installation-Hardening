@@ -86,6 +86,31 @@ class TestWorkflowStructure(unittest.TestCase):
         damaged = workflow.replace(required, "tests/Removed.DotSource.Tests.ps1", 1)
         self.assertNotIn(required, damaged, "negative control must detect when the dot-source guard leaves CI")
 
+    def test_pester_gate_checks_container_block_and_overall_result(self):
+        workflow = (WORKFLOWS_DIR / "windows-powershell51-parse.yml").read_text(encoding="utf-8")
+        for token in (
+            "$result.FailedContainersCount -gt 0",
+            "$result.FailedBlocksCount -gt 0",
+            "$result.Result -ne 'Passed'",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, workflow)
+
+    def test_pester_files_resolve_repo_root_from_parent_of_psscriptroot(self):
+        tests_dir = REPO_ROOT / "tests"
+        pester_files = sorted(tests_dir.glob("*.Tests.ps1"))
+        self.assertTrue(pester_files, "expected Pester test files")
+        bad_assign = re.compile(r"if\s*\(\$PSScriptRoot\)\s*\{\s*\$global:\w+\s*=\s*\$PSScriptRoot\s*\}")
+        for pf in pester_files:
+            text = pf.read_text(encoding="utf-8-sig")
+            if "$PSScriptRoot" in text and "WIM-Servicer-0.1.0.ps1" in text:
+                with self.subTest(file=pf.name):
+                    self.assertIsNone(
+                        bad_assign.search(text),
+                        f"{pf.name} captures tests/ ($PSScriptRoot) instead of Split-Path -Parent $PSScriptRoot",
+                    )
+                    self.assertIn("Split-Path -Parent $PSScriptRoot", text)
+
     def test_every_step_has_action_key(self):
         files = sorted(WORKFLOWS_DIR.glob("*.yml")) + sorted(WORKFLOWS_DIR.glob("*.yaml"))
         self.assertTrue(files, "no workflow files found")

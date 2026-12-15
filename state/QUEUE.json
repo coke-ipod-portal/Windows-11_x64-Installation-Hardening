@@ -90,14 +90,14 @@
       "WS1-REAL-IMAGE-SERVICE-113"
     ],
     "status": "blocked",
-    "blocked_reason": "gate:human - no licensed Windows 11 image or Windows DISM/hive runtime is available; current code displays native index details but explicitly does not validate target OS/arch/edition or read offline SOFTWARE build/UBR metadata.",
+    "blocked_reason": "gate:human - Slice 5 implemented offline SOFTWARE CurrentVersion + bounds-checked ntdll.dll PE-header capture into manifest target_metadata (portable checks green); no licensed Windows 11 image or Windows DISM/hive runtime is available to observe real-image values or enforce target-build applicability.",
     "done_when": [
       "Capture actual selected-index DISM metadata and offline SOFTWARE build/UBR/language evidence on a disposable Windows host",
       "Record target-build applicability and refuse unsupported target when evidence permits; never infer from preview index alone",
       "Run Windows parser/fixture and real-image validation; preserve source/copy hashes"
     ],
     "evidence": [
-      "Current Resolve-ImageIndex warning explicitly says target OS version, architecture, edition, intended role and applicability are not validated; SPEC_WS1 requires actual image evidence."
+      "Slice 5 added offline target_metadata capture (CurrentVersion values + ntdll.dll PE machine arch) and the 2026-12-15 fix added stream-length/peOffset bounds checks; real DISM/image execution remains gate:human."
     ]
   },
   {
@@ -108,14 +108,14 @@
       "WS1-REAL-IMAGE-SERVICE-113"
     ],
     "status": "blocked",
-    "blocked_reason": "gate:human - current code inventories only conventional NTUSER.DAT metadata and never loads it; no Windows hive fixture/target image exists, and no default-user catalogue row is currently selected.",
+    "blocked_reason": "gate:human - Slice 5 implemented Default-User NTUSER.DAT offline load/read-only summary/unload under unique alias (and 2026-12-15 fixes wired DefaultUserHiveLoaded into Dismount-OfflineHive and -HivesUnloaded); no Windows hive fixture/target image exists to execute it.",
     "done_when": [
       "Determine whether default-user hive loading is required for selected target and catalogue scope",
-      "If required, add unique offline alias and cleanup/verification with mocked Windows tests; never touch live HKCU",
+      "Verify unique offline alias load, read-only summary, and cleanup/unload with Windows Pester and real-image evidence; never touch live HKCU",
       "Run Windows fixture/real image evidence before claiming default-user behavior"
     ],
     "evidence": [
-      "SPEC_WS1 requests SYSTEM, SOFTWARE and Default User NTUSER.DAT under unique names; current code and docs explicitly retain metadata-only default-profile behavior."
+      "Slice 5 added Default-User NTUSER.DAT load/read/unload into manifest default_user_profile and 2026-12-15 wired DefaultUserHiveLoaded into Dismount-OfflineHive and finally -HivesUnloaded; real Windows execution remains gate:human."
     ]
   }
 ]
