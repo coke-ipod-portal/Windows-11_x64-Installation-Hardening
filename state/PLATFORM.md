@@ -254,3 +254,11 @@
 - `8a1526c` (`49656771568`, `pull_request`): `r5b` (32s), `state` (4s), `portable-tests` (13s) passed; `parse` (`152944191579`, 1m16s) passed R1/R2 and FAILED at hardened R4 Pester (`WS2.Remediation.Tests.ps1` dot-sourced at Pester 5 Discovery scope instead of `BeforeAll` Run scope; synthetic preview skipped).
 - `edb22b9` (`49657165274`, `push`): moved dot-sourcing into `BeforeAll` in `WS2.Remediation.Tests.ps1` and `FirstBootPayload.Tests.ps1`. `state`, `portable-tests`, `r5b`, R1, and R2 passed; R4 executed cleanly and caught a real idempotency bug in `FirstBootPayload.Tests.ps1` (`second identical emission` returned `Staged` instead of `AlreadyStaged` because `$materialActions` did not filter `w3-not-requested`).
 - `aaae6e8` (`49657621552`, `push`): excluded `setup-already-staged`, `w3-not-requested`, and `w3-already-staged` from `$materialActions` and added W3 byte-equality check before rewrite. **ALL 4 JOBS GREEN**: `state` (11s), `portable-tests` (11s), `r5b` (21s), `parse` (1m57s: R1 parse + neg controls, R2 PSScriptAnalyzer, hardened R4 Pester, R5 synthetic preview). Note: synthetic fixtures only — real Windows image/DISM/OOBE/firmware/tenant remain `gate:human`.
+
+## 2026-12-15 — Optimizer-driven prompt_compliance pass (`57a4f19`, PR #16)
+
+- Added `prompt_compliance` suite (5 evolve + 5 held_out) to `optimizer/domains/win11_hardening.py` and `optimizer/cli.py`.
+- Baseline (`python3 -m optimizer run --suite prompt_compliance --arm-name prompt-baseline --rounds 1 --output-dir /tmp/crsi-prompt-baseline`): `evolve: 0.00 (0/5)`, `held_out: 60.00 (3/5)`.
+- Post-fix evaluation: `prompt_compliance` `evolve: 100.00 (5/5)`, `held_out: 100.00 (5/5)`; `all` `evolve: 100.00 (12/12)`, `held_out: 100.00 (14/14)`.
+- Local checks: `verify.py` PASS (16 pass, 1 PS skip), `377/377` unittest OK (4.263s), `validate_state.py` valid, `git diff --check` clean.
+- Windows CI `49666774031` (`pull_request`, `57a4f19`): **ALL 4 JOBS GREEN** — `state` (7s), `portable-tests` (12s), `r5b` (21s), `parse` (1m38s: R1 parse + neg controls, R2 PSScriptAnalyzer, R4 Pester incl. 3 new `Get-OfflineImageShapeClassification` tests, R5 synthetic preview). Synthetic fixtures only; real image/VM/firmware/tenant remain `gate:human`.
