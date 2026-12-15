@@ -19,15 +19,14 @@
 $ErrorActionPreference = 'Stop'
 
 $global:FirstBootTestRepoRoot = $null
-if ($PSScriptRoot) { $global:FirstBootTestRepoRoot = $PSScriptRoot }
-elseif ($PSCommandPath) { $global:FirstBootTestRepoRoot = Split-Path -Parent $PSCommandPath }
+if ($PSScriptRoot) { $global:FirstBootTestRepoRoot = Split-Path -Parent $PSScriptRoot }
+elseif ($PSCommandPath) { $global:FirstBootTestRepoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath) }
 else { $global:FirstBootTestRepoRoot = (Get-Location).Path }
 
 $global:FirstBootProductScript = Join-Path $global:FirstBootTestRepoRoot 'WIM-Servicer-0.1.0.ps1'
 if (-not (Test-Path -LiteralPath $global:FirstBootProductScript -PathType Leaf)) {
     throw ('Product script not found: {0}' -f $global:FirstBootProductScript)
 }
-. $global:FirstBootProductScript
 
 function global:New-FirstBootFakeImageRoot {
     param([string] $Parent)
@@ -40,6 +39,10 @@ $global:FirstBootFixedSha = ('ab' * 32)
 $global:FirstBootFixedRunId = 'RUN-20260101T000000Z-00000000'
 
 Describe 'first-boot payload emission on Windows PowerShell 5.1' {
+    BeforeAll {
+        # Dot-source in Pester 5 Run scope (Discovery-scope definitions are not visible to It blocks).
+        . $global:FirstBootProductScript
+    }
     It 'emits a byte-stable payload for a fixed servicer hash' {
         $rootA = New-FirstBootFakeImageRoot -Parent $TestDrive
         $rootB = New-FirstBootFakeImageRoot -Parent $TestDrive

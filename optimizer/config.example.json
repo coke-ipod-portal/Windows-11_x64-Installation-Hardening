@@ -1,0 +1,53 @@
+{
+  "suite": "structural",
+  "mode": "full_sim",
+  "rounds": 5,
+  "candidates_per_round": 3,
+  "max_edits_min": 1,
+  "max_edits_max": 2,
+  "noise_floor": 0.0,
+  "enforce_cost_rule": false,
+  "cost_beta0": 0.0,
+  "cost_beta1": 0.0,
+  "allow_test_edits": false,
+  "policy_backend": {
+    "provider": "deterministic",
+    "model": "offline-policy"
+  },
+  "proposer_backend": {
+    "provider": "openai-compat",
+    "model": "gpt-4.1",
+    "base_url": "https://api.openai.com/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "allow_network": true
+  },
+  "selector_backend": {
+    "provider": "anthropic",
+    "model": "claude-sonnet-4-5",
+    "api_key_env": "ANTHROPIC_API_KEY",
+    "allow_network": true
+  },
+  "_alternative_backends": {
+    "gemini_example": {
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "api_key_env": "GEMINI_API_KEY"
+    },
+    "ollama_local_airgapped": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:14b",
+      "base_url": "http://127.0.0.1:11434",
+      "allow_network": false
+    },
+    "cli_wrapper_example": {
+      "provider": "command",
+      "model": "local-cli-agent",
+      "command": ["my-llm-wrapper", "--json"]
+    },
+    "python_callable_example": {
+      "provider": "callable",
+      "model": "custom",
+      "target": "my_module:my_generate_fn"
+    }
+  }
+}

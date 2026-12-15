@@ -1,17 +1,16 @@
 {
   "schema": "intent/1",
-  "task": "Address the nine review findings; make WS2 target the mounted WIM image (WHIM) instead of a live endpoint.",
-  "current_slice": "Current PR #14 product commit 6f72270 passed R6 CI; current turn reconciles handoff, queue archive and exact run evidence. WS2 remains mounted-image-only. Only human runtime gates and the evidence-exhausted no-write registry-path question remain.",
-  "scope": "Extend existing single-file WIM-Servicer-0.1.0.ps1; preserve shims; no new production entry points; all writes data-driven via existing offline helpers.",
+  "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 outer + mounted-image-only nested WS2), CRSI+SIM optimizer, R4/R5/R5b CI gates, and honest state/R7 docs.",
+  "current_slice": "PR #16 (arena/e7f94b1b-windows-11-x64-installation-ha, base e3ef3ea): product commit aaae6e8 passed all 4 Windows CI jobs in run 49657621552 after fixing Pester 5 Run-scope dot-sourcing and first-boot materialActions idempotency. Current commit reconciles stale state/HANDOFF/BLOCKERS/PLATFORM/QUEUE/CLAIMS/LEDGER and R7 checklist lines.",
+  "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); legacy forwarding shims deleted in Slice 2; stdlib-only optimizer/; no live-endpoint path.",
   "acceptance_checks": [
-    "python3 -m unittest discover -s tests passes after all R4 fixture corrections.",
-    "python3 verify.py passes with only the documented Windows-runtime skip.",
-    "Pester inventory verifies stable hashed identifier redaction without disclosure.",
-    "Pester context-mix cases use explicit string[] arguments and reject cross-parameter sets.",
-    "Mounted-image WhatIf Pester fixture contains SYSTEM/SOFTWARE paths and has identical before/after filesystem snapshot.",
-    "New current-branch CI result is inspected; real DISM/image/boot-OOBE remain human-gated."
+    "python3 -m unittest discover -s tests passes (372+ tests).",
+    "python3 verify.py passes with 16 pass and only the documented Windows-runtime skip.",
+    "python3 tools/validate_state.py exits 0 with zero errors.",
+    "GitHub Actions run on PR #16 passes state, portable-tests, r5b, and parse (incl. R1, R2, hardened R4 Pester gate, and R5 preview).",
+    "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
   ],
-  "rollback": "Changes are isolated on the current feature branch and documented by commits; if a later review identifies a regression, review and revert only the affected current-branch commit. No source WIM or live endpoint was modified.",
+  "rollback": "All changes are isolated on arena/e7f94b1b-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched.",
   "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
-  "sandbox_constraints": "No Windows PowerShell 5.1/DISM/live registry; R1/R2/R4/R5/R6/R7 are gate:human. PowerShell edits verified by portable checks + exact operator commands in README."
+  "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human."
 }

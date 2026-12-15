@@ -195,6 +195,81 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         offending = [l for l in damaged.split("\n") if l.startswith("'@")]
         self.assertGreaterEqual(len(offending), 1)
 
+    def test_all_product_guids_match_canonical_8_4_4_4_12_lengths(self):
+        import re
+        full_src = PRODUCT.read_text(encoding="utf-8-sig")
+        guids = sorted(set(re.findall(r"\{[0-9A-Fa-f-]{30,45}\}", full_src)))
+        self.assertGreaterEqual(len(guids), 6)
+        bad = [g for g in guids if [len(p) for p in g.strip("{}").split("-")] != [8, 4, 4, 4, 12]]
+        self.assertEqual(bad, [], f"malformed GUID(s) in product script: {bad}")
+        # Primary-sourced gDfciPermissionManagerVarNamespace from microsoft/mu_feature_dfci DfciPkg.dec line 125.
+        self.assertEqual(full_src.upper().count("{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}"), 2)
+        self.assertNotIn("9994B", full_src.upper())
+        # Negative control: synthetic 13-hex-digit final group must be caught.
+        poisoned = "{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}"
+        poisoned_lens = [len(p) for p in poisoned.strip("{}").split("-")]
+        self.assertNotEqual(poisoned_lens, [8, 4, 4, 4, 12])
+
+    def test_ws2_risk_gate_lists_deferred_runtime_risk_dimensions(self):
+        full_src = PRODUCT.read_text(encoding="utf-8-sig")
+        start = full_src.find("function Get-WS2OfflineRiskGateSummary")
+        self.assertGreater(start, -1)
+        block = full_src[start:start + 3000]
+        self.assertIn("deferred_runtime_risks", block)
+        for token in (
+            "NVRAM deletion risk",
+            "WMI repository rebuild cost",
+            "certificate removal effects",
+            "management and update loss",
+            "sign-in and account-lockout",
+            "BitLocker recovery availability",
+            "future tenant",
+            "EDR coverage loss",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, block)
+
+    def test_verify_extracts_and_scans_emitted_payload_template(self):
+        import sys
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        import verify
+        import test_ws2_source_contract as ws2_contract
+        extracted = verify._extract_payload_template(PRODUCT.read_text(encoding="utf-8-sig"))
+        self.assertGreater(len(extracted), 10000)
+        self.assertEqual(ws2_contract.find_banned(extracted), [])
+        # Negative control: poisoned payload snippet triggers detector.
+        self.assertTrue(ws2_contract.find_banned(extracted + "\n$z = $a ?? $b\n"))
+
+    def test_bcdedit_and_bcdboot_argument_arrays_and_stderr_capture(self):
+        import re
+        full_src = PRODUCT.read_text(encoding="utf-8-sig")
+        bcdedit_start = full_src.find("function Invoke-BcdEditEnumStep")
+        bcdboot_start = full_src.find("function Invoke-BootRepairStep")
+        self.assertGreater(bcdedit_start, -1)
+        self.assertGreater(bcdboot_start, -1)
+        bcdedit_blk = full_src[bcdedit_start:bcdedit_start + 2200]
+        bcdboot_blk = full_src[bcdboot_start:bcdboot_start + 2200]
+        self.assertIn("$argList = [string[]]@('/enum', 'firmware')", bcdedit_blk)
+        self.assertIn("$errRaw = [System.IO.File]::ReadAllText($errFile)", bcdedit_blk)
+        self.assertIn("stderr = $errText", bcdedit_blk)
+        quoted_re = re.compile(r'\$argList\s*=\s*\[string\[\]\]@\(\(\'"\{0\}"\'\s*-f\s*\$env:SystemRoot\)\)')
+        self.assertRegex(bcdboot_blk, quoted_re)
+        self.assertIn("$errRaw = [System.IO.File]::ReadAllText($errFile)", bcdboot_blk)
+        self.assertIn("stderr = $errText", bcdboot_blk)
+        # Negative control: unquoted $env:SystemRoot must not pass the quoting guard.
+        poisoned = "$argList = [string[]]@($env:SystemRoot)"
+        self.assertNotRegex(poisoned, quoted_re)
+
+    def test_setupcomplete_chaining_exact_invocation_contract(self):
+        full_src = PRODUCT.read_text(encoding="utf-8-sig")
+        self.assertIn("'call \"%SystemRoot%\\Setup\\Scripts\\' + $preservedName + '\"'", full_src)
+        self.assertIn(
+            'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%SystemRoot%\\Setup\\Scripts\\WimServicer\\WimServicer-FirstBoot.ps1" -RunId "',
+            full_src,
+        )
+        self.assertIn("$chainLines += 'exit /b 0'", full_src)
+
 
 if __name__ == "__main__":
     unittest.main()

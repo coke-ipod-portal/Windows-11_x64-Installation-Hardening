@@ -130,21 +130,50 @@ def check_encoding() -> None:
        "PSScriptAnalyzerSettings.psd1 keeps the two narrow compatibility rules")
 
 
+def _extract_payload_template(source_text: str) -> str:
+    """Extract the emitted first-boot here-string ($payloadTemplate = @' ... '@)."""
+    marker = "$payloadTemplate = @'\n"
+    start = source_text.find(marker)
+    if start < 0:
+        return ""
+    start += len(marker)
+    end = source_text.find("\n'@", start)
+    if end < 0:
+        return ""
+    return source_text[start:end]
+
+
 def check_banned_syntax() -> None:
     files = [
         ROOT / "WIM-Servicer-0.1.0.ps1",
     ]
     hits = []
+    payload_text = ""
     for path in files:
         text = ws2_contract.read_text(path)
+        if path.name == "WIM-Servicer-0.1.0.ps1":
+            payload_text = _extract_payload_template(text)
         for label, offset in ws2_contract.find_banned(text):
             hits.append(f"{path.name}:{offset}:{label}")
     ok(not hits, "no banned PowerShell 7-only constructs in product sources")
     if hits:
         print("[FAIL] banned constructs: " + "; ".join(hits[:10]))
 
+    ok(bool(payload_text), "extracted emitted payloadTemplate here-string is non-empty")
+    payload_hits = [
+        f"payloadTemplate:{offset}:{label}"
+        for label, offset in ws2_contract.find_banned(payload_text)
+    ]
+    ok(not payload_hits, "no banned PowerShell 7-only constructs in emitted payload")
+    if payload_hits:
+        print("[FAIL] banned payload constructs: " + "; ".join(payload_hits[:10]))
+
     negative = ws2_contract.find_banned("if ($null -eq $x) { $x ?? 'fallback' }")
     ok(bool(negative), "banned-syntax detector negative control fires")
+    payload_negative = ws2_contract.find_banned(
+        payload_text + "\n$probe = ($a) ? 'yes' : 'no'\n"
+    )
+    ok(bool(payload_negative), "emitted payload banned-syntax negative control fires")
 
 
 def check_catalogue() -> None:

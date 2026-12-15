@@ -247,3 +247,35 @@
   already counted by the load-time pass). Regression tests added in tests/test_review_fixes.py
   (post-filter recount position + Force refusal). Local battery: unittest 348 passed; verify.py
   16/1; git diff --check clean.
+
+## 2026-12-15 — PR #16 Windows CI progression (`arena/e7f94b1b-windows-11-x64-installation-ha`)
+
+- Local sandbox capability probe: `Linux e2b.local 6.1.158+ x86_64`, `Python 3.11.2`, 19G free on `/dev/root`; no `pwsh`, `powershell`, `powershell.exe`, `dism`, `reg.exe`, `regipy`, `hivex`, or `yaml`.
+- `8a1526c` (`49656771568`, `pull_request`): `r5b` (32s), `state` (4s), `portable-tests` (13s) passed; `parse` (`152944191579`, 1m16s) passed R1/R2 and FAILED at hardened R4 Pester (`WS2.Remediation.Tests.ps1` dot-sourced at Pester 5 Discovery scope instead of `BeforeAll` Run scope; synthetic preview skipped).
+- `edb22b9` (`49657165274`, `push`): moved dot-sourcing into `BeforeAll` in `WS2.Remediation.Tests.ps1` and `FirstBootPayload.Tests.ps1`. `state`, `portable-tests`, `r5b`, R1, and R2 passed; R4 executed cleanly and caught a real idempotency bug in `FirstBootPayload.Tests.ps1` (`second identical emission` returned `Staged` instead of `AlreadyStaged` because `$materialActions` did not filter `w3-not-requested`).
+- `aaae6e8` (`49657621552`, `push`): excluded `setup-already-staged`, `w3-not-requested`, and `w3-already-staged` from `$materialActions` and added W3 byte-equality check before rewrite. **ALL 4 JOBS GREEN**: `state` (11s), `portable-tests` (11s), `r5b` (21s), `parse` (1m57s: R1 parse + neg controls, R2 PSScriptAnalyzer, hardened R4 Pester, R5 synthetic preview). Note: synthetic fixtures only — real Windows image/DISM/OOBE/firmware/tenant remain `gate:human`.
+
+## 2026-12-15 — Optimizer-driven prompt_compliance pass (`57a4f19`, PR #16)
+
+- Added `prompt_compliance` suite (5 evolve + 5 held_out) to `optimizer/domains/win11_hardening.py` and `optimizer/cli.py`.
+- Baseline (`python3 -m optimizer run --suite prompt_compliance --arm-name prompt-baseline --rounds 1 --output-dir /tmp/crsi-prompt-baseline`): `evolve: 0.00 (0/5)`, `held_out: 60.00 (3/5)`.
+- Post-fix evaluation: `prompt_compliance` `evolve: 100.00 (5/5)`, `held_out: 100.00 (5/5)`; `all` `evolve: 100.00 (12/12)`, `held_out: 100.00 (14/14)`.
+- Local checks: `verify.py` PASS (16 pass, 1 PS skip), `377/377` unittest OK (4.263s), `validate_state.py` valid, `git diff --check` clean.
+- Windows CI `49666774031` (`pull_request`, `57a4f19`): **ALL 4 JOBS GREEN** — `state` (7s), `portable-tests` (12s), `r5b` (21s), `parse` (1m38s: R1 parse + neg controls, R2 PSScriptAnalyzer, R4 Pester incl. 3 new `Get-OfflineImageShapeClassification` tests, R5 synthetic preview). Synthetic fixtures only; real image/VM/firmware/tenant remain `gate:human`.
+
+## 2026-12-15 — Optimizer-driven deep_correctness pass (`f0b237d`, PR #16)
+
+- Added `deep_correctness` suite (3 evolve + 2 held_out) to `optimizer/domains/win11_hardening.py` and `optimizer/cli.py`.
+- Baseline (`deterministic:offline` before fixes): `evolve: 0.00 (0/3)`, `held_out: 0.00 (0/2)`.
+- Post-fix evaluation: `deep_correctness` `evolve: 100.00 (3/3)`, `held_out: 100.00 (2/2)`; `all` `evolve: 100.00 (15/15)`, `held_out: 100.00 (16/16)`.
+- Fixed real production bug `DFCI-GUID-HEX-LENGTH-001` (`{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}` -> `{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}`, verified via `microsoft/mu_feature_dfci` `DfciPkg/DfciPkg.dec` lines 115/120/125/170; superseding `SOURCED` claim `NVRAM-DFCI-VARS-006`).
+- Added `tier`/`window` to all 159 static catalogue rows + schema + runtime loader, 8 `deferred_runtime_risks` in `Get-WS2OfflineRiskGateSummary`, separate `payloadTemplate` banned-syntax scan + negative control in `verify.py`, and Section 16 network containment documentation in `docs/ws2-artifact-matrix.md`.
+- Local checks: `verify.py` PASS (19 pass, 1 PS skip), `381/381` unittest OK (7.482s), `validate_state.py` valid, `git diff --check` clean.
+- Windows CI `49668385003` (`push`, `f0b237d`): **ALL 4 JOBS GREEN** — `state` (3s), `portable-tests` (11s), `r5b` (26s), `parse` (1m17s: R1 parse + neg controls, R2 PSScriptAnalyzer, R4 Pester, R5 synthetic preview). Synthetic fixtures only; real image/VM/firmware/tenant remain `gate:human`.
+
+## 2026-12-15 — Final audit polish & native-arg/chaining hardening (`0253261`, `f83aec3`, PR #16)
+
+- `0253261`: added `reference_hash_status` (`'no reference hash'` / `'operator-supplied-reference'`) and truthful `source_authenticity_claim` to WS1 manifest, flagged enrollment-delivered roots as TLS-interception risk in `docs/ws2-artifact-matrix.md`, and updated `docs/crsi-sim-optimizer.md` to list all 4 suites + `all`. Windows CI `49669254746` (`push`) & `49669265593` (`pull_request`) both **4/4 GREEN**.
+- `f83aec3`: quoted `$env:SystemRoot` in `Invoke-BootRepairStep` (`bcdboot`), captured bounded 4 KB `stderr` on non-zero exit in `Invoke-BcdEditEnumStep` and `Invoke-BootRepairStep`, added `test_bcdedit_and_bcdboot_argument_arrays_and_stderr_capture` (with unquoted negative control) and `test_setupcomplete_chaining_exact_invocation_contract`, and updated `README.md` R0 count to 383.
+- Local checks: `verify.py` PASS (19 pass, 1 PS skip), `383/383` unittest OK, `optimizer` `all` `15/15` evolve & `16/16` held_out (`100.00%`), `validate_state.py` valid, `git diff --check` clean.
+- Windows CI `49669867864` (`push`, `f83aec3`): **ALL 4 JOBS GREEN** — `state` (5s), `portable-tests` (15s), `r5b` (23s), `parse` (1m21s: R1 parse + neg controls, R2 PSScriptAnalyzer, R4 Pester, R5 synthetic preview). Synthetic fixtures only; real image/VM/firmware/tenant remain `gate:human`.

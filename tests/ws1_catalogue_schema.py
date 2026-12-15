@@ -66,11 +66,13 @@ class CatalogueSchemaError(ValueError):
 REQUIRED_ROW_FIELDS = (
     "goal", "scope", "role", "purpose", "mechanism", "skip_switch", "default_state",
     "impact", "uncovered", "offline_validation", "runtime_validation",
-    "requires_before_first_boot", "applicability",
+    "requires_before_first_boot", "applicability", "tier", "window",
 )
 ALLOWED_GOALS = {"G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"}
 ALLOWED_DEFAULT_STATES = {"on", "off", "opt-in"}
 ALLOWED_SCOPES = {"machine", "default-user"}
+ALLOWED_TIERS = {"A", "B", "C"}
+ALLOWED_WINDOWS = {"W1", "W2", "W3"}
 
 
 def row_documentation_issues(row):
@@ -97,6 +99,10 @@ def row_documentation_issues(row):
         issues.append(f"default_state {row.get('default_state')!r} is not on/off/opt-in")
     if row.get("scope") not in ALLOWED_SCOPES:
         issues.append(f"scope {row.get('scope')!r} is not machine/default-user")
+    if row.get("tier") not in ALLOWED_TIERS:
+        issues.append(f"tier {row.get('tier')!r} is not A/B/C")
+    if row.get("window") not in ALLOWED_WINDOWS:
+        issues.append(f"window {row.get('window')!r} is not W1/W2/W3")
     if row.get("label") == "SOURCED" and (not isinstance(row.get("source_mapping"), dict) or not row.get("source_mapping")):
         issues.append("SOURCED row is missing source_mapping")
     return issues

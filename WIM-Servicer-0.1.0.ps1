@@ -136,15 +136,18 @@ param(
     # Tier B: stage the first-boot payload into the mounted image during WS1 apply
     # (default off so existing runs remain byte-stable; staged runs record the
     # 'First-boot staging' nested phase as StagedFirstBoot or a truthful refusal).
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
     [switch] $StageFirstBootPayload,
 
     # UEFI NVRAM first-boot mode used with -StageFirstBootPayload (payload-side
     # classification only; WS1 itself never reads or writes firmware variables).
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
     [ValidateSet('Off', 'EnrollmentOnly', 'Aggressive')]
     [string] $NvramMode = 'EnrollmentOnly',
 
     # W3 opt-in: also stage the first-logon task XML + marker when staging the
     # first-boot payload (registration/execution UNVERIFIED until observed).
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
     [switch] $StageFirstLogonTask,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -233,6 +236,7 @@ $script:OperationCompleted = $false
 $script:ExitCode = 0
 $script:SourceSha256 = $null
 $script:SourceImageFile = $null
+$script:SourceRecoveryVerified = $null
 $script:WorkingCopyPathResolved = $null
 $script:WorkingCopyHashVerified = $false
 $script:EvidenceRows = [System.Collections.ArrayList]::new()
@@ -262,6 +266,7 @@ $script:DefaultUserHiveName = 'OWH_USR_' + $runId
 # Always-defined evidence summaries so the manifest never references an unset variable.
 $script:TargetMetadata = [ordered]@{ status = 'not-read' }
 $script:DefaultUserProfileSummary = [ordered]@{ status = 'not-read' }
+$script:ImageShapeClassification = [ordered]@{ Shape = 'unclassified'; SignalCount = 0; Evidence = @() }
 $script:RegExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\reg.exe' } else { $null }
 $script:DismExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\dism.exe' } else { $null }
 
@@ -772,6 +777,19 @@ function Write-EvidenceManifest {
         }
         if ($phaseResult.PSObject.Properties.Name -contains 'checks') { $record['checks'] = $phaseResult.checks }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+    # Keep JSONL phase records aligned with the envelope's First-boot staging phase
+    # (only populated when Invoke-Ws1NestedWs2Phases ran while the mount was live).
+    foreach ($outerPhase in $script:NestedWs2Phases) {
+        if ($outerPhase.phase -eq 'First-boot staging') {
+            $stagingRecord = [ordered]@{
+                kind = 'nested_ws2_phase'
+                phase = 'FirstBootStaging'
+                status = [string]$outerPhase.result
+                reason = [string]$outerPhase.reason
+            }
+            $null = $lines.Add(($stagingRecord | ConvertTo-Json -Compress -Depth 4))
+        }
     }
 
     if ($null -ne $script:WpbtEvidence) {
@@ -2486,6 +2504,9 @@ function Dismount-OfflineHive {
     # preserving the loaded flag and leaving the mount for manual recovery.
     if (-not (Test-OfflineHiveNamePresent -HiveName $HiveName)) {
         if ($AllowMissing) {
+            if ($HiveName -eq $script:SystemHiveName) { $script:SystemHiveLoaded = $false }
+            elseif ($HiveName -eq $script:SoftwareHiveName) { $script:SoftwareHiveLoaded = $false }
+            elseif ($HiveName -eq $script:DefaultUserHiveName) { $script:DefaultUserHiveLoaded = $false }
             Write-StatusLog "No HKLM\$HiveName key was observed (nothing to unload)." -Level Verbose
             return
         }
@@ -2495,6 +2516,9 @@ function Dismount-OfflineHive {
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         try {
             Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('UNLOAD', "HKLM\$HiveName") -Description "reg.exe UNLOAD HKLM\$HiveName"
+            if ($HiveName -eq $script:SystemHiveName) { $script:SystemHiveLoaded = $false }
+            elseif ($HiveName -eq $script:SoftwareHiveName) { $script:SoftwareHiveLoaded = $false }
+            elseif ($HiveName -eq $script:DefaultUserHiveName) { $script:DefaultUserHiveLoaded = $false }
             Write-StatusLog "Unloaded offline hive HKLM\$HiveName." -Level Success
             return
         }
@@ -2735,7 +2759,7 @@ function Get-PolicyCatalog {
     # still carry the same provenance shape as catalogue rows so the evidence manifest never
     # shows a written value with no reviewable origin: the label states that the VALUE is an
     # operator parameter and only the path/policy identity is the documented part.
-    $paramProvenance = @{ Label = 'SOURCED'; Role = 'OPERATOR-PARAM'; Goal = 'G5'; Scope = 'machine'; DefaultState = 'on'; RequiresBeforeFirstBoot = $false }
+    $paramProvenance = @{ Label = 'SOURCED'; Role = 'OPERATOR-PARAM'; Goal = 'G5'; Scope = 'machine'; DefaultState = 'on'; RequiresBeforeFirstBoot = $false; Tier = 'A'; Window = 'W1' }
     $paramByPosition = @{
         81  = @{ Name = 'AllowTelemetry'; Path = 'Policies\Microsoft\Windows\DataCollection'; Data = $AllowTelemetryValue; Category = 'Privacy'; OriginalLine = 135; CatalogueId = 'PARAM-ALLOWTELEMETRY'; Claims = @('WS1-CATALOGUE-PRIVACY-001'); RuntimeValidation = 'R7 human gate: confirm effective diagnostic level on a booted image; the OS may ignore 0.' }
         87  = @{ Name = 'DODownloadMode'; Path = 'Policies\Microsoft\Windows\DeliveryOptimization'; Data = $DODownloadMode; Category = 'Privacy'; OriginalLine = 141; CatalogueId = 'PARAM-DODOWNLOADMODE'; Claims = @('WS1-CATALOGUE-PRIVACY-001'); RuntimeValidation = 'R7 human gate: confirm Delivery Optimization behavior on a booted image.' }
@@ -2751,9 +2775,11 @@ function Get-PolicyCatalog {
     # and its default. The Python schema test enforces the same shape, but the product must
     # refuse an under-documented row at runtime too: an undocumented row cannot be reviewed,
     # and silently applying it would make the catalogue the single unreviewable authority.
-    $documentedFields = @('goal', 'scope', 'role', 'purpose', 'mechanism', 'skip_switch', 'default_state', 'impact', 'uncovered', 'offline_validation', 'runtime_validation', 'requires_before_first_boot', 'applicability')
+    $documentedFields = @('goal', 'scope', 'role', 'purpose', 'mechanism', 'skip_switch', 'default_state', 'impact', 'uncovered', 'offline_validation', 'runtime_validation', 'requires_before_first_boot', 'applicability', 'tier', 'window')
     $documentedGoals = @('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9')
     $documentedDefaults = @('on', 'off', 'opt-in')
+    $documentedTiers = @('A', 'B', 'C')
+    $documentedWindows = @('W1', 'W2', 'W3')
     # Longest prefixes are listed first so a specific label cannot be shadowed. OPERATOR-PARAM
     # is reserved for the code-side rows whose VALUE comes from a parameter (not catalogue data).
     $documentedLabels = @('SOURCED-THIRD-PARTY', 'VERIFIED-LOCAL', 'OPERATOR-PARAM', 'CONFIRMED', 'UNVERIFIED', 'SOURCED', 'INFERRED')
@@ -2789,6 +2815,12 @@ function Get-PolicyCatalog {
         }
         if ($documentedDefaults -notcontains [string]$setting.default_state) {
             throw "Offline-policy catalogue row '$rowId' declares default_state '$([string]$setting.default_state)'; expected on, off or opt-in."
+        }
+        if ($documentedTiers -notcontains [string]$setting.tier) {
+            throw "Offline-policy catalogue row '$rowId' declares tier '$([string]$setting.tier)'; expected A, B or C."
+        }
+        if ($documentedWindows -notcontains [string]$setting.window) {
+            throw "Offline-policy catalogue row '$rowId' declares window '$([string]$setting.window)'; expected W1, W2 or W3."
         }
         $rowLabel = [string]$setting.label
         if ($rowLabel -eq 'SOURCED' -and ($setting.PSObject.Properties.Name -notcontains 'source_mapping' -or $null -eq $setting.source_mapping -or -not @($setting.source_mapping.PSObject.Properties.Name).Count)) {
@@ -3624,6 +3656,16 @@ function Get-WS2OfflineRiskGateSummary {
         override_acknowledged = $overrideAcknowledged
         override_reason_category = if ($overrideAcknowledged) { $RiskGateOverrideReason } else { $null }
         offline_checks = @('source-copy integrity', 'mount and hive cleanup', 'commit/discard state', 'verified working-copy recovery')
+        deferred_runtime_risks = @(
+            'NVRAM deletion risk including boot-critical variables',
+            'WMI repository rebuild cost',
+            'certificate removal effects on TLS and applications',
+            'management and update loss',
+            'sign-in and account-lockout exposure',
+            'BitLocker recovery availability',
+            'network reachability of operator future tenant',
+            'EDR coverage loss'
+        )
         live_risk_assessable = $false
         secret_material_collected = $false
     }
@@ -3643,6 +3685,119 @@ function Get-WS2ReEnrollmentPolicyRows {
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM'; Name = 'DisableRegistration'; Data = 1; Claim = 'C-0015' },
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin'; Name = 'BlockAADWorkplaceJoin'; Data = 1; Claim = 'C-0017' }
     )
+}
+
+# Read-only, deterministic image-shape classifier (Sections 1 & 7 step 6).
+# Decides 'golden' vs 'captured' strictly from inspected offline indicators;
+# never emits tenant/device/UPN values, subkey names, or raw secrets.
+function Get-OfflineImageShapeClassification {
+    [CmdletBinding()]
+    param(
+        [object[]] $EnrollmentInventory = @(),
+        [object[]] $ScheduledTaskInventory = @(),
+        [object[]] $ProvisioningPackageInventory = @(),
+        [string] $SoftwareHiveName = '',
+        [string] $SystemHiveName = '',
+        [string] $ControlSet = '',
+        [scriptblock] $SubKeyReader = $null
+    )
+    $evidence = New-Object 'System.Collections.Generic.List[string]'
+    $readWarnings = 0
+
+    foreach ($row in @($EnrollmentInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $cntProp = $row.PSObject.Properties['EntryCount']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -in @('ReadError', 'NoSnapshot')) { $readWarnings++; continue }
+        if ($st -eq 'Read' -and $null -ne $cntProp -and $null -ne $cntProp.Value -and [int]$cntProp.Value -gt 0) {
+            $evidence.Add('enrollment-subkeys-present')
+        }
+    }
+
+    foreach ($row in @($ProvisioningPackageInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -eq 'EnumerationError') { $readWarnings++; continue }
+        if ($st -eq 'PackagePresent') {
+            if (-not $evidence.Contains('provisioning-package-present')) {
+                $evidence.Add('provisioning-package-present')
+            }
+        }
+    }
+
+    foreach ($row in @($ScheduledTaskInventory)) {
+        if ($null -eq $row) { continue }
+        $tfProp = $row.PSObject.Properties['TaskFile']
+        $tuProp = $row.PSObject.Properties['TaskUri']
+        $tf = if ($null -ne $tfProp) { [string]$tfProp.Value } else { '' }
+        $tu = if ($null -ne $tuProp) { [string]$tuProp.Value } else { '' }
+        if ($tf -imatch '\\EnterpriseMgmt\\' -or $tu -imatch '\\EnterpriseMgmt\\') {
+            if (-not $evidence.Contains('enterprisemgmt-task-present')) {
+                $evidence.Add('enterprisemgmt-task-present')
+            }
+        }
+    }
+
+    if ($null -ne $SubKeyReader) {
+        $probeTargets = New-Object 'System.Collections.Generic.List[object]'
+        if (-not [string]::IsNullOrWhiteSpace($SoftwareHiveName)) {
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\CurrentVersion\CDJ\AAD'; Label = 'cdj-aad-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\CurrentVersion\WorkplaceJoin'; Label = 'workplacejoin-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Provisioning\OMADM\Accounts'; Label = 'omadm-accounts-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Provisioning\AutopilotSettings'; Label = 'autopilot-settings-subkeys-present' })
+        }
+        if (-not [string]::IsNullOrWhiteSpace($SystemHiveName) -and -not [string]::IsNullOrWhiteSpace($ControlSet)) {
+            $probeTargets.Add(@{ Hive = $SystemHiveName; Key = ($ControlSet + '\Control\CloudDomainJoin\JoinInfo'); Label = 'cloud-domain-joininfo-present' })
+        }
+        foreach ($probe in $probeTargets) {
+            try {
+                $snaps = @(& $SubKeyReader -HiveName $probe.Hive -KeyPath $probe.Key -MaximumSubKeys 8)
+                $hasRead = (@($snaps | Where-Object { $null -ne $_ -and [string]$_.Status -eq 'Read' }).Count -gt 0)
+                if ($hasRead) {
+                    if (-not $evidence.Contains($probe.Label)) { $evidence.Add($probe.Label) }
+                }
+                else {
+                    $hasErr = (@($snaps | Where-Object { $null -ne $_ -and [string]$_.Status -in @('ReadError', 'NoSnapshot') }).Count -gt 0)
+                    if ($hasErr) { $readWarnings++ }
+                }
+            }
+            catch {
+                $readWarnings++
+            }
+        }
+    }
+
+    $evidenceArray = @($evidence.ToArray())
+    $shape = if ($evidenceArray.Count -gt 0) { 'captured' } else { 'golden' }
+    $confidence = if ($shape -eq 'captured') {
+        'indicator-present'
+    }
+    elseif ($readWarnings -gt 0) {
+        'low-read-warnings'
+    }
+    else {
+        'no-indicators-found'
+    }
+    $note = if ($shape -eq 'captured') {
+        'Per-device or enrollment-shaped indicators detected across inspected offline surfaces; treat as captured and verify linkage before any Tier A mutation. No tenant/device/UPN value was read or emitted.'
+    }
+    elseif ($readWarnings -gt 0) {
+        'No indicators found, but one or more inspected surfaces raised read warnings; absence is not proven on unreadable surfaces.'
+    }
+    else {
+        'No per-device or enrollment-shaped indicators observed across the finite inspected offline surfaces; valid evidenced golden-image result (not absolute proof of absence on uninspected surfaces).'
+    }
+
+    return [ordered]@{
+        Shape            = $shape
+        SignalCount      = $evidenceArray.Count
+        Evidence         = $evidenceArray
+        Confidence       = $confidence
+        ReadWarningCount = $readWarnings
+        Note             = $note
+    }
 }
 
 # Nested WS2 phases recorded by WS1 while its mount is live (the outer-stream
@@ -3694,7 +3849,9 @@ function Invoke-Ws1NestedWs2Phases {
 
     # Phase RiskGate: summary computed for this mount; WS1 keeps its own
     # Backup/verification commit contract and never silently enforces this gate.
-    $gate = Get-WS2OfflineRiskGateSummary -ImageRoot $mountDir
+    $offlineRecoveryOk = $false
+    if ($Context.Contains('OfflineRecoverySourceAvailable')) { $offlineRecoveryOk = [bool]$Context.OfflineRecoverySourceAvailable }
+    $gate = Get-WS2OfflineRiskGateSummary -ImageRoot $mountDir -OfflineRecoverySourceAvailable:$offlineRecoveryOk
     Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'RiskGate' -Result 'Planned' -Reason ('risk gate summary computed for the mounted image (state=' + [string]$gate.state + '); WS1 commit gating remains its own Backup/verification contract') -Evidence $gate
 
     # Phase Apply + Re-enrollment reduction: the three researched rows, judged
@@ -3796,11 +3953,17 @@ function Invoke-Ws1NestedWs2Phases {
             }
             if ($whatif) { $emitParams['WhatIf'] = $true }
             $emit = New-WimServicerFirstBootPayload @emitParams
-            if ($null -eq $emit) {
+            $emitAction = ''
+            if ($null -ne $emit -and $emit.PSObject.Properties['SetupCompleteAction']) { $emitAction = [string]$emit.SetupCompleteAction }
+            if ($null -eq $emit -or ($emit.PSObject.Properties['Result'] -and [string]$emit.Result -eq 'Planned')) {
                 Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'Planned' -Reason 'WhatIf preview: emission plan printed, nothing staged' -Evidence ([ordered]@{ stage_requested = $true; nvram_mode = [string]$Context.NvramMode })
             }
+            elseif ($emit.PSObject.Properties['Result'] -and [string]$emit.Result -eq 'Declined') {
+                Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'NotApplicable' -Reason 'first-boot payload emission declined by ShouldProcess; nothing staged' -Evidence $emit
+            }
             else {
-                Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'StagedFirstBoot' -Reason ('payload, config, emission manifest and SetupComplete chain staged into the mounted image (chain=' + [string]$emit.chain + ')') -Evidence $emit
+                $stageVerb = if ($emit.PSObject.Properties['Result'] -and [string]$emit.Result -eq 'AlreadyStaged') { 'already staged' } else { 'staged' }
+                Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'StagedFirstBoot' -Reason ('payload, config, emission manifest and SetupComplete chain ' + $stageVerb + ' in the mounted image (SetupCompleteAction=' + $emitAction + ')') -Evidence $emit
             }
         }
         catch {
@@ -3895,6 +4058,42 @@ function Invoke-WS2OfflineRemediation {
         return
     }
 
+    # Pre-mount plan binding: refuse missing/tampered/mismatched plans before loading hives.
+    $reductionRows = @(Get-WS2ReEnrollmentPolicyRows)
+    $currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot).TrimEnd('\')
+    $reviewedPlan = $null
+    if ($Phase -eq 'Apply') {
+        if ([string]::IsNullOrWhiteSpace($PlanPath) -or [string]::IsNullOrWhiteSpace($PlanHash)) {
+            throw 'Offline WS2 Apply requires both -PlanPath and -PlanHash from a reviewed Plan phase. (PhaseGate)'
+        }
+        if (-not (Test-Path -LiteralPath $PlanPath -PathType Leaf)) {
+            throw "Offline WS2 Apply plan file not found: '$PlanPath'. (PhaseGate)"
+        }
+        $actualPlanHash = Get-Sha256FileHex -Path $PlanPath
+        if ($actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant()) {
+            throw "Offline WS2 Plan hash mismatch (expected $PlanHash, got $actualPlanHash). Refusing Apply. ($($ExitCode.PlanHashMismatch))"
+        }
+        try { $reviewedPlan = Get-Content -LiteralPath $PlanPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+        catch { throw "Offline WS2 Apply could not parse the hash-verified plan: $($_.Exception.Message) (PhaseGate)" }
+        if ($reviewedPlan.Phase -ne 'Plan' -or $reviewedPlan.Target -ne 'mounted-image') {
+            throw 'Offline WS2 Apply refused a plan with a wrong phase or target. (PhaseGate)'
+        }
+        if (-not [string]::IsNullOrWhiteSpace([string]$reviewedPlan.ImageRoot)) {
+            $reviewedPlan.ImageRoot = ([string]$reviewedPlan.ImageRoot).TrimEnd('\')
+        }
+        if ([string]$reviewedPlan.ImageRoot -ne $currentImageRoot) {
+            throw 'Offline WS2 Apply refused: reviewed Plan targets a different mounted-image path. (PhaseGate)'
+        }
+    }
+
+    $writeUtf8New = {
+        param([string] $Path, [string] $Content)
+        $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($Content)
+        $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        try { $stream.Write($bytes, 0, $bytes.Length) }
+        finally { $stream.Dispose() }
+    }
+
     $subKeyReader = { param($HiveName, $KeyPath, $MaximumSubKeys) Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys }
     $keyReader = { param($HiveName, $KeyPath, $MaximumValues) Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues }
 
@@ -3902,49 +4101,43 @@ function Invoke-WS2OfflineRemediation {
     Mount-OfflineHive -HiveName $script:SoftwareHiveName -HiveFile $softwareHiveFile -Confirm:$false
     $controlSet = Get-OfflineControlSet -HiveName $script:SystemHiveName
 
+    $phaseExitCode = $ExitCode.Success
     try {
-        $inventory = [ordered]@{
-            Enrollment = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader)
-            Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
-            ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
-            ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
-            Services = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
-            RunKeys = @(Get-OfflineRunKeyInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
-            WinlogonPersistence = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
-            AutoLogon = @(Get-OfflineAutoLogonInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
-            Lsa = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
-            PrintMonitors = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
-            TimeProviders = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+        $invObj = $null
+        $invJson = ''
+        $invHash = $null
+        $inventory = $null
+        if ($Phase -in @('Inventory', 'Plan', 'Apply')) {
+            $inventory = [ordered]@{
+                Enrollment = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader)
+                Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
+                ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
+                ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
+                Services = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+                RunKeys = @(Get-OfflineRunKeyInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
+                WinlogonPersistence = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
+                AutoLogon = @(Get-OfflineAutoLogonInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
+                Lsa = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
+                PrintMonitors = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+                TimeProviders = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+            }
+
+            $invObj = [pscustomobject]$inventory
+            $imageShape = Get-OfflineImageShapeClassification `
+                -EnrollmentInventory @($inventory.Enrollment) `
+                -ScheduledTaskInventory @($inventory.ScheduledTasks) `
+                -ProvisioningPackageInventory @($inventory.ProvisioningPackages) `
+                -SoftwareHiveName $script:SoftwareHiveName `
+                -SystemHiveName $script:SystemHiveName `
+                -ControlSet $controlSet `
+                -SubKeyReader $subKeyReader
+            $invObj | Add-Member -NotePropertyName 'ImageShape' -NotePropertyValue $imageShape -Force
+            $invJson = $invObj | ConvertTo-Json -Depth 8
+            $invHash = Get-Sha256StringHex -Text $invJson
         }
 
-        $invObj = [pscustomobject]$inventory
-        $invJson = $invObj | ConvertTo-Json -Depth 8
-        $invHash = Get-Sha256StringHex -Text $invJson
-        $reductionRows = @(Get-WS2ReEnrollmentPolicyRows)
-
-        # Apply is bound to the exact reviewed Plan bytes, current offline inventory,
-        # mounted-image target type, and the curated allowlisted reduction rows.
-        # Refuse before creating output paths or performing any policy write.
+        # Live-hive checks for Apply: inventory digest and curated allowlist match.
         if ($Phase -eq 'Apply') {
-            if ([string]::IsNullOrWhiteSpace($PlanPath) -or [string]::IsNullOrWhiteSpace($PlanHash)) {
-                throw 'Offline WS2 Apply requires both -PlanPath and -PlanHash from a reviewed Plan phase. (PhaseGate)'
-            }
-            if (-not (Test-Path -LiteralPath $PlanPath -PathType Leaf)) {
-                throw "Offline WS2 Apply plan file not found: '$PlanPath'. (PhaseGate)"
-            }
-            $actualPlanHash = Get-Sha256FileHex -Path $PlanPath
-            if ($actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant()) {
-                throw "Offline WS2 Plan hash mismatch (expected $PlanHash, got $actualPlanHash). Refusing Apply. ($($ExitCode.PlanHashMismatch))"
-            }
-            try { $reviewedPlan = Get-Content -LiteralPath $PlanPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
-            catch { throw "Offline WS2 Apply could not parse the hash-verified plan: $($_.Exception.Message) (PhaseGate)" }
-            if ($reviewedPlan.Phase -ne 'Plan' -or $reviewedPlan.Target -ne 'mounted-image') {
-                throw 'Offline WS2 Apply refused a plan with a wrong phase or target. (PhaseGate)'
-            }
-            $currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot)
-            if ([string]$reviewedPlan.ImageRoot -ne $currentImageRoot) {
-                throw 'Offline WS2 Apply refused: reviewed Plan targets a different mounted-image path. (PhaseGate)'
-            }
             if ([string]$reviewedPlan.InventoryHash -ne [string]$invHash) {
                 throw 'Offline WS2 Apply refused: current mounted-image inventory differs from the reviewed Plan. (PhaseGate)'
             }
@@ -3962,11 +4155,12 @@ function Invoke-WS2OfflineRemediation {
         }
 
         if ($Phase -eq 'Inventory' -or $Phase -eq 'Plan') {
-            Write-Host ("WS2 offline Inventory: enumerated $(@($inventory.Keys).Count) surfaces; inventory SHA-256=$invHash. Read-only; no artifact was changed.")
+            Write-Host ("WS2 offline Inventory: enumerated $(@($inventory.Keys).Count) surfaces; image shape=$($imageShape.Shape) (signals=$($imageShape.SignalCount)); inventory SHA-256=$invHash. Read-only; no artifact was changed.")
             foreach ($surface in $inventory.Keys) { Write-Host ("  $surface : $(@($inventory[$surface]).Count) record(s) (metadata only)") }
             if ($resolvedOutput) {
                 $invPath = Join-Path $resolvedOutput 'ws2-offline-inventory.json'
-                [System.IO.File]::WriteAllText($invPath, $invJson, (New-Object System.Text.UTF8Encoding($false)))
+                if (Test-Path -LiteralPath $invPath) { throw "Refusing to overwrite existing evidence file: '$invPath'. Choose a fresh -OutputDirectory." }
+                & $writeUtf8New $invPath $invJson
                 Write-Host "Inventory written: $invPath (hash $invHash)"
             }
         }
@@ -3982,7 +4176,7 @@ function Invoke-WS2OfflineRemediation {
                 RunId = $script:RunId
                 Phase = 'Plan'
                 Target = 'mounted-image'
-                ImageRoot = [System.IO.Path]::GetFullPath($ImageRoot)
+                ImageRoot = $currentImageRoot
                 InventoryHash = if ($invHash) { $invHash } else { $null }
                 ApplicableReEnrollmentReduction = @($reductionRows | ForEach-Object { [pscustomobject]$_ })
                 Note = 'Image-applicable config plan only; no live incident enrollment is selected or linked offline. Apply writes these sourced policy values; prohibited artifact deletion remains Blocked.'
@@ -3992,26 +4186,32 @@ function Invoke-WS2OfflineRemediation {
             Write-Host ("WS2 offline Plan: $($reductionRows.Count) sourced re-enrollment-reduction policy value(s) applicable to the mounted image; plan SHA-256=$planHash")
             if ($resolvedOutput) {
                 $planPathOut = Join-Path $resolvedOutput 'ws2-offline-plan.json'
-                [System.IO.File]::WriteAllText($planPathOut, $planJson, (New-Object System.Text.UTF8Encoding($false)))
+                if (Test-Path -LiteralPath $planPathOut) { throw "Refusing to overwrite existing evidence file: '$planPathOut'. Choose a fresh -OutputDirectory." }
+                & $writeUtf8New $planPathOut $planJson
                 Write-Host "Plan written: $planPathOut (hash $planHash)"
             }
         }
 
         if ($Phase -eq 'Apply') {
             $results = @()
+            $wroteCount = 0
             foreach ($policy in $offlinePolicies) {
                 $before = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
+                $wrote = $false
                 if ($PSCmdlet.ShouldProcess(($ImageRoot + '\Windows\System32\config\SOFTWARE'), ('Set {0}\{1} = {2}' -f $policy.Path, $policy.Name, $policy.Data))) {
                     Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy -Confirm:$false
+                    $wrote = $true
+                    $wroteCount++
                 }
                 $after = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
-                $results += [pscustomobject]@{ Path = ('HKLM:\' + $policy.Path); Name = $policy.Name; Data = $policy.Data; Before = $before.Actual; After = $after.Actual; Passed = $after.Passed; Claim = $policy.Claims[0] }
+                $results += [pscustomobject]@{ Path = ('HKLM:\' + $policy.Path); Name = $policy.Name; Data = $policy.Data; Wrote = $wrote; Before = $before.Actual; BeforeKind = [string]$before.ActualKind; After = $after.Actual; AfterKind = [string]$after.ActualKind; Passed = $after.Passed; Claim = $policy.Claims[0] }
             }
-            Write-Host ("WS2 offline Apply: wrote $($results.Count) sourced re-enrollment-reduction policy value(s) to the mounted SOFTWARE hive. No artifact was deleted.")
-            foreach ($r in $results) { Write-Host ("  $($r.Path)\$($r.Name) = $($r.Data) (passed=$($r.Passed))") }
+            Write-Host ("WS2 offline Apply: wrote $wroteCount of $($results.Count) sourced re-enrollment-reduction policy value(s) to the mounted SOFTWARE hive. No artifact was deleted.")
+            foreach ($r in $results) { Write-Host ("  $($r.Path)\$($r.Name) = $($r.Data) (wrote=$($r.Wrote), passed=$($r.Passed))") }
             if ($resolvedOutput) {
                 $applyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
-                [System.IO.File]::WriteAllText($applyPath, ($results | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+                if (Test-Path -LiteralPath $applyPath) { throw "Refusing to overwrite existing evidence file: '$applyPath'. Choose a fresh -OutputDirectory." }
+                & $writeUtf8New $applyPath ($results | ConvertTo-Json -Depth 8)
                 Write-Host "Apply results written: $applyPath"
             }
         }
@@ -4025,11 +4225,11 @@ function Invoke-WS2OfflineRemediation {
             $failed = @($verify | Where-Object { -not $_.Passed }).Count
             Write-Host ("WS2 offline Verify: $($verify.Count) value(s) reread from mounted image; $failed failed.")
             foreach ($v in $verify) { Write-Host ("  $($v.Path)\$($v.Name) expected=$($v.Expected) actual=$($v.Actual) passed=$($v.Passed)") }
-            if ($failed -gt 0) { exit $ExitCode.VerifyUnresolved }
+            if ($failed -gt 0) { $phaseExitCode = $ExitCode.VerifyUnresolved }
         }
 
         if ($Phase -eq 'Rollback') {
-            Write-Host 'WS2 offline Rollback: offline policy writes live only in the mounted image. Rollback = discard the mount (do not commit) or restore the verified working copy. No live endpoint artifact is rolled back; server-side enrollment cannot be recreated locally.'
+            Write-Host 'WS2 offline Rollback: offline policy writes live only in the mounted image (prior values recorded in ws2-offline-apply.json Before/BeforeKind). Rollback = discard the mount (do not commit) or restore the verified working copy. No live endpoint artifact is rolled back; server-side enrollment cannot be recreated locally.'
         }
     }
     finally {
@@ -4040,7 +4240,7 @@ function Invoke-WS2OfflineRemediation {
         [System.GC]::Collect()
         [System.GC]::WaitForPendingFinalizers()
     }
-    exit $ExitCode.Success
+    return $phaseExitCode
 }
 
 # --- Tier B first-boot staging (the only permitted artifact emitted outside this file) ---
@@ -4104,7 +4304,8 @@ function New-WimServicerFirstBootPayload {
     aborts independent steps. The SetupComplete.cmd entry point ends in an unconditional
     exit /b 0 regardless of this script's outcome.
     NVRAM enumeration prefers the UNDOCUMENTED ntdll export
-    NtEnumerateSystemEnvironmentValuesEx (claim NVRAM-ENUM-NT-001) and falls back to a
+    NtEnumerateSystemEnvironmentValuesEx (plural ValuesEx; prompt text names singular
+    NtEnumerateSystemEnvironmentValueEx; claim NVRAM-ENUM-NT-001) and falls back to a
     curated candidate list plus bcdedit /enum firmware. Absence is claimed only where
     enumeration or a per-name probe resolved; otherwise it is
     blocked(unfalsifiable-by-available-artifacts).
@@ -4351,9 +4552,11 @@ function Get-NvramClassification {
         if ($deviceLink -contains $Name) { return 'enrollment-candidate' }
         return 'unknown'
     }
+    # Exact GUID+Name allowlist verified from microsoft/mu_feature_dfci DfciPkg/DfciPkg.dec
+    # (no wildcard DFCI_* matching: unresearched vendor DFCI variables stay 'unknown').
     $dfciVars = @(
         @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Names = @('UEFISettingsCurrent', 'DfciSettingsCurrent') },
-        @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}'; Names = @('DfciPermissionCurrent') },
+        @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Names = @('DfciPermissionCurrent') },
         @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Names = @('DfciIdentityCurrent') },
         @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Names = @('DfciDeviceIdentifier') }
     )
@@ -4452,7 +4655,7 @@ function Get-NvramEnumeration {
     foreach ($n in @('UEFISettingsCurrent', 'DfciSettingsCurrent')) {
         $probes += @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = $n }
     }
-    $probes += @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}'; Name = 'DfciPermissionCurrent' }
+    $probes += @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Name = 'DfciPermissionCurrent' }
     $probes += @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Name = 'DfciIdentityCurrent' }
     $probes += @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Name = 'DfciDeviceIdentifier' }
     $variables = @()
@@ -4665,10 +4868,14 @@ function Invoke-NvramCleanupStep {
         $deleted = @($outcomes | Where-Object { $_.outcome -eq 'deleted-verified' }).Count
         $blocked = @($outcomes | Where-Object { $_.outcome -ne 'deleted-verified' }).Count
         # Not-confirmed deletions are recorded outcomes (firmware-locked or write-protected
-        # variables stay with their exact error), not a simulated success and not a
-        # retryable step failure; the per-variable evidence carries the truth.
+        # variables stay with their exact error), never a simulated success. Report
+        # 'blocked' when nothing deleted, 'partial' when mixed, and 'ok' only when all
+        # planned deletions were verified absent (or none were planned).
+        $nvramStatus = 'ok'
+        if ($planned.Count -gt 0 -and $deleted -eq 0) { $nvramStatus = 'blocked' }
+        elseif ($deleted -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }
         $detail = ('deleted-verified=' + $deleted + '; not-confirmed=' + $blocked)
-        return [ordered]@{ status = 'ok'; detail = $detail; data = $summary }
+        return [ordered]@{ status = $nvramStatus; detail = $detail; data = $summary }
     }
     finally { Disable-NvramPrivilege }
 }
@@ -4688,14 +4895,24 @@ function Invoke-BcdEditEnumStep {
             if ($raw.Length -gt 65536) { $raw = $raw.Substring(0, 65536) }
             $text = $raw
         }
+        $errText = ''
+        if (Test-Path -LiteralPath $errFile -PathType Leaf) {
+            $errRaw = [System.IO.File]::ReadAllText($errFile)
+            if ($errRaw.Length -gt 4096) { $errRaw = $errRaw.Substring(0, 4096) }
+            $errText = $errRaw.Trim()
+        }
         $target = Join-Path $script:LogDir ('bcdedit-' + $script:RunId + '.txt')
         Ensure-PayloadDirectory -Path $script:LogDir
         [System.IO.File]::WriteAllText($target, $text, (New-Object System.Text.UTF8Encoding($false)))
         $mirror = Join-Path $script:ProgramDataDir ('bcdedit-' + $script:RunId + '.txt')
         [System.IO.File]::WriteAllText($mirror, $text, (New-Object System.Text.UTF8Encoding($false)))
         $status = 'ok'
-        if ($proc.ExitCode -ne 0) { $status = 'failed' }
-        return [ordered]@{ status = $status; detail = ('bcdedit /enum firmware exit=' + $proc.ExitCode); data = @{ output_path = $target; output_sha256 = (Get-Sha256StringHex -Text $text) } }
+        $detail = 'bcdedit /enum firmware exit=' + $proc.ExitCode
+        if ($proc.ExitCode -ne 0) {
+            $status = 'failed'
+            if ($errText) { $detail = $detail + '; stderr=' + $errText }
+        }
+        return [ordered]@{ status = $status; detail = $detail; data = @{ output_path = $target; output_sha256 = (Get-Sha256StringHex -Text $text); stderr = $errText } }
     }
     catch { return [ordered]@{ status = 'failed'; detail = ('bcdedit failed: ' + $_.Exception.Message) } }
     finally {
@@ -4791,7 +5008,7 @@ function Invoke-BootRepairStep {
     $outFile = Join-Path $env:TEMP ('wimservicer-bcdboot-' + [Guid]::NewGuid().ToString('N') + '.txt')
     $errFile = Join-Path $env:TEMP ('wimservicer-bcdboot-' + [Guid]::NewGuid().ToString('N') + '.err')
     try {
-        $argList = [string[]]@($env:SystemRoot)
+        $argList = [string[]]@(('"{0}"' -f $env:SystemRoot))
         $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
         $text = ''
         if (Test-Path -LiteralPath $outFile -PathType Leaf) {
@@ -4799,9 +5016,19 @@ function Invoke-BootRepairStep {
             if ($raw.Length -gt 32768) { $raw = $raw.Substring(0, 32768) }
             $text = $raw
         }
+        $errText = ''
+        if (Test-Path -LiteralPath $errFile -PathType Leaf) {
+            $errRaw = [System.IO.File]::ReadAllText($errFile)
+            if ($errRaw.Length -gt 4096) { $errRaw = $errRaw.Substring(0, 4096) }
+            $errText = $errRaw.Trim()
+        }
         $status = 'ok'
-        if ($proc.ExitCode -ne 0) { $status = 'failed' }
-        return [ordered]@{ status = $status; detail = ('bcdboot exit=' + $proc.ExitCode); data = @{ output = $text } }
+        $detail = 'bcdboot exit=' + $proc.ExitCode
+        if ($proc.ExitCode -ne 0) {
+            $status = 'failed'
+            if ($errText) { $detail = $detail + '; stderr=' + $errText }
+        }
+        return [ordered]@{ status = $status; detail = $detail; data = @{ output = $text; stderr = $errText } }
     }
     catch { return [ordered]@{ status = 'failed'; detail = ('bcdboot failed: ' + $_.Exception.Message) } }
     finally {
@@ -5101,6 +5328,10 @@ function Invoke-PayloadMain {
     if ($failedCount -gt 0 -or $timeoutCount -gt 0) { $overall = 'completed_with_failures' }
     if ($deferred -gt 0 -and $overall -eq 'completed') { $overall = 'completed_with_deferrals' }
     if ($script:AuditMode) { $overall = 'audit' }
+    $reportedW3 = 'DeferredBlocked'
+    if ($null -ne $cfg -and $cfg.PSObject.Properties['windows'] -and $null -ne $cfg.windows -and $cfg.windows.PSObject.Properties['w3_first_logon']) {
+        $reportedW3 = [string]$cfg.windows.w3_first_logon
+    }
     $report = [ordered]@{
         schema               = 'wimservicer-firstboot-report/1'
         run_id               = $script:RunId
@@ -5114,8 +5345,8 @@ function Invoke-PayloadMain {
         finished_utc         = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
         overall              = $overall
         steps                = $outcomes
-        w3_first_logon       = 'DeferredBlocked'
-        w3_reason            = 'Offline TaskCache registration for a first-logon task cannot be proven from the mounted image; recorded DeferredBlocked rather than guessing.'
+        w3_first_logon       = $reportedW3
+        w3_reason            = 'Offline TaskCache registration for a first-logon task cannot be proven from the mounted image; runtime execution remains UNVERIFIED until observed.'
         limitations          = @(
             'Local state only: no server-side enrollment, tenant record or hardware-attested state is changed.',
             'SetupComplete.cmd does not run on OEM-keyed images except Enterprise/Server (SOURCED SETUPCOMPLETE-RUNTIME-004).',
@@ -5136,7 +5367,14 @@ function Invoke-PayloadMain {
     }
     Write-PayloadEventLogSummary -Message ('WimServicer first-boot payload finished: overall=' + $overall + '; steps=' + $outcomes.Count + '; failed=' + $failedCount + '; audit=' + $script:AuditMode)
     Write-PayloadEvidence -Level 'info' -Message ('first-boot payload finished: ' + $overall) -Data @{ failed = $failedCount; timeouts = $timeoutCount; deferred = $deferred }
-    if (-not $script:AuditMode) { Invoke-PayloadSelfCleanup | Out-Null }
+    if (-not $script:AuditMode) {
+        if ($failedCount -eq 0 -and $timeoutCount -eq 0) {
+            Invoke-PayloadSelfCleanup | Out-Null
+        }
+        else {
+            Write-PayloadEvidence -Level 'warn' -Message ('self-cleanup skipped: retaining payload/config for diagnostics (failed=' + $failedCount + '; timeouts=' + $timeoutCount + ')') -Data @{ failed = $failedCount; timeouts = $timeoutCount }
+        }
+    }
     exit 0
 }
 
@@ -5260,14 +5498,6 @@ exit 0
         if ($existingSha -eq $payloadSha) { $payloadAction = 'AlreadyStaged' }
         else { $payloadAction = 'Update' }
     }
-    $configBytes = [System.Text.Encoding]::UTF8.GetBytes($configText)
-    $configSha = Get-Sha256StringHex -Text $configText
-    $configAction = 'Create'
-    if (Test-Path -LiteralPath $configPath -PathType Leaf) {
-        $existingConfigSha = Get-Sha256FileHex -Path $configPath
-        if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }
-        else { $configAction = 'Update' }
-    }
 
     $setupAction = 'Create'
     $preservedName = ''
@@ -5364,7 +5594,6 @@ exit 0
                 if (-not (Test-Path -LiteralPath $w3MarkerDir -PathType Container)) { New-Item -ItemType Directory -Path $w3MarkerDir -Force | Out-Null }
                 $w3MarkerPath = Join-Path $w3MarkerDir 'FirstLogon-Marker.ps1'
                 $w3MarkerText = "`$stateDir = Join-Path `$env:ProgramData 'WimServicer'; if (-not (Test-Path -LiteralPath `$stateDir)) { New-Item -ItemType Directory -Path `$stateDir -Force | Out-Null }; `$marker = [ordered]@{ schema = 'wimservicer-firstlogon-marker/1'; first_logon_utc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); note = 'First-logon marker written by the opt-in W3 task; presence proves the task ran, nothing more.' }; `$marker | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path `$stateDir 'firstlogon.json') -Encoding UTF8"
-                [System.IO.File]::WriteAllText($w3MarkerPath, $w3MarkerText, (New-Object System.Text.UTF8Encoding($false)))
                 $w3TaskPath = Join-Path $w3TaskDir 'FirstBoot-User.xml'
                 $w3TaskLines = @(
                     '<?xml version="1.0" encoding="UTF-16"?>'
@@ -5414,8 +5643,35 @@ exit 0
                     '</Task>'
                 )
                 $w3TaskXml = ($w3TaskLines -join "`r`n")
-                [System.IO.File]::WriteAllText($w3TaskPath, $w3TaskXml, [System.Text.Encoding]::Unicode)
-                $actions += 'w3-staged'
+                $w3MarkerBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($w3MarkerText)
+                $w3TaskBytes = [System.Text.Encoding]::Unicode.GetBytes($w3TaskXml)
+                $w3MarkerSame = $false
+                if (Test-Path -LiteralPath $w3MarkerPath -PathType Leaf) {
+                    $existingW3MarkerSha = Get-Sha256FileHex -Path $w3MarkerPath
+                    $w3MarkerSame = ($existingW3MarkerSha -eq (Get-Sha256StringHex -Text $w3MarkerText))
+                }
+                $w3TaskSame = $false
+                if (Test-Path -LiteralPath $w3TaskPath -PathType Leaf) {
+                    $existingW3TaskBytes = [System.IO.File]::ReadAllBytes($w3TaskPath)
+                    if ($existingW3TaskBytes.Length -eq $w3TaskBytes.Length) {
+                        $w3TaskSame = $true
+                        for ($i = 0; $i -lt $w3TaskBytes.Length; $i++) {
+                            if ($existingW3TaskBytes[$i] -ne $w3TaskBytes[$i]) { $w3TaskSame = $false; break }
+                        }
+                    }
+                }
+                if (-not $w3MarkerSame) {
+                    [System.IO.File]::WriteAllBytes($w3MarkerPath, $w3MarkerBytes)
+                }
+                if (-not $w3TaskSame) {
+                    [System.IO.File]::WriteAllBytes($w3TaskPath, $w3TaskBytes)
+                }
+                if ($w3MarkerSame -and $w3TaskSame) {
+                    $actions += 'w3-already-staged'
+                }
+                else {
+                    $actions += 'w3-staged'
+                }
                 $w3Result = 'StagedFirstBoot'
                 $w3Reason = 'first-logon task XML and marker script staged (opt-in); TaskCache registration and first-logon execution remain UNVERIFIED until observed (OFFLINE-TASK-REGISTRATION-UNVERIFIED)'
             }
@@ -5430,6 +5686,13 @@ exit 0
         }
         $configObject['windows']['w3_first_logon'] = $w3Result
         $configText = ($configObject | ConvertTo-Json -Depth 8)
+        $configSha = Get-Sha256StringHex -Text $configText
+        $configAction = 'Create'
+        if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+            $existingConfigSha = Get-Sha256FileHex -Path $configPath
+            if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }
+            else { $configAction = 'Update' }
+        }
         if ($configAction -eq 'Update') {
             $oldConfigSha = Get-Sha256FileHex -Path $configPath
             $configBackup = $configPath + '.bak.' + $oldConfigSha.Substring(0, 12)
@@ -5506,7 +5769,7 @@ exit 0
 
         Write-StatusLog "First-boot payload staged: $payloadPath (sha256 $payloadSha)." -Level Success
         Write-StatusLog "SetupComplete.cmd action: $setupActionFinal." -Level Success
-        $materialActions = @($actions | Where-Object { $_ -ne 'setup-already-staged' })
+        $materialActions = @($actions | Where-Object { $_ -notin @('setup-already-staged', 'w3-not-requested', 'w3-already-staged') })
         return [pscustomobject]@{
             Result                     = $(if ($materialActions.Count -gt 0) { 'Staged' } else { 'AlreadyStaged' })
             ImageRoot                  = $root
@@ -5540,8 +5803,9 @@ if ($MyInvocation.InvocationName -ne '.') {
         foreach ($key in $PSBoundParameters.Keys) { $offlineParameters[$key] = $PSBoundParameters[$key] }
         if (-not $offlineParameters.ContainsKey('Phase')) { $offlineParameters['Phase'] = $Phase }
         if (-not $offlineParameters.ContainsKey('WhatIf')) { $offlineParameters['WhatIf'] = $WhatIfPreference }
-        Invoke-WS2OfflineRemediation -BoundParameters $offlineParameters @offlineParameters
-        return
+        $ws2Exit = Invoke-WS2OfflineRemediation -BoundParameters $offlineParameters @offlineParameters
+        if ($null -eq $ws2Exit) { $ws2Exit = 0 }
+        exit ([int]$ws2Exit)
     }
     if ([string]::IsNullOrEmpty($ImageFile)) {
         Write-Host 'No operation requested. Use -ImageRoot <mounted-WIM-root> -Phase Inventory -WhatIf for offline WS2 preview, or -ImageFile <path> -Index 1 -WhatIf for WS1 preview; no endpoint or image was accessed.'
@@ -6325,18 +6589,28 @@ try {
                     $archStream = [System.IO.File]::Open($archPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
                     try {
                         $archReader = New-Object System.IO.BinaryReader($archStream)
-                        $archStream.Position = 0x3C
-                        $peOffset = $archReader.ReadUInt32()
-                        $archStream.Position = $peOffset
-                        $peSignature = $archReader.ReadUInt32()
-                        if ($peSignature -eq 0x00004550) {
-                            $machine = $archReader.ReadUInt16()
-                            if ($machine -eq 0x8664) { $archValue = 'x64' }
-                            elseif ($machine -eq 0xAA64) { $archValue = 'arm64' }
-                            elseif ($machine -eq 0x014c) { $archValue = 'x86' }
-                            else { $archValue = 'machine-0x' + ('{0:X4}' -f $machine) }
+                        if ($archStream.Length -lt 0x40) {
+                            $archValue = 'pe-header-too-short'
                         }
-                        else { $archValue = 'pe-signature-unexpected' }
+                        else {
+                            $archStream.Position = 0x3C
+                            $peOffset = $archReader.ReadUInt32()
+                            if ($peOffset -gt ($archStream.Length - 6)) {
+                                $archValue = 'pe-offset-out-of-bounds'
+                            }
+                            else {
+                                $archStream.Position = $peOffset
+                                $peSignature = $archReader.ReadUInt32()
+                                if ($peSignature -eq 0x00004550) {
+                                    $machine = $archReader.ReadUInt16()
+                                    if ($machine -eq 0x8664) { $archValue = 'x64' }
+                                    elseif ($machine -eq 0xAA64) { $archValue = 'arm64' }
+                                    elseif ($machine -eq 0x014c) { $archValue = 'x86' }
+                                    else { $archValue = 'machine-0x' + ('{0:X4}' -f $machine) }
+                                }
+                                else { $archValue = 'pe-signature-unexpected' }
+                            }
+                        }
                     }
                     finally { $archStream.Dispose() }
                 }
@@ -6404,11 +6678,32 @@ try {
         $nestedVerifyState = 'ran'
         if ($WhatIfPreference) { $nestedVerifyState = 'whatif' }
         elseif ($SkipVerification) { $nestedVerifyState = 'skipped' }
+        $nestedRecoveryOk = $false
+        if (-not [string]::IsNullOrEmpty($script:SourceImageFile) -and -not [string]::IsNullOrEmpty($script:SourceSha256)) {
+            try { $nestedRecoveryOk = ((Get-ServicerFileHash -Path $script:SourceImageFile) -ceq $script:SourceSha256) } catch { $nestedRecoveryOk = $false }
+        }
+        $script:SourceRecoveryVerified = $nestedRecoveryOk
+        $ws1TaskInv = Get-Variable -Name taskInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1ProvInv = Get-Variable -Name provisioningInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1SubKeyReader = {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+        }
+        $script:ImageShapeClassification = Get-OfflineImageShapeClassification `
+            -EnrollmentInventory @($enrollmentInventory) `
+            -ScheduledTaskInventory $(if ($null -ne $ws1TaskInv) { @($ws1TaskInv) } else { @() }) `
+            -ProvisioningPackageInventory $(if ($null -ne $ws1ProvInv) { @($ws1ProvInv) } else { @() }) `
+            -SoftwareHiveName $script:SoftwareHiveName `
+            -SystemHiveName $script:SystemHiveName `
+            -ControlSet $controlSet `
+            -SubKeyReader $ws1SubKeyReader
+        Write-StatusLog ("Image shape classification: " + ($script:ImageShapeClassification | ConvertTo-Json -Compress -Depth 5))
         $nestedContext = [ordered]@{
-            MountDir                    = [string]$script:MountDirPath
-            WhatIf                      = [bool]$WhatIfPreference
-            Discard                     = [bool]$Discard
-            StageRequested              = [bool]$StageFirstBootPayload
+            MountDir                       = [string]$script:MountDirPath
+            WhatIf                         = [bool]$WhatIfPreference
+            Discard                        = [bool]$Discard
+            OfflineRecoverySourceAvailable = $nestedRecoveryOk
+            StageRequested                 = [bool]$StageFirstBootPayload
             StageFirstLogonTask         = [bool]$StageFirstLogonTask
             NvramMode                   = [string]$NvramMode
             VerifyState                 = $nestedVerifyState
@@ -6573,7 +6868,10 @@ finally {
             $expectedVerificationCount = $script:CatalogueSelectedCount
             if ($EnableUnverifiedWpbtValue) { $expectedVerificationCount++ }
             $sourceRecoveryVerified = $false
-            if (-not [string]::IsNullOrEmpty($script:SourceImageFile) -and -not [string]::IsNullOrEmpty($script:SourceSha256)) {
+            if ($null -ne $script:SourceRecoveryVerified) {
+                $sourceRecoveryVerified = [bool]$script:SourceRecoveryVerified
+            }
+            elseif (-not [string]::IsNullOrEmpty($script:SourceImageFile) -and -not [string]::IsNullOrEmpty($script:SourceSha256)) {
                 try { $sourceRecoveryVerified = ((Get-ServicerFileHash -Path $script:SourceImageFile) -ceq $script:SourceSha256) } catch { $sourceRecoveryVerified = $false }
             }
             $phaseResults = Get-OfflineNestedWs2PhaseResults -RunCompleted ([bool]$script:OperationCompleted) `
@@ -6582,7 +6880,7 @@ finally {
                 -VerificationPassed ([bool]($script:OperationCompleted -and $script:VerifyFailed -eq 0 -and $script:VerifyPassed -ge $expectedVerificationCount)) `
                 -SourceHashRecorded ([bool](-not [string]::IsNullOrEmpty($script:SourceSha256))) `
                 -WorkingCopyHashVerified ([bool]$script:WorkingCopyHashVerified) `
-                -HivesUnloaded ([bool](-not $script:SystemHiveLoaded -and -not $script:SoftwareHiveLoaded)) `
+                -HivesUnloaded ([bool](-not $script:SystemHiveLoaded -and -not $script:SoftwareHiveLoaded -and -not $script:DefaultUserHiveLoaded)) `
                 -MountClean ([bool](-not $script:Mounted -and -not $script:MountResidueDetected)) `
                 -RecoverySourceAvailable ([bool]$sourceRecoveryVerified) `
                 -ReductionAttempted ([bool](@($script:EvidenceRows | Where-Object { $_.CatalogueId -in @('W1-0080', 'W1-0081', 'W1-0146', 'W1-0157') }).Count -gt 0)) `
@@ -6640,6 +6938,8 @@ finally {
                     image_index               = $resolvedIndex
                     source_sha256             = $script:SourceSha256
                     reference_sha256          = $refSha
+                    reference_hash_status     = if ($null -eq $refSha) { 'no reference hash' } else { 'operator-supplied-reference' }
+                    source_authenticity_claim = if ($null -eq $refSha) { 'none (no reference hash supplied)' } elseif ($script:SourceSha256 -and ($script:SourceSha256.ToUpperInvariant() -eq $refSha)) { 'matches operator-supplied reference only (not vendor-authenticated unless sourced from vendor)' } else { 'mismatch or unverified against reference' }
                     powershell_version        = "$($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"
                     os_version                = [System.Environment]::OSVersion.VersionString
                     dism_path                 = $script:DismExe
@@ -6653,6 +6953,7 @@ finally {
                     catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsWithRuntimeGate
                     catalogue_rows_requiring_before_first_boot = $script:CatalogueRowsRequiringBeforeFirstBoot
                     nested_ws2_phases               = @($script:NestedWs2Phases)
+                    image_shape                     = $script:ImageShapeClassification
                     target_metadata                 = $script:TargetMetadata
                     default_user_profile             = $script:DefaultUserProfileSummary
                     writes_ok                 = $script:WriteSuccess
