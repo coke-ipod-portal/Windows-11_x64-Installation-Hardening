@@ -266,6 +266,7 @@ $script:DefaultUserHiveName = 'OWH_USR_' + $runId
 # Always-defined evidence summaries so the manifest never references an unset variable.
 $script:TargetMetadata = [ordered]@{ status = 'not-read' }
 $script:DefaultUserProfileSummary = [ordered]@{ status = 'not-read' }
+$script:ImageShapeClassification = [ordered]@{ Shape = 'unclassified'; SignalCount = 0; Evidence = @() }
 $script:RegExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\reg.exe' } else { $null }
 $script:DismExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\dism.exe' } else { $null }
 
@@ -3668,6 +3669,119 @@ function Get-WS2ReEnrollmentPolicyRows {
     )
 }
 
+# Read-only, deterministic image-shape classifier (Sections 1 & 7 step 6).
+# Decides 'golden' vs 'captured' strictly from inspected offline indicators;
+# never emits tenant/device/UPN values, subkey names, or raw secrets.
+function Get-OfflineImageShapeClassification {
+    [CmdletBinding()]
+    param(
+        [object[]] $EnrollmentInventory = @(),
+        [object[]] $ScheduledTaskInventory = @(),
+        [object[]] $ProvisioningPackageInventory = @(),
+        [string] $SoftwareHiveName = '',
+        [string] $SystemHiveName = '',
+        [string] $ControlSet = '',
+        [scriptblock] $SubKeyReader = $null
+    )
+    $evidence = New-Object 'System.Collections.Generic.List[string]'
+    $readWarnings = 0
+
+    foreach ($row in @($EnrollmentInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $cntProp = $row.PSObject.Properties['EntryCount']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -in @('ReadError', 'NoSnapshot')) { $readWarnings++; continue }
+        if ($st -eq 'Read' -and $null -ne $cntProp -and $null -ne $cntProp.Value -and [int]$cntProp.Value -gt 0) {
+            $evidence.Add('enrollment-subkeys-present')
+        }
+    }
+
+    foreach ($row in @($ProvisioningPackageInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -eq 'EnumerationError') { $readWarnings++; continue }
+        if ($st -eq 'PackagePresent') {
+            if (-not $evidence.Contains('provisioning-package-present')) {
+                $evidence.Add('provisioning-package-present')
+            }
+        }
+    }
+
+    foreach ($row in @($ScheduledTaskInventory)) {
+        if ($null -eq $row) { continue }
+        $tfProp = $row.PSObject.Properties['TaskFile']
+        $tuProp = $row.PSObject.Properties['TaskUri']
+        $tf = if ($null -ne $tfProp) { [string]$tfProp.Value } else { '' }
+        $tu = if ($null -ne $tuProp) { [string]$tuProp.Value } else { '' }
+        if ($tf -imatch '\\EnterpriseMgmt\\' -or $tu -imatch '\\EnterpriseMgmt\\') {
+            if (-not $evidence.Contains('enterprisemgmt-task-present')) {
+                $evidence.Add('enterprisemgmt-task-present')
+            }
+        }
+    }
+
+    if ($null -ne $SubKeyReader) {
+        $probeTargets = New-Object 'System.Collections.Generic.List[object]'
+        if (-not [string]::IsNullOrWhiteSpace($SoftwareHiveName)) {
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\CurrentVersion\CDJ\AAD'; Label = 'cdj-aad-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\CurrentVersion\WorkplaceJoin'; Label = 'workplacejoin-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Provisioning\OMADM\Accounts'; Label = 'omadm-accounts-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Provisioning\AutopilotSettings'; Label = 'autopilot-settings-subkeys-present' })
+        }
+        if (-not [string]::IsNullOrWhiteSpace($SystemHiveName) -and -not [string]::IsNullOrWhiteSpace($ControlSet)) {
+            $probeTargets.Add(@{ Hive = $SystemHiveName; Key = ($ControlSet + '\Control\CloudDomainJoin\JoinInfo'); Label = 'cloud-domain-joininfo-present' })
+        }
+        foreach ($probe in $probeTargets) {
+            try {
+                $snaps = @(& $SubKeyReader -HiveName $probe.Hive -KeyPath $probe.Key -MaximumSubKeys 8)
+                $hasRead = (@($snaps | Where-Object { $null -ne $_ -and [string]$_.Status -eq 'Read' }).Count -gt 0)
+                if ($hasRead) {
+                    if (-not $evidence.Contains($probe.Label)) { $evidence.Add($probe.Label) }
+                }
+                else {
+                    $hasErr = (@($snaps | Where-Object { $null -ne $_ -and [string]$_.Status -in @('ReadError', 'NoSnapshot') }).Count -gt 0)
+                    if ($hasErr) { $readWarnings++ }
+                }
+            }
+            catch {
+                $readWarnings++
+            }
+        }
+    }
+
+    $evidenceArray = @($evidence.ToArray())
+    $shape = if ($evidenceArray.Count -gt 0) { 'captured' } else { 'golden' }
+    $confidence = if ($shape -eq 'captured') {
+        'indicator-present'
+    }
+    elseif ($readWarnings -gt 0) {
+        'low-read-warnings'
+    }
+    else {
+        'no-indicators-found'
+    }
+    $note = if ($shape -eq 'captured') {
+        'Per-device or enrollment-shaped indicators detected across inspected offline surfaces; treat as captured and verify linkage before any Tier A mutation. No tenant/device/UPN value was read or emitted.'
+    }
+    elseif ($readWarnings -gt 0) {
+        'No indicators found, but one or more inspected surfaces raised read warnings; absence is not proven on unreadable surfaces.'
+    }
+    else {
+        'No per-device or enrollment-shaped indicators observed across the finite inspected offline surfaces; valid evidenced golden-image result (not absolute proof of absence on uninspected surfaces).'
+    }
+
+    return [ordered]@{
+        Shape            = $shape
+        SignalCount      = $evidenceArray.Count
+        Evidence         = $evidenceArray
+        Confidence       = $confidence
+        ReadWarningCount = $readWarnings
+        Note             = $note
+    }
+}
+
 # Nested WS2 phases recorded by WS1 while its mount is live (the outer-stream
 # contract): every phase returns a truthful result - AppliedOffline,
 # StagedFirstBoot, Inventoried, Planned, NotApplicable, DeferredBlocked or
@@ -3991,6 +4105,15 @@ function Invoke-WS2OfflineRemediation {
             }
 
             $invObj = [pscustomobject]$inventory
+            $imageShape = Get-OfflineImageShapeClassification `
+                -EnrollmentInventory @($inventory.Enrollment) `
+                -ScheduledTaskInventory @($inventory.ScheduledTasks) `
+                -ProvisioningPackageInventory @($inventory.ProvisioningPackages) `
+                -SoftwareHiveName $script:SoftwareHiveName `
+                -SystemHiveName $script:SystemHiveName `
+                -ControlSet $controlSet `
+                -SubKeyReader $subKeyReader
+            $invObj | Add-Member -NotePropertyName 'ImageShape' -NotePropertyValue $imageShape -Force
             $invJson = $invObj | ConvertTo-Json -Depth 8
             $invHash = Get-Sha256StringHex -Text $invJson
         }
@@ -4014,7 +4137,7 @@ function Invoke-WS2OfflineRemediation {
         }
 
         if ($Phase -eq 'Inventory' -or $Phase -eq 'Plan') {
-            Write-Host ("WS2 offline Inventory: enumerated $(@($inventory.Keys).Count) surfaces; inventory SHA-256=$invHash. Read-only; no artifact was changed.")
+            Write-Host ("WS2 offline Inventory: enumerated $(@($inventory.Keys).Count) surfaces; image shape=$($imageShape.Shape) (signals=$($imageShape.SignalCount)); inventory SHA-256=$invHash. Read-only; no artifact was changed.")
             foreach ($surface in $inventory.Keys) { Write-Host ("  $surface : $(@($inventory[$surface]).Count) record(s) (metadata only)") }
             if ($resolvedOutput) {
                 $invPath = Join-Path $resolvedOutput 'ws2-offline-inventory.json'
@@ -4163,7 +4286,8 @@ function New-WimServicerFirstBootPayload {
     aborts independent steps. The SetupComplete.cmd entry point ends in an unconditional
     exit /b 0 regardless of this script's outcome.
     NVRAM enumeration prefers the UNDOCUMENTED ntdll export
-    NtEnumerateSystemEnvironmentValuesEx (claim NVRAM-ENUM-NT-001) and falls back to a
+    NtEnumerateSystemEnvironmentValuesEx (plural ValuesEx; prompt text names singular
+    NtEnumerateSystemEnvironmentValueEx; claim NVRAM-ENUM-NT-001) and falls back to a
     curated candidate list plus bcdedit /enum firmware. Absence is claimed only where
     enumeration or a per-name probe resolved; otherwise it is
     blocked(unfalsifiable-by-available-artifacts).
@@ -6519,6 +6643,21 @@ try {
             try { $nestedRecoveryOk = ((Get-ServicerFileHash -Path $script:SourceImageFile) -ceq $script:SourceSha256) } catch { $nestedRecoveryOk = $false }
         }
         $script:SourceRecoveryVerified = $nestedRecoveryOk
+        $ws1TaskInv = Get-Variable -Name taskInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1ProvInv = Get-Variable -Name provisioningInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1SubKeyReader = {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+        }
+        $script:ImageShapeClassification = Get-OfflineImageShapeClassification `
+            -EnrollmentInventory @($enrollmentInventory) `
+            -ScheduledTaskInventory $(if ($null -ne $ws1TaskInv) { @($ws1TaskInv) } else { @() }) `
+            -ProvisioningPackageInventory $(if ($null -ne $ws1ProvInv) { @($ws1ProvInv) } else { @() }) `
+            -SoftwareHiveName $script:SoftwareHiveName `
+            -SystemHiveName $script:SystemHiveName `
+            -ControlSet $controlSet `
+            -SubKeyReader $ws1SubKeyReader
+        Write-StatusLog ("Image shape classification: " + ($script:ImageShapeClassification | ConvertTo-Json -Compress -Depth 5))
         $nestedContext = [ordered]@{
             MountDir                       = [string]$script:MountDirPath
             WhatIf                         = [bool]$WhatIfPreference
@@ -6772,6 +6911,7 @@ finally {
                     catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsWithRuntimeGate
                     catalogue_rows_requiring_before_first_boot = $script:CatalogueRowsRequiringBeforeFirstBoot
                     nested_ws2_phases               = @($script:NestedWs2Phases)
+                    image_shape                     = $script:ImageShapeClassification
                     target_metadata                 = $script:TargetMetadata
                     default_user_profile             = $script:DefaultUserProfileSummary
                     writes_ok                 = $script:WriteSuccess

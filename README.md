@@ -83,7 +83,7 @@ reported as `SKIP` rather than counted as passed.
 - Every commit requires `-WorkingCopyPath C:\work\serviced.wim`; in-place source-image commits are refused. The path is also required for `-Discard`, because DISM may mutate mounted WIM metadata; only `-WhatIf` may omit it. After `ShouldProcess` approval, the script copies the source to a new `.wim` path (existing destinations are refused), verifies its SHA-256 against the source, then mounts only the copy. Before approval it checks the destination volume has at least the source WIM's current byte length free; that minimum covers copy capacity only, not DISM mount/scratch space. The manifest identifies `source_image_file` separately from the servicing `image_file`. The script rejects reparse-point directories in the working-copy destination's existing ancestor chain, but does not prove physical-volume identity or resolve all aliases (for example mapped drives). Use distinct normal local paths and retain independent recovery media.
 - Every destructive change is backed up first and is idempotent where feasible.
 - WS1 refuses to write the live `HKLM/HKCU`; it writes only under uniquely named offline mount points. Offline provisioning-package inventory is bounded, read-only and metadata-only at the conventional `Windows\Provisioning\Packages` root: immediate `.ppkg` names are redacted, reparse points are skipped, and package contents are never opened or deleted. Attribution remains `unknown`; this does not establish enrollment linkage or package behavior.
-- Real servicing displays native DISM index details but does not automatically validate target OS version, architecture, edition, intended role, offline SOFTWARE build/UBR or languages. Record and verify those facts on the actual image; a positive preview index is not target validation. Default-profile `NTUSER.DAT` is currently metadata-only, not loaded.
+- Real servicing displays native DISM index details but does not automatically validate target OS version, architecture, edition, intended role, offline SOFTWARE build/UBR or languages. Record and verify those facts on the actual image; a positive preview index is not target validation. Slice 5 implemented offline `target_metadata` (`CurrentVersion` + bounds-checked `ntdll.dll` PE machine arch) and Default-User `Users\Default\NTUSER.DAT` load/read-only summary/unload under a unique alias (`default_user_profile`, wired into `Dismount-OfflineHive` and `finally -HivesUnloaded`); real Windows image execution remains `gate:human`.
 - WS2 exposes only the `OfflineRemediation` parameter set and **requires** `-ImageRoot` (the root of a mounted image such as `C:\mount\whim` containing `Windows\System32\config\SYSTEM`). It refuses an `-ImageRoot` that points at the running OS root. The live-endpoint parameter set and dispatch route have been removed; the mounted-image adapter does not inspect endpoint join state, current-user state, running services, tokens, or tenant state.
 - Offline WS2 Apply requires both `-PlanPath` and `-PlanHash` from a reviewed Plan phase, plus `-AuthorizeOfflineApply` and `-AuthorizeOfflinePolicyWrite`. It verifies the plan hash before parsing, requires target `mounted-image` and the same normalized `ImageRoot`, compares the current offline inventory digest, and rejects a plan whose three curated policy rows do not match the current allowlist. These checks occur before creating `OutputDirectory` or writing policy values.
 - Offline WS2 does not select incident enrollments or remove artifacts. It inventories bounded offline metadata and retains all discovered files, certificates, tasks, packages, and registry state; `Apply` writes only the three allowed sourced policy values.
@@ -188,7 +188,33 @@ tenant record is touched. **Payload audit before any real deployment:** run the 
 report under `Windows\Logs\WimServicer\`.
 
 Byte-stability and PS 5.1 parse of the emitted payload are proved by
-`tests/FirstBootPayload.Tests.ps1` (Windows CI; UNEXECUTED in this Linux sandbox).
+`tests/FirstBootPayload.Tests.ps1` (green on Windows CI synthetic fixture; real boot is R7).
+**Payload signing vs pinned hash:** the emitted payload is **not** Authenticode-signed by this
+repository. Integrity is pinned by SHA-256 in `WimServicer-Emission.json`, the WS1 evidence
+manifest, and every payload log record (`self_hash`). Operators who require signed execution must
+sign through their approved code-signing workflow and verify policy without bypassing execution
+policy.
+
+## Nested tiered phase mapping (WS1 outer / WS2 inner)
+
+| WS2 phase | Tier | Offline mechanism | Window | Result code | What remains impossible |
+|---|---|---|---|---|---|
+| Inventory | A | Inspect mount, hives, files, cert stores, tasks, image shape (`golden` vs `captured`) | W1 | `Inventoried` | Live token, running service, current user, `dsregcmd` output |
+| Plan | A | Build plan bound to inventory hash | W1 | `Planned` | Server-side state, per-device selection on a golden image |
+| Risk gate | A | Image integrity, cleanup, recovery-source gate | W1 | `Planned` | Real sign-in, EDR, and network impact |
+| Apply: policy/files | A | Write sourced machine Policies values only; artifact deletion refused | W1 | `AppliedOffline` / `Blocked` | Anything requiring a running OS or linked cleanup |
+| Apply: NVRAM/live APIs | B | Staged first-boot payload (`SetupComplete.cmd`) | W2 (W3 opt-in) | `StagedFirstBoot` / `DeferredBlocked` | Firmware-locked vars; specialize `RunSynchronous` merge |
+| Re-enrollment reduction | A/B | Three sourced Policies rows offline; runtime checks staged | W1/W2 | `AppliedOffline` / `StagedFirstBoot` | Server-side unenrollment, tenant-side assignment |
+| Verify | A/B | Reread offline hives; payload self-report at boot | W1/W3 | `AppliedOffline` / `StagedFirstBoot` | Runtime confirmation without a real boot |
+| Rollback | A/B | Working copy restore, `.oem.<hash12>` de-chaining, `-RestoreNvram` | W1/W3 | `AppliedOffline` / `StagedFirstBoot` | Server-side re-enrollment, firmware state |
+
+Every nested phase returns one of the 7 result codes: `AppliedOffline`, `StagedFirstBoot`,
+`Inventoried`, `Planned`, `NotApplicable`, `DeferredBlocked`, or `Blocked`.
+
+Note on API naming: prompt text cites `NtEnumerateSystemEnvironmentValueEx` (singular); the
+researched undocumented `ntdll.dll` export used in the payload is
+`NtEnumerateSystemEnvironmentValuesEx` (plural `ValuesEx`, `SOURCED-THIRD-PARTY`
+`NVRAM-ENUM-NT-001`), gated behind curated candidate-list + `bcdedit /enum firmware` fallback.
 
 ## WS1 source validation (Part 11 steps 1-2)
 
@@ -310,7 +336,7 @@ does not replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot` checks, audit-fix regression guards, claims provenance, and CRSI+SIM optimizer tests | **RUN — 370 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields, unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, audit-fix regression guards, claims provenance, and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `all`) | **RUN — 377 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |

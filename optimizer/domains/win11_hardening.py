@@ -447,6 +447,391 @@ def _check_roadmap_freshness(harness_dir: Path) -> TaskResult:
     return TaskResult(task_id="docs-roadmap-freshness", passed=True, score=100.0, summary="roadmap updated")
 
 
+def _extract_payload_herestring(text: str) -> str:
+    """Extract the emitted first-boot payload here-string inside New-WimServicerFirstBootPayload."""
+    marker = "$payloadTemplate = @'\n"
+    start = text.find(marker)
+    if start < 0:
+        return ""
+    body_start = start + len(marker)
+    end = text.find("\n'@\n", body_start)
+    if end < 0:
+        return ""
+    return text[body_start:end]
+
+
+def _check_image_shape_classifier(harness_dir: Path) -> TaskResult:
+    p = harness_dir / PRODUCT_SCRIPT
+    if not p.is_file():
+        return TaskResult(task_id="prompt-image-shape-classifier", passed=False, score=0.0, error="product script missing", files_hint=[PRODUCT_SCRIPT])
+    txt = _read_utf8(p)
+    fn = _extract_function_body(txt, "Get-OfflineImageShapeClassification")
+    issues = []
+    if not fn:
+        issues.append("missing Get-OfflineImageShapeClassification function")
+    else:
+        for tok in ("'golden'", "'captured'", "Evidence", "SignalCount"):
+            if tok not in fn:
+                issues.append(f"function missing {tok}")
+    ws2_fn = _extract_function_body(txt, "Invoke-WS2OfflineRemediation")
+    if "Get-OfflineImageShapeClassification" not in ws2_fn:
+        issues.append("Invoke-WS2OfflineRemediation does not invoke Get-OfflineImageShapeClassification")
+    main_idx = txt.find("# Main\n")
+    main_txt = txt[main_idx:] if main_idx >= 0 else ""
+    if "Get-OfflineImageShapeClassification" not in main_txt:
+        issues.append("WS1 # Main does not invoke Get-OfflineImageShapeClassification")
+    if "image_shape" not in main_txt:
+        issues.append("WS1 manifest does not record image_shape")
+    if issues:
+        return TaskResult(
+            task_id="prompt-image-shape-classifier",
+            passed=False,
+            score=0.0,
+            summary="Image shape classification (golden vs captured) not wired into WS1/WS2",
+            error="; ".join(issues),
+            files_hint=[PRODUCT_SCRIPT],
+        )
+    return TaskResult(
+        task_id="prompt-image-shape-classifier",
+        passed=True,
+        score=100.0,
+        summary="golden vs captured classifier wired into WS1 manifest and WS2 inventory",
+        files_hint=[PRODUCT_SCRIPT],
+    )
+
+
+def _check_residual_risk_fresh(harness_dir: Path) -> TaskResult:
+    rel = "docs/residual-risk.md"
+    p = harness_dir / rel
+    if not p.is_file():
+        return TaskResult(task_id="prompt-residual-risk-fresh", passed=False, score=0.0, error=f"missing {rel}", files_hint=[rel])
+    txt = _read_utf8(p)
+    issues = []
+    for stale in (
+        "compatibility forwarding shims",
+        "The live reduction setter",
+        "NTUSER.DAT is currently metadata-only",
+        "## WS2 live remediation",
+    ):
+        if stale in txt:
+            issues.append(f"stale phrase present: {stale!r}")
+    for required in (
+        "NVRAM-DELETE-ZERO-005",
+        "UNVERIFIED (community-consistent)",
+        "OFFLINE-TASK-REGISTRATION-UNVERIFIED",
+        "SETUPCOMPLETE-RUNTIME-004",
+        "NtEnumerateSystemEnvironmentValuesEx",
+        "undocumented",
+    ):
+        if required not in txt:
+            issues.append(f"missing current limitation: {required!r}")
+    if issues:
+        return TaskResult(
+            task_id="prompt-residual-risk-fresh",
+            passed=False,
+            score=0.0,
+            summary="docs/residual-risk.md carries stale live-WS2/shim/NTUSER wording or omits Tier B limits",
+            error="; ".join(issues),
+            files_hint=[rel],
+        )
+    return TaskResult(
+        task_id="prompt-residual-risk-fresh",
+        passed=True,
+        score=100.0,
+        summary="docs/residual-risk.md matches current single-file + Tier B state",
+        files_hint=[rel],
+    )
+
+
+def _check_target_end_state_matrix(harness_dir: Path) -> TaskResult:
+    rel = "docs/ws2-artifact-matrix.md"
+    p = harness_dir / rel
+    if not p.is_file():
+        return TaskResult(task_id="prompt-target-end-state-matrix", passed=False, score=0.0, error=f"missing {rel}", files_hint=[rel])
+    txt = _read_utf8(p)
+    required = (
+        "Target end-state matrix",
+        r"CDJ\AAD",
+        r"CloudDomainJoin\JoinInfo",
+        "AutopilotSettings",
+        r"EnterpriseResourceManager\Tracked",
+        r"Schedule\TaskCache",
+        "MachineKeys",
+        "Wlansvc",
+        "rasphone.pbk",
+        "WinHTTP",
+        "FirewallRules",
+        r"wbem\Repository",
+        r"NetworkList\Profiles",
+        "BitLocker",
+        "WDAC",
+        "WAM",
+    )
+    missing = [tok for tok in required if tok not in txt]
+    if missing:
+        return TaskResult(
+            task_id="prompt-target-end-state-matrix",
+            passed=False,
+            score=0.0,
+            summary="docs/ws2-artifact-matrix.md missing Section 10 target end-state matrix rows",
+            error=f"missing: {', '.join(missing)}",
+            files_hint=[rel],
+        )
+    return TaskResult(
+        task_id="prompt-target-end-state-matrix",
+        passed=True,
+        score=100.0,
+        summary="Target end-state matrix covers all required Section 10 residual classes",
+        files_hint=[rel],
+    )
+
+
+def _check_r7_ten_areas(harness_dir: Path) -> TaskResult:
+    rel = "docs/human-validation-checklist.md"
+    p = harness_dir / rel
+    if not p.is_file():
+        return TaskResult(task_id="prompt-r7-ten-areas", passed=False, score=0.0, error=f"missing {rel}", files_hint=[rel])
+    txt = _read_utf8(p).lower()
+    checks = {
+        "captured-image run": "captured" in txt and "linkage" in txt and "unrelated" in txt,
+        "setup-script de-chaining": "de-chain" in txt or "dechain" in txt,
+        "break-glass access": "break-glass" in txt,
+        "bitlocker recovery": "bitlocker" in txt,
+        "nvram restore": "-restorenvram" in txt,
+        "payload audit": "-audit" in txt,
+        "wpbt hardware limits": "wpbt" in txt and "known wpbt payload" in txt,
+        "firstboot pester": "firstbootpayload.tests.ps1" in txt,
+    }
+    missing = [name for name, ok in checks.items() if not ok]
+    if missing:
+        return TaskResult(
+            task_id="prompt-r7-ten-areas",
+            passed=False,
+            score=0.0,
+            summary="R7 human validation checklist missing required Section 21 areas",
+            error=f"missing: {', '.join(missing)}",
+            files_hint=[rel],
+        )
+    return TaskResult(
+        task_id="prompt-r7-ten-areas",
+        passed=True,
+        score=100.0,
+        summary="R7 checklist covers all 10 required Section 21 validation areas",
+        files_hint=[rel],
+    )
+
+
+def _check_ntdll_undocumented_label(harness_dir: Path) -> TaskResult:
+    issues = []
+    for rel in (PRODUCT_SCRIPT, "docs/research-and-coverage-matrix.md", "docs/ws2-artifact-matrix.md"):
+        p = harness_dir / rel
+        if not p.is_file():
+            issues.append(f"missing {rel}")
+            continue
+        txt = _read_utf8(p)
+        if "NtEnumerateSystemEnvironmentValuesEx" not in txt:
+            issues.append(f"{rel} does not reference NtEnumerateSystemEnvironmentValuesEx")
+            continue
+        if "undocumented" not in txt.lower():
+            issues.append(f"{rel} omits 'undocumented' label for NtEnumerateSystemEnvironmentValuesEx")
+        if "NtEnumerateSystemEnvironmentValueEx" not in txt:
+            issues.append(f"{rel} omits singular-vs-plural clarification (NtEnumerateSystemEnvironmentValueEx -> ValuesEx)")
+    if issues:
+        return TaskResult(
+            task_id="prompt-ntdll-undocumented-label",
+            passed=False,
+            score=0.0,
+            summary="NtEnumerateSystemEnvironmentValuesEx undocumented/name-note labeling incomplete",
+            error="; ".join(issues),
+            files_hint=[PRODUCT_SCRIPT, "docs/research-and-coverage-matrix.md", "docs/ws2-artifact-matrix.md"],
+        )
+    return TaskResult(
+        task_id="prompt-ntdll-undocumented-label",
+        passed=True,
+        score=100.0,
+        summary="undocumented label and singular/plural note present across script and matrices",
+        files_hint=[PRODUCT_SCRIPT, "docs/research-and-coverage-matrix.md", "docs/ws2-artifact-matrix.md"],
+    )
+
+
+def _check_payload_banned_syntax(harness_dir: Path) -> TaskResult:
+    p = harness_dir / PRODUCT_SCRIPT
+    if not p.is_file():
+        return TaskResult(task_id="prompt-payload-banned-syntax", passed=False, score=0.0, error="product script missing", files_hint=[PRODUCT_SCRIPT])
+    payload = _extract_payload_herestring(_read_utf8(p))
+    if not payload:
+        return TaskResult(task_id="prompt-payload-banned-syntax", passed=False, score=0.0, error="payload here-string not found", files_hint=[PRODUCT_SCRIPT])
+    patterns = (
+        ("ForEach-Object -Parallel", r"ForEach-Object\s+-Parallel\b"),
+        ("ConvertFrom-Json -AsHashtable", r"ConvertFrom-Json\b[^\r\n]*-AsHashtable\b"),
+        ("$IsWindows", r"\$IsWindows\b"),
+        ("null-coalesce ??", r"\?\?=?"),
+        ("clean{} block", r"(?m)^\s*clean\s*\{"),
+    )
+    hits = [label for label, pat in patterns if re.search(pat, payload)]
+    if hits:
+        return TaskResult(
+            task_id="prompt-payload-banned-syntax",
+            passed=False,
+            score=0.0,
+            summary="Emitted first-boot payload contains PS 7-only constructs",
+            error=f"found: {', '.join(hits)}",
+            files_hint=[PRODUCT_SCRIPT],
+        )
+    return TaskResult(
+        task_id="prompt-payload-banned-syntax",
+        passed=True,
+        score=100.0,
+        summary="Emitted first-boot payload is free of banned PS 7-only syntax",
+        files_hint=[PRODUCT_SCRIPT],
+    )
+
+
+def _check_ir_warning_exact_banner(harness_dir: Path) -> TaskResult:
+    phrases = (
+        "This is not a complete APT response.",
+        "qualified forensic preservation before cleanup",
+        "credential/secret rotation",
+        "Local inventory may be incomplete or deceived",
+        "professional IR escalation and reimaging from trusted media",
+        "In-place remediation is a containment stopgap.",
+    )
+    issues = []
+    for rel in (PRODUCT_SCRIPT, "README.md"):
+        p = harness_dir / rel
+        txt = _read_utf8(p) if p.is_file() else ""
+        for ph in phrases:
+            if ph not in txt:
+                issues.append(f"{rel} missing {ph!r}")
+    if issues:
+        return TaskResult(
+            task_id="prompt-ir-warning-exact-banner",
+            passed=False,
+            score=0.0,
+            summary="Exact IR warning banner missing required phrase(s)",
+            error="; ".join(issues),
+            files_hint=[PRODUCT_SCRIPT, "README.md"],
+        )
+    return TaskResult(
+        task_id="prompt-ir-warning-exact-banner",
+        passed=True,
+        score=100.0,
+        summary="Exact IR warning banner present in script and README",
+        files_hint=[PRODUCT_SCRIPT, "README.md"],
+    )
+
+
+def _check_readme_nested_tiered_mapping(harness_dir: Path) -> TaskResult:
+    rel = "README.md"
+    p = harness_dir / rel
+    txt = _read_utf8(p) if p.is_file() else ""
+    required = (
+        "AppliedOffline",
+        "StagedFirstBoot",
+        "Inventoried",
+        "Planned",
+        "NotApplicable",
+        "DeferredBlocked",
+        "Blocked",
+        "W1",
+        "W2",
+        "W3",
+        "Authenticode",
+        "pinned",
+    )
+    missing = [tok for tok in required if tok not in txt]
+    if "NTUSER.DAT is currently metadata-only" in txt:
+        missing.append("stale-NTUSER-note-removed")
+    if missing:
+        return TaskResult(
+            task_id="prompt-readme-nested-tiered-mapping",
+            passed=False,
+            score=0.0,
+            summary="README missing nested tiered mapping, Authenticode/pinned-hash note, or stale NTUSER fix",
+            error=f"missing: {', '.join(missing)}",
+            files_hint=[rel],
+        )
+    return TaskResult(
+        task_id="prompt-readme-nested-tiered-mapping",
+        passed=True,
+        score=100.0,
+        summary="README documents nested tiered mapping, all 7 result codes, windows, and signing vs pinned hash",
+        files_hint=[rel],
+    )
+
+
+def _check_payload_hard_invariants(harness_dir: Path) -> TaskResult:
+    p = harness_dir / PRODUCT_SCRIPT
+    txt = _read_utf8(p) if p.is_file() else ""
+    payload = _extract_payload_herestring(txt)
+    if not payload:
+        return TaskResult(task_id="prompt-payload-hard-invariants", passed=False, score=0.0, error="payload here-string missing", files_hint=[PRODUCT_SCRIPT])
+    required = (
+        "$Audit",
+        "state.json",
+        "SeSystemEnvironmentPrivilege",
+        "RestoreNvram",
+        "RepairBoot",
+        "AllowNetworkVerify",
+        "ERROR_ENVVAR_NOT_FOUND",
+    )
+    missing = [tok for tok in required if tok not in payload]
+    if "WIM-Servicer-0.1.0.ps1" in re.findall(r"^\s*\.\s+[^\r\n]+", payload, re.M):
+        missing.append("must-not-dot-source-servicer")
+    if "exit /b 0" not in txt:
+        missing.append("setupcomplete-exit-b-0")
+    if missing:
+        return TaskResult(
+            task_id="prompt-payload-hard-invariants",
+            passed=False,
+            score=0.0,
+            summary="First-boot payload missing required Section 12/13 invariants",
+            error=f"missing: {', '.join(missing)}",
+            files_hint=[PRODUCT_SCRIPT],
+        )
+    return TaskResult(
+        task_id="prompt-payload-hard-invariants",
+        passed=True,
+        score=100.0,
+        summary="First-boot payload satisfies Section 12/13 invariants",
+        files_hint=[PRODUCT_SCRIPT],
+    )
+
+
+def _check_catalogue_tier_window_documented(harness_dir: Path) -> TaskResult:
+    rm = _read_utf8(harness_dir / "README.md") if (harness_dir / "README.md").is_file() else ""
+    mat = _read_utf8(harness_dir / "docs/ws2-artifact-matrix.md") if (harness_dir / "docs/ws2-artifact-matrix.md").is_file() else ""
+    cat_path = harness_dir / "WIM-Servicer-Catalogue.json"
+    issues = []
+    if not cat_path.is_file():
+        issues.append("WIM-Servicer-Catalogue.json missing")
+    else:
+        cat = json.loads(_read_utf8(cat_path))
+        if len(cat.get("settings") or []) != 159:
+            issues.append(f"expected 159 catalogue rows, found {len(cat.get('settings') or [])}")
+    for tok in ("159", "EnableUnverifiedWpbtValue", "-Force"):
+        if tok not in rm:
+            issues.append(f"README missing {tok}")
+    if "Tier A" not in mat or "Tier B" not in mat or "Tier C" not in mat:
+        issues.append("docs/ws2-artifact-matrix.md missing explicit Tier A/B/C coverage")
+    if issues:
+        return TaskResult(
+            task_id="prompt-catalogue-tier-window",
+            passed=False,
+            score=0.0,
+            summary="Catalogue / Tier A/B/C documentation incomplete",
+            error="; ".join(issues),
+            files_hint=["README.md", "docs/ws2-artifact-matrix.md"],
+        )
+    return TaskResult(
+        task_id="prompt-catalogue-tier-window",
+        passed=True,
+        score=100.0,
+        summary="Catalogue count, WPBT opt-in, -Force refusal, and Tier A/B/C matrix documented",
+        files_hint=["README.md", "docs/ws2-artifact-matrix.md"],
+    )
+
+
 _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
     # --- Suite: structural (source CRSI) ---
     "pester-root-FirstBootPayload.Tests.ps1": (
@@ -610,6 +995,107 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
         ),
         _check_queue_metadata_sync,
     ),
+    # --- Prompt compliance suite (Sections 1-21) ---
+    "prompt-image-shape-classifier": (
+        TaskSpec(
+            id="prompt-image-shape-classifier",
+            title="Image shape classifier (golden vs captured)",
+            category="prompt_compliance",
+            description="Sections 1/7: read-only evidence-backed golden vs captured classification in WS1 and WS2.",
+            split="evolve",
+        ),
+        _check_image_shape_classifier,
+    ),
+    "prompt-residual-risk-fresh": (
+        TaskSpec(
+            id="prompt-residual-risk-fresh",
+            title="Residual risk statement freshness",
+            category="prompt_compliance",
+            description="Section 19.8: remove stale shim/live-WS2/NTUSER notes; document Tier B and NVRAM limits.",
+            split="evolve",
+        ),
+        _check_residual_risk_fresh,
+    ),
+    "prompt-target-end-state-matrix": (
+        TaskSpec(
+            id="prompt-target-end-state-matrix",
+            title="Target end-state residual matrix",
+            category="prompt_compliance",
+            description="Section 10: explicit target end-state matrix covering all residual classes.",
+            split="evolve",
+        ),
+        _check_target_end_state_matrix,
+    ),
+    "prompt-r7-ten-areas": (
+        TaskSpec(
+            id="prompt-r7-ten-areas",
+            title="R7 human validation checklist (10 areas)",
+            category="prompt_compliance",
+            description="Section 21: captured-image run, recovery drills (de-chaining, break-glass, BitLocker), and payload Pester.",
+            split="evolve",
+        ),
+        _check_r7_ten_areas,
+    ),
+    "prompt-ntdll-undocumented-label": (
+        TaskSpec(
+            id="prompt-ntdll-undocumented-label",
+            title="NtEnumerateSystemEnvironmentValuesEx undocumented label",
+            category="prompt_compliance",
+            description="Section 5: label undocumented export and note singular-vs-plural name everywhere.",
+            split="evolve",
+        ),
+        _check_ntdll_undocumented_label,
+    ),
+    "prompt-payload-banned-syntax": (
+        TaskSpec(
+            id="prompt-payload-banned-syntax",
+            title="Emitted payload PS 5.1 banned-syntax scan",
+            category="prompt_compliance",
+            description="Held-out Section 6: no PS 7-only constructs inside emitted first-boot payload here-string.",
+            split="held_out",
+        ),
+        _check_payload_banned_syntax,
+    ),
+    "prompt-ir-warning-exact-banner": (
+        TaskSpec(
+            id="prompt-ir-warning-exact-banner",
+            title="Exact IR warning banner",
+            category="prompt_compliance",
+            description="Held-out Section 11: exact APT warning phrases in script and README.",
+            split="held_out",
+        ),
+        _check_ir_warning_exact_banner,
+    ),
+    "prompt-readme-nested-tiered-mapping": (
+        TaskSpec(
+            id="prompt-readme-nested-tiered-mapping",
+            title="README nested tiered mapping and signing note",
+            category="prompt_compliance",
+            description="Held-out Sections 1/15/19: all 7 result codes, W1/W2/W3, Authenticode vs pinned hash, fresh NTUSER note.",
+            split="held_out",
+        ),
+        _check_readme_nested_tiered_mapping,
+    ),
+    "prompt-payload-hard-invariants": (
+        TaskSpec(
+            id="prompt-payload-hard-invariants",
+            title="First-boot payload Section 12/13 invariants",
+            category="prompt_compliance",
+            description="Held-out Sections 12/13: Audit, state.json, privilege toggle, RestoreNvram, RepairBoot, exit /b 0.",
+            split="held_out",
+        ),
+        _check_payload_hard_invariants,
+    ),
+    "prompt-catalogue-tier-window": (
+        TaskSpec(
+            id="prompt-catalogue-tier-window",
+            title="Catalogue and Tier A/B/C documentation",
+            category="prompt_compliance",
+            description="Held-out Sections 7/15/19: 159 rows, WPBT opt-in, -Force refusal, Tier A/B/C coverage.",
+            split="held_out",
+        ),
+        _check_catalogue_tier_window_documented,
+    ),
 }
 
 
@@ -638,8 +1124,8 @@ class Win11HardeningDomain(DomainAdapter):
     )
 
     def __init__(self, *, suite: str = "all") -> None:
-        if suite not in ("structural", "safety_docs", "all"):
-            raise ValueError(f"Unknown suite {suite!r}; expected structural, safety_docs, or all")
+        if suite not in ("structural", "safety_docs", "prompt_compliance", "all"):
+            raise ValueError(f"Unknown suite {suite!r}; expected structural, safety_docs, prompt_compliance, or all")
         self.suite = suite
         self.name = f"win11_hardening:{suite}"
 

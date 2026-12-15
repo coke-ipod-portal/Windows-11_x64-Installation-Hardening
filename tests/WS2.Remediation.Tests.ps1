@@ -238,4 +238,61 @@ Describe 'WS2 shared helper functions' {
         }
         finally { Remove-Item -LiteralPath $dir -Recurse -Force }
     }
+
+    It 'classifies an empty readable image as golden with no-indicators-found' {
+        $emptyReader = {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            return @([pscustomobject]@{ HiveName = $HiveName; KeyPath = $KeyPath; Status = 'KeyEmpty' })
+        }
+        $shape = Get-OfflineImageShapeClassification `
+            -EnrollmentInventory @([pscustomobject]@{ Status = 'KeyEmpty'; EntryCount = 0 }) `
+            -ScheduledTaskInventory @() `
+            -ProvisioningPackageInventory @([pscustomobject]@{ Status = 'EmptyDirectory' }) `
+            -SoftwareHiveName 'WS2_TEST_SW' `
+            -SystemHiveName 'WS2_TEST_SYS' `
+            -ControlSet 'ControlSet001' `
+            -SubKeyReader $emptyReader
+        $shape.Shape | Should -Be 'golden'
+        $shape.SignalCount | Should -Be 0
+        $shape.Confidence | Should -Be 'no-indicators-found'
+        $shape.ReadWarningCount | Should -Be 0
+    }
+
+    It 'classifies an image with enrollment or CDJ/AAD indicators as captured without raw names' {
+        $hitReader = {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            if ($KeyPath -eq 'Microsoft\Windows\CurrentVersion\CDJ\AAD') {
+                return @([pscustomobject]@{ HiveName = $HiveName; KeyPath = $KeyPath; Name = 'secret-tenant-guid'; Status = 'Read' })
+            }
+            return @([pscustomobject]@{ HiveName = $HiveName; KeyPath = $KeyPath; Status = 'Missing' })
+        }
+        $shape = Get-OfflineImageShapeClassification `
+            -EnrollmentInventory @([pscustomobject]@{ Status = 'Read'; EntryCount = 2 }) `
+            -ScheduledTaskInventory @([pscustomobject]@{ TaskFile = 'C:\m\Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt\t.xml'; TaskUri = '\Microsoft\Windows\EnterpriseMgmt\t' }) `
+            -ProvisioningPackageInventory @() `
+            -SoftwareHiveName 'WS2_TEST_SW' `
+            -SystemHiveName 'WS2_TEST_SYS' `
+            -ControlSet 'ControlSet001' `
+            -SubKeyReader $hitReader
+        $shape.Shape | Should -Be 'captured'
+        $shape.Confidence | Should -Be 'indicator-present'
+        $shape.Evidence | Should -Contain 'enrollment-subkeys-present'
+        $shape.Evidence | Should -Contain 'enterprisemgmt-task-present'
+        $shape.Evidence | Should -Contain 'cdj-aad-subkeys-present'
+        ($shape.Evidence -join ',') | Should -Not -Match 'secret-tenant-guid'
+    }
+
+    It 'downgrades golden confidence when a surface raises a read warning' {
+        $errReader = {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            return @([pscustomobject]@{ HiveName = $HiveName; KeyPath = $KeyPath; Status = 'ReadError' })
+        }
+        $shape = Get-OfflineImageShapeClassification `
+            -EnrollmentInventory @([pscustomobject]@{ Status = 'ReadError'; EntryCount = $null }) `
+            -SoftwareHiveName 'WS2_TEST_SW' `
+            -SubKeyReader $errReader
+        $shape.Shape | Should -Be 'golden'
+        $shape.Confidence | Should -Be 'low-read-warnings'
+        $shape.ReadWarningCount | Should -BeGreaterThan 0
+    }
 }

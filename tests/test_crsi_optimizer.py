@@ -668,7 +668,7 @@ class TestCRSILoop(unittest.TestCase):
             self.assertEqual((REPO_ROOT / "WIM-Servicer-0.1.0.ps1").read_bytes(), ps_before)
 
     def test_win11_splits_strictly_disjoint(self) -> None:
-        for suite in ("structural", "safety_docs", "all"):
+        for suite in ("structural", "safety_docs", "prompt_compliance", "all"):
             dom = Win11HardeningDomain(suite=suite)
             evo = {t.id for t in dom.list_tasks("evolve")}
             held = {t.id for t in dom.list_tasks("held_out")}

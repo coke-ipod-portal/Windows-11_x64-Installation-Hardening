@@ -132,7 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
     def add_run_flags(p: argparse.ArgumentParser) -> None:
         p.add_argument("--config", help="Optional JSON config file (see optimizer/config.example.json).")
         p.add_argument("--arm-name", default="crsi-run", help="Name of this optimization run.")
-        p.add_argument("--suite", choices=("structural", "safety_docs", "all"), help="Evaluation suite.")
+        p.add_argument("--suite", choices=("structural", "safety_docs", "prompt_compliance", "all"), help="Evaluation suite.")
         p.add_argument("--mode", choices=MEMORY_MODES, help="SIM transfer condition.")
         p.add_argument("--rounds", type=int, help="Maximum RSI rounds.")
         p.add_argument("--candidates", type=int, help="Candidate proposals per round.")
