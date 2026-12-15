@@ -35,8 +35,9 @@ from cited facts. Static code presence is not runtime behavior.
 
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
 The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
-parameter sets. The compatibility shim `Invoke-EnrollmentRemediation.ps1` requires `-ImageRoot` and
-forwards only to the offline adapter. Generic artifact removal remains `Blocked`; an image cannot
+parameter sets. The legacy `Invoke-EnrollmentRemediation.ps1` compatibility shim was retired on
+2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.1.0.ps1` is the only WS2
+entry point. Generic artifact removal remains `Blocked`; an image cannot
 establish incident-enrollment linkage or live state.
 
 | WS2 phase | WS1 / mounted-image implementation | Live endpoint path | Shared functions / convergence | Cannot be done offline |
@@ -59,3 +60,16 @@ behavior or the corpus's vendor authenticity). Microsoft Learn sources opened th
 the exact policy names/paths and their documented scope; the limits above are retained. Network
 containment remains a deliberate non-goal because shared endpoints and bypasses make generic blocking
 unsafe. URLs and supporting excerpts live in `state/CLAIMS.csv`.
+
+## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
+
+Research backing the first-boot emission (`New-WimServicerFirstBootPayload` in
+`WIM-Servicer-0.1.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
+
+| Source title | Publisher | URL | Published / accessed | Exact claim used | Implementation location | Tests | Evidence label | Residual gaps |
+|---|---|---|---|---|---|---|---|---|
+| Is it possible to get a list of UEFI variables in Windows? (+ UEFIv2 module, phnt headers) | Stack Overflow / PowerShell Gallery / winsiderss phnt (third-party) | https://stackoverflow.com/questions/79524250/is-it-possible-to-get-a-list-of-uefi-variables-in-windows | accessed 2026-12-15 | Undocumented `NtEnumerateSystemEnvironmentValuesEx(InformationClass, Buffer, BufferLength)`, InformationClass=1, VARIABLE_NAME_AND_VALUE records; null-buffer sizing call; SeSystemEnvironmentPrivilege required (claim NVRAM-ENUM-NT-001) | payload `Get-NvramEnumeration` (primary path) | `test_first_boot_payload.py` (marker), FirstBootPayload.Tests.ps1 (parse; UNEXECUTED locally) | SOURCED-THIRD-PARTY | Undocumented API; runtime semantics UNEXECUTED on Windows; fallback to curated probes + `bcdedit /enum firmware` always available; absence claimed only when enumeration or per-name probe resolves |
+| Remove a Windows Autopilot device association | Microsoft Learn | https://learn.microsoft.com/en-us/autopilot/device-preparation/device-association/remove-association | 2026-09-11 / 2026-12-15 | UEFI namespace `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` holds `DeviceLinkId`, `DeviceLinkJwtCompressed`, `DeviceLinkJwtLastWrite`, `DeviceLinkCreationTimeUtc`; clearing all four removes local tenant affinity; server-side records unchanged (claim NVRAM-DEVICELINK-002) | payload `Get-NvramClassification` / `Invoke-NvramCleanupStep` | `test_first_boot_payload.py` classification markers | SOURCED | Endpoint-resident (never in image bytes); Tier B W2 only; MDM may re-associate while enrolled; deletion only after dump + readback proof |
+| mu_feature_dfci discussion #125 + DfciPkg PlatformIntegrationOverview | Microsoft GitHub (Project Mu) | https://github.com/microsoft/mu_feature_dfci/discussions/125 | accessed 2026-12-15 | DFCI variables `{D41C8C24-…} UEFISettingsCurrent/DfciSettingsCurrent`, `{3a9777ea-…} DfciPermissionCurrent`, `{DE6A8726-…} DfciIdentityCurrent`, `{4123a1a9-…} DfciDeviceIdentifier`; erasing them un-enrolls/forces Autopilot re-registration; `DfciSettingsRequest` mailbox (claim NVRAM-DFCI-VARS-003) | payload `Get-NvramClassification` | `test_first_boot_payload.py` classification markers | SOURCED-THIRD-PARTY | Third-party rendering of vendor repo; per-vendor GUID sets beyond these not established; firmware may lock DFCI writes (Blocked with exact error) |
+| Add a Custom Script to Windows Setup | Microsoft Learn | https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup | 2021-10-05 / 2026-12-15 | `SetupComplete.cmd` runs as SYSTEM after setup and before the logon screen; exit codes are not verified; disabled on OEM-keyed images except Enterprise/Server; must not reboot from within (claim SETUPCOMPLETE-RUNTIME-004) | emission chain builder + payload report `limitations` | FirstBootPayload.Tests.ps1 chain tests (UNEXECUTED locally); `test_first_boot_payload.py` `exit /b 0` contract | SOURCED | Target edition applicability is gate:human; chain ends in unconditional `exit /b 0`; W3/specialize staging recorded DeferredBlocked |
+| Zero-length `SetFirmwareEnvironmentVariableEx` delete convention | Community (Stack Overflow corroboration; no primary Microsoft doc located) | https://stackoverflow.com/questions/43672933/how-to-delete-uefi-variable | accessed 2026-12-15 | Zero-length set with null buffer deletes a variable (claim NVRAM-DELETE-ZERO-005) | payload `Remove-NvramVariableEntry` | `test_first_boot_payload.py` `deleted-verified` + ERROR_* name contracts | UNVERIFIED (community-consistent) | Ships only because the governing operator prompt §13 mandates this mechanism; success reported only after readback returns ERROR_ENVVAR_NOT_FOUND; failures recorded verbatim; dump-before-delete mandatory; recheck_by 2027-03-15 |

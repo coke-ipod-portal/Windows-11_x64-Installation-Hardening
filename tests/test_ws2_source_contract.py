@@ -8,7 +8,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
-WRAPPER = ROOT / "Invoke-EnrollmentRemediation.ps1"
+# Single-file architecture: the compatibility wrapper was retired; it must not return.
+RETIRED_WRAPPER = ROOT / "Invoke-EnrollmentRemediation.ps1"
 
 BANNED_PATTERNS = [
     (re.compile(r"\?\?"), "null-coalescing ??"),
@@ -55,14 +56,12 @@ def offline_adapter(text):
 class TestMountedImageWs2Boundary(unittest.TestCase):
     def setUp(self):
         self.product = source(PRODUCT)
-        self.wrapper = source(WRAPPER)
         self.adapter = offline_adapter(self.product)
 
-    def test_product_and_wrapper_target_powershell_51(self):
-        for text in (self.product, self.wrapper):
-            self.assertIn("#Requires -Version 5.1", text)
-            self.assertIn("#Requires -PSEdition Desktop", text)
-            self.assertEqual([], banned_hits(text))
+    def test_product_target_powershell_51(self):
+        self.assertIn("#Requires -Version 5.1", self.product)
+        self.assertIn("#Requires -PSEdition Desktop", self.product)
+        self.assertEqual([], banned_hits(self.product))
         # Negative control proves the banned-construct scan detects a PS7-only token.
         self.assertEqual(["null-coalescing ??"], banned_hits(self.product + "\n$x = $null ?? 'bad'"))
 
@@ -70,21 +69,17 @@ class TestMountedImageWs2Boundary(unittest.TestCase):
         for token in ("ParameterSetName = 'LiveRemediation'", "function Invoke-WS2LiveRemediation", "Invoke-WS2LivePolicyReduction", "Get-WS2LiveReEnrollmentReductionDisposition", "AuthorizeLiveApply", "AuthorizeLivePolicyWrite", "AuthorizeLiveRollback"):
             with self.subTest(token=token):
                 self.assertNotIn(token, self.product)
-                self.assertNotIn(token, self.wrapper)
         # Negative control: restoring a live route is detected.
         self.assertIn("function Invoke-WS2LiveRemediation", self.product + "\nfunction Invoke-WS2LiveRemediation { }")
 
-    def test_compatibility_entry_requires_mounted_image_and_forwards_only_offline(self):
-        self.assertIn("[string] $ImageRoot", self.wrapper)
-        self.assertIn("[ValidateSet('Inventory', 'Plan', 'Apply', 'Verify', 'Rollback')]", self.wrapper)
-        self.assertIn("& $product @forward", self.wrapper)
-        self.assertIn("Live-endpoint inventory and remediation are intentionally not exposed", self.wrapper)
-        forbidden = ("Selection", "IncludeIncidentIdentifiers", "ExportEventLogs", "AuthorizeLive", "dsregcmd", "Invoke-Apply", "Invoke-Rollback")
-        for token in forbidden:
-            with self.subTest(token=token):
-                self.assertNotIn(token, self.wrapper)
-        # Negative control: an incident-selection input would violate the wrapper contract.
-        self.assertIn("-Selection", self.wrapper + "\n# -Selection")
+    def test_mounted_image_entry_is_the_offline_remediation_parameter_set(self):
+        # Single-file architecture: the mounted-image entry point lives on the product
+        # script as the OfflineRemediation parameter set; the retired wrapper is gone.
+        self.assertIn("ParameterSetName = 'OfflineRemediation'", self.product)
+        self.assertIn("Invoke-WS2OfflineRemediation", self.product)
+        self.assertFalse(RETIRED_WRAPPER.exists(), "retired compatibility wrapper must not be reintroduced")
+        # Negative control: a live-route token would violate the contract.
+        self.assertIn("-Selection", self.product + "\n# -Selection")
 
     def test_offline_adapter_has_truthful_inventory_and_never_calls_live_helpers(self):
         self.assertTrue(self.adapter)
@@ -146,10 +141,8 @@ class TestMountedImageWs2Boundary(unittest.TestCase):
         damaged = self.adapter.replace("Dismount-OfflineHive -HiveName $offlineSwHive", "Removed-For-Negative-Control", 1)
         self.assertNotIn("Dismount-OfflineHive -HiveName $offlineSwHive", damaged)
 
-    def test_wrapper_and_product_preserve_bom_and_no_duplicate_production_functions(self):
-        for path in (PRODUCT, WRAPPER):
-            self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"))
-        self.assertNotRegex(self.wrapper, r"(?m)^function\s+")
+    def test_product_preserves_bom_and_no_duplicate_production_functions(self):
+        self.assertTrue(PRODUCT.read_bytes().startswith(b"\xef\xbb\xbf"))
 
 
 if __name__ == "__main__":

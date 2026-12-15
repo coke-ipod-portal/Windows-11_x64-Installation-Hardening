@@ -76,12 +76,13 @@ class IrWarningContract(unittest.TestCase):
 
     def test_live_entrypoint_wiring_is_absent(self):
         product = read(PRODUCT)
-        wrapper = read(ROOT / "Invoke-EnrollmentRemediation.ps1")
         self.assertNotIn("LiveRemediation", product)
         self.assertNotIn("Invoke-WS2LiveRemediation", product)
         self.assertIn("only targets an already-mounted image", product)
-        self.assertIn("requires -ImageRoot", wrapper)
-        self.assertNotIn("AuthorizeLiveApply", wrapper)
+        # Single-file architecture: the mounted-image entry point is the
+        # OfflineRemediation parameter set on the product script itself.
+        self.assertIn("ParameterSetName = 'OfflineRemediation'", product)
+        self.assertNotIn("AuthorizeLiveApply", product)
         damaged = product + "\nfunction Invoke-WS2LiveRemediation { }"
         self.assertIn("Invoke-WS2LiveRemediation", damaged)
 

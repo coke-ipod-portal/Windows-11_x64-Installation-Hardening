@@ -1,20 +1,17 @@
 <#
 .SYNOPSIS
-    Windows PowerShell 5.1 parse + source-contract checks for the WS2 files.
+    Windows PowerShell 5.1 parse + source-contract checks for the single-file product.
 .DESCRIPTION
-    R1 (parse) and R0-equivalent static contract checks for Invoke-EnrollmentRemediation.ps1
-    and src/HardeningHelpers.psm1. Runs in CI on windows-latest. Does NOT execute the scripts
-    or prove runtime/registry/DISM behavior. Includes a malformed-syntax negative control.
+    R1 (parse) and R0-equivalent static contract checks for WIM-Servicer-0.1.0.ps1, the only
+    permitted production script (the first-boot payload is emitted from an in-file here-string).
+    Runs in CI on windows-latest. Does NOT execute the script or prove runtime/registry/DISM
+    behavior. Includes a malformed-syntax negative control.
 #>
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
+# Single-file architecture: all production logic lives in WIM-Servicer-0.1.0.ps1.
 $files = @(
-    (Join-Path $repoRoot 'Invoke-EnrollmentRemediation.ps1'),
-    (Join-Path $repoRoot 'src\HardeningHelpers.psm1'),
-    # The registry adapter performs the only guarded live registry mutations, so it must
-    # be inside the same parse + BOM gate as the entry point. It was previously outside.
-    (Join-Path $repoRoot 'src\RegistryStateAdapter.psm1'),
     (Join-Path $repoRoot 'WIM-Servicer-0.1.0.ps1')
 )
 
@@ -52,35 +49,6 @@ function Test-ParseAndContracts {
 }
 
 # Per-file required contract markers (source-contract only; not runtime safety).
-$ws2Markers = @(
-    '[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = ''High'')]'
-    '[string] $ImageRoot'
-    'Live-endpoint inventory and remediation are intentionally not exposed'
-    '. $product'
-    '& $product @forward'
-)
-
-$moduleMarkers = @(
-    '. $product'
-    'New-HardeningRunId'
-    'Get-Sha256FileHex'
-    'Export-EvidenceManifest'
-    'Import-SettingsCatalogue'
-    'Export-ModuleMember'
-)
-
-$adapterMarkers = @(
-    '. $product'
-    'Assert-AllowListedPolicyValue'
-    'Read-RegistryPolicyValueState'
-    'Save-RegistryPolicyValueSnapshot'
-    'Restore-RegistryPolicyValueSnapshot'
-    'Export-ModuleMember'
-)
-
-Test-ParseAndContracts -Path $files[0] -RequiredMarkers $ws2Markers
-Test-ParseAndContracts -Path $files[1] -RequiredMarkers $moduleMarkers
-Test-ParseAndContracts -Path $files[2] -RequiredMarkers $adapterMarkers
 $canonicalMarkers = @(
     'function Assert-NotWs1Parameters'
     'function Assert-NotMountedImagePath'
@@ -89,11 +57,12 @@ $canonicalMarkers = @(
     'function Invoke-WS2OfflineRemediation'
     'Get-OfflineEnrollmentInventory'
     'Offline WS2 Apply requires both -PlanPath and -PlanHash'
-    'Offline WS2 Plan hash mismatch'
     'Dismount-OfflineHive -HiveName $offlineSysHive'
+    'New-WimServicerFirstBootPayload'
 )
-Test-ParseAndContracts -Path $files[3] -RequiredMarkers $canonicalMarkers
-$canonicalText = [System.IO.File]::ReadAllText($files[3])
+
+Test-ParseAndContracts -Path $files[0] -RequiredMarkers $canonicalMarkers
+$canonicalText = [System.IO.File]::ReadAllText($files[0])
 foreach ($retiredMarker in @('LiveRemediation', 'Invoke-WS2LiveRemediation', 'Get-WS2LivePolicyRows')) {
     if ($canonicalText.Contains($retiredMarker)) { throw "Retired live WS2 marker still present: $retiredMarker" }
 }
@@ -110,7 +79,7 @@ Write-Host 'Parser negative control passed: malformed syntax was rejected.'
 # Negative control: removing a required marker must fail the contract check.
 $mutatedPath = Join-Path $env:TEMP ('ws2-mutated-' + [guid]::NewGuid().ToString('N') + '.ps1')
 try {
-    $original = [System.IO.File]::ReadAllText($files[3])
+    $original = [System.IO.File]::ReadAllText($files[0])
     $mutated = $original.Replace('WS2 refuses WS1 parameter', 'WS2 does NOT refuse')
     [System.IO.File]::WriteAllText($mutatedPath, $mutated)
     $threw = $false

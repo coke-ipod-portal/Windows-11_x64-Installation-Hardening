@@ -21,13 +21,11 @@ WS2 **never** contacts, authenticates to, probes, or modifies tenant / attacker 
 
 ```
 WIM-Servicer-0.1.0.ps1        Canonical WS1 + mounted-image-only nested WS2 implementation
+                              (single production file; all shared helpers are functions inside it)
 WIM-Servicer-Catalogue.json  WS1 static offline-policy catalogue (159 rows, data-driven; see below)
-Invoke-EnrollmentRemediation.ps1  Legacy-named compatibility shim; requires mounted-image -ImageRoot
-src/HardeningHelpers.psm1     Compatibility/test shim; exports canonical shared helpers
-src/RegistryStateAdapter.psm1 Compatibility/test shim; exports canonical guarded registry adapter
 tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
 docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
-state/                       Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
+state/                        Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
 ```
 
 ## Prerequisites
@@ -59,7 +57,7 @@ WS2 against the image already mounted by WS1 (WHIM). Inventory and Plan are read
 .\WIM-Servicer-0.1.0.ps1 -Phase Verify -ImageRoot C:\mount\whim
 ```
 
-There is no live-endpoint quick start: live WS2 was deliberately retired. The compatibility shim `Invoke-EnrollmentRemediation.ps1` also requires `-ImageRoot` and forwards only mounted-image parameters.
+There is no live-endpoint quick start: live WS2 was deliberately retired. The legacy compatibility shim `Invoke-EnrollmentRemediation.ps1` and the `src/*.psm1` test shims were retired on 2026-12-15; all production logic lives in `WIM-Servicer-0.1.0.ps1` and its `-Phase` mounted-image parameter set is the only WS2 entry point.
 
 ### One-command verification
 
@@ -126,6 +124,71 @@ Two paths are special and do not take the commit path: `-WhatIf` preview and an 
 declined at the `ShouldProcess` prompt. Both return early, perform no writes, and leave the
 process exit code to the natural script exit (the `exit $script:ExitCode` line is bypassed on
 those paths); neither commits nor modifies any image.
+
+## First-boot payload (Tier B, window W2)
+
+The only permitted production artifact outside `WIM-Servicer-0.1.0.ps1` is the first-boot
+payload, emitted from an in-file here-string so the servicer remains the single source of
+truth. The emitted payload never imports or dot-sources the servicer.
+
+Stage it against an already-mounted image (high-impact confirmation; `-WhatIf` prints the
+plan and writes nothing):
+
+```powershell
+# From a dot-sourced or child-process context on the servicing host:
+$r = New-WimServicerFirstBootPayload -ImageRoot C:\mount\whim -NvramMode EnrollmentOnly `
+     -VerifyValues @(@{ Path='SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM'; Name='AutoEnrollMDM'; Data=0 }) `
+     -RunId <run-id> -Confirm
+$r.PayloadSha256   # byte-stable for a fixed servicer hash
+```
+
+WS1 can also stage it directly during a real apply run (mount live) with
+`-StageFirstBootPayload` (plus `-NvramMode Off|EnrollmentOnly|Aggressive`, default
+`EnrollmentOnly`, and `-StageFirstLogonTask` for the opt-in W3 first-logon task). While its mount is live, WS1 invokes or truthfully records every nested WS2
+phase — `Inventory`, `Plan`, `RiskGate`, `Apply`, `Re-enrollment reduction`, `Verify`,
+`First-boot staging`, `Rollback` — each with a result from
+`AppliedOffline / StagedFirstBoot / Inventoried / Planned / NotApplicable / DeferredBlocked / Blocked`
+plus a reason and evidence; phases are never silently skipped. All records land in the WS1
+evidence manifest under `nested_ws2_phases` and as `Nested WS2 offline phase:` log lines.
+Without `-StageFirstBootPayload`, staging is recorded `NotApplicable` with the operator-request
+reason; `-Discard` runs record `NotApplicable` (staging would be discarded with the changes).
+The WS2 standalone parameter set refuses both new WS1-only parameters.
+
+Emitted into the image:
+
+| File | Purpose |
+|------|---------|
+| `\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1` | Payload (BOM-less ASCII; parses under Windows PowerShell 5.1) |
+| `\Windows\Setup\Scripts\WimServicer\WimServicer-Config.json` | Deterministic step/verify/NVRAM-mode config |
+| `\Windows\Setup\Scripts\WimServicer\WimServicer-Emission.json` | Emission manifest: hashes, actions, DeferredBlocked reasons |
+| `\Windows\Setup\Scripts\SetupComplete.cmd` | Entry point; created fresh, or an existing script is preserved as `SetupComplete.cmd.oem.<sha256-12>` and chained first; always ends in an unconditional `exit /b 0` |
+| `\Windows\System32\Tasks\WimServicer\FirstBoot-User.xml` | Opt-in W3 (`-StageFirstLogonTask`): first-logon task XML; registration/execution `OFFLINE-TASK-REGISTRATION-UNVERIFIED` |
+| `\ProgramData\WimServicer\FirstLogon-Marker.ps1` | Standalone marker the W3 task runs at first logon (schema + UTC timestamp only; no identifiers) |
+
+Payload behavior at first boot (SYSTEM, before first logon): bounded wall-clock budget,
+per-step timeout, one retry maximum, idempotency marker `ProgramData\WimServicer\state.json`
+(completed marker short-circuits with a recorded reason), JSONL event log + transcript under
+`Windows\Logs\WimServicer\` mirrored to `ProgramData\WimServicer\`, `-Audit` read-only mode,
+NVRAM dump-before-delete with per-variable classification (default `keep`; `EnrollmentOnly`
+deletes researched enrollment candidates such as the Autopilot DeviceLink variables; deletion
+success is only reported after readback proves absence), `-RestoreNvram <dump>` restore mode,
+and no network access unless `-AllowNetworkVerify` with operator-supplied targets.
+
+Known limits: `SetupComplete.cmd` does not run on OEM-keyed images except Enterprise/Server
+editions (SOURCED `SETUPCOMPLETE-RUNTIME-004`); the W3 first-logon window is **opt-in**
+(`-StageFirstLogonTask`): staging writes a plain scheduled-task XML + standalone marker script
+and is labeled `OFFLINE-TASK-REGISTRATION-UNVERIFIED` (file placement only — never
+`Register-ScheduledTask`; registration and first-logon execution must be observed on a real
+boot); specialize `RunSynchronous` staging remains `DeferredBlocked` until its offline merge
+path is proven;
+NVRAM absence is claimed only where enumeration (`NtEnumerateSystemEnvironmentValuesEx`,
+undocumented) or a per-name probe resolved; everything is local state — no server-side or
+tenant record is touched. **Payload audit before any real deployment:** run the emitted
+`WimServicer-FirstBoot.ps1 -Audit -Config <config>` on a booted disposable VM and read the
+report under `Windows\Logs\WimServicer\`.
+
+Byte-stability and PS 5.1 parse of the emitted payload are proved by
+`tests/FirstBootPayload.Tests.ps1` (Windows CI; UNEXECUTED in this Linux sandbox).
 
 ## WS1 source validation (Part 11 steps 1-2)
 
@@ -288,10 +351,8 @@ the bullets below summarize the highest-impact boundaries.
 - `docs/offline-inventory-coverage.md` — which offline inventories exist and what they cannot see.
 - `docs/live-lab-validation-plan.md` — WPBT / DFCI / live-lab plan and its limits.
 - `docs/residual-risk.md` — consolidated limitations, scope boundaries, and what is not proven.
-- `src/HardeningHelpers.psm1` — forwarding shim for the canonical pure helpers (logging, hashing, evidence manifest, catalogue).
 - `verify.py` — one-command portable verifier (suite, state validation, mutation controls, encoding and deliverable checks).
-- `src/RegistryStateAdapter.psm1` — forwarding shim for the canonical allow-listed MDM/WorkplaceJoin DWORD snapshot adapter. Live policy reduction snapshots and restores through the canonical dispatcher; generic live Apply is separately gated.
-- `Windows_PowerShell_5.1_SKILL.md` — PowerShell 5.1 authoring constraints used by both scripts.
+- `Windows_PowerShell_5.1_SKILL.md` — PowerShell 5.1 authoring constraints used by the servicer and emitted payload.
 - `state/` — engineering ledger, claims, guards, queue, handoff.
 
 ## Consolidated human-validation checklist

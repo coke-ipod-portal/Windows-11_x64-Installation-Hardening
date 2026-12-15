@@ -1,12 +1,13 @@
 ﻿<#
 .SYNOPSIS
-    Pester tests for the WS2 shared helper module (HardeningHelpers.psm1).
+    Pester tests for the WS2 shared helper functions in WIM-Servicer-0.1.0.ps1.
 
 .DESCRIPTION
-    R4 (Pester): this file covers the compatibility modules, pure helpers and mocked
-    adapter behavior; destructive operations are not executed here. The separate
-    WIM-Servicer.DotSource.Tests.ps1 covers mocked rollback, discovery and offline
-    phase outcomes. Windows runtime and real endpoint/image coverage remain an R7 gate.
+    R4 (Pester): this file covers the pure helpers and mocked adapter behavior defined in
+    the single production script (WIM-Servicer-0.1.0.ps1); destructive operations are not
+    executed here. The separate WIM-Servicer.DotSource.Tests.ps1 covers mocked rollback,
+    discovery and offline phase outcomes. Windows runtime and real endpoint/image coverage
+    remain an R7 gate.
 
     Run on Windows CI or a Windows host with Pester 5 installed:
         Install-Module Pester -RequiredVersion 5.* -Force -SkipPublisherCheck
@@ -14,7 +15,9 @@
     NOTE: Pester 5 does NOT reliably expose $PSScriptRoot inside Describe/BeforeAll
     blocks, and it points the working directory at TestDrive while blocks run. So the
     repository root is captured HERE, at script scope, where $PSScriptRoot is valid, and
-    module resolution inside BeforeAll starts from that captured value.
+    the product script is dot-sourced from that captured value. Dot-sourcing is
+    definitions-only (guarded by $MyInvocation.InvocationName -ne '.'); it starts no
+    operation and performs no writes.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -26,53 +29,25 @@ if ($PSScriptRoot) { $global:WS2TestRepoRoot = $PSScriptRoot }
 elseif ($PSCommandPath) { $global:WS2TestRepoRoot = Split-Path -Parent $PSCommandPath }
 else { $global:WS2TestRepoRoot = (Get-Location).Path }
 
-Describe 'WS2 HardeningHelpers module import' {
-    # A dedicated test makes an import failure report ITS OWN error, once. If the
-    # import lives in the shared BeforeAll, Pester marks every other test failed with
-    # an empty ErrorRecord and 'Executed : False', which hides the real cause (exactly
-    # what CI showed before this split).
-    It 'loads both modules and exposes every required function' {
-        $resolvedModule = $null
-        $probeRoots = @()
-        if ($global:WS2TestRepoRoot) { $probeRoots += $global:WS2TestRepoRoot }
-        if ($env:GITHUB_WORKSPACE) { $probeRoots += $env:GITHUB_WORKSPACE }
-        $walk = (Get-Location).Path
-        for ($depth = 0; $depth -lt 5; $depth++) {
-            if (-not $walk) { break }
-            $probeRoots += $walk
-            $walk = Split-Path -Parent $walk
-        }
-        $candidates = @()
-        foreach ($root in $probeRoots) {
-            $candidates += (Join-Path $root 'src\HardeningHelpers.psm1')
-            $candidates += (Join-Path $root '..\src\HardeningHelpers.psm1')
-        }
-        $candidates = @($candidates | Select-Object -Unique)
-        foreach ($candidate in $candidates) {
-            try {
-                $full = [System.IO.Path]::GetFullPath($candidate)
-                if (Test-Path -LiteralPath $full -PathType Leaf) { $resolvedModule = $full; break }
-            } catch { <# ignore candidate resolution errors #> }
-        }
-        if (-not $resolvedModule) {
-            throw ('WS2 helper module not found. Probed: {0}' -f ($candidates -join '; '))
-        }
+# Dot-source the single production script so its functions are available to every
+# Describe block in this file. The script's entry dispatch is guarded by
+# `if ($MyInvocation.InvocationName -ne '.')`, so this performs no operation.
+$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-0.1.0.ps1'
+if (-not (Test-Path -LiteralPath $global:WS2ProductScript -PathType Leaf)) {
+    throw ('WS2 product script not found: {0}' -f $global:WS2ProductScript)
+}
+. $global:WS2ProductScript
 
-        # -Global is required, not stylistic: Pester 5 runs It bodies in a scope where a
-        # module imported into the current block's scope is not visible.
-        Import-Module -Name $resolvedModule -Force -Global
-        $resolvedAdapter = Join-Path (Split-Path -Parent $resolvedModule) 'RegistryStateAdapter.psm1'
-        if (-not (Test-Path -LiteralPath $resolvedAdapter -PathType Leaf)) { throw 'WS2 registry adapter module not found' }
-        Import-Module -Name $resolvedAdapter -Global
-
+Describe 'WS2 product script dot-source' {
+    # A dedicated test makes a load failure report ITS OWN error, once. If the
+    # dot-source lived in the shared BeforeAll, Pester marks every other test failed
+    # with an empty ErrorRecord and 'Executed : False', which hides the real cause.
+    It 'loads the product script and exposes every required function' {
         $requiredCommandNames = @(
             'New-HardeningRunId', 'Get-Sha256FileHex', 'Get-Sha256StringHex', 'Add-FileLine',
             'Write-JsonEventLogLine', 'Write-HumanTranscriptLine', 'Export-EvidenceManifest',
             'Import-SettingsCatalogue', 'ConvertTo-RegistryValueSnapshot', 'Get-RegistryValueRestorePlan',
-            # A re-import with -Force would unload and reload the module, discarding the
-            # -Global import above and emptying the session of these functions. Loading
-            # without -Force keeps a single instance per session.
-            # adapter surface actually exported by src/RegistryStateAdapter.psm1
+            # adapter surface defined in WIM-Servicer-0.1.0.ps1
             'Assert-AllowListedPolicyValue', 'Read-RegistryPolicyValueState',
             'Save-RegistryPolicyValueSnapshot', 'Set-RegistryPolicyValueState',
             'Remove-RegistryPolicyValueState', 'Remove-NewEmptyRegistryPolicyKey',
@@ -82,24 +57,20 @@ Describe 'WS2 HardeningHelpers module import' {
             -not (Get-Command -Name $_ -CommandType Function -ErrorAction SilentlyContinue)
         })
         if ($missingCommands.Count -gt 0) {
-            throw ('modules did not expose: {0}' -f ($missingCommands -join ', '))
+            throw ('product script did not expose: {0}' -f ($missingCommands -join ', '))
         }
-        $resolvedModule | Should -Not -BeNullOrEmpty
+        $global:WS2ProductScript | Should -Not -BeNullOrEmpty
     }
 }
 
-Describe 'WS2 HardeningHelpers pure helpers' {
+Describe 'WS2 shared helper functions' {
     BeforeAll {
-        # Ensure the import test ran first (Pester runs Describe blocks in file order) and
-        # re-assert, so a missing import fails here with a clear message rather than
-        # cascading into 16 assertion failures.
+        # Ensure the dot-source test ran first (Pester runs Describe blocks in file order)
+        # and re-assert, so a missing load fails here with a clear message rather than
+        # cascading into assertion failures.
         if (-not (Get-Command -Name New-HardeningRunId -CommandType Function -ErrorAction SilentlyContinue)) {
-            throw 'HardeningHelpers is not imported; the import Describe block must pass first.'
+            throw 'Product script functions are not loaded; the dot-source Describe block must pass first.'
         }
-    }
-    AfterAll {
-        Remove-Module -Name RegistryStateAdapter -ErrorAction SilentlyContinue
-        Remove-Module -Name HardeningHelpers -ErrorAction SilentlyContinue
     }
 
     It 'New-HardeningRunId returns a RUN- prefixed identifier' {
@@ -203,7 +174,7 @@ Describe 'WS2 HardeningHelpers pure helpers' {
         # A Mock must exist for Should -Invoke to inspect call counts; without it Pester
         # throws 'Could not find Mock for command Read-RegistryPolicyValueState' even
         # though the rejection itself happened correctly.
-        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } } -ModuleName RegistryStateAdapter
+        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } }
         $dir = Join-Path $env:TEMP ('ws2-reginvalid-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $dir | Out-Null
         try {
@@ -212,13 +183,13 @@ Describe 'WS2 HardeningHelpers pure helpers' {
             [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
             $hash = Get-Sha256FileHex -Path $path
             { Restore-RegistryPolicyValueSnapshot -SnapshotPath $path -ExpectedSha256 $hash -Confirm:$false } | Should -Throw
-            Should -Invoke Read-RegistryPolicyValueState -Times 0 -Exactly -ModuleName RegistryStateAdapter
+            Should -Invoke Read-RegistryPolicyValueState -Times 0 -Exactly
         }
         finally { Remove-Item -LiteralPath $dir -Recurse -Force }
     }
 
     It 'writes a create-new snapshot for an absent policy value and returns its hash' {
-        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } } -ModuleName RegistryStateAdapter
+        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } }
         $dir = Join-Path $env:TEMP ('ws2-regsnap-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $dir | Out-Null
         try {
@@ -233,37 +204,37 @@ Describe 'WS2 HardeningHelpers pure helpers' {
     }
 
     It 'restores an existing DWORD using a verified snapshot while leaving registry I/O mocked' {
-        Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 0 } } -ModuleName RegistryStateAdapter
+        Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 0 } }
         $dir = Join-Path $env:TEMP ('ws2-regrestore-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $dir | Out-Null
         try {
             $path = Join-Path $dir 'before.json'
             $saved = Save-RegistryPolicyValueSnapshot -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM' -Name DisableRegistration -SnapshotPath $path -Confirm:$false
-            Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 } } -ModuleName RegistryStateAdapter
-            Mock Set-RegistryPolicyValueState {} -ModuleName RegistryStateAdapter
+            Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 } }
+            Mock Set-RegistryPolicyValueState {}
             $restored = Restore-RegistryPolicyValueSnapshot -SnapshotPath $path -ExpectedSha256 $saved.Sha256 -Confirm:$false
             $restored.Outcome | Should -Be 'Restored'
             $restored.Operation | Should -Be 'RestoreValue'
-            Should -Invoke Set-RegistryPolicyValueState -Times 1 -Exactly -ModuleName RegistryStateAdapter
+            Should -Invoke Set-RegistryPolicyValueState -Times 1 -Exactly
         }
         finally { Remove-Item -LiteralPath $dir -Recurse -Force }
     }
 
     It 'removes only a new value and asks the adapter to remove only an empty newly created key' {
-        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } } -ModuleName RegistryStateAdapter
+        Mock Read-RegistryPolicyValueState { return @{ key_existed = $false; value_existed = $false; kind = $null; data = $null } }
         $dir = Join-Path $env:TEMP ('ws2-regabsent-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $dir | Out-Null
         try {
             $path = Join-Path $dir 'before.json'
             $saved = Save-RegistryPolicyValueSnapshot -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin' -Name BlockAADWorkplaceJoin -SnapshotPath $path -Confirm:$false
-            Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 } } -ModuleName RegistryStateAdapter
-            Mock Remove-RegistryPolicyValueState {} -ModuleName RegistryStateAdapter
-            Mock Remove-NewEmptyRegistryPolicyKey { return $true } -ModuleName RegistryStateAdapter
+            Mock Read-RegistryPolicyValueState { return @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 } }
+            Mock Remove-RegistryPolicyValueState {}
+            Mock Remove-NewEmptyRegistryPolicyKey { return $true }
             $restored = Restore-RegistryPolicyValueSnapshot -SnapshotPath $path -ExpectedSha256 $saved.Sha256 -Confirm:$false
             $restored.Operation | Should -Be 'RemoveValue'
             $restored.RemovedEmptyKey | Should -BeTrue
-            Should -Invoke Remove-RegistryPolicyValueState -Times 1 -Exactly -ModuleName RegistryStateAdapter
-            Should -Invoke Remove-NewEmptyRegistryPolicyKey -Times 1 -Exactly -ModuleName RegistryStateAdapter
+            Should -Invoke Remove-RegistryPolicyValueState -Times 1 -Exactly
+            Should -Invoke Remove-NewEmptyRegistryPolicyKey -Times 1 -Exactly
         }
         finally { Remove-Item -LiteralPath $dir -Recurse -Force }
     }

@@ -10,15 +10,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
-SOURCES = (ROOT / "src/HardeningHelpers.psm1", ROOT / "src/RegistryStateAdapter.psm1")
+# Single-file architecture: no separate production entry points or modules.
+# These paths must NOT exist; all production logic lives in PRODUCT.
+RETIRED_SHIMS = (ROOT / "Invoke-EnrollmentRemediation.ps1", ROOT / "src/HardeningHelpers.psm1", ROOT / "src/RegistryStateAdapter.psm1")
 SHARED_REQUIRED = set("New-HardeningRunId Get-FileHashSha256Hex Get-Sha256FileHex Get-Sha256StringHex Add-FileLine Write-JsonEventLogLine Write-HumanTranscriptLine Export-EvidenceManifest Import-SettingsCatalogue ConvertTo-RegistryValueSnapshot Get-RegistryValueRestorePlan Assert-AllowListedPolicyValue Resolve-RegistrySubPath Read-RegistryPolicyValueState Save-RegistryPolicyValueSnapshot ConvertFrom-SnapshotDocument Set-RegistryPolicyValueState Remove-RegistryPolicyValueState Remove-NewEmptyRegistryPolicyKey Restore-RegistryPolicyValueSnapshot".split())
 
 
-def missing_functions(product_text, source_texts):
+def missing_functions(product_text):
     available = set(re.findall(r"(?im)^function\s+([\w-]+)", product_text))
-    for text in source_texts:
-        if not re.findall(r"'([A-Za-z][\w-]*)'", text):
-            return ["shim-export-list"]
     return sorted(SHARED_REQUIRED - available)
 
 
@@ -39,10 +38,9 @@ class TestSingleFileArchitecture(unittest.TestCase):
         self.product = PRODUCT.read_text(encoding="utf-8-sig")
 
     def test_shared_ws2_and_registry_functions_remain_in_product(self):
-        sources = [path.read_text(encoding="utf-8-sig") for path in SOURCES]
-        self.assertEqual([], missing_functions(self.product, sources))
+        self.assertEqual([], missing_functions(self.product))
         damaged = re.sub(r"(?im)^function\s+New-HardeningRunId\b", "function Removed-For-Negative-Control", self.product, count=1)
-        self.assertIn("New-HardeningRunId", missing_functions(damaged, sources))
+        self.assertIn("New-HardeningRunId", missing_functions(damaged))
 
     def test_live_endpoint_entrypoint_and_parameter_set_are_removed(self):
         forbidden = ("LiveRemediation", "Invoke-WS2LiveRemediation", "Invoke-WS2LivePolicyReduction", "Get-WS2LiveReEnrollmentReductionDisposition", "AuthorizeLiveApply", "AuthorizeLivePolicyWrite", "AuthorizeLiveRollback")
@@ -135,10 +133,10 @@ class TestSingleFileArchitecture(unittest.TestCase):
         # Negative control: an invented value is not in the WS1 catalogue subset.
         self.assertNotIn(("Policies\\Microsoft\\Windows\\MDM", "InventedValue", "1"), catalogue)
 
-    def test_compatibility_files_do_not_duplicate_production_functions(self):
-        for path in (ROOT / "Invoke-EnrollmentRemediation.ps1", *SOURCES):
-            text = path.read_text(encoding="utf-8-sig")
-            self.assertNotRegex(text, r"(?m)^function\s+")
+    def test_compatibility_shims_do_not_exist(self):
+        for path in RETIRED_SHIMS:
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                self.assertFalse(path.exists(), "single-file architecture: retired shim must not be reintroduced")
 
     def test_offline_whim_adapter_is_part_of_the_outer_workstream(self):
         self.assertIn("# --- OfflineRemediation parameter set (WS2 against an already-mounted WIM image", self.product)

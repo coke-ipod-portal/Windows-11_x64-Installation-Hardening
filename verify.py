@@ -28,13 +28,10 @@ REQUIRED_FILES = [
     "SPEC_WS1.md",
     "SPEC_WS2.md",
     "SPEC_STANDARDS.md",
-    "Invoke-EnrollmentRemediation.ps1",
     "WIM-Servicer-Catalogue.json",
     "README.md",
     "Windows_PowerShell_5.1_SKILL.md",
     "PSScriptAnalyzerSettings.psd1",
-    "src/HardeningHelpers.psm1",
-    "src/RegistryStateAdapter.psm1",
     "tests/WS2.Remediation.Tests.ps1",
     "tests/WIM-Servicer.DotSource.Tests.ps1",
     "tests/parse-powershell51.ps1",
@@ -105,8 +102,7 @@ def check_encoding() -> None:
     bad_bom = []
     crlf = []
     undecodable = []
-    for path in [ROOT / "WIM-Servicer-0.1.0.ps1", ROOT / "Invoke-EnrollmentRemediation.ps1",
-                 ROOT / "src" / "HardeningHelpers.psm1", ROOT / "src" / "RegistryStateAdapter.psm1"]:
+    for path in [ROOT / "WIM-Servicer-0.1.0.ps1"]:
         raw = path.read_bytes()
         if not raw.startswith(b"\xef\xbb\xbf"):
             bad_bom.append(str(path.relative_to(ROOT)))
@@ -137,9 +133,6 @@ def check_encoding() -> None:
 def check_banned_syntax() -> None:
     files = [
         ROOT / "WIM-Servicer-0.1.0.ps1",
-        ROOT / "Invoke-EnrollmentRemediation.ps1",
-        ROOT / "src" / "HardeningHelpers.psm1",
-        ROOT / "src" / "RegistryStateAdapter.psm1",
     ]
     hits = []
     for path in files:

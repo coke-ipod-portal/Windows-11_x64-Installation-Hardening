@@ -133,6 +133,20 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Optional evidence-manifest path (JSON-lines). Written once, never overwritten. Emitted only on non-WhatIf runs (Part 11 step 9).', ParameterSetName = 'OfflineImage')]
     [string] $EvidenceManifestPath,
 
+    # Tier B: stage the first-boot payload into the mounted image during WS1 apply
+    # (default off so existing runs remain byte-stable; staged runs record the
+    # 'First-boot staging' nested phase as StagedFirstBoot or a truthful refusal).
+    [switch] $StageFirstBootPayload,
+
+    # UEFI NVRAM first-boot mode used with -StageFirstBootPayload (payload-side
+    # classification only; WS1 itself never reads or writes firmware variables).
+    [ValidateSet('Off', 'EnrollmentOnly', 'Aggressive')]
+    [string] $NvramMode = 'EnrollmentOnly',
+
+    # W3 opt-in: also stage the first-logon task XML + marker when staging the
+    # first-boot payload (registration/execution UNVERIFIED until observed).
+    [switch] $StageFirstLogonTask,
+
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipVerification,
 
@@ -210,6 +224,7 @@ $script:MountAttempted = $false
 $script:MountResidueDetected = $false
 $script:SystemHiveLoaded = $false
 $script:SoftwareHiveLoaded = $false
+$script:DefaultUserHiveLoaded = $false
 $script:Committed = $false
 $script:CommitAttempted = $false
 $script:DiscardAttempted = $false
@@ -233,6 +248,7 @@ $script:CatalogueSelectedCount = 0
 $script:CatalogueSnapshot = $null
 $script:FinalImageSha256 = $null
 $script:ManifestPathResolved = $null
+$script:NestedWs2Phases = New-Object System.Collections.ArrayList
 $script:EvidenceManifestWritten = $false
 $script:WriteSuccess = 0
 $script:WriteFailed = 0
@@ -242,6 +258,10 @@ $script:StartTime = Get-Date
 $runId = [guid]::NewGuid().ToString('N')
 $script:SystemHiveName = 'OWH_SYS_' + $runId
 $script:SoftwareHiveName = 'OWH_SOFT_' + $runId
+$script:DefaultUserHiveName = 'OWH_USR_' + $runId
+# Always-defined evidence summaries so the manifest never references an unset variable.
+$script:TargetMetadata = [ordered]@{ status = 'not-read' }
+$script:DefaultUserProfileSummary = [ordered]@{ status = 'not-read' }
 $script:RegExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\reg.exe' } else { $null }
 $script:DismExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\dism.exe' } else { $null }
 
@@ -2446,6 +2466,7 @@ function Mount-OfflineHive {
     Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('LOAD', "HKLM\$HiveName", "`"$HiveFile`"") -Description "reg.exe LOAD HKLM\$HiveName"
     if ($HiveName -eq $script:SystemHiveName) { $script:SystemHiveLoaded = $true }
     elseif ($HiveName -eq $script:SoftwareHiveName) { $script:SoftwareHiveLoaded = $true }
+    elseif ($HiveName -eq $script:DefaultUserHiveName) { $script:DefaultUserHiveLoaded = $true }
     else { throw 'Unexpected hive name.' }
     Write-StatusLog "Loaded offline hive HKLM\$HiveName from '$HiveFile'." -Level Success
 }
@@ -2979,6 +3000,11 @@ function Get-PolicyCatalog {
 
     # The second load (apply) must retain the effective selection count used by
     # offline verification; unlike disclosure accumulators, this is not additive.
+    # The runtime-gate disclosure count must describe the EFFECTIVE plan too:
+    # every row that survives opt-in/category filtering carries a runtime gate
+    # (enforced at load), so recount here instead of trusting the pre-filter
+    # tallies - the manifest must not count rows this run will not write.
+    $script:CatalogueRowsWithRuntimeGate = $catalog.Count
     $script:CatalogueSelectedCount = $catalog.Count
     return $catalog
 }
@@ -3496,7 +3522,7 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'StageFirstLogonTask', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
@@ -3617,6 +3643,170 @@ function Get-WS2ReEnrollmentPolicyRows {
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM'; Name = 'DisableRegistration'; Data = 1; Claim = 'C-0015' },
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin'; Name = 'BlockAADWorkplaceJoin'; Data = 1; Claim = 'C-0017' }
     )
+}
+
+# Nested WS2 phases recorded by WS1 while its mount is live (the outer-stream
+# contract): every phase returns a truthful result - AppliedOffline,
+# StagedFirstBoot, Inventoried, Planned, NotApplicable, DeferredBlocked or
+# Blocked - with a reason and evidence; a phase is never silently skipped.
+function Add-Ws1NestedPhaseRecord {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][System.Collections.ArrayList] $Sink,
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $Phase,
+        [Parameter(Mandatory = $true)][ValidateSet('AppliedOffline', 'StagedFirstBoot', 'Inventoried', 'Planned', 'NotApplicable', 'DeferredBlocked', 'Blocked')][string] $Result,
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $Reason,
+        $Evidence
+    )
+    $record = [ordered]@{
+        phase    = $Phase
+        result   = $Result
+        reason   = $Reason
+        evidence = $Evidence
+    }
+    $null = $Sink.Add($record)
+    Write-StatusLog ("Nested WS2 offline phase: " + ($record | ConvertTo-Json -Compress -Depth 6))
+}
+
+function Invoke-Ws1NestedWs2Phases {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Context,
+        [Parameter(Mandatory = $true)][System.Collections.ArrayList] $PhaseSink
+    )
+    $mountDir = [string]$Context.MountDir
+    $whatif = [bool]$Context.WhatIf
+    $discard = [bool]$Context.Discard
+
+    # Phase Inventory: WS1 already ran the read-only inventories against this mount.
+    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'Inventory' -Result 'Inventoried' -Reason 'WS1 read-only offline inventories captured against the live mount before any policy write' -Evidence ([ordered]@{ image_root = $mountDir; enrollment_records = [int]$Context.EnrollmentInventoryCount; certificate_records = [int]$Context.CertificateInventoryCount; scheduled_task_records = [int]$Context.ScheduledTaskInventoryCount; provisioning_package_records = [int]$Context.ProvisioningPackageCount; note = 'presence/count metadata only; no enrollment state changed or removed' })
+
+    # Phase Plan: the shared curated WS2 subset, hashed for evidence.
+    $ws2Rows = @(Get-WS2ReEnrollmentPolicyRows)
+    $planJson = ($ws2Rows | ConvertTo-Json -Depth 6)
+    $shaAlgo = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $planBytes = [System.Text.Encoding]::UTF8.GetBytes([string]$planJson)
+        $planSha = ([System.BitConverter]::ToString($shaAlgo.ComputeHash($planBytes)) -replace '-', '').ToLowerInvariant()
+    }
+    finally { $shaAlgo.Dispose() }
+    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'Plan' -Result 'Planned' -Reason 'curated WS2 re-enrollment policy plan computed from the shared catalogue subset (no incident identifiers)' -Evidence ([ordered]@{ plan_rows = $ws2Rows.Count; plan_sha256 = $planSha; claims = @($ws2Rows | ForEach-Object { $_.Claim }) })
+
+    # Phase RiskGate: summary computed for this mount; WS1 keeps its own
+    # Backup/verification commit contract and never silently enforces this gate.
+    $gate = Get-WS2OfflineRiskGateSummary -ImageRoot $mountDir
+    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'RiskGate' -Result 'Planned' -Reason ('risk gate summary computed for the mounted image (state=' + [string]$gate.state + '); WS1 commit gating remains its own Backup/verification contract') -Evidence $gate
+
+    # Phase Apply + Re-enrollment reduction: the three researched rows, judged
+    # from the WS1 evidence rows actually written and readback-verified.
+    $applyJudgements = @()
+    $anyBlocked = $false
+    $anyApplied = $false
+    $anyPlanned = $false
+    $anyDeferred = $false
+    $allMissing = $true
+    foreach ($row in $ws2Rows) {
+        $match = $null
+        foreach ($evidenceRow in $Context.EvidenceRows) {
+            if ([string]$evidenceRow.Path -eq [string]$row.Path -and [string]$evidenceRow.Name -eq [string]$row.Name) { $match = $evidenceRow; break }
+        }
+        $entry = [ordered]@{ path = $row.Path; name = $row.Name; claim = $row.Claim }
+        if ($null -eq $match) {
+            $entry['result'] = 'NotApplicable'
+            $entry['reason'] = 'row not selected in this run (category skipped or filtered)'
+        }
+        elseif ($whatif) {
+            $entry['result'] = 'Planned'
+            $entry['reason'] = 'WhatIf preview; no write performed'
+            $anyPlanned = $true
+            $allMissing = $false
+        }
+        elseif ($match.Passed -eq $true) {
+            $entry['result'] = 'AppliedOffline'
+            $entry['reason'] = 'written to the mounted SOFTWARE hive and typed readback verified'
+            $anyApplied = $true
+            $allMissing = $false
+        }
+        elseif ($match.Passed -eq $false) {
+            $entry['result'] = 'Blocked'
+            $entry['reason'] = 'readback verification failed for this row'
+            $anyBlocked = $true
+            $allMissing = $false
+        }
+        else {
+            $entry['result'] = 'DeferredBlocked'
+            $entry['reason'] = 'written but verification did not run; value not confirmed'
+            $anyDeferred = $true
+            $allMissing = $false
+        }
+        $applyJudgements += $entry
+    }
+    $applyResult = 'NotApplicable'
+    if ($anyBlocked) { $applyResult = 'Blocked' }
+    elseif ($anyPlanned) { $applyResult = 'Planned' }
+    elseif ($anyApplied) { $applyResult = 'AppliedOffline' }
+    elseif ($anyDeferred) { $applyResult = 'DeferredBlocked' }
+    $applyReason = 'WS2 policy rows assessed from WS1 evidence: ' + (($applyJudgements | ForEach-Object { $_.name + '=' + $_.result }) -join ', ')
+    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'Apply' -Result $applyResult -Reason $applyReason -Evidence ([ordered]@{ rows = $applyJudgements })
+    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'Re-enrollment reduction' -Result $applyResult -Reason 'AutoEnrollMDM/DisableRegistration/BlockAADWorkplaceJoin are the WS1 AntiMDM catalogue subset; reduction outcome mirrors Apply' -Evidence ([ordered]@{ rows = $applyJudgements })
+
+    # Phase Verify
+    $verifyResult = 'Planned'
+    $verifyReason = ''
+    if ([string]$Context.VerifyState -eq 'ran') {
+        if ([int]$Context.VerifyFailed -gt 0) {
+            $verifyResult = 'Blocked'
+            $verifyReason = 'typed readback verification failed for ' + [int]$Context.VerifyFailed + ' row(s); commit is refused'
+        }
+        else {
+            $verifyResult = 'AppliedOffline'
+            $verifyReason = 'typed readback verification passed for ' + [int]$Context.VerifyPassed + ' row(s)'
+        }
+    }
+    elseif ([string]$Context.VerifyState -eq 'skipped') {
+        $verifyReason = 'verification skipped via -SkipVerification by the operator'
+    }
+    else {
+        $verifyReason = 'verification not applicable on this path (WhatIf preview never mounts)'
+    }
+    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'Verify' -Result $verifyResult -Reason $verifyReason -Evidence ([ordered]@{ verify_state = [string]$Context.VerifyState; verify_passed = [int]$Context.VerifyPassed; verify_failed = [int]$Context.VerifyFailed })
+
+    # Tier B: emit the first-boot payload into the live mount on operator request.
+    if ($discard) {
+        Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'NotApplicable' -Reason 'run discards image changes; a payload staged now would be discarded with them' -Evidence ([ordered]@{ stage_requested = [bool]$Context.StageRequested; nvram_mode = [string]$Context.NvramMode })
+    }
+    elseif (-not [bool]$Context.StageRequested) {
+        Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'NotApplicable' -Reason 'operator did not request first-boot staging (-StageFirstBootPayload not set)' -Evidence ([ordered]@{ stage_requested = $false; nvram_mode = [string]$Context.NvramMode })
+    }
+    else {
+        try {
+            $verifyValues = @()
+            foreach ($ws2Row in $ws2Rows) {
+                $verifyPath = [string]$ws2Row.Path
+                if ($verifyPath.StartsWith('HKLM:\', [System.StringComparison]::OrdinalIgnoreCase)) { $verifyPath = $verifyPath.Substring(6) }
+                $verifyValues += [ordered]@{ path = $verifyPath; name = [string]$ws2Row.Name; data = $ws2Row.Data }
+            }
+            $emitParams = @{
+                ImageRoot = $mountDir
+                NvramMode = [string]$Context.NvramMode
+                StageFirstLogonTask = [bool]$Context.StageFirstLogonTask
+                VerifyValues = $verifyValues
+                RunId = [string]$Context.RunId
+                Confirm = $false
+            }
+            if ($whatif) { $emitParams['WhatIf'] = $true }
+            $emit = New-WimServicerFirstBootPayload @emitParams
+            if ($null -eq $emit) {
+                Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'Planned' -Reason 'WhatIf preview: emission plan printed, nothing staged' -Evidence ([ordered]@{ stage_requested = $true; nvram_mode = [string]$Context.NvramMode })
+            }
+            else {
+                Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'StagedFirstBoot' -Reason ('payload, config, emission manifest and SetupComplete chain staged into the mounted image (chain=' + [string]$emit.chain + ')') -Evidence $emit
+            }
+        }
+        catch {
+            Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'First-boot staging' -Result 'Blocked' -Reason ('emission refused: ' + $_.Exception.Message) -Evidence ([ordered]@{ stage_requested = $true; nvram_mode = [string]$Context.NvramMode })
+        }
+    }
 }
 
 function Invoke-WS2OfflineRemediation {
@@ -3851,6 +4041,1494 @@ function Invoke-WS2OfflineRemediation {
         [System.GC]::WaitForPendingFinalizers()
     }
     exit $ExitCode.Success
+}
+
+# --- Tier B first-boot staging (the only permitted artifact emitted outside this file) ---
+# The first-boot payload is emitted from the in-file here-string below so this file stays
+# the single source of truth. The emitted payload never imports or dot-sources the servicer.
+# Primary staged window: W2 (SetupComplete.cmd, SYSTEM, before first logon; SOURCED
+# SETUPCOMPLETE-RUNTIME-004). W3 first-logon task and specialize RunSynchronous staging are
+# recorded as DeferredBlocked with reasons until their offline paths are implemented/proven.
+function New-WimServicerFirstBootPayload {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $ImageRoot,
+
+        [string] $ServicerSha256 = '',
+
+        [ValidateSet('Off', 'EnrollmentOnly', 'Aggressive')]
+        [string] $NvramMode = 'EnrollmentOnly',
+
+        # W3 opt-in: stage a first-logon scheduled-task XML + standalone marker
+        # script into the image. Registration/execution stay UNVERIFIED until
+        # observed on a real boot (OFFLINE-TASK-REGISTRATION-UNVERIFIED).
+        [switch] $StageFirstLogonTask,
+
+        [object[]] $VerifyValues = @(),
+
+        [string[]] $NetworkVerifyTargets = @(),
+
+        [ValidateRange(60, 7200)]
+        [int] $BudgetSeconds = 900,
+
+        [ValidateRange(10, 3600)]
+        [int] $StepTimeoutSeconds = 120,
+
+        [string] $RunId = ''
+    )
+    $ErrorActionPreference = 'Stop'
+
+    $root = [System.IO.Path]::GetFullPath($ImageRoot)
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) { throw "ImageRoot not found: $root" }
+    $windowsDir = Join-Path $root 'Windows'
+    if (-not (Test-Path -LiteralPath $windowsDir -PathType Container)) {
+        throw "ImageRoot is not a mounted Windows image root (no Windows directory): $root"
+    }
+    if ($BudgetSeconds -lt $StepTimeoutSeconds) { throw 'BudgetSeconds must be >= StepTimeoutSeconds.' }
+
+    if ([string]::IsNullOrEmpty($ServicerSha256)) { $ServicerSha256 = Get-FileHashSha256Hex -Path $PSCommandPath }
+    $ServicerSha256 = $ServicerSha256.ToLowerInvariant()
+    if ($ServicerSha256 -notmatch '^[0-9a-f]{64}$') { throw 'ServicerSha256 must be a lowercase 64-hex SHA-256.' }
+    if ([string]::IsNullOrEmpty($RunId)) { $RunId = New-HardeningRunId }
+
+    $payloadTemplate = @'
+#Requires -Version 5.1
+#Requires -RunAsAdministrator
+<#
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.1.0.ps1; do not edit.
+    Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
+    Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
+    Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
+    aborts independent steps. The SetupComplete.cmd entry point ends in an unconditional
+    exit /b 0 regardless of this script's outcome.
+    NVRAM enumeration prefers the UNDOCUMENTED ntdll export
+    NtEnumerateSystemEnvironmentValuesEx (claim NVRAM-ENUM-NT-001) and falls back to a
+    curated candidate list plus bcdedit /enum firmware. Absence is claimed only where
+    enumeration or a per-name probe resolved; otherwise it is
+    blocked(unfalsifiable-by-available-artifacts).
+#>
+[CmdletBinding()]
+param(
+    [string] $RunId = '',
+    [string] $Config = '',
+    [switch] $Audit,
+    [switch] $AllowNetworkVerify,
+    [string] $RestoreNvram = '',
+    [ValidateSet('Off', 'EnrollmentOnly', 'Aggressive')]
+    [string] $NvramMode = 'EnrollmentOnly',
+    [switch] $RepairBoot,
+    [string] $Step = ''
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$script:PayloadVersion = '0.1.0'
+$script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
+if ([string]::IsNullOrEmpty($RunId)) {
+    $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+}
+$script:RunId = $RunId
+$script:AuditMode = [bool]$Audit
+$script:SelfHash = ''
+try {
+    if (-not [string]::IsNullOrEmpty($PSCommandPath) -and (Test-Path -LiteralPath $PSCommandPath -PathType Leaf)) {
+        $script:SelfHash = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+}
+catch { }
+$script:ProgramDataDir = Join-Path $env:ProgramData 'WimServicer'
+$script:LogDir = Join-Path $env:SystemRoot 'Logs\WimServicer'
+$script:StatePath = Join-Path $script:ProgramDataDir 'state.json'
+$script:NvramDir = Join-Path $script:ProgramDataDir 'Nvram'
+$script:StartTimeUtc = [DateTime]::UtcNow
+$script:BudgetSeconds = 900
+$script:StepTimeoutSeconds = 120
+$script:ConfigObject = $null
+$script:NvramModeParamBound = $PSBoundParameters.ContainsKey('NvramMode')
+$script:NvramModeEffective = $NvramMode
+$script:AggressiveAck = $false
+$script:PrivTokenHandle = [IntPtr]::Zero
+$script:PrivilegeEnabled = $false
+$script:NvramApiLoaded = $false
+
+function Test-PayloadBudgetExceeded {
+    return (([DateTime]::UtcNow - $script:StartTimeUtc).TotalSeconds -gt $script:BudgetSeconds)
+}
+
+function Ensure-PayloadDirectory {
+    param([string] $Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+        New-Item -ItemType Directory -Path $Path -Force -ErrorAction Stop | Out-Null
+    }
+}
+
+function Write-JsonFileAtomic {
+    param([string] $Path, [string] $Json)
+    $tmp = $Path + '.tmp-' + [Guid]::NewGuid().ToString('N')
+    [System.IO.File]::WriteAllText($tmp, $Json, (New-Object System.Text.UTF8Encoding($false)))
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        [System.IO.File]::Replace($tmp, $Path, [NullString]::Value)
+    }
+    else {
+        [System.IO.File]::Move($tmp, $Path)
+    }
+}
+
+function Write-PayloadEvidence {
+    param([string] $Level, [string] $Message, [object] $Data = $null)
+    # Evidence writes never abort the run: a log failure must not block OOBE or the steps.
+    try {
+        $ts = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+        $rec = [ordered]@{
+            ts               = $ts
+            run_id           = $script:RunId
+            payload_version  = $script:PayloadVersion
+            self_hash        = $script:SelfHash
+            servicer_sha256  = $script:ServicerSha256
+            level            = $Level
+            message          = $Message
+        }
+        if ($null -ne $Data) { $rec['data'] = $Data }
+        $json = ($rec | ConvertTo-Json -Compress -Depth 8)
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        foreach ($dir in @($script:LogDir, $script:ProgramDataDir)) {
+            try {
+                Ensure-PayloadDirectory -Path $dir
+                [System.IO.File]::AppendAllText((Join-Path $dir 'events.jsonl'), $json + [char]10, $utf8NoBom)
+                [System.IO.File]::AppendAllText((Join-Path $dir 'transcript.log'), '[' + $ts + '] ' + $Level.ToUpperInvariant() + ' ' + $Message + [char]10, $utf8NoBom)
+            }
+            catch { }
+        }
+    }
+    catch { }
+}
+
+function Write-PayloadEventLogSummary {
+    param([string] $Message)
+    # Graceful fallback: if the source cannot be created, file evidence already exists.
+    try {
+        $source = 'WimServicer'
+        if (-not [System.Diagnostics.EventLog]::SourceExists($source)) {
+            try { New-EventLog -LogName Application -Source $source -ErrorAction Stop }
+            catch { return }
+        }
+        Write-EventLog -LogName Application -Source $source -EntryType Information -EventId 1000 -Message $Message -ErrorAction Stop
+    }
+    catch { }
+}
+
+function Read-StateMarker {
+    if (-not (Test-Path -LiteralPath $script:StatePath -PathType Leaf)) { return $null }
+    try { return (Get-Content -LiteralPath $script:StatePath -Raw | ConvertFrom-Json) }
+    catch { return $null }
+}
+
+function Write-StateMarker {
+    param([string] $Status, [object] $Summary)
+    $marker = [ordered]@{
+        schema           = 'wimservicer-state/1'
+        run_id           = $script:RunId
+        payload_version  = $script:PayloadVersion
+        self_hash        = $script:SelfHash
+        servicer_sha256  = $script:ServicerSha256
+        status           = $Status
+        updated_utc      = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+        summary          = $Summary
+    }
+    Ensure-PayloadDirectory -Path $script:ProgramDataDir
+    Write-JsonFileAtomic -Path $script:StatePath -Json ($marker | ConvertTo-Json -Depth 8)
+}
+
+function Initialize-NvramApi {
+    # Add-Type guarded: on any compilation failure the payload degrades to the curated
+    # candidate-list probe path instead of aborting. ASCII-only P/Invoke source.
+    if ($script:NvramApiLoaded) { return $true }
+    $source = @"
+using System;
+using System.Runtime.InteropServices;
+public static class WimServicerFirmware {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LUID { public uint LowPart; public int HighPart; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID Luid; public uint Attributes; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern uint GetFirmwareEnvironmentVariableEx(string lpName, string lpGuid, byte[] lpBuffer, uint nSize, out uint lpAttributes);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool SetFirmwareEnvironmentVariableEx(string lpName, string lpGuid, byte[] lpBuffer, uint nSize, uint dwAttributes);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool CloseHandle(IntPtr hObject);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool AdjustTokenPrivileges(IntPtr TokenHandle, bool DisableAllPrivileges, ref TOKEN_PRIVILEGES NewState, uint BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
+    [DllImport("ntdll.dll")]
+    public static extern int NtEnumerateSystemEnvironmentValuesEx(uint InformationClass, byte[] Buffer, ref uint BufferLength);
+}
+"@
+    try {
+        Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop | Out-Null
+        $script:NvramApiLoaded = $true
+        return $true
+    }
+    catch { return $false }
+}
+
+function Enable-NvramPrivilege {
+    # SeSystemEnvironmentPrivilege enabled via token adjustment for the NVRAM step only;
+    # released by Disable-NvramPrivilege in the caller's finally.
+    if (-not (Initialize-NvramApi)) { return $false }
+    if ($script:PrivilegeEnabled) { return $true }
+    $token = [IntPtr]::Zero
+    $desired = 0x0020 -bor 0x0008
+    if (-not [WimServicerFirmware]::OpenProcessToken([WimServicerFirmware]::GetCurrentProcess(), $desired, [ref]$token)) {
+        return $false
+    }
+    $luid = New-Object WimServicerFirmware+LUID
+    if (-not [WimServicerFirmware]::LookupPrivilegeValue($null, 'SeSystemEnvironmentPrivilege', [ref]$luid)) {
+        [WimServicerFirmware]::CloseHandle($token) | Out-Null
+        return $false
+    }
+    $tp = New-Object WimServicerFirmware+TOKEN_PRIVILEGES
+    $tp.PrivilegeCount = 1
+    $tp.Luid = $luid
+    $tp.Attributes = 0x2
+    $adjusted = [WimServicerFirmware]::AdjustTokenPrivileges($token, $false, [ref]$tp, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+    $lastError = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    if ((-not $adjusted) -or ($lastError -eq 1300)) {
+        [WimServicerFirmware]::CloseHandle($token) | Out-Null
+        return $false
+    }
+    $script:PrivTokenHandle = $token
+    $script:PrivilegeEnabled = $true
+    return $true
+}
+
+function Disable-NvramPrivilege {
+    if ($script:PrivTokenHandle -eq [IntPtr]::Zero) { return }
+    if ($script:PrivilegeEnabled -and $script:NvramApiLoaded) {
+        try {
+            $luid = New-Object WimServicerFirmware+LUID
+            [WimServicerFirmware]::LookupPrivilegeValue($null, 'SeSystemEnvironmentPrivilege', [ref]$luid) | Out-Null
+            $tp = New-Object WimServicerFirmware+TOKEN_PRIVILEGES
+            $tp.PrivilegeCount = 1
+            $tp.Luid = $luid
+            $tp.Attributes = 0
+            [WimServicerFirmware]::AdjustTokenPrivileges($script:PrivTokenHandle, $false, [ref]$tp, 0, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+        }
+        catch { }
+        try { [WimServicerFirmware]::CloseHandle($script:PrivTokenHandle) | Out-Null }
+        catch { }
+    }
+    $script:PrivTokenHandle = [IntPtr]::Zero
+    $script:PrivilegeEnabled = $false
+}
+
+function Get-NvramClassification {
+    param([string] $Name, [string] $GuidText)
+    # Classification is mandatory per variable; default is retain. Lists follow the
+    # prompt section 13 plus researched enrollment candidates (claims NVRAM-DEVICELINK-002,
+    # NVRAM-DFCI-VARS-003). No per-vendor prefixes beyond DFCI are researched, so every
+    # other variable stays 'unknown' (inventoried, backed up, retained, reported).
+    $g = $GuidText.ToUpperInvariant()
+    $globalGuid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
+    if ($g -eq $globalGuid) {
+        $bootCritical = @('BootOrder', 'BootNext', 'BootCurrent', 'ConOut', 'ConIn', 'ErrOut', 'Timeout', 'Lang', 'PlatformLang', 'BootOptionSupport')
+        if ($bootCritical -contains $Name) { return 'boot-critical' }
+        $patterns = @('^Boot[0-9A-F]{4}$', '^Key[0-9A-F]{4}$', '^Driver[0-9A-F]{4}$', '^SysPrep[0-9A-F]{4}$', '^PlatformRecovery[0-9A-F]{4}$')
+        foreach ($p in $patterns) { if ($Name -match $p) { return 'boot-critical' } }
+        $secureBoot = @('SecureBoot', 'SetupMode', 'PK', 'KEK', 'db', 'dbx', 'dbDefault', 'dbt', 'dbr')
+        if ($secureBoot -contains $Name) { return 'secure-boot' }
+        return 'unknown'
+    }
+    if ($g -eq '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}') {
+        $deviceLink = @('DeviceLinkId', 'DeviceLinkJwtCompressed', 'DeviceLinkJwtLastWrite', 'DeviceLinkCreationTimeUtc')
+        if ($deviceLink -contains $Name) { return 'enrollment-candidate' }
+        return 'unknown'
+    }
+    $dfciVars = @(
+        @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Names = @('UEFISettingsCurrent', 'DfciSettingsCurrent') },
+        @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}'; Names = @('DfciPermissionCurrent') },
+        @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Names = @('DfciIdentityCurrent') },
+        @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Names = @('DfciDeviceIdentifier') }
+    )
+    foreach ($entry in $dfciVars) {
+        if ($g -eq $entry.Guid -and ($entry.Names -contains $Name)) { return 'enrollment-candidate' }
+    }
+    return 'unknown'
+}
+
+function Get-NvramDeletionDecision {
+    param([string] $Classification, [string] $Mode)
+    if ($Mode -eq 'Off') { return $false }
+    if ($Classification -eq 'enrollment-candidate') { return $true }
+    if ($Classification -eq 'secure-boot' -and $Mode -eq 'Aggressive') { return $true }
+    return $false
+}
+
+function Get-NvramEnumeration {
+    # Primary: undocumented NtEnumerateSystemEnvironmentValuesEx (SOURCED-THIRD-PARTY
+    # NVRAM-ENUM-NT-001). Fallback: curated per-name probes (authoritative per name).
+    # result: method, status, absence_provable, variables (name/guid/attributes/value/source)
+    $result = [ordered]@{ method = 'unavailable'; status = 'not-attempted'; absence_provable = $false; variables = @() }
+    if (Initialize-NvramApi) {
+        try {
+            $length = [uint32]0
+            $st1 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]1, $null, [ref]$length)
+            $sized = $false
+            if ($length -gt 0 -and $length -le 33554432) { $sized = $true }
+            if ($sized) {
+                $buffer = New-Object byte[] ([int]$length)
+                $st2 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]1, $buffer, [ref]$length)
+                if ($st2 -ge 0) {
+                    $parsed = @()
+                    $pos = 0
+                    $limit = [int]$length
+                    while ($pos -lt $limit) {
+                        if (($pos + 32) -gt $limit) { throw 'NVRAM record header out of bounds' }
+                        $next = [BitConverter]::ToUInt32($buffer, $pos)
+                        $attributes = [BitConverter]::ToUInt32($buffer, $pos + 4)
+                        $guidBytes = New-Object byte[] 16
+                        [Array]::Copy($buffer, $pos + 8, $guidBytes, 0, 16)
+                        $vendorGuid = (New-Object Guid (,$guidBytes)).ToString('B').ToUpperInvariant()
+                        $valueOffset = [BitConverter]::ToUInt32($buffer, $pos + 24)
+                        $valueLength = [BitConverter]::ToUInt32($buffer, $pos + 28)
+                        if ($valueOffset -lt 32) { throw 'NVRAM record value offset below header size' }
+                        $nameStart = $pos + 32
+                        $nameEnd = $pos + [int]$valueOffset
+                        if ($next -gt 0 -and ($pos + [int]$next) -lt $nameEnd) { $nameEnd = $pos + [int]$next }
+                        if ($nameEnd -gt $limit) { $nameEnd = $limit }
+                        if ($nameEnd -lt $nameStart) { throw 'NVRAM record name bounds inverted' }
+                        $nameBytes = $nameEnd - $nameStart
+                        $name = ''
+                        if ($nameBytes -gt 0) { $name = [System.Text.Encoding]::Unicode.GetString($buffer, $nameStart, $nameBytes).TrimEnd([char]0) }
+                        $value = New-Object byte[] 0
+                        if ($valueLength -gt 0) {
+                            $valueStart = $pos + [int]$valueOffset
+                            if (($valueStart + [int]$valueLength) -gt $limit) { throw 'NVRAM record value out of bounds' }
+                            $value = New-Object byte[] ([int]$valueLength)
+                            [Array]::Copy($buffer, $valueStart, $value, 0, [int]$valueLength)
+                        }
+                        $parsed += [pscustomobject]@{
+                            name       = $name
+                            guid       = $vendorGuid
+                            attributes = $attributes
+                            value      = $value
+                            source     = 'nt-enumerate'
+                        }
+                        if ($next -eq 0) { break }
+                        $pos = $pos + [int]$next
+                    }
+                    $result.method = 'nt-enumerate'
+                    $result.status = ('nt-status-0x{0:X8}' -f $st2)
+                    $result.absence_provable = $true
+                    $result.variables = $parsed
+                    return $result
+                }
+                $result.status = ('nt-status-0x{0:X8}' -f $st2)
+            }
+            else {
+                $result.status = ('nt-status-0x{0:X8}-no-size' -f $st1)
+            }
+        }
+        catch { $result.status = 'nt-threw:' + $_.Exception.Message }
+    }
+    else { $result.status = 'add-type-unavailable' }
+
+    # Fallback: curated candidate list (claims NVRAM-DEVICELINK-002, NVRAM-DFCI-VARS-003).
+    $probes = @()
+    $globalGuid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
+    foreach ($n in @('BootOrder', 'BootCurrent', 'BootNext', 'Timeout', 'SecureBoot', 'SetupMode', 'PK', 'KEK', 'db', 'dbx')) {
+        $probes += @{ Guid = $globalGuid; Name = $n }
+    }
+    foreach ($n in @('DeviceLinkId', 'DeviceLinkJwtCompressed', 'DeviceLinkJwtLastWrite', 'DeviceLinkCreationTimeUtc')) {
+        $probes += @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = $n }
+    }
+    foreach ($n in @('UEFISettingsCurrent', 'DfciSettingsCurrent')) {
+        $probes += @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = $n }
+    }
+    $probes += @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}'; Name = 'DfciPermissionCurrent' }
+    $probes += @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Name = 'DfciIdentityCurrent' }
+    $probes += @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Name = 'DfciDeviceIdentifier' }
+    $variables = @()
+    $allResolved = $true
+    if (Initialize-NvramApi) {
+        foreach ($probe in $probes) {
+            $size = [uint32]16384
+            $buffer = New-Object byte[] ([int]$size)
+            $attributes = [uint32]0
+            $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx($probe.Name, $probe.Guid, $buffer, $size, [ref]$attributes)
+            if ($read -eq 0) {
+                $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+                if ($err -eq 122) {
+                    $size = [uint32]1048576
+                    $buffer = New-Object byte[] ([int]$size)
+                    $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx($probe.Name, $probe.Guid, $buffer, $size, [ref]$attributes)
+                    $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+                }
+                if ($read -eq 0 -and $err -eq 203) {
+                    $variables += [pscustomobject]@{ name = $probe.Name; guid = $probe.Guid; attributes = 0; value = (New-Object byte[] 0); source = 'probe-absent'; absence = 'proven-absent' }
+                    continue
+                }
+                if ($read -eq 0) {
+                    $allResolved = $false
+                    $variables += [pscustomobject]@{ name = $probe.Name; guid = $probe.Guid; attributes = 0; value = (New-Object byte[] 0); source = 'probe-error'; absence = 'unknown'; error = $err }
+                    continue
+                }
+            }
+            $value = New-Object byte[] ([int]$read)
+            [Array]::Copy($buffer, $value, [int]$read)
+            $variables += [pscustomobject]@{ name = $probe.Name; guid = $probe.Guid; attributes = $attributes; value = $value; source = 'probe'; absence = 'present' }
+        }
+    }
+    else { $allResolved = $false }
+    $result.method = 'candidate-probe'
+    $result.status = 'fallback'
+    $result.absence_provable = $allResolved
+    $result.variables = $variables
+    return $result
+}
+
+function Get-ValueSha256Hex {
+    param([byte[]] $Bytes)
+    if ($null -eq $Bytes) { $Bytes = New-Object byte[] 0 }
+    $algo = [System.Security.Cryptography.SHA256]::Create()
+    try { return ([System.BitConverter]::ToString($algo.ComputeHash($Bytes))).Replace('-', '').ToLowerInvariant() }
+    finally { $algo.Dispose() }
+}
+
+function Invoke-NvramDumpStep {
+    $enabled = Enable-NvramPrivilege
+    try {
+        $enum = Get-NvramEnumeration
+        $entries = @()
+        foreach ($v in @($enum.variables)) {
+            $entries += [ordered]@{
+                name           = $v.name
+                guid           = $v.guid
+                attributes     = [int]$v.attributes
+                size           = @($v.value).Length
+                sha256         = Get-ValueSha256Hex -Bytes $v.value
+                classification = Get-NvramClassification -Name $v.name -GuidText $v.guid
+                absence        = [string]$v.absence
+                source         = $v.source
+            }
+        }
+        $summary = [ordered]@{
+            method            = $enum.method
+            status            = $enum.status
+            absence_provable  = [bool]$enum.absence_provable
+            variable_count    = $entries.Count
+            privilege_enabled = [bool]$enabled
+        }
+        if ($script:AuditMode) {
+            # Audit performs reads only: classification is computed in memory and reported;
+            # no .bin or dump file is written.
+            return [ordered]@{ status = 'ok'; detail = 'audit-read-only'; data = $summary }
+        }
+        Ensure-PayloadDirectory -Path $script:NvramDir
+        $dumpJsonPath = Join-Path $script:NvramDir ($script:RunId + '.json')
+        if (Test-Path -LiteralPath $dumpJsonPath -PathType Leaf) {
+            $summary['dump'] = 'existing-preserved'
+            $summary['dump_path'] = $dumpJsonPath
+            return [ordered]@{ status = 'ok'; detail = 'dump-exists-preserved'; data = $summary }
+        }
+        $binEntries = @()
+        foreach ($entry in $entries) {
+            $sourceVar = $null
+            foreach ($v in @($enum.variables)) { if ($v.name -eq $entry.name -and $v.guid -eq $entry.guid) { $sourceVar = $v; break } }
+            $safeName = ([string]$entry.name -replace '[^A-Za-z0-9._-]', '_')
+            $binName = $script:RunId + '-' + ([string]$entry.guid -replace '[^A-Za-z0-9]', '') + '-' + $safeName + '.bin'
+            $binPath = Join-Path $script:NvramDir $binName
+            if (-not (Test-Path -LiteralPath $binPath -PathType Leaf)) {
+                $bytes = New-Object byte[] 0
+                if ($null -ne $sourceVar) { $bytes = $sourceVar.value }
+                [System.IO.File]::WriteAllBytes($binPath, $bytes)
+            }
+            $entry['bin_file'] = $binName
+            $binEntries += $entry
+        }
+        $dump = [ordered]@{
+            schema           = 'wimservicer-nvram-dump/1'
+            run_id           = $script:RunId
+            payload_version  = $script:PayloadVersion
+            self_hash        = $script:SelfHash
+            servicer_sha256  = $script:ServicerSha256
+            generated_utc    = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+            enumeration      = $summary
+            variables        = $binEntries
+        }
+        $dumpJson = $dump | ConvertTo-Json -Depth 8
+        Write-JsonFileAtomic -Path $dumpJsonPath -Json $dumpJson
+        $dumpSha = Get-Sha256StringHex -Text $dumpJson
+        [System.IO.File]::WriteAllText($dumpJsonPath + '.sha256', $dumpSha + [char]10, (New-Object System.Text.UTF8Encoding($false)))
+        $summary['dump'] = 'written'
+        $summary['dump_path'] = $dumpJsonPath
+        $summary['dump_sha256'] = $dumpSha
+        return [ordered]@{ status = 'ok'; detail = 'dump-written'; data = $summary }
+    }
+    finally { Disable-NvramPrivilege }
+}
+
+function Get-Win32ErrorName {
+    param([int] $Code)
+    # Documented Win32 codes recorded verbatim per prompt section 13.
+    if ($Code -eq 0) { return 'NO_ERROR' }
+    if ($Code -eq 203) { return 'ERROR_ENVVAR_NOT_FOUND' }
+    if ($Code -eq 1450) { return 'ERROR_NO_SYSTEM_RESOURCES' }
+    if ($Code -eq 50) { return 'ERROR_NOT_SUPPORTED' }
+    if ($Code -eq 87) { return 'ERROR_INVALID_PARAMETER' }
+    if ($Code -eq 5) { return 'ERROR_ACCESS_DENIED' }
+    return 'WIN32_' + $Code
+}
+
+function Remove-NvramVariableEntry {
+    param($Entry)
+    # Deletion is attempted with a zero-length SetFirmwareEnvironmentVariableEx using the
+    # variable's recorded attributes (UNVERIFIED community-consistent mechanism, claim
+    # NVRAM-DELETE-ZERO-005). Success is only reported after readback proves absence.
+    $attributes = [uint32]$Entry.attributes
+    $set = [WimServicerFirmware]::SetFirmwareEnvironmentVariableEx([string]$Entry.name, [string]$Entry.guid, $null, [uint32]0, $attributes)
+    $win32 = 0
+    if (-not $set) { $win32 = [Runtime.InteropServices.Marshal]::GetLastWin32Error() }
+    $win32Name = Get-Win32ErrorName -Code $win32
+    $verifySize = [uint32]4096
+    $verifyBuffer = New-Object byte[] ([int]$verifySize)
+    $verifyAttributes = [uint32]0
+    $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx([string]$Entry.name, [string]$Entry.guid, $verifyBuffer, $verifySize, [ref]$verifyAttributes)
+    if ($read -eq 0) {
+        $readErr = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+        $readName = Get-Win32ErrorName -Code $readErr
+        if ($readErr -eq 203) { return [ordered]@{ outcome = 'deleted-verified'; win32_set = $win32; win32_set_name = $win32Name; win32_read = 203; win32_read_name = 'ERROR_ENVVAR_NOT_FOUND' } }
+        return [ordered]@{ outcome = 'blocked'; win32_set = $win32; win32_set_name = $win32Name; win32_read = $readErr; win32_read_name = $readName; detail = ('post-delete readback ' + $readName + ' (' + $readErr + ')') }
+    }
+    $detail = 'variable still present after delete attempt'
+    if (-not $set) { $detail = 'SetFirmwareEnvironmentVariableEx failed ' + $win32Name + ' (' + $win32 + '); variable still present' }
+    return [ordered]@{ outcome = 'delete-not-confirmed'; win32_set = $win32; win32_set_name = $win32Name; win32_read = 0; win32_read_name = 'NO_ERROR'; detail = $detail }
+}
+
+function Invoke-NvramCleanupStep {
+    if (-not (Initialize-NvramApi)) {
+        return [ordered]@{ status = 'blocked'; detail = 'nvram-api-unavailable: Add-Type P/Invoke compilation failed; no NVRAM action attempted' }
+    }
+    $dumpJsonPath = Join-Path $script:NvramDir ($script:RunId + '.json')
+    if (-not $script:AuditMode) {
+        if (-not (Test-Path -LiteralPath $dumpJsonPath -PathType Leaf)) {
+            return [ordered]@{ status = 'blocked'; detail = 'blocked-no-prerequisite-dump: run the nvram_dump step first (dump-before-delete is mandatory)' }
+        }
+    }
+    $enabled = Enable-NvramPrivilege
+    try {
+        $enum = Get-NvramEnumeration
+        $mode = $script:NvramModeEffective
+        $planned = @()
+        $outcomes = @()
+        foreach ($v in @($enum.variables)) {
+            $class = Get-NvramClassification -Name $v.name -GuidText $v.guid
+            $shouldDelete = Get-NvramDeletionDecision -Classification $class -Mode $mode
+            $record = [ordered]@{ name = $v.name; guid = $v.guid; classification = $class; action = 'keep'; absence = [string]$v.absence }
+            if ($shouldDelete) {
+                $record['action'] = 'delete'
+                $planned += $record
+                if ($script:AuditMode) {
+                    $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = 'audit-planned' }
+                    Write-PayloadEvidence -Level 'info' -Message ('nvram audit plan: delete ' + $v.name + ' (' + $class + ')') -Data $record
+                    continue
+                }
+                $outcome = Remove-NvramVariableEntry -Entry $v
+                $record['outcome'] = $outcome.outcome
+                $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = $outcome.outcome; win32_set = $outcome.win32_set; win32_set_name = $outcome.win32_set_name }
+                Write-PayloadEvidence -Level 'info' -Message ('nvram delete ' + $v.name + ': ' + $outcome.outcome) -Data $record
+            }
+            else {
+                Write-PayloadEvidence -Level 'info' -Message ('nvram retain ' + $v.name + ' (' + $class + ')') -Data $record
+            }
+        }
+        $summary = [ordered]@{
+            method            = $enum.method
+            enumeration       = $enum.status
+            absence_provable  = [bool]$enum.absence_provable
+            mode              = $mode
+            planned_deletes   = $planned.Count
+            outcomes          = $outcomes
+            privilege_enabled = [bool]$enabled
+        }
+        if (-not $enum.absence_provable) {
+            $summary['absence_note'] = 'blocked(unfalsifiable-by-available-artifacts): enumeration unavailable; absence not claimed for unprobed variables'
+        }
+        if ($script:AuditMode) { return [ordered]@{ status = 'ok'; detail = 'audit-read-only'; data = $summary } }
+        $deleted = @($outcomes | Where-Object { $_.outcome -eq 'deleted-verified' }).Count
+        $blocked = @($outcomes | Where-Object { $_.outcome -ne 'deleted-verified' }).Count
+        # Not-confirmed deletions are recorded outcomes (firmware-locked or write-protected
+        # variables stay with their exact error), not a simulated success and not a
+        # retryable step failure; the per-variable evidence carries the truth.
+        $detail = ('deleted-verified=' + $deleted + '; not-confirmed=' + $blocked)
+        return [ordered]@{ status = 'ok'; detail = $detail; data = $summary }
+    }
+    finally { Disable-NvramPrivilege }
+}
+
+function Invoke-BcdEditEnumStep {
+    # Read-only firmware boot entry listing; evidence only, never parsed into deletions.
+    $exe = Join-Path $env:SystemRoot 'System32\bcdedit.exe'
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return [ordered]@{ status = 'blocked'; detail = 'bcdedit-not-present' } }
+    $outFile = Join-Path $env:TEMP ('wimservicer-bcdedit-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    $errFile = Join-Path $env:TEMP ('wimservicer-bcdedit-' + [Guid]::NewGuid().ToString('N') + '.err')
+    try {
+        $argList = [string[]]@('/enum', 'firmware')
+        $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
+        $text = ''
+        if (Test-Path -LiteralPath $outFile -PathType Leaf) {
+            $raw = [System.IO.File]::ReadAllText($outFile)
+            if ($raw.Length -gt 65536) { $raw = $raw.Substring(0, 65536) }
+            $text = $raw
+        }
+        $target = Join-Path $script:LogDir ('bcdedit-' + $script:RunId + '.txt')
+        Ensure-PayloadDirectory -Path $script:LogDir
+        [System.IO.File]::WriteAllText($target, $text, (New-Object System.Text.UTF8Encoding($false)))
+        $mirror = Join-Path $script:ProgramDataDir ('bcdedit-' + $script:RunId + '.txt')
+        [System.IO.File]::WriteAllText($mirror, $text, (New-Object System.Text.UTF8Encoding($false)))
+        $status = 'ok'
+        if ($proc.ExitCode -ne 0) { $status = 'failed' }
+        return [ordered]@{ status = $status; detail = ('bcdedit /enum firmware exit=' + $proc.ExitCode); data = @{ output_path = $target; output_sha256 = (Get-Sha256StringHex -Text $text) } }
+    }
+    catch { return [ordered]@{ status = 'failed'; detail = ('bcdedit failed: ' + $_.Exception.Message) } }
+    finally {
+        try { if (Test-Path -LiteralPath $outFile) { Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue } } catch { }
+        try { if (Test-Path -LiteralPath $errFile) { Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue } } catch { }
+    }
+}
+
+function Invoke-PolicyVerifyStep {
+    # Post-boot runtime readback of staged policy values (report only, never a write).
+    $values = @()
+    if ($null -ne $script:ConfigObject -and $script:ConfigObject.PSObject.Properties['verify_values']) {
+        $values = @($script:ConfigObject.verify_values)
+    }
+    if ($values.Count -eq 0) { return [ordered]@{ status = 'skipped'; detail = 'no-verify-values-configured' } }
+    $results = @()
+    $mismatch = 0
+    foreach ($v in $values) {
+        $regPath = 'HKLM:\' + [string]$v.path
+        $expected = [string]$v.data
+        $present = $false
+        $actualText = ''
+        try {
+            $key = Get-Item -LiteralPath $regPath -ErrorAction Stop
+            if (@($key.GetValueNames()) -contains [string]$v.name) {
+                $present = $true
+                $actual = $key.GetValue([string]$v.name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                $actualText = [string]$actual
+            }
+        }
+        catch { $present = $false }
+        $match = $false
+        if ($present) { if ($actualText -eq $expected) { $match = $true } }
+        if (-not $match) { $mismatch = $mismatch + 1 }
+        $results += [ordered]@{ path = $regPath; name = [string]$v.name; present = $present; expected = $expected; actual = $actualText; match = $match }
+    }
+    $status = 'ok'
+    if ($mismatch -gt 0) { $status = 'failed' }
+    return [ordered]@{ status = $status; detail = ('verified=' + ($values.Count - $mismatch) + '; mismatched=' + $mismatch); data = @{ values = $results } }
+}
+
+function Invoke-NetworkVerifyStep {
+    # Opt-in and failure-tolerant: no default targets, no dependency, never gates the run.
+    if (-not $AllowNetworkVerify) { return [ordered]@{ status = 'skipped'; detail = 'network-verify-not-opted-in' } }
+    $targets = @()
+    if ($null -ne $script:ConfigObject -and $script:ConfigObject.PSObject.Properties['network_verify_targets']) {
+        $targets = @($script:ConfigObject.network_verify_targets)
+    }
+    $targets = @($targets | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+    if ($targets.Count -eq 0) { return [ordered]@{ status = 'skipped'; detail = 'no-targets-configured' } }
+    $results = @()
+    foreach ($target in $targets) {
+        $text = [string]$target
+        $hostName = $text
+        $port = 443
+        $idx = $text.LastIndexOf(':')
+        $parsed = $false
+        if ($idx -gt 0) {
+            $portCandidate = 0
+            if ([int]::TryParse($text.Substring($idx + 1), [ref]$portCandidate) -and $portCandidate -gt 0 -and $portCandidate -le 65535) {
+                $hostName = $text.Substring(0, $idx)
+                $port = $portCandidate
+                $parsed = $true
+            }
+        }
+        $reachable = $false
+        $note = ''
+        if (-not $parsed) { $note = 'invalid-target-format' }
+        elseif ([string]::IsNullOrWhiteSpace($hostName)) { $note = 'invalid-host' }
+        else {
+            $client = New-Object System.Net.Sockets.TcpClient
+            try {
+                $async = $client.BeginConnect($hostName, $port, $null, $null)
+                $done = $async.AsyncWaitHandle.WaitOne(3000, $false)
+                if ($done -and $client.Connected) { $reachable = $true }
+                else { $note = 'connect-timeout-or-refused' }
+                try { $client.EndConnect($async) } catch { }
+            }
+            catch { $note = 'connect-error' }
+            finally { $client.Close() }
+        }
+        $results += [ordered]@{ target = $text; reachable = $reachable; note = $note }
+    }
+    # Failure-tolerant: per-target reachability is reported, the step itself succeeds.
+    return [ordered]@{ status = 'ok'; detail = ('targets=' + $results.Count); data = @{ results = $results } }
+}
+
+function Invoke-BootRepairStep {
+    # Optional bcdboot repair; never run unless -RepairBoot was passed explicitly.
+    if ($script:AuditMode) { return [ordered]@{ status = 'ok'; detail = 'audit-planned'; data = @{ would_run = 'bcdboot.exe <SystemRoot>' } } }
+    $exe = Join-Path $env:SystemRoot 'System32\bcdboot.exe'
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return [ordered]@{ status = 'blocked'; detail = 'bcdboot-not-present' } }
+    $outFile = Join-Path $env:TEMP ('wimservicer-bcdboot-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    $errFile = Join-Path $env:TEMP ('wimservicer-bcdboot-' + [Guid]::NewGuid().ToString('N') + '.err')
+    try {
+        $argList = [string[]]@($env:SystemRoot)
+        $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
+        $text = ''
+        if (Test-Path -LiteralPath $outFile -PathType Leaf) {
+            $raw = [System.IO.File]::ReadAllText($outFile)
+            if ($raw.Length -gt 32768) { $raw = $raw.Substring(0, 32768) }
+            $text = $raw
+        }
+        $status = 'ok'
+        if ($proc.ExitCode -ne 0) { $status = 'failed' }
+        return [ordered]@{ status = $status; detail = ('bcdboot exit=' + $proc.ExitCode); data = @{ output = $text } }
+    }
+    catch { return [ordered]@{ status = 'failed'; detail = ('bcdboot failed: ' + $_.Exception.Message) } }
+    finally {
+        try { if (Test-Path -LiteralPath $outFile) { Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue } } catch { }
+        try { if (Test-Path -LiteralPath $errFile) { Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue } } catch { }
+    }
+}
+
+function Invoke-NvramRestoreMode {
+    # Documented payload mode -RestoreNvram <dump.json>; verifies the dump companion hash
+    # when present, restores each recorded variable, and reports readback per variable.
+    if (-not (Initialize-NvramApi)) {
+        Write-PayloadEvidence -Level 'error' -Message 'restore refused: nvram P/Invoke api unavailable' -Data $null
+        return 1
+    }
+    $dumpPath = $RestoreNvram
+    if (-not (Test-Path -LiteralPath $dumpPath -PathType Leaf)) {
+        Write-PayloadEvidence -Level 'error' -Message ('restore refused: dump not found ' + $dumpPath) -Data $null
+        return 1
+    }
+    $dumpText = Get-Content -LiteralPath $dumpPath -Raw
+    $companion = $dumpPath + '.sha256'
+    if (Test-Path -LiteralPath $companion -PathType Leaf) {
+        $expected = (Get-Content -LiteralPath $companion -Raw).Trim()
+        $actual = Get-Sha256StringHex -Text $dumpText
+        if ($actual -ne $expected) {
+            Write-PayloadEvidence -Level 'error' -Message 'restore refused: dump sha256 mismatch' -Data @{ expected = $expected; actual = $actual }
+            return 1
+        }
+    }
+    else {
+        Write-PayloadEvidence -Level 'warn' -Message 'restore proceeding without companion dump hash (unverifiable dump)' -Data $null
+    }
+    $dump = $null
+    try { $dump = $dumpText | ConvertFrom-Json }
+    catch { Write-PayloadEvidence -Level 'error' -Message ('restore refused: dump json invalid ' + $_.Exception.Message) -Data $null; return 1 }
+    $entries = @()
+    if ($null -ne $dump -and $dump.PSObject.Properties['variables']) { $entries = @($dump.variables) }
+    if ($script:AuditMode) {
+        Write-PayloadEvidence -Level 'info' -Message ('restore audit: would restore ' + $entries.Count + ' variables from ' + $dumpPath) -Data $null
+        foreach ($e in $entries) { Write-PayloadEvidence -Level 'info' -Message ('restore audit plan: ' + [string]$e.name + ' @ ' + [string]$e.guid) -Data $null }
+        return 0
+    }
+    $enabled = Enable-NvramPrivilege
+    $restored = 0
+    $blocked = 0
+    try {
+        foreach ($e in $entries) {
+            $binName = ''
+            if ($e.PSObject.Properties['bin_file']) { $binName = [string]$e.bin_file }
+            if ([string]::IsNullOrWhiteSpace($binName)) { $blocked = $blocked + 1; Write-PayloadEvidence -Level 'warn' -Message ('restore blocked (no bin_file): ' + [string]$e.name) -Data $null; continue }
+            $binPath = Join-Path (Split-Path -Parent $dumpPath) $binName
+            if (-not (Test-Path -LiteralPath $binPath -PathType Leaf)) { $blocked = $blocked + 1; Write-PayloadEvidence -Level 'warn' -Message ('restore blocked (bin missing): ' + [string]$e.name) -Data $null; continue }
+            $bytes = [System.IO.File]::ReadAllBytes($binPath)
+            $attributes = [uint32]0
+            if ($e.PSObject.Properties['attributes']) { $attributes = [uint32]$e.attributes }
+            $set = [WimServicerFirmware]::SetFirmwareEnvironmentVariableEx([string]$e.name, [string]$e.guid, $bytes, [uint32]$bytes.Length, $attributes)
+            $win32 = 0
+            if (-not $set) { $win32 = [Runtime.InteropServices.Marshal]::GetLastWin32Error() }
+            $verifyBuffer = New-Object byte[] 4096
+            $verifyAttributes = [uint32]0
+            $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx([string]$e.name, [string]$e.guid, $verifyBuffer, [uint32]4096, [ref]$verifyAttributes)
+            if ($set -and $read -eq $bytes.Length) {
+                $restored = $restored + 1
+                Write-PayloadEvidence -Level 'info' -Message ('restore verified: ' + [string]$e.name) -Data $null
+            }
+            else {
+                $blocked = $blocked + 1
+                $readErr = 0
+                if ($read -eq 0) { $readErr = [Runtime.InteropServices.Marshal]::GetLastWin32Error() }
+                Write-PayloadEvidence -Level 'warn' -Message ('restore not confirmed: ' + [string]$e.name) -Data @{ win32_set = $win32; win32_set_name = (Get-Win32ErrorName -Code $win32); read_back = $read; win32_read = $readErr; win32_read_name = (Get-Win32ErrorName -Code $readErr) }
+            }
+        }
+    }
+    finally { Disable-NvramPrivilege }
+    $report = [ordered]@{
+        schema          = 'wimservicer-nvram-restore/1'
+        run_id          = $script:RunId
+        payload_version = $script:PayloadVersion
+        self_hash       = $script:SelfHash
+        dump_path       = $dumpPath
+        restored        = $restored
+        blocked         = $blocked
+        finished_utc    = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    }
+    try {
+        Ensure-PayloadDirectory -Path $script:LogDir
+        Write-JsonFileAtomic -Path (Join-Path $script:LogDir ('restore-' + $script:RunId + '.json')) -Json ($report | ConvertTo-Json -Depth 6)
+        Write-JsonFileAtomic -Path (Join-Path $script:ProgramDataDir ('restore-' + $script:RunId + '.json')) -Json ($report | ConvertTo-Json -Depth 6)
+    }
+    catch { }
+    Write-PayloadEvidence -Level 'info' -Message ('nvram restore finished: restored=' + $restored + '; blocked=' + $blocked) -Data $report
+    if ($blocked -gt 0) { return 1 }
+    return 0
+}
+
+function Load-PayloadConfig {
+    if ([string]::IsNullOrEmpty($Config)) { throw 'Config path is required.' }
+    if (-not (Test-Path -LiteralPath $Config -PathType Leaf)) { throw ('Config not found: ' + $Config) }
+    $raw = Get-Content -LiteralPath $Config -Raw
+    $cfg = $raw | ConvertFrom-Json
+    $script:ConfigObject = $cfg
+    if ($cfg.PSObject.Properties['budget_seconds']) { $script:BudgetSeconds = [int]$cfg.budget_seconds }
+    if ($cfg.PSObject.Properties['step_timeout_seconds']) { $script:StepTimeoutSeconds = [int]$cfg.step_timeout_seconds }
+    $configMode = 'EnrollmentOnly'
+    if ($cfg.PSObject.Properties['nvram_mode']) { $configMode = [string]$cfg.nvram_mode }
+    if ($script:NvramModeParamBound) { $script:NvramModeEffective = $NvramMode }
+    else { $script:NvramModeEffective = $configMode }
+    $script:AggressiveAck = $false
+    if ($cfg.PSObject.Properties['nvram_aggressive_ack']) { $script:AggressiveAck = [bool]$cfg.nvram_aggressive_ack }
+    if ($script:NvramModeEffective -eq 'Aggressive' -and -not $script:AggressiveAck) {
+        $script:NvramModeEffective = 'EnrollmentOnly'
+        Write-PayloadEvidence -Level 'warn' -Message 'Aggressive NVRAM mode requires nvram_aggressive_ack in config (operator confirmation at emission); effective mode EnrollmentOnly' -Data $null
+    }
+    return $cfg
+}
+
+function Get-StepTypeById {
+    param([string] $StepId)
+    if ($null -eq $script:ConfigObject) { return '' }
+    if (-not $script:ConfigObject.PSObject.Properties['steps']) { return '' }
+    foreach ($stepDef in @($script:ConfigObject.steps)) {
+        if ([string]$stepDef.id -eq $StepId) { return [string]$stepDef.type }
+    }
+    return ''
+}
+
+function Invoke-ChildStep {
+    # Child mode dispatcher: one step per process, one JSON result line on stdout.
+    $null = Load-PayloadConfig
+    $type = Get-StepTypeById -StepId $Step
+    if ([string]::IsNullOrEmpty($type)) { $type = $Step }
+    $result = $null
+    switch ($type) {
+        'nvram_dump' { $result = Invoke-NvramDumpStep; break }
+        'nvram_cleanup' { $result = Invoke-NvramCleanupStep; break }
+        'bcdedit_enum' { $result = Invoke-BcdEditEnumStep; break }
+        'verify_policy' { $result = Invoke-PolicyVerifyStep; break }
+        'network_verify' { $result = Invoke-NetworkVerifyStep; break }
+        default { $result = [ordered]@{ status = 'blocked'; detail = ('unknown-step:' + $Step) }; break }
+    }
+    $line = [ordered]@{
+        step            = $Step
+        run_id          = $script:RunId
+        payload_version = $script:PayloadVersion
+        self_hash       = $script:SelfHash
+        status          = [string]$result.status
+        detail          = [string]$result.detail
+    }
+    if ($result.Contains('data')) { $line['data'] = $result['data'] }
+    Write-Output ($line | ConvertTo-Json -Compress -Depth 8)
+    if ([string]$result.status -eq 'failed') { exit 1 }
+    exit 0
+}
+
+function Invoke-StepChildProcess {
+    param([string] $StepId)
+    $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $workDir = Join-Path $script:ProgramDataDir ('steps\' + $script:RunId)
+    Ensure-PayloadDirectory -Path $workDir
+    $outPath = Join-Path $workDir ($StepId + '.out.json')
+    $errPath = Join-Path $workDir ($StepId + '.err.log')
+    $argList = @(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+        '-File', ('"{0}"' -f $PSCommandPath),
+        '-Step', ('"{0}"' -f $StepId),
+        '-RunId', ('"{0}"' -f $script:RunId),
+        '-Config', ('"{0}"' -f $Config),
+        '-NvramMode', $script:NvramModeEffective
+    )
+    if ($script:AuditMode) { $argList += '-Audit' }
+    if ($AllowNetworkVerify) { $argList += '-AllowNetworkVerify' }
+    $timeoutMs = $script:StepTimeoutSeconds * 1000
+    $attempt = 0
+    $lastOutcome = $null
+    while ($attempt -lt 2) {
+        $attempt = $attempt + 1
+        try {
+            $proc = Start-Process -FilePath $exe -ArgumentList ([string[]]$argList) -RedirectStandardOutput $outPath -RedirectStandardError $errPath -PassThru -WindowStyle Hidden -ErrorAction Stop
+            $finished = $proc.WaitForExit($timeoutMs)
+            if (-not $finished) {
+                try { $proc.Kill() } catch { }
+                $lastOutcome = @{ status = 'timeout'; detail = ('step exceeded ' + $script:StepTimeoutSeconds + 's'); attempt = $attempt }
+            }
+            else {
+                $status = 'failed'
+                $detail = 'no-step-output'
+                $exitCode = $proc.ExitCode
+                try {
+                    $raw = ''
+                    if (Test-Path -LiteralPath $outPath -PathType Leaf) { $raw = [System.IO.File]::ReadAllText($outPath) }
+                    $lastLine = ''
+                    foreach ($line in ($raw -split "`r?`n")) { if (-not [string]::IsNullOrWhiteSpace($line)) { $lastLine = $line } }
+                    if (-not [string]::IsNullOrWhiteSpace($lastLine)) {
+                        $parsed = $lastLine | ConvertFrom-Json
+                        $status = [string]$parsed.status
+                        $detail = [string]$parsed.detail
+                    }
+                }
+                catch { $status = 'failed'; $detail = 'unparseable-step-output' }
+                if ($exitCode -ne 0) {
+                    if ($status -eq 'ok' -or $status -eq 'skipped' -or $status -eq 'blocked') { $status = 'failed'; $detail = ('exit-code-' + $exitCode + ': ' + $detail) }
+                }
+                $lastOutcome = @{ status = $status; detail = $detail; attempt = $attempt; exit_code = $exitCode }
+            }
+        }
+        catch { $lastOutcome = @{ status = 'failed'; detail = ('launch-failed: ' + $_.Exception.Message); attempt = $attempt } }
+        if ($lastOutcome.status -ne 'failed' -and $lastOutcome.status -ne 'timeout') { break }
+        if ($attempt -lt 2) {
+            if (Test-PayloadBudgetExceeded) { break }
+            Start-Sleep -Seconds 2
+        }
+    }
+    return $lastOutcome
+}
+
+function Invoke-PayloadSelfCleanup {
+    # Self-cleanup is limited to the payload script and config after evidence copy/hashing;
+    # logs, reports and markers stay. Audit runs never self-clean (re-auditable).
+    $removed = @()
+    $failed = @()
+    foreach ($path in @($PSCommandPath, $Config)) {
+        if ([string]::IsNullOrWhiteSpace($path)) { continue }
+        try {
+            if (Test-Path -LiteralPath $path -PathType Leaf) {
+                [System.IO.File]::Delete($path)
+                $removed += $path
+            }
+        }
+        catch { $failed += ($path + ':' + $_.Exception.Message) }
+    }
+    Write-PayloadEvidence -Level 'info' -Message ('self-cleanup: removed=' + $removed.Count + '; failed=' + $failed.Count) -Data @{ removed = $removed; failed = $failed }
+    return $failed.Count -eq 0
+}
+
+function Invoke-PayloadMain {
+    $cfg = Load-PayloadConfig
+    Write-PayloadEvidence -Level 'info' -Message 'first-boot payload starting' -Data @{
+        audit             = $script:AuditMode
+        nvram_mode        = $script:NvramModeEffective
+        config            = $Config
+        budget_seconds    = $script:BudgetSeconds
+        step_timeout      = $script:StepTimeoutSeconds
+        window            = 'W2'
+    }
+    $marker = Read-StateMarker
+    if ($null -ne $marker -and $marker.PSObject.Properties['status'] -and [string]$marker.status -eq 'completed') {
+        $priorRun = ''
+        if ($marker.PSObject.Properties['run_id']) { $priorRun = [string]$marker.run_id }
+        Write-PayloadEvidence -Level 'info' -Message ('short-circuit: completed marker from run ' + $priorRun) -Data @{ reason = 'completed-marker-present' }
+        Write-PayloadEventLogSummary -Message ('WimServicer first-boot payload short-circuited (completed marker, prior run ' + $priorRun + ')')
+        exit 0
+    }
+    $steps = @()
+    if ($cfg.PSObject.Properties['steps']) { $steps = @($cfg.steps) }
+    $outcomes = @()
+    $deferred = 0
+    $failedCount = 0
+    $timeoutCount = 0
+    foreach ($stepDef in $steps) {
+        if (Test-PayloadBudgetExceeded) {
+            $deferred = $deferred + 1
+            $outcomes += [ordered]@{ id = [string]$stepDef.id; type = [string]$stepDef.type; window = 'W2'; status = 'deferred-budget-exhausted'; detail = 'wall-clock budget exceeded before step start'; attempts = 0; duration_ms = 0 }
+            Write-PayloadEvidence -Level 'warn' -Message ('step deferred (budget): ' + [string]$stepDef.id) -Data $null
+            continue
+        }
+        $stepId = [string]$stepDef.id
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $outcome = Invoke-StepChildProcess -StepId $stepId
+        $sw.Stop()
+        $attempts = 0
+        if ($outcome.ContainsKey('attempt')) { $attempts = [int]$outcome.attempt }
+        $rec = [ordered]@{
+            id          = $stepId
+            type        = [string]$stepDef.type
+            window      = 'W2'
+            status      = [string]$outcome.status
+            detail      = [string]$outcome.detail
+            attempts    = $attempts
+            duration_ms = [int]$sw.ElapsedMilliseconds
+        }
+        $outcomes += $rec
+        if ($outcome.status -eq 'failed') { $failedCount = $failedCount + 1 }
+        if ($outcome.status -eq 'timeout') { $timeoutCount = $timeoutCount + 1 }
+        Write-PayloadEvidence -Level 'info' -Message ('step ' + $stepId + ': ' + [string]$outcome.status) -Data $rec
+    }
+    if ($RepairBoot) {
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $repair = Invoke-BootRepairStep
+        $sw.Stop()
+        $rec = [ordered]@{ id = 'boot_repair'; type = 'boot_repair'; window = 'W2'; status = [string]$repair.status; detail = [string]$repair.detail; attempts = 1; duration_ms = [int]$sw.ElapsedMilliseconds }
+        $outcomes += $rec
+        if ($repair.status -eq 'failed') { $failedCount = $failedCount + 1 }
+        Write-PayloadEvidence -Level 'info' -Message ('boot_repair: ' + [string]$repair.status) -Data $rec
+    }
+    $overall = 'completed'
+    if ($failedCount -gt 0 -or $timeoutCount -gt 0) { $overall = 'completed_with_failures' }
+    if ($deferred -gt 0 -and $overall -eq 'completed') { $overall = 'completed_with_deferrals' }
+    if ($script:AuditMode) { $overall = 'audit' }
+    $report = [ordered]@{
+        schema               = 'wimservicer-firstboot-report/1'
+        run_id               = $script:RunId
+        payload_version      = $script:PayloadVersion
+        self_hash            = $script:SelfHash
+        servicer_sha256      = $script:ServicerSha256
+        audit                = $script:AuditMode
+        window               = 'W2'
+        nvram_mode_effective = $script:NvramModeEffective
+        started_utc          = $script:StartTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ')
+        finished_utc         = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+        overall              = $overall
+        steps                = $outcomes
+        w3_first_logon       = 'DeferredBlocked'
+        w3_reason            = 'Offline TaskCache registration for a first-logon task cannot be proven from the mounted image; recorded DeferredBlocked rather than guessing.'
+        limitations          = @(
+            'Local state only: no server-side enrollment, tenant record or hardware-attested state is changed.',
+            'SetupComplete.cmd does not run on OEM-keyed images except Enterprise/Server (SOURCED SETUPCOMPLETE-RUNTIME-004).',
+            'NVRAM absence is claimed only where enumeration or per-name probe resolved.'
+        )
+    }
+    $reportJson = $report | ConvertTo-Json -Depth 8
+    try {
+        Ensure-PayloadDirectory -Path $script:LogDir
+        Ensure-PayloadDirectory -Path $script:ProgramDataDir
+        Write-JsonFileAtomic -Path (Join-Path $script:LogDir ('report-' + $script:RunId + '.json')) -Json $reportJson
+        Write-JsonFileAtomic -Path (Join-Path $script:ProgramDataDir ('report-' + $script:RunId + '.json')) -Json $reportJson
+    }
+    catch { Write-PayloadEvidence -Level 'error' -Message ('report write failed: ' + $_.Exception.Message) -Data $null }
+    if (-not $script:AuditMode) {
+        try { Write-StateMarker -Status $overall -Summary @{ steps = $outcomes.Count; failed = $failedCount; timeouts = $timeoutCount; deferred = $deferred } }
+        catch { Write-PayloadEvidence -Level 'error' -Message ('state marker write failed: ' + $_.Exception.Message) -Data $null }
+    }
+    Write-PayloadEventLogSummary -Message ('WimServicer first-boot payload finished: overall=' + $overall + '; steps=' + $outcomes.Count + '; failed=' + $failedCount + '; audit=' + $script:AuditMode)
+    Write-PayloadEvidence -Level 'info' -Message ('first-boot payload finished: ' + $overall) -Data @{ failed = $failedCount; timeouts = $timeoutCount; deferred = $deferred }
+    if (-not $script:AuditMode) { Invoke-PayloadSelfCleanup | Out-Null }
+    exit 0
+}
+
+if (-not [string]::IsNullOrEmpty($RestoreNvram)) {
+    $restoreExit = 0
+    try { $restoreExit = Invoke-NvramRestoreMode }
+    catch { Write-PayloadEvidence -Level 'error' -Message ('restore mode failed: ' + $_.Exception.Message) -Data $null; $restoreExit = 1 }
+    exit $restoreExit
+}
+if (-not [string]::IsNullOrEmpty($Step)) {
+    try { Invoke-ChildStep }
+    catch { Write-Output (([ordered]@{ step = $Step; run_id = $script:RunId; payload_version = $script:PayloadVersion; self_hash = $script:SelfHash; status = 'failed'; detail = ('child-dispatch-failed: ' + $_.Exception.Message) }) | ConvertTo-Json -Compress -Depth 6); exit 1 }
+    exit 0
+}
+try { Invoke-PayloadMain }
+catch { Write-PayloadEvidence -Level 'error' -Message ('payload main failed: ' + $_.Exception.Message) -Data $null; exit 1 }
+exit 0
+'@
+    # Byte-stability: the emitted payload is a pure function of this fixed template and the
+    # servicer SHA-256. No timestamp, run id, path or random value is substituted.
+    if ($payloadTemplate.IndexOf('__WIM_SERVICER_SHA256__', [System.StringComparison]::Ordinal) -lt 0) {
+        throw 'First-boot payload template is missing its servicer hash placeholder.'
+    }
+    $payloadText = $payloadTemplate.Replace('__WIM_SERVICER_SHA256__', $ServicerSha256)
+    if ($payloadText.IndexOf('__WIM_SERVICER_SHA256__', [System.StringComparison]::Ordinal) -ge 0) {
+        throw 'First-boot payload placeholder substitution left a residual token.'
+    }
+    $payloadBytes = [System.Text.Encoding]::UTF8.GetBytes($payloadText)
+    $payloadSha = Get-Sha256StringHex -Text $payloadText
+
+    $verifyRows = @()
+    foreach ($v in @($VerifyValues)) {
+        if ($null -eq $v) { continue }
+        $rowPath = [string]$v.Path
+        $rowName = [string]$v.Name
+        if ([string]::IsNullOrWhiteSpace($rowPath) -or [string]::IsNullOrWhiteSpace($rowName)) {
+            throw 'VerifyValues entries require Path and Name.'
+        }
+        $verifyRows += [ordered]@{ path = $rowPath; name = $rowName; data = $v.Data }
+    }
+    $targets = @()
+    foreach ($t in @($NetworkVerifyTargets)) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$t)) { $targets += [string]$t }
+    }
+
+    $w3Result = 'NotApplicable'
+    $w3Reason = 'operator did not request first-logon task staging (-StageFirstLogonTask not set); no task XML was written'
+    if ($StageFirstLogonTask) {
+        $w3Result = 'Planned'
+        $w3Reason = 'first-logon task opt-in requested; task XML and marker script will be staged (TaskCache registration and first-logon execution remain UNVERIFIED until observed: OFFLINE-TASK-REGISTRATION-UNVERIFIED)'
+    }
+    $configObject = [ordered]@{
+        schema                 = 'wimservicer-firstboot-config/1'
+        payload_version        = '0.1.0'
+        servicer_sha256        = $ServicerSha256
+        run_id                 = $RunId
+        nvram_mode             = $NvramMode
+        nvram_aggressive_ack   = [bool]($NvramMode -eq 'Aggressive')
+        budget_seconds         = $BudgetSeconds
+        step_timeout_seconds   = $StepTimeoutSeconds
+        verify_values          = @($verifyRows)
+        network_verify_targets = @($targets)
+        steps                  = @(
+            [ordered]@{ id = 'nvram_dump'; type = 'nvram_dump' },
+            [ordered]@{ id = 'nvram_cleanup'; type = 'nvram_cleanup' },
+            [ordered]@{ id = 'bcdedit_enum'; type = 'bcdedit_enum' },
+            [ordered]@{ id = 'verify_policy'; type = 'verify_policy' },
+            [ordered]@{ id = 'network_verify'; type = 'network_verify' }
+        )
+        windows                = [ordered]@{
+            tier_b_primary            = 'W2-SetupComplete'
+            w3_first_logon            = $w3Result
+            specialize_run_synchronous = 'DeferredBlocked'
+        }
+        first_logon_task_enabled  = [bool]$StageFirstLogonTask
+        first_logon_task_unverified = 'OFFLINE-TASK-REGISTRATION-UNVERIFIED: task XML staged into Windows\System32\Tasks\WimServicer; TaskCache registration and first-logon execution are UNVERIFIED until observed on a real boot'
+    }
+    # $configText is built after W3 staging so the config records the actual
+    # outcome (StagedFirstBoot / Blocked / NotApplicable), not the intent.
+
+    $scriptsDir = Join-Path $windowsDir 'Setup\Scripts'
+    $payloadDir = Join-Path $scriptsDir 'WimServicer'
+    $payloadPath = Join-Path $payloadDir 'WimServicer-FirstBoot.ps1'
+    $configPath = Join-Path $payloadDir 'WimServicer-Config.json'
+    $setupCmdPath = Join-Path $scriptsDir 'SetupComplete.cmd'
+    $manifestPath = Join-Path $payloadDir 'WimServicer-Emission.json'
+    $preOobeResult = 'DeferredBlocked'
+    $preOobeReason = 'specialize RunSynchronous merge validation is not implemented; SetupComplete.cmd is the primary W2 window and an unvalidated specialize entry risks blocking OOBE.'
+
+    if ($WhatIfPreference) {
+        Write-Host 'First-boot payload emission plan (WhatIf; no writes, no directory creation):'
+        Write-Host "  ImageRoot:           $root"
+        Write-Host "  Payload:             $payloadPath"
+        Write-Host "  Payload sha256:      $payloadSha (byte-stable for this servicer hash)"
+        Write-Host "  Config:              $configPath"
+        Write-Host "  SetupComplete.cmd:   $setupCmdPath (create, chain-preserve, or refresh)"
+        Write-Host "  NVRAM mode:          $NvramMode"
+        Write-Host "  Verify values:       $($verifyRows.Count)"
+        Write-Host "  W3 first-logon:      $w3Result"
+        Write-Host "  Specialize RunSynchronous: DeferredBlocked (merge validation not implemented)"
+        return [pscustomobject]@{
+            Result                     = 'Planned'
+            ImageRoot                  = $root
+            PayloadPath                = $payloadPath
+            PayloadSha256              = $payloadSha
+            ConfigPath                 = $configPath
+            SetupCompleteAction        = 'Planned'
+            RunId                      = $RunId
+            NvramMode                  = $NvramMode
+            W3Result                   = $w3Result
+            W3Reason                   = $w3Reason
+            PreOobeResult              = $preOobeResult
+            PreOobeReason              = $preOobeReason
+            EmissionManifestPath       = $manifestPath
+        }
+    }
+
+    $payloadAction = 'Create'
+    if (Test-Path -LiteralPath $payloadPath -PathType Leaf) {
+        $existingSha = Get-Sha256FileHex -Path $payloadPath
+        if ($existingSha -eq $payloadSha) { $payloadAction = 'AlreadyStaged' }
+        else { $payloadAction = 'Update' }
+    }
+    $configBytes = [System.Text.Encoding]::UTF8.GetBytes($configText)
+    $configSha = Get-Sha256StringHex -Text $configText
+    $configAction = 'Create'
+    if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+        $existingConfigSha = Get-Sha256FileHex -Path $configPath
+        if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }
+        else { $configAction = 'Update' }
+    }
+
+    $setupAction = 'Create'
+    $preservedName = ''
+    $preservedSha = ''
+    $preservedPathFinal = ''
+    $currentSetupText = ''
+    if (Test-Path -LiteralPath $setupCmdPath -PathType Leaf) {
+        $currentSetupText = [System.IO.File]::ReadAllText($setupCmdPath)
+        $currentSetupSha = Get-Sha256FileHex -Path $setupCmdPath
+        if ($currentSetupText.Contains('WimServicer first-boot entry')) {
+            $preservedMatch = [regex]::Match($currentSetupText, 'rem preserved: (SetupComplete\.cmd\.oem\.[0-9a-f]{12})')
+            if ($preservedMatch.Success) {
+                $preservedName = $preservedMatch.Groups[1].Value
+                $preservedPath = Join-Path $scriptsDir $preservedName
+                if (-not (Test-Path -LiteralPath $preservedPath -PathType Leaf)) {
+                    throw ('Existing chained SetupComplete.cmd references preserved original ' + $preservedName + ' which is missing; refusing to drop the original script.')
+                }
+                $preservedSha = Get-Sha256FileHex -Path $preservedPath
+                if (-not $preservedName.EndsWith($preservedSha.Substring(0, 12))) {
+                    throw ('Preserved original ' + $preservedName + ' does not match its recorded hash; refusing to continue.')
+                }
+                $preservedPathFinal = $preservedPath
+            }
+            $setupAction = 'Refresh'
+        }
+        else {
+            $setupAction = 'ChainPreserve'
+        }
+    }
+
+    $chainPreservedLine = ''
+    if ($setupAction -eq 'ChainPreserve') {
+        $originalSha = Get-Sha256FileHex -Path $setupCmdPath
+        $preservedName = 'SetupComplete.cmd.oem.' + $originalSha.Substring(0, 12)
+        $preservedPathFinal = Join-Path $scriptsDir $preservedName
+        if (-not (Test-Path -LiteralPath $preservedPathFinal -PathType Leaf)) {
+            $chainPreservedLine = 'preserve'
+        }
+        else {
+            $existingPreservedSha = Get-Sha256FileHex -Path $preservedPathFinal
+            if ($existingPreservedSha -ne $originalSha) {
+                throw ('Cannot preserve SetupComplete.cmd: ' + $preservedName + ' already exists with different content.')
+            }
+        }
+        $preservedSha = $originalSha
+    }
+    if ($setupAction -eq 'Create' -or $setupAction -eq 'ChainPreserve' -or $setupAction -eq 'Refresh') {
+        $chainLines = @(
+            '@echo off',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.1.0.ps1; do not edit).',
+            'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
+            'rem so this entry always terminates with an unconditional exit /b 0.'
+        )
+        if (-not [string]::IsNullOrEmpty($preservedName)) {
+            $chainLines += ('rem preserved: ' + $preservedName)
+            $chainLines += ('rem preserved-sha256: ' + $preservedSha)
+            $chainLines += ('call "%SystemRoot%\Setup\Scripts\' + $preservedName + '"')
+        }
+        $chainLines += ('powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1" -RunId "' + $RunId + '" -Config "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-Config.json"')
+        $chainLines += 'exit /b 0'
+        $chainText = ($chainLines -join "`r`n") + "`r`n"
+        $chainSha = Get-Sha256StringHex -Text $chainText
+        $setupActionFinal = $setupAction
+        if ($setupAction -eq 'Create') { $setupActionFinal = 'Created' }
+        elseif ($setupAction -eq 'ChainPreserve') { $setupActionFinal = 'Chained' }
+        else { $setupActionFinal = 'Refreshed' }
+
+        if (-not $PSCmdlet.ShouldProcess($payloadDir, 'Stage first-boot payload, config and SetupComplete.cmd entry')) {
+            Write-Host 'First-boot payload emission declined by ShouldProcess; no writes performed.'
+            return [pscustomobject]@{ Result = 'Declined'; ImageRoot = $root; PayloadPath = $payloadPath; PayloadSha256 = $payloadSha; ConfigPath = $configPath; SetupCompleteAction = 'Declined'; RunId = $RunId; NvramMode = $NvramMode; W3Result = $w3Result; W3Reason = $w3Reason; PreOobeResult = $preOobeResult; PreOobeReason = $preOobeReason; EmissionManifestPath = $manifestPath }
+        }
+
+        $actions = @()
+        if (-not (Test-Path -LiteralPath $payloadDir -PathType Container)) {
+            New-Item -ItemType Directory -Path $payloadDir -Force -ErrorAction Stop | Out-Null
+            $actions += 'created-directory'
+        }
+
+        if ($payloadAction -eq 'Update') {
+            $oldSha = Get-Sha256FileHex -Path $payloadPath
+            $backupPath = $payloadPath + '.bak.' + $oldSha.Substring(0, 12)
+            if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { Copy-Item -LiteralPath $payloadPath -Destination $backupPath -Force }
+            $actions += 'backed-up-payload'
+        }
+        if ($payloadAction -ne 'AlreadyStaged') {
+            [System.IO.File]::WriteAllBytes($payloadPath, $payloadBytes)
+            $actions += 'wrote-payload'
+        }
+        if ($StageFirstLogonTask) {
+            try {
+                $w3TaskDir = Join-Path $root 'Windows\System32\Tasks\WimServicer'
+                if (-not (Test-Path -LiteralPath $w3TaskDir -PathType Container)) { New-Item -ItemType Directory -Path $w3TaskDir -Force | Out-Null }
+                $w3MarkerDir = Join-Path $root 'ProgramData\WimServicer'
+                if (-not (Test-Path -LiteralPath $w3MarkerDir -PathType Container)) { New-Item -ItemType Directory -Path $w3MarkerDir -Force | Out-Null }
+                $w3MarkerPath = Join-Path $w3MarkerDir 'FirstLogon-Marker.ps1'
+                $w3MarkerText = "`$stateDir = Join-Path `$env:ProgramData 'WimServicer'; if (-not (Test-Path -LiteralPath `$stateDir)) { New-Item -ItemType Directory -Path `$stateDir -Force | Out-Null }; `$marker = [ordered]@{ schema = 'wimservicer-firstlogon-marker/1'; first_logon_utc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); note = 'First-logon marker written by the opt-in W3 task; presence proves the task ran, nothing more.' }; `$marker | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path `$stateDir 'firstlogon.json') -Encoding UTF8"
+                [System.IO.File]::WriteAllText($w3MarkerPath, $w3MarkerText, (New-Object System.Text.UTF8Encoding($false)))
+                $w3TaskPath = Join-Path $w3TaskDir 'FirstBoot-User.xml'
+                $w3TaskLines = @(
+                    '<?xml version="1.0" encoding="UTF-16"?>'
+                    '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
+                    '  <RegistrationInfo>'
+                    '    <Description>WIM-Servicer first-logon evidence marker (opt-in W3 window; registration and execution UNVERIFIED until observed).</Description>'
+                    '  </RegistrationInfo>'
+                    '  <Triggers>'
+                    '    <LogonTrigger>'
+                    '      <Enabled>true</Enabled>'
+                    '    </LogonTrigger>'
+                    '  </Triggers>'
+                    '  <Principals>'
+                    '    <Principal id="Author">'
+                    '      <LogonType>InteractiveToken</LogonType>'
+                    '      <RunLevel>LeastPrivilege</RunLevel>'
+                    '    </Principal>'
+                    '  </Principals>'
+                    '  <Settings>'
+                    '    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>'
+                    '    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>'
+                    '    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>'
+                    '    <AllowHardTerminate>true</AllowHardTerminate>'
+                    '    <StartWhenAvailable>true</StartWhenAvailable>'
+                    '    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>'
+                    '    <IdleSettings>'
+                    '      <StopOnIdleEnd>false</StopOnIdleEnd>'
+                    '      <RestartOnIdle>false</RestartOnIdle>'
+                    '    </IdleSettings>'
+                    '    <AllowStartOnDemand>true</AllowStartOnDemand>'
+                    '    <Enabled>true</Enabled>'
+                    '    <Hidden>false</Hidden>'
+                    '    <RunOnlyIfIdle>false</RunOnlyIfIdle>'
+                    '    <DisallowStartOnRemoteAppSession>false</DisallowStartOnRemoteAppSession>'
+                    '    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>'
+                    '    <WakeToRun>false</WakeToRun>'
+                    '    <ExecutionTimeLimit>PT10M</ExecutionTimeLimit>'
+                    '    <Priority>7</Priority>'
+                    '  </Settings>'
+                    '  <Actions Context="Author">'
+                    '    <Exec>'
+                    '      <Command>powershell.exe</Command>'
+                    '      <Arguments>-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\ProgramData\WimServicer\FirstLogon-Marker.ps1"</Arguments>'
+                    '      <WorkingDirectory>C:\ProgramData\WimServicer</WorkingDirectory>'
+                    '    </Exec>'
+                    '  </Actions>'
+                    '</Task>'
+                )
+                $w3TaskXml = ($w3TaskLines -join "`r`n")
+                [System.IO.File]::WriteAllText($w3TaskPath, $w3TaskXml, [System.Text.Encoding]::Unicode)
+                $actions += 'w3-staged'
+                $w3Result = 'StagedFirstBoot'
+                $w3Reason = 'first-logon task XML and marker script staged (opt-in); TaskCache registration and first-logon execution remain UNVERIFIED until observed (OFFLINE-TASK-REGISTRATION-UNVERIFIED)'
+            }
+            catch {
+                $actions += 'w3-blocked'
+                $w3Result = 'Blocked'
+                $w3Reason = 'first-logon task staging failed: ' + $_.Exception.Message
+            }
+        }
+        else {
+            $actions += 'w3-not-requested'
+        }
+        $configObject['windows']['w3_first_logon'] = $w3Result
+        $configText = ($configObject | ConvertTo-Json -Depth 8)
+        if ($configAction -eq 'Update') {
+            $oldConfigSha = Get-Sha256FileHex -Path $configPath
+            $configBackup = $configPath + '.bak.' + $oldConfigSha.Substring(0, 12)
+            if (-not (Test-Path -LiteralPath $configBackup -PathType Leaf)) { Copy-Item -LiteralPath $configPath -Destination $configBackup -Force }
+            $actions += 'backed-up-config'
+        }
+        if ($configAction -ne 'AlreadyStaged') {
+            [System.IO.File]::WriteAllText($configPath, $configText, (New-Object System.Text.UTF8Encoding($false)))
+            $actions += 'wrote-config'
+        }
+
+        if ($setupAction -eq 'ChainPreserve' -and $chainPreservedLine -eq 'preserve') {
+            Copy-Item -LiteralPath $setupCmdPath -Destination $preservedPathFinal -Force
+            $preservedSha = Get-Sha256FileHex -Path $preservedPathFinal
+            $actions += 'preserved-original-setup-script'
+        }
+        $needSetupWrite = $true
+        if ($setupAction -eq 'Refresh') {
+            $currentChainSha = Get-Sha256FileHex -Path $setupCmdPath
+            if ($currentChainSha -eq $chainSha) {
+                $needSetupWrite = $false
+                $setupActionFinal = 'AlreadyStaged'
+                $actions += 'setup-already-staged'
+            }
+            else {
+                $setupBackup = $setupCmdPath + '.bak.' + $currentChainSha.Substring(0, 12)
+                if (-not (Test-Path -LiteralPath $setupBackup -PathType Leaf)) { Copy-Item -LiteralPath $setupCmdPath -Destination $setupBackup -Force }
+                $actions += 'backed-up-prior-chain'
+            }
+        }
+        if ($needSetupWrite) {
+            [System.IO.File]::WriteAllText($setupCmdPath, $chainText, (New-Object System.Text.UTF8Encoding($false)))
+            $actions += 'wrote-setupcomplete'
+        }
+
+        $emission = [ordered]@{
+            schema                     = 'wimservicer-emission/1'
+            run_id                     = $RunId
+            emitted_utc                = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+            servicer_sha256            = $ServicerSha256
+            payload_sha256             = $payloadSha
+            config_sha256              = $configSha
+            payload_action             = $payloadAction
+            config_action              = $configAction
+            setup_complete_action      = $setupActionFinal
+            preserved_setup_complete   = $preservedName
+            preserved_setup_sha256     = $preservedSha
+            nvram_mode                 = $NvramMode
+            budget_seconds             = $BudgetSeconds
+            step_timeout_seconds       = $StepTimeoutSeconds
+            verify_value_count         = $verifyRows.Count
+            network_target_count       = $targets.Count
+            w3_first_logon             = $w3Result
+            w3_reason                  = $w3Reason
+            specialize_run_synchronous = $preOobeResult
+            specialize_reason          = $preOobeReason
+            limitations                = @(
+                'SetupComplete.cmd is disabled on OEM-keyed images except Enterprise/Server editions (SOURCED SETUPCOMPLETE-RUNTIME-004).',
+                'NVRAM enumeration uses the undocumented NtEnumerateSystemEnvironmentValuesEx (SOURCED-THIRD-PARTY NVRAM-ENUM-NT-001); absence claims require successful enumeration or per-name probe.',
+                'Deletion uses zero-length SetFirmwareEnvironmentVariableEx (UNVERIFIED community-consistent NVRAM-DELETE-ZERO-005) and is only reported after readback proves absence.',
+                'Tier B staging never embeds device IDs, UPNs, enrollment IDs or per-device hashes.'
+            )
+            actions                    = $actions
+        }
+        $manifestJson = ($emission | ConvertTo-Json -Depth 8)
+        $manifestTmp = $manifestPath + '.tmp-' + [guid]::NewGuid().ToString('N')
+        [System.IO.File]::WriteAllText($manifestTmp, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            [System.IO.File]::Replace($manifestTmp, $manifestPath, [NullString]::Value)
+        }
+        else {
+            [System.IO.File]::Move($manifestTmp, $manifestPath)
+        }
+
+        Write-StatusLog "First-boot payload staged: $payloadPath (sha256 $payloadSha)." -Level Success
+        Write-StatusLog "SetupComplete.cmd action: $setupActionFinal." -Level Success
+        $materialActions = @($actions | Where-Object { $_ -ne 'setup-already-staged' })
+        return [pscustomobject]@{
+            Result                     = $(if ($materialActions.Count -gt 0) { 'Staged' } else { 'AlreadyStaged' })
+            ImageRoot                  = $root
+            PayloadPath                = $payloadPath
+            PayloadSha256              = $payloadSha
+            ConfigPath                 = $configPath
+            ConfigSha256               = $configSha
+            SetupCompleteAction        = $setupActionFinal
+            PreservedSetupCompletePath = $preservedPathFinal
+            PreservedSetupCompleteSha256 = $preservedSha
+            RunId                      = $RunId
+            NvramMode                  = $NvramMode
+            VerifyValueCount           = $verifyRows.Count
+            W3Result                   = $w3Result
+            W3Reason                   = $w3Reason
+            PreOobeResult              = $preOobeResult
+            PreOobeReason              = $preOobeReason
+            EmissionManifestPath       = $manifestPath
+            Actions                    = $actions
+        }
+    }
+    return [pscustomobject]@{ Result = 'AlreadyStaged'; ImageRoot = $root; PayloadPath = $payloadPath; PayloadSha256 = $payloadSha; ConfigPath = $configPath; SetupCompleteAction = 'AlreadyStaged'; RunId = $RunId; NvramMode = $NvramMode; W3Result = $w3Result; W3Reason = $w3Reason; PreOobeResult = $preOobeResult; PreOobeReason = $preOobeReason; EmissionManifestPath = $manifestPath }
 }
 
 # Main
@@ -4632,6 +6310,119 @@ try {
             Write-StatusLog 'Verification skipped via -SkipVerification (not recommended).' -Level Warning
         }
 
+        # --- Offline target metadata (provenance: mounted image; presence only) ---
+        try {
+            $targetMeta = [ordered]@{ status = 'read'; provenance = 'mounted-image offline read (SOFTWARE hive + ntdll.dll PE header); value presence/metadata only, not a runtime or authenticity claim' }
+            $ntValues = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath 'Microsoft\Windows NT\CurrentVersion' -MaximumValues 128)
+            foreach ($wantedName in @('ProductName', 'EditionID', 'DisplayVersion', 'CurrentBuild', 'UBR', 'BuildLabEx', 'InstallationType')) {
+                $wantedHit = $ntValues | Where-Object { $_.ValueName -eq $wantedName -and $_.Status -eq 'Read' } | Select-Object -First 1
+                if ($null -ne $wantedHit) { $targetMeta[$wantedName] = $wantedHit.Data }
+            }
+            $archPath = Join-Path $script:MountDirPath 'Windows\System32\ntdll.dll'
+            $archValue = 'unavailable'
+            if (Test-Path -LiteralPath $archPath -PathType Leaf) {
+                try {
+                    $archStream = [System.IO.File]::Open($archPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+                    try {
+                        $archReader = New-Object System.IO.BinaryReader($archStream)
+                        $archStream.Position = 0x3C
+                        $peOffset = $archReader.ReadUInt32()
+                        $archStream.Position = $peOffset
+                        $peSignature = $archReader.ReadUInt32()
+                        if ($peSignature -eq 0x00004550) {
+                            $machine = $archReader.ReadUInt16()
+                            if ($machine -eq 0x8664) { $archValue = 'x64' }
+                            elseif ($machine -eq 0xAA64) { $archValue = 'arm64' }
+                            elseif ($machine -eq 0x014c) { $archValue = 'x86' }
+                            else { $archValue = 'machine-0x' + ('{0:X4}' -f $machine) }
+                        }
+                        else { $archValue = 'pe-signature-unexpected' }
+                    }
+                    finally { $archStream.Dispose() }
+                }
+                catch { $archValue = 'read-failed: ' + $_.Exception.Message }
+            }
+            $targetMeta['architecture_ntdll'] = $archValue
+            $targetMeta['read_utc'] = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            $script:TargetMetadata = $targetMeta
+        }
+        catch {
+            $script:TargetMetadata = [ordered]@{ status = 'read-failed'; detail = $_.Exception.Message }
+            Write-StatusLog "Target metadata read failed (image untouched): $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Default-User profile hive: read-only first-logon template inventory ---
+        $defaultUserHiveFile = Join-Path $script:MountDirPath 'Users\Default\NTUSER.DAT'
+        if (Test-Path -LiteralPath $defaultUserHiveFile -PathType Leaf) {
+            try {
+                Mount-OfflineHive -HiveName $script:DefaultUserHiveName -HiveFile $defaultUserHiveFile -Confirm:$false
+                try {
+                    $duRunInventory = @(Get-OfflineRunKeyInventory -HiveName $script:DefaultUserHiveName -KeyReader {
+                        param($HiveName, $KeyPath)
+                        Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues 64
+                    })
+                    $duRunReview = @($duRunInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'Missing', 'NoSnapshot') })
+                    $duMdmPolicy = @(Get-OfflineRegistryKeySnapshot -HiveName $script:DefaultUserHiveName -KeyPath 'Software\Policies\Microsoft\Windows\CurrentVersion\MDM' -MaximumValues 32)
+                    $duMdmStatus = 'absent'
+                    if ($duMdmPolicy.Count -gt 0 -and $duMdmPolicy[0].Status -eq 'Read') { $duMdmStatus = 'present' }
+                    $script:DefaultUserProfileSummary = [ordered]@{
+                        status = 'inventoried'
+                        hive = 'Users\Default\NTUSER.DAT'
+                        run_records = $duRunInventory.Count
+                        run_records_needing_review = $duRunReview.Count
+                        mdm_policy_key = $duMdmStatus
+                        note = 'read-only inventory of the first-logon template profile; no value was changed and no raw Run target is claimed as executed'
+                    }
+                    foreach ($duRecord in $duRunInventory) {
+                        Write-StatusLog ("Default-User Run/RunOnce inventory record: " + ($duRecord | ConvertTo-Json -Compress -Depth 5))
+                    }
+                }
+                finally {
+                    Dismount-OfflineHive -HiveName $script:DefaultUserHiveName -Confirm:$false
+                    $script:DefaultUserHiveLoaded = $false
+                }
+            }
+            catch {
+                $script:DefaultUserProfileSummary = [ordered]@{ status = 'read-failed'; hive = 'Users\Default\NTUSER.DAT'; detail = $_.Exception.Message }
+                Write-StatusLog "Default-User hive inventory failed; no profile value was changed: $($_.Exception.Message)" -Level Warning
+            }
+        }
+        else {
+            $script:DefaultUserProfileSummary = [ordered]@{ status = 'absent'; hive = 'Users\Default\NTUSER.DAT'; note = 'no Default-User NTUSER.DAT present in the mounted image' }
+        }
+
+        # --- Nested WS2 phases + optional Tier B staging while the mount is live ---
+        # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded
+        # here (Inventoried/Planned/AppliedOffline/StagedFirstBoot/NotApplicable/
+        # DeferredBlocked/Blocked); nothing is silently skipped.
+        $nestedTaskCount = 0
+        $nestedTaskVar = Get-Variable -Name taskInventory -ValueOnly -ErrorAction SilentlyContinue
+        if ($null -ne $nestedTaskVar) { $nestedTaskCount = @($nestedTaskVar).Count }
+        $nestedProvCount = 0
+        $nestedProvVar = Get-Variable -Name provisioningInventory -ValueOnly -ErrorAction SilentlyContinue
+        if ($null -ne $nestedProvVar) { $nestedProvCount = @($nestedProvVar).Count }
+        $nestedVerifyState = 'ran'
+        if ($WhatIfPreference) { $nestedVerifyState = 'whatif' }
+        elseif ($SkipVerification) { $nestedVerifyState = 'skipped' }
+        $nestedContext = [ordered]@{
+            MountDir                    = [string]$script:MountDirPath
+            WhatIf                      = [bool]$WhatIfPreference
+            Discard                     = [bool]$Discard
+            StageRequested              = [bool]$StageFirstBootPayload
+            StageFirstLogonTask         = [bool]$StageFirstLogonTask
+            NvramMode                   = [string]$NvramMode
+            VerifyState                 = $nestedVerifyState
+            VerifyPassed                = [int]$script:VerifyPassed
+            VerifyFailed                = [int]$script:VerifyFailed
+            EvidenceRows                = $script:EvidenceRows
+            EnrollmentInventoryCount    = @($enrollmentInventory).Count
+            CertificateInventoryCount   = @($certificateInventory).Count
+            ScheduledTaskInventoryCount = $nestedTaskCount
+            ProvisioningPackageCount    = $nestedProvCount
+            RunId                       = $runId
+        }
+        Invoke-Ws1NestedWs2Phases -Context $nestedContext -PhaseSink $script:NestedWs2Phases
+
         Dismount-OfflineHive -HiveName $script:SoftwareHiveName -Confirm:$false
         $script:SoftwareHiveLoaded = $false
     }
@@ -4657,6 +6448,17 @@ try {
             $script:DiscardCompleted = $true
             Write-StatusLog 'DISM reported successful discard; verify the WIM before use.' -Level Success
         }
+    }
+
+    # --- Nested WS2 Rollback phase: recorded once commit/discard is known ---
+    if ($script:Committed) {
+        Add-Ws1NestedPhaseRecord -Sink $script:NestedWs2Phases -Phase 'Rollback' -Result 'NotApplicable' -Reason 'commit path taken; image recovery = restore the verified .bak/working copy, no in-image rollback pending' -Evidence ([ordered]@{ committed = $true })
+    }
+    elseif ($script:DiscardCompleted) {
+        Add-Ws1NestedPhaseRecord -Sink $script:NestedWs2Phases -Phase 'Rollback' -Result 'AppliedOffline' -Reason 'operator-chosen discard removed every in-image change from this run' -Evidence ([ordered]@{ discarded = $true })
+    }
+    else {
+        Add-Ws1NestedPhaseRecord -Sink $script:NestedWs2Phases -Phase 'Rollback' -Result 'Blocked' -Reason 'run ended before commit or discard completed; mount state recorded by cleanup diagnostics' -Evidence ([ordered]@{ committed = [bool]$script:Committed; discard_completed = [bool]$script:DiscardCompleted })
     }
 
     # Verify DISM no longer lists this mount before removing its directory.
@@ -4718,7 +6520,11 @@ finally {
             Write-StatusLog 'Cleanup: unloading SOFTWARE hive ...' -Level Warning
             try { Dismount-OfflineHive -HiveName $script:SoftwareHiveName -AllowMissing -Confirm:$false; $script:SoftwareHiveLoaded = $false } catch { $script:ExitCode = 1; Write-StatusLog "Cleanup warning (SOFTWARE hive): $($_.Exception.Message)" -Level Warning }
         }
-        if ($script:Mounted -and -not $script:MountResidueDetected -and -not $script:CommitAttempted -and -not $script:DiscardAttempted -and -not ($script:SystemHiveLoaded -or $script:SoftwareHiveLoaded)) {
+        if ($script:DefaultUserHiveLoaded) {
+            Write-StatusLog 'Cleanup: unloading Default-User hive ...' -Level Warning
+            try { Dismount-OfflineHive -HiveName $script:DefaultUserHiveName -AllowMissing -Confirm:$false; $script:DefaultUserHiveLoaded = $false } catch { $script:ExitCode = 1; Write-StatusLog "Cleanup warning (Default-User hive): $($_.Exception.Message)" -Level Warning }
+        }
+        if ($script:Mounted -and -not $script:MountResidueDetected -and -not $script:CommitAttempted -and -not $script:DiscardAttempted -and -not ($script:SystemHiveLoaded -or $script:SoftwareHiveLoaded) -and -not $script:DefaultUserHiveLoaded) {
             Write-StatusLog 'Cleanup: image still mounted after failure — attempting DISCARD unmount (never commit partial work) ...' -Level Warning
             try {
                 $script:DiscardAttempted = $true
@@ -4734,7 +6540,7 @@ finally {
                 Write-StatusLog 'Manual recovery: close handles, inspect DISM /Get-MountedImageInfo and follow DISM guidance for this specific mount. Do not delete it or run global cleanup blindly.' -Level Warning
             }
         }
-        if ($script:Mounted -and ($script:SystemHiveLoaded -or $script:SoftwareHiveLoaded)) {
+        if ($script:Mounted -and ($script:SystemHiveLoaded -or $script:SoftwareHiveLoaded -or $script:DefaultUserHiveLoaded)) {
             $script:ExitCode = 1
             Write-StatusLog 'Cleanup: hive remains loaded; leaving image mounted for manual recovery.' -Level Warning
         }
@@ -4846,6 +6652,9 @@ finally {
                     catalogue_unverified_detail = @($script:CatalogueUnverifiedRows)
                     catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsWithRuntimeGate
                     catalogue_rows_requiring_before_first_boot = $script:CatalogueRowsRequiringBeforeFirstBoot
+                    nested_ws2_phases               = @($script:NestedWs2Phases)
+                    target_metadata                 = $script:TargetMetadata
+                    default_user_profile             = $script:DefaultUserProfileSummary
                     writes_ok                 = $script:WriteSuccess
                     writes_failed             = $script:WriteFailed
                     verify_pass               = $script:VerifyPassed

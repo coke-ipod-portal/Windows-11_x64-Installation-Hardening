@@ -10,9 +10,6 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
-WS2 = ROOT / "Invoke-EnrollmentRemediation.ps1"
-ADAPTER = ROOT / "src" / "RegistryStateAdapter.psm1"
-MODULE = ROOT / "src" / "HardeningHelpers.psm1"
 
 
 def read(path):
@@ -99,6 +96,26 @@ class ReviewFixGuards(unittest.TestCase):
         self.assertNotIn("$script:CatalogueRowsRequiringRuntimeValidation", text)
         self.assertIn("if ($requiresFirstBoot) { $script:CatalogueRowsRequiringBeforeFirstBoot++ }", text)
 
+    def test_runtime_gate_counter_is_recounted_after_skip_filters(self):
+        # The manifest disclosure must describe the effective plan: recount the
+        # runtime-gate counter from the filtered catalogue, after the -Skip*
+        # filters, next to CatalogueSelectedCount (never trust pre-filter tallies).
+        text = read(PRODUCT)
+        recount = text.index("$script:CatalogueRowsWithRuntimeGate = $catalog.Count")
+        store_filter = text.index("if ($SkipStoreAutoUpdate) {")
+        selection = text.index("$script:CatalogueSelectedCount = $catalog.Count")
+        self.assertGreater(recount, store_filter, "recount must follow the skip filters")
+        self.assertGreater(selection, recount, "recount must sit beside the selection count")
+        self.assertLess(recount, text.index("return $catalog", store_filter))
+
+    def test_ws2_refuses_the_force_parameter_explicitly(self):
+        # -Force is a WS1 compat-refusal switch (throws with guidance); WS2 must
+        # refuse it with the same explicit WS1-directed message as other WS1 params.
+        text = read(PRODUCT)
+        start = text.index("function Assert-NotWs1Parameters")
+        segment = text[start:start + 2500]
+        self.assertIn("'Force'", segment)
+
 
     def test_status_log_delegates_to_the_lf_only_append_helper(self):
         text = read(PRODUCT)
@@ -150,8 +167,8 @@ class ReviewFixGuards(unittest.TestCase):
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
         blockers = read(ROOT / "state" / "BLOCKERS.md")
-        self.assertIn("arena/d8681be2-windows-11-x64-installation-ha", handoff)
-        self.assertIn("arena/d8681be2-windows-11-x64-installation-ha", blockers)
+        self.assertIn("arena/303c6ee7-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/303c6ee7-windows-11-x64-installation-ha", blockers)
 
     def test_certificate_provenance_no_longer_points_at_missing_document(self):
         text = read(PRODUCT)
