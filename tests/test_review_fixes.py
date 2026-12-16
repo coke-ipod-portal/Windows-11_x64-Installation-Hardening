@@ -5,6 +5,7 @@ Windows APIs. Each guard asserts the safety-relevant marker in the canonical imp
 compatibility shims are checked separately.
 """
 from pathlib import Path
+import json
 import os
 import re
 import subprocess
@@ -169,10 +170,14 @@ class ReviewFixGuards(unittest.TestCase):
 
     def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("current-branch Windows CI run 49537740759", readme)
-        self.assertIn("product commit `ac84538`", readme)
-        self.assertIn("commit `6f72270` passed current-branch CI", readme)
+        self.assertIn("current-branch Windows CI runs 49907475922 + 49907491429", readme)
+        self.assertIn("head `54e2c8e`", readme)
+        self.assertIn("commit `54e2c8e` passed current-branch CI", readme)
         self.assertIn("Future changes still require their own check", readme)
+        # Drift control: superseded run/commit evidence must leave the rung
+        # table when the current-run pointers move (history lives in state/).
+        for stale in ("49537740759", "49539069381", "ac84538", "6f72270"):
+            self.assertNotIn(stale, readme, "superseded CI evidence still in README: " + stale)
         claims = read(ROOT / "state" / "CLAIMS.csv")
         self.assertIn("T112-CI-GREEN-CORRECTION", claims)
         self.assertIn("not on the current branch", claims)
@@ -238,6 +243,27 @@ class ReviewFixGuards(unittest.TestCase):
         else:
             mutated = current.replace("## Current slice", "## Current slice\n- PR #999 OPEN", 1)
         self.assertNotEqual(re.findall(r"PR #(\d+) OPEN", mutated), handoff_open)
+
+    def test_handoff_readiness_claim_matches_queue(self):
+        """Spec 21: 'no finishable non-blocked item remains' in HANDOFF must be
+        true of QUEUE (mutation negative control: an injected active item must
+        be flagged by the same predicate)."""
+        handoff = read(ROOT / "state" / "HANDOFF.md")
+        queue = json.loads(read(ROOT / "state" / "QUEUE.json"))
+        items = queue if isinstance(queue, list) else queue.get("items", queue.get("queue", []))
+
+        def finishable(rows):
+            return [i.get("id", "?") for i in rows if i.get("status") != "blocked"]
+
+        if "No finishable non-blocked item remains" in handoff:
+            active = finishable(items)
+            self.assertEqual(
+                active, [],
+                "HANDOFF claims no finishable item remains but QUEUE has: %s" % active,
+            )
+        # Negative control: the detector must flag an injected non-blocked item.
+        self.assertEqual(finishable(items + [{"id": "injected", "status": "in_progress"}]),
+                         ["injected"])
 
     def test_certificate_provenance_no_longer_points_at_missing_document(self):
         text = read(PRODUCT)

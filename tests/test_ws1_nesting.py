@@ -36,6 +36,36 @@ class TestWs1NestedPhases(unittest.TestCase):
         cls.main_at = cls.src.find('# Main\n')
         assert cls.main_at > 0
 
+    def test_readme_tiered_mapping_documents_every_phase(self):
+        """Spec section 15: README must document the nested tiered mapping -
+        one row per WS2 phase with tier/mechanism/window/result code, all 7
+        result codes, and windows W1-W3 (promoted from the optimizer's
+        held-out docs task into the core suite, CI on every push)."""
+        readme = read(ROOT / "README.md")
+        start = readme.find("## Nested tiered mapping") if False else readme.find("## Nested tiered phase mapping")
+        self.assertGreater(start, 0, "README tiered-mapping section missing")
+        end = readme.find("\n## ", start + 1)
+        section = readme[start:end if end > 0 else len(readme)]
+        self.assertIn(
+            "| WS2 phase | Tier | Offline mechanism | Window | Result code | What remains impossible |",
+            section,
+        )
+        phases = ("Inventory", "Plan", "Risk gate", "Apply: policy/files",
+                  "Apply: NVRAM/live APIs", "Re-enrollment reduction", "Verify", "Rollback")
+
+        def missing_rows(text):
+            return [p for p in phases
+                    if not re.search(r"(?m)^\| " + re.escape(p) + r" \|", text)]
+
+        self.assertEqual(missing_rows(section), [], "phase rows missing from README table")
+        for code in PROMPT_RESULTS:
+            self.assertIn("`" + code + "`", section, "result code undocumented: " + code)
+        for window in ("W1", "W2", "W3"):
+            self.assertIn(window, section, "first-boot window undocumented: " + window)
+        # Negative control: an altered phase label must be flagged.
+        mutated = section.replace("| Rollback |", "| Rewind |", 1)
+        self.assertIn("Rollback", missing_rows(mutated))
+
     def test_ws1_staging_parameters_exist(self):
         self.assertIn('[switch] $StageFirstBootPayload,', self.src)
         self.assertIn("[ValidateSet('Off', 'EnrollmentOnly', 'Aggressive')]", self.src)
