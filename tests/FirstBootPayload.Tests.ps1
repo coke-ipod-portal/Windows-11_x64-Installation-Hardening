@@ -159,6 +159,9 @@ Describe 'first-boot payload emission on Windows PowerShell 5.1' {
 }
 Describe 'NVRAM NT enumeration parsing and step wiring' {
     BeforeAll {
+        # Same run-scope dot-source as the emission Describe: Pester 5 Describes
+        # do not share functions loaded by another Describe's BeforeAll.
+        . $global:FirstBootProductScript
         # Extract only the pure record parser from the payload here-string and load it;
         # no firmware API is called by these tests, only synthetic buffers are parsed.
         $src = [System.IO.File]::ReadAllText($global:FirstBootProductScript)
