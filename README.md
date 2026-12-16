@@ -932,9 +932,10 @@ highest-impact boundaries.
   sandbox. It's gated, backed-up and idempotent by design, but full validation is a
   human/Windows gate (R7).
 - **No automatic network blocks.** Per Part 13, attacker-tenant traffic may share
-  Microsoft endpoints. Blocking them would break Windows Update, Entra and M365.
-  Network containment is deferred to an operator decision with tenant-owned
-  infrastructure.
+  Microsoft endpoints, and blocking them would break Windows Update, Entra and M365.
+  The only network write is the opt-in `-EgressBlockListPath` list you supply
+  yourself, with its limits in `docs/residual-risk.md`; a generic block list stays
+  out of scope.
 
 ## Deliverables index
 

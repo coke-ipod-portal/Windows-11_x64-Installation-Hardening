@@ -52,9 +52,11 @@ the runbook, and the research matrix. It does not certify production readiness.
 - **Apply/Verify/Rollback are not runtime-validated against a real image.** They are
   gated (`-PlanPath`, `-PlanHash`, current inventory digest, `-AuthorizeOfflineApply`,
   `-AuthorizeOfflinePolicyWrite`, `-OfflineRecoverySourceAvailable` or categorized
-  override, and `ShouldProcess`), backed up where applicable, and write only the three
+  override, and `ShouldProcess`), backed up where applicable, and write the three
   sourced machine Policies rows (`AutoEnrollMDM=0`, `DisableRegistration=1`,
-  `BlockAADWorkplaceJoin=1`). Generic artifact deletion, task unregistration, and service
+  `BlockAADWorkplaceJoin=1`) plus the Automatic-Device-Join task disable; opt-in
+  `-EgressBlockListPath` adds plan-bound firewall values when a list is supplied.
+  Generic artifact deletion, task unregistration, and service
   stop/disable remain refused (`Blocked`).
 - **Inventory is finite and context-limited.** It covers documented local surfaces,
   not every user hive, WAM/token store, provisioning-package location or content, event
@@ -94,11 +96,36 @@ the runbook, and the research matrix. It does not certify production readiness.
   by this repository. Its integrity is pinned by SHA-256 in `WimServicer-Emission.json`
   and logged in the WS1 evidence manifest and every payload evidence record (`self_hash`).
 
+## Egress blocks, Automatic-Device-Join disable, and page hide (added 2026-12-15)
+
+- **Egress writes are opt-in and runtime-unverified (`C-0021` SOURCED, `C-0022`
+  SOURCED-THIRD-PARTY).** `-EgressBlockListPath` writes `v2.30` outbound `Block`
+  values only when the operator supplies a list; default runs write nothing.
+  Readback proves bytes across invocations (run tags normalized), not Base
+  Filtering Engine pickup or effective enforcement on the target build; first-boot
+  BFE load and block-over-allow precedence stay R7 observations. The string format
+  has no first-party contract. Bare IPv4/IPv6 literals only: no hostnames, CIDR,
+  ports or protocols, and no generic or multi-tenant block list. Rollback deletes
+  exactly the recorded value names from the apply evidence and restores nothing
+  else; the pre-write snapshot proves what existed before.
+- **Automatic-Device-Join disable proves bytes, not runtime non-execution
+  (`C-0019`/`C-0020` SOURCED).** Readback shows `Settings/Enabled=false` plus an
+  XML reparse and a backup beside the evidence; whether the scheduler honors it on
+  the target build is R7. Community reports of disabled tasks still running exist
+  (the traced first-party Q&A case was a re-enablement), so the doubt stays
+  recorded. A missing evidence directory means `Blocked` with no write; a missing
+  task file is `NotApplicable`.
+- **Page hide is UI-only (`C-0023` SOURCED-THIRD-PARTY).**
+  `hide:ms-settings:workplace` hides one Settings page and only when no
+  `SettingsPageVisibility` value exists yet; it never merges existing content and
+  does not disable any enrollment mechanism. Enrollment paths stay covered by the
+  policy rows and remain subject to the README's covered/uncovered statement.
+
 ## Scope boundaries
 
-- No automatic network blocks. Attacker and legitimate tenant traffic may share
+- No automatic or default network blocks. Attacker and legitimate tenant traffic may share
   Microsoft multi-tenant endpoints; blocking shared infrastructure would break Update,
-  Entra, or M365 connectivity. G4 (network containment) is a deliberate non-goal
-  deferred to operator decision with tenant-owned infrastructure.
+  Entra, or M365 connectivity. G4 ships only as the opt-in `-EgressBlockListPath`
+  operator-supplied list documented above; a generic block list remains a non-goal.
 - No production endpoint, tenant infrastructure, firmware, or external destructive
   testing is authorized by this repository. Human lab validation remains a separate gate.
