@@ -7,6 +7,7 @@
 - PROMOTION (section 18): README count-drift family (3 prior occurrences, fp `0fbc8d2ef6f9` not reproducible — own fp `9a716155c192` recorded) enforced one level up: core unittest `test_readme_test_count_matches_discovery` with nested discovery; README count 394 -> 404.
 - CAMPAIGN: autonomous deterministic CRSI continue-chain structural -> safety_docs -> prompt_compliance -> deep_correctness all 100/100 with SIM `carried_from` intact; final `all` 17/17 evolve + 16/16 held_out.
 - VERIFIED (local): 404/404 unittest; validate_state OK; turn_check --mutate 4/4; verify.py 19 pass / 1 PS skip; optimizer all 100/100; git diff --check clean. CI R6 GREEN: run `49691157906` on head `82e1cdf` — state, parse (R1/R2/R4/R5), portable-tests, r5b all success. UNEXECUTED: R7 human gate. Product .ps1 untouched; no image/endpoint/tenant/firmware access.
+- PR #17 OPEN (main <- arena/9db1fc72, head b02d249) per explicit user request; PR-head CI run 49703285675 green (4/4). Not merged — merge/close remains operator-only.
 - Prior sections below are historical and retain their own branch attribution.
 
 ## 2026-12-15 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
