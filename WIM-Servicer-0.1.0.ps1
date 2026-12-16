@@ -1,4 +1,4 @@
-﻿<#
+﻿﻿<#
 PSScriptInfo
 .VERSION 0.1.0
 .AUTHOR Alex Eska (pseudonym)
@@ -2468,8 +2468,10 @@ function Get-OfflineProgramDataProvisioningInventory {
     $limitReached = $false
     foreach ($child in $children) {
         if ($inspected -ge $MaximumEntries) {
-            $limitReached = $true
-            $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries directory entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            if (-not $limitReached) {
+                $limitReached = $true
+                $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries directory entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            }
             break
         }
         $inspected++
@@ -2501,8 +2503,10 @@ function Get-OfflineProgramDataProvisioningInventory {
             }
             foreach ($grandchild in $grandchildren) {
                 if ($inspected -ge $MaximumEntries) {
-                    $limitReached = $true
-                    $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries directory entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+                    if (-not $limitReached) {
+                        $limitReached = $true
+                        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries directory entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+                    }
                     break
                 }
                 $inspected++
@@ -2576,8 +2580,10 @@ function Get-OfflineTokenBrokerInventory {
 
     foreach ($profile in $profiles) {
         if ($inspected -ge $MaximumEntries) {
-            $limitReached = $true
-            $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries profile/surface inspections; remaining surfaces were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            if (-not $limitReached) {
+                $limitReached = $true
+                $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries profile/surface inspections; remaining surfaces were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            }
             break
         }
         $inspected++
@@ -2623,8 +2629,10 @@ function Get-OfflineTokenBrokerInventory {
                 }
                 if ($tbres.Count -eq 0) { continue }
                 if ($tbres.Count -gt $MaximumEntries) {
-                    $limitReached = $true
-                    $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries .tbres entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+                    if (-not $limitReached) {
+                        $limitReached = $true
+                        $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries .tbres entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+                    }
                     break
                 }
                 $totalLength = 0
@@ -5385,7 +5393,12 @@ function New-SpecializeRunSynchronousEntry {
 
         [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
-        [string] $Command
+        [string] $Command,
+
+        # Plan-only mode (WhatIf): run every validation and decision path and
+        # return the truthful predicted outcome without creating directories,
+        # writing bytes, or taking a backup.
+        [switch] $PlanOnly
     )
 
     $nsUnattend = 'urn:schemas-microsoft-com:unattend'
@@ -5680,6 +5693,15 @@ function New-SpecializeRunSynchronousEntry {
             }
         }
 
+        if ($PlanOnly) {
+            if ($refreshedCommand) {
+                $planReason = 'plan-only: the existing WimServicer specialize entry would be refreshed in place after validation; no bytes written'
+            }
+            else {
+                $planReason = 'plan-only: the entry would be appended to the existing answer file after validation (parse, root namespace, element-count, pass and Path invariants all hold); no bytes written'
+            }
+            return [pscustomobject]@{ Result = 'StagedSpecialize'; Reason = $planReason; Path = $unattendPath; Action = 'Planned' }
+        }
         if (-not (Test-Path -LiteralPath $pantherDir -PathType Container)) {
             New-Item -ItemType Directory -Path $pantherDir -Force | Out-Null
         }
@@ -5754,6 +5776,14 @@ function New-SpecializeRunSynchronousEntry {
             Reason = 'generated answer file does not contain exactly one specialize RunSynchronous entry; nothing written'
             Path   = $unattendPath
             Action = 'None'
+        }
+    }
+    if ($PlanOnly) {
+        return [pscustomobject]@{
+            Result = 'StagedSpecialize'
+            Reason = 'plan-only: the Panther answer file would be created with one specialize RunSynchronous entry (self-validated); no bytes written'
+            Path   = $unattendPath
+            Action = 'Planned'
         }
     }
     $createdBytes = [System.Text.Encoding]::UTF8.GetBytes($createdText)
@@ -7043,6 +7073,8 @@ exit 0
     $preOobeResult = 'DeferredBlocked'
     $preOobeReason = 'specialize RunSynchronous staging has not run yet; the emission records StagedSpecialize, AlreadyStaged or DeferredBlocked (refusal whenever the existing answer file cannot be validated)'
 
+    $specializeCommand = 'powershell.exe -NonInteractive -ExecutionPolicy Bypass -File "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1" -RunId "' + $RunId + '" -Config "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-Config.json"'
+
     if ($WhatIfPreference) {
         Write-Host 'First-boot payload emission plan (WhatIf; no writes, no directory creation):'
         Write-Host "  ImageRoot:           $root"
@@ -7053,7 +7085,10 @@ exit 0
         Write-Host "  NVRAM mode:          $NvramMode"
         Write-Host "  Verify values:       $($verifyRows.Count)"
         Write-Host "  W3 first-logon:      $w3Result"
-        Write-Host "  Specialize RunSynchronous: create-or-merge the Panther answer file (validated merge; unsafe files stay DeferredBlocked)"
+        $specializePlan = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand -PlanOnly
+        $preOobeResult = [string]$specializePlan.Result
+        $preOobeReason = [string]$specializePlan.Reason
+        Write-Host "  Specialize RunSynchronous: $preOobeResult - $preOobeReason"
         return [pscustomobject]@{
             Result                     = 'Planned'
             ImageRoot                  = $root
@@ -7266,7 +7301,6 @@ exit 0
         $configObject['windows']['w3_first_logon'] = $w3Result
         # Specialize window (spec section 12): stage or refuse via the validated
         # create-or-merge helper; the config and manifest record the real outcome.
-        $specializeCommand = 'powershell.exe -NonInteractive -ExecutionPolicy Bypass -File "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1" -RunId "' + $RunId + '" -Config "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-Config.json"'
         $specializeOutcome = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand
         $preOobeResult = [string]$specializeOutcome.Result
         $preOobeReason = [string]$specializeOutcome.Reason

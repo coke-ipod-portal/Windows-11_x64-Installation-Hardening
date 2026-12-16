@@ -719,8 +719,12 @@ first-logon window is **opt-in** (`-StageFirstLogonTask`): staging writes a plai
 scheduled-task XML plus a standalone marker script, labeled
 `OFFLINE-TASK-REGISTRATION-UNVERIFIED`. File placement only, never
 `Register-ScheduledTask`. Registration and first-logon execution have to be
-observed on a real boot before anyone claims they work. Specialize `RunSynchronous`
-staging stays `DeferredBlocked` until its offline merge path is proven. NVRAM
+observed on a real boot before anyone claims they work. Specialize
+`RunSynchronous` staging is a validated create-or-merge of
+`Windows\Panther\unattend.xml` (`StagedSpecialize`/`AlreadyStaged`, claim
+`RUNSYNC-ADK-001`); an existing answer file that cannot be validated stays
+`DeferredBlocked` with no write, and the merged entry's effect on a real
+specialize pass is still R7. NVRAM
 absence gets claimed only where enumeration
 (`NtEnumerateSystemEnvironmentValuesEx`, undocumented) or a per-name probe resolved.
 Everything is local state. No server-side or tenant record is touched.
@@ -744,7 +748,7 @@ workflow and verify policy without bypassing execution policy.
 | Plan | A | Build plan bound to inventory hash | W1 | `Planned` | Server-side state, per-device selection on a golden image |
 | Risk gate | A | Image integrity, cleanup, recovery-source gate | W1 | `Planned` | Real sign-in, EDR, and network impact |
 | Apply: policy/files | A | Write sourced machine Policies values only; artifact deletion refused | W1 | `AppliedOffline` / `Blocked` | Anything requiring a running OS or linked cleanup |
-| Apply: NVRAM/live APIs | B | Staged first-boot payload (`SetupComplete.cmd`) | W2 (W3 opt-in) | `StagedFirstBoot` / `DeferredBlocked` | Firmware-locked vars; specialize `RunSynchronous` merge |
+| Apply: NVRAM/live APIs | B | Staged first-boot payload (`SetupComplete.cmd`) + specialize `RunSynchronous` merge | W2 (W3 opt-in) | `StagedFirstBoot` / `StagedSpecialize` / `DeferredBlocked` | Firmware-locked vars; runtime execution of the staged specialize entry (R7) |
 | Re-enrollment reduction | A/B | Three sourced Policies rows offline; runtime checks staged | W1/W2 | `AppliedOffline` / `StagedFirstBoot` | Server-side unenrollment, tenant-side assignment |
 | Verify | A/B | Reread offline hives; payload self-report at boot | W1/W3 | `AppliedOffline` / `StagedFirstBoot` | Runtime confirmation without a real boot |
 | Rollback | A/B | Working copy restore, `.oem.<hash12>` de-chaining, `-RestoreNvram` | W1/W3 | `AppliedOffline` / `StagedFirstBoot` | Server-side re-enrollment, firmware state |
@@ -894,7 +898,7 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 474 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 476 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |

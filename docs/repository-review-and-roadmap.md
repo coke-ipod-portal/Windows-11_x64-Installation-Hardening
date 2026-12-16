@@ -27,6 +27,37 @@
 | F8 | **P2** | **Source immutability protections are valuable but have documented limits.** Commits require distinct new WIM output plus backup, preflight backup collisions, hash-verify copy/backup and unload hives before commit. `-Discard` can mount the original input when no working-copy path is given: it is a real rehearsal, not `-WhatIf`; preserve independent recovery media and consider making the working copy required for discard too. The script checks reparse ancestors but explicitly does not prove physical volume identity or all aliases. | [WIM:4563–4592](../WIM-Servicer-0.1.0.ps1#L4563), [WIM:4677–4702](../WIM-Servicer-0.1.0.ps1#L4677), [WIM:4777–4799](../WIM-Servicer-0.1.0.ps1#L4777), [WIM:5259–5299](../WIM-Servicer-0.1.0.ps1#L5259), [WIM:5332–5373](../WIM-Servicer-0.1.0.ps1#L5332), [operator runbook:55–81](operator-runbook.md#L55). Keep/strengthen the working-copy path and collision guards; clarify discard and failure recovery in docs and test it against a disposable copy. |
 | F9 | **P2** | **State and CI evidence can drift from the branch.** Historical `state/HANDOFF.md` and `state/BLOCKERS.md` name `arena/325f704a-windows-11-x64-installation-ha`; a Python test deliberately requires that literal. The reviewed branch has no observed workflow runs. Several existing claims reference earlier branch/commit runs and must not be represented as green on this branch. | [HANDOFF:3–8](../state/HANDOFF.md#L3), [BLOCKERS:7–14](../state/BLOCKERS.md#L7), [test:133–144](../tests/test_review_fixes.py#L133), [workflow:1–46](../.github/workflows/windows-powershell51-parse.yml#L1). Keep history but add clearly labeled current-branch evidence; update the hard-coded assertion only as part of an intentional state-refresh change. |
 
+## Re-verification (2026-12-15, branch `arena/9db1fc72-windows-11-x64-installation-ha`)
+
+The F-findings above were raised on branch `arena/0db274e1` at base `8a4009b`.
+Re-verified against the current tree (476 portable tests green; CI parse/R1/R2/R4/R5b
+green on PR #19); status of each finding:
+
+| ID | Status | Evidence on the current tree |
+|---|---|---|
+| F1 | **Resolved** | The `notlike 'Microsoft\\*'` guard is absent from `WIM-Servicer-0.1.0.ps1`; default preview runs in CI (R5 preview step "Verify preview leaves synthetic fixture unchanged" green); catalogue validation green (159 rows). |
+| F2 | **Largely resolved** | Single-file achieved: `WIM-Servicer-0.1.0.ps1` is the only shipped `.ps1`/`.psm1` (standalone shims retired 2026-12-15, annotated above); offline Apply dispatch is PhaseGate-guarded with plan-hash validation (`Invoke-WS2OfflineRemediation`); architecture tests cover the reduction surface. |
+| F3 | **Resolved** | `unresturable` typo absent from the tree; standalone rollback retired with the shim. |
+| F4 | **Resolved** | Standalone exceptions retired; strict preview suppresses native DISM (`Get-ImageIndexList` WhatIf branch, "Preview: no native DISM command is invoked"); CI preview step proves fixture bytes unchanged. |
+| F5 | **Partially resolved** | `C-0017` is now `SOURCED` with the Microsoft Entra FAQ URL and limits (claims:62); the three Paint rows remain deliberately preserved. Still open: a machine-validated supported target matrix — remains a documented script warning plus the R7 gate. |
+| F6 | **Retired by scope** | The live/tenant path was removed from this branch's scope: no `Get-EntraJoinState`, `Get-EnrollmentScheduledTaskInventory` or `-LiveAudit` remains in source. |
+| F7 | **Resolved** | RiskGate `checks` are serialized into the evidence manifest (`checks = $offlineRiskChecks`) with portable assertions in `tests/test_ws1_format_validation.py`. |
+| F8 | **Resolved** | `-WorkingCopyPath` is required for every mount including `-Discard` ("Commit refused: -WorkingCopyPath is required for every mount, including -Discard"). |
+| F9 | **Resolved** | State files were rewritten to this branch; no `325f704a` literal remains in `tests/` or `state/`; current-branch CI evidence (PR #19) is cited in `state/STATE.md`/`state/HANDOFF.md`. |
+
+Findings raised by the 2026-12-15 review pass (this section's companion fixes):
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| N1 | P1 | README still claimed specialize staging "stays `DeferredBlocked` until its offline merge path is proven" and listed the specialize merge as impossible, contradicting the shipped helper. | **Fixed** — README known-limits and tier table now describe the create-or-merge outcome and the R7 boundary. |
+| N2 | P1 | The emission `-WhatIf` plan could not truthfully predict the specialize outcome (spec section 6/section 12 plan-truthfulness): the write-path helper was the only route. | **Fixed** — `New-SpecializeRunSynchronousEntry -PlanOnly` runs every validation and returns the predicted `StagedSpecialize`/`AlreadyStaged`/`DeferredBlocked` without writing; the WhatIf plan prints it. |
+| N3 | P2 | `Get-OfflineProgramDataProvisioningInventory` and `Get-OfflineTokenBrokerInventory` could emit duplicate `LimitReached` rows when a nested loop hit the bound and the outer loop hit it again (grandchild/tbres `break` only exits the inner loop). | **Fixed** — every `LimitReached` emission is now guarded by `-not $limitReached`. |
+| N4 | P2 | `state/PLATFORM.md` still described an earlier branch (`arena/0db274e1`) as active. | **Fixed** at the RECORD step of this turn (appended current intake entry). |
+| N5 | P3 | `state/HANDOFF.md` named PR #19 head `e2506a9` after `47e271b` landed. | **Fixed** at the RECORD step of this turn. |
+
+Remaining open items (unchanged, human-gated): machine-validated target matrix
+(F5 residue), Paint-row review disposition, and every R5/R7 runtime gate.
+
 ## Implementation roadmap
 
 1. **P0: Restore offline planning/preview and define path policy.** Extract a single validator or explicit path allow-list (for example, reviewed `Policies\Microsoft\...`, `Policies\WindowsNotepad`, and the separately documented Paint paths); preserve traversal, absolute/provider and unapproved-root refusals. Decide if the Notepad/Paint roots are intentional before any production use. Add a portable check that evaluates every shipped path against the production rule and a PS 5.1 positive/negative path test that invokes `Get-PolicyCatalog` on the real JSON. Run the current preview child process against a synthetic WIM and require its completion marker, no script writes and unchanged hashes. **Exit:** default and opt-in planning succeed; unauthorized paths still throw; preview and tests stop masking F1.

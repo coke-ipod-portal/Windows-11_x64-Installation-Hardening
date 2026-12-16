@@ -155,6 +155,58 @@ class TestSpecializeRunSynchronous(unittest.TestCase):
         self.assertNotIn('unattend.xml', self.emission)
         self.assertNotIn('merge validation is not implemented', self.emission)
 
+    def test_planonly_runs_validations_before_any_write(self):
+        """PlanOnly exists, is wired into the WhatIf plan, and its early
+        returns precede every write token in the helper (plan truthfulness:
+        a predicted outcome must be reached before any byte could move)."""
+        helper = self.helper
+        self.assertIn('[switch] $PlanOnly', helper)
+        plan_positions = []
+        idx = helper.find('if ($PlanOnly)')
+        while idx >= 0:
+            plan_positions.append(idx)
+            idx = helper.find('if ($PlanOnly)', idx + 1)
+        self.assertGreaterEqual(
+            len(plan_positions), 2,
+            "both the existing-file and created-file branches need a plan-only return")
+        write_tokens = ('& $writeVerified', 'Copy-Item -LiteralPath $unattendPath',
+                        'New-Item -ItemType Directory -Path $pantherDir',
+                        'Remove-Item -LiteralPath $unattendPath')
+        found = [helper.find(tok) for tok in write_tokens]
+        found = [pos for pos in found if pos >= 0]
+        self.assertTrue(found, "helper must still contain its write tokens")
+        self.assertLess(
+            min(plan_positions), min(found),
+            "PlanOnly must return before the first write token")
+        emission = self.emission
+        self.assertIn(
+            "New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand -PlanOnly",
+            emission)
+        plan_pos = emission.find("First-boot payload emission plan")
+        self.assertGreater(plan_pos, -1, "WhatIf plan header must exist")
+        self.assertIn("Specialize RunSynchronous: $preOobeResult - $preOobeReason",
+                      emission[plan_pos:])
+        self.assertIn("PreOobeResult              = $preOobeResult", emission[plan_pos:])
+
+    def test_limitreached_rows_are_deduplicated(self):
+        """Every inventory that can hit a bound from two loop levels guards
+        its LimitReached emission with -not $limitReached, so a nested break
+        can never produce a duplicate row."""
+        src = self.src
+        self.assertGreaterEqual(
+            src.count('if (-not $limitReached)'), 4,
+            "ProgramData outer/grandchild + TokenBroker profile/tbres guards")
+        for fn in ("Get-OfflineProgramDataProvisioningInventory",
+                   "Get-OfflineTokenBrokerInventory"):
+            body = fn_body(self.src, fn)
+            self.assertIsNotNone(body, fn)
+            self.assertGreaterEqual(body.count('if (-not $limitReached)'), 1, fn)
+            idx = body.find('$limitReached = $true')
+            while idx >= 0:
+                guard = body.rfind('if (-not $limitReached)', 0, idx)
+                self.assertGreater(guard, -1, "%s: unguarded limitReached set" % fn)
+                idx = body.find('$limitReached = $true', idx + 1)
+
     def test_idempotent_refresh_contract(self):
         # Re-running the same RunId is a no-op; a changed RunId refreshes the
         # single WimServicer entry instead of accumulating duplicates.
