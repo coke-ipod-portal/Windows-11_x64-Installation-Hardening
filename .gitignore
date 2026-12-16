@@ -25,3 +25,7 @@ ws2-eventlog.jsonl
 # CRSI+SIM optimizer run outputs (default --output-dir is <workspace>/.crsi-runs/<arm>).
 # Excluded from workspace copies too; never commit run artifacts.
 .crsi-runs/
+
+# Generated thread-context pack (tools/export_context.py). Regenerate at intake;
+# never commit — a committed pack goes stale between commits (stale-state defect class).
+state/CONTEXT_PACK.md

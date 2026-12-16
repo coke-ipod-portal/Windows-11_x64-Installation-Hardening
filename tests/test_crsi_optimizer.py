@@ -38,7 +38,7 @@ from optimizer.llm import (
     parse_json_response,
     redact_secrets,
 )
-from optimizer.loop import CRSIOptimizer, RunConfig, _copy_workspace
+from optimizer.loop import CRSIOptimizer, RunConfig, _aggregate_feedbacks, _copy_workspace
 from optimizer.sim import AttemptRecord, SIMStore
 from optimizer.stats import paired_comparison
 
@@ -206,6 +206,49 @@ class TestPairedStats(unittest.TestCase):
         self.assertGreater(res.ci_95_low, 0.0)
 
 
+class TestFeedbackAggregation(unittest.TestCase):
+    def test_partial_policy_results_keep_error_attribution(self) -> None:
+        """Errors/summaries must be attributed to the policy that produced them.
+
+        When one policy's feedback is missing a task (partial evaluation), a
+        positional zip(feedbacks, results) misattributes the remaining
+        policies' results; aggregation must pair each result with its own
+        feedback instead.
+        """
+
+        def fb(policy: str, results: list[TaskResult], score: float, passed: int) -> EvalFeedback:
+            return EvalFeedback(
+                domain="toy", split="evolve", policy_name=policy, score=score,
+                passed=passed, total=len(results),
+                token_cost=sum(r.token_cost for r in results), results=results,
+            )
+
+        def tr(tid: str, passed: bool, summary: str, error: str) -> TaskResult:
+            return TaskResult(
+                task_id=tid, passed=passed, score=100.0 if passed else 0.0,
+                summary=summary, error=error, token_cost=1,
+            )
+
+        # Policy order matters: the FIRST feedback has t2, the SECOND lacks it,
+        # the THIRD has it with an error — a positional zip would label pol-c's
+        # error as pol-b's.
+        fb_a = fb("pol-a", [tr("t1", True, "a1-ok", ""), tr("t2", True, "a2-ok", "")], 100.0, 2)
+        fb_b = fb("pol-b", [tr("t1", True, "b1-ok", "")], 100.0, 1)
+        fb_c = fb("pol-c", [tr("t1", True, "c1-ok", ""), tr("t2", False, "c2-fail", "c-explained")], 50.0, 1)
+
+        agg = _aggregate_feedbacks("toy", "evolve", [fb_a, fb_b, fb_c])
+        by = agg.by_task()
+        self.assertIn("[pol-c] c-explained", by["t2"].error)
+        self.assertNotIn("[pol-b]", by["t2"].error)
+        self.assertIn("[pol-c] c2-fail", by["t2"].summary)
+        self.assertNotIn("[pol-b]", by["t2"].summary)
+        # t1 passes under every policy; t2 fails overall (pol-c failed it).
+        self.assertEqual(agg.total, 2)
+        self.assertEqual(agg.passed, 1)
+        # Missing a task is not a pass for that policy: t2 was not all-pass.
+        self.assertFalse(by["t2"].passed)
+
+
 class TestLLMBackendsAndParsing(unittest.TestCase):
     def test_json_repair_and_inner_quotes(self) -> None:
         raw = '```json\n{"what": "fixed "quoted" bug", "predicted": ["a",], "abstain": false}\n```'
@@ -218,6 +261,27 @@ class TestLLMBackendsAndParsing(unittest.TestCase):
         parsed2, notes2 = parse_json_response(trunc)
         self.assertFalse(parsed2["abstain"])
         self.assertIn("closed-truncated-delimiters", notes2)
+
+    def test_config_example_parses_and_documents_inert_keys(self) -> None:
+        """The copy-paste example must parse and say which keys are inert.
+
+        `_`-prefixed keys are reference-only (the loader never reads them);
+        without a `_readme` a reader can reasonably assume `_alternative_backends`
+        does something. The real multi-policy key is `extra_policy_backends`.
+        """
+        cfg = json.loads((REPO_ROOT / "optimizer" / "config.example.json").read_text(encoding="utf-8"))
+        for key in ("suite", "mode", "rounds", "candidates_per_round",
+                    "policy_backend", "proposer_backend", "selector_backend"):
+            self.assertIn(key, cfg)
+        inert = [k for k in cfg if k.startswith("_")]
+        self.assertTrue(inert, "expected documented inert example keys")
+        readme = str(cfg.get("_readme", ""))
+        self.assertIn("extra_policy_backends", readme)
+        for key in inert:
+            if key == "_readme":
+                continue
+            with self.subTest(inert_key=key):
+                self.assertIn(key, readme, f"inert key {key!r} not explained by _readme")
 
     def test_secret_redaction(self) -> None:
         fake_sk = "sk-" + "A1b2C3d4E5f6G7h8I9j0"
@@ -359,6 +423,79 @@ class TestGuards(unittest.TestCase):
         self.assertIn("PS7_ONLY_SYNTAX", codes2)
         self.assertIn("SECRET_LEAK", codes2)
 
+    def test_write_op_on_test_path_screened_against_baseline(self) -> None:
+        """A `write` must not gut assertions or sneak skip markers past screening.
+
+        `domain.apply_edits` overwrites the file wholesale on `write` and never
+        validates old_text, so the screen must compare new_text against the
+        incumbent baseline file, not the proposer-supplied old_text.
+        """
+        cfg = GuardConfig(
+            editable_paths=("tests/",),
+            allow_test_edits=True,
+            max_edits_min=1,
+            max_edits_max=4,
+        )
+        original = (
+            "import unittest\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_one(self):\n"
+            "        self.assertEqual(1, 1)\n"
+            "        self.assertTrue(True)\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline = Path(tmp) / "incumbent"
+            (baseline / "tests").mkdir(parents=True)
+            (baseline / "tests" / "t.py").write_text(original, encoding="utf-8")
+
+            def codes_for(edit: EditOp, root=baseline):
+                prop = CandidateProposal(
+                    sample="s0", problem_id=None, root_cause="x", what="x",
+                    rationale="x", predicted=[], edits=[edit],
+                )
+                if root is None:
+                    return {v.code for v in screen_proposal(prop, cfg).violations}
+                return {v.code for v in screen_proposal(prop, cfg, baseline_root=root).violations}
+
+            # (a) full-file write that guts assertions is rejected.
+            weakened = "import unittest\n\nclass T(unittest.TestCase):\n    def test_one(self):\n        pass\n"
+            self.assertIn(
+                "ASSERTION_WEAKENED",
+                codes_for(EditOp("tests/t.py", "write", "", weakened)),
+            )
+
+            # (b) a lying old_text containing a skip marker cannot mask an
+            # ADDED skip marker: write screening ignores old_text entirely.
+            lying_old = "@unittest.skip('mask')\n" + original
+            sneaky = "@unittest.skip('nope')\n" + original
+            self.assertIn(
+                "SKIP_MARKER_ADDED",
+                codes_for(EditOp("tests/t.py", "write", lying_old, sneaky)),
+            )
+
+            # (c) a write that preserves the assertion count passes.
+            peer = original.replace("self.assertTrue(True)", "self.assertFalse(False)")
+            self.assertEqual(codes_for(EditOp("tests/t.py", "write", "", peer)), set())
+
+            # (d) a brand-new test file (absent from the baseline) is allowed.
+            new_file = (
+                "import unittest\n\n"
+                "class N(unittest.TestCase):\n"
+                "    def test_new(self):\n"
+                "        self.assertEqual(2, 2)\n"
+            )
+            self.assertEqual(
+                codes_for(EditOp("tests/new_test.py", "write", "", new_file)),
+                set(),
+            )
+
+            # (e) without a baseline_root the write cannot be verified and is
+            # rejected fail-closed instead of silently trusted.
+            self.assertIn(
+                "TEST_WRITE_UNVERIFIABLE",
+                codes_for(EditOp("tests/t.py", "write", "", weakened), root=None),
+            )
+
 
 class TestCRSILoop(unittest.TestCase):
     def test_cross_model_loop_held_out_isolation_stop_and_resume(self) -> None:
@@ -398,6 +535,29 @@ class TestCRSILoop(unittest.TestCase):
             ws = root / "ws"
             ws.mkdir()
             (ws / "harness.txt").write_text("BASE\n", encoding="utf-8")
+            # Seed durable state so the repo-lessons prompt path is exercised
+            # end-to-end. The LEDGER row deliberately cites the held-out ID:
+            # prompts must carry the lessons block AND scrub the ID.
+            (ws / "state").mkdir()
+            (ws / "state" / "GUARDS.md").write_text(
+                "# GUARDS\n\n- G-E2E-LESSONS [contract]: loop invariant must hold.\n",
+                encoding="utf-8",
+            )
+            (ws / "state" / "LEDGER.jsonl").write_text(
+                json.dumps(
+                    {
+                        "id": "E2E-LESSONS-1",
+                        "date": "2026-12-15",
+                        "category": "test",
+                        "status": "fixed",
+                        "fp": "0123456789ab",
+                        "root_cause": "ledger cites held-out HO-UNIQUE-77 (scrub probe)",
+                        "guard": "scrub held-out IDs before any prompt",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
             out = root / "run"
 
             dom = _ToyDomain(evo_tasks=["e1", "e2"], held_tasks=["HO-UNIQUE-77"])
@@ -453,9 +613,18 @@ class TestCRSILoop(unittest.TestCase):
             self.assertIn("Missed (unresolved): ['e2']", seen_proposer_prompts[1])
             self.assertIn("Missed (unresolved): ['e2']", seen_selector_prompts[1])
 
-            # Held-out task IDs MUST NEVER leak into proposer or selector prompts.
+            # Held-out task IDs MUST NEVER leak into proposer or selector prompts —
+            # including via the seeded ledger citation (scrub path, not just the
+            # no-state path this test used to exercise).
             for prompt in seen_proposer_prompts + seen_selector_prompts:
                 self.assertNotIn("HO-UNIQUE-77", prompt)
+
+            # The repo-lessons block must actually reach BOTH prompts, with the
+            # held-out ID replaced by the scrub marker.
+            for prompt in seen_proposer_prompts + seen_selector_prompts:
+                self.assertIn("Repository lessons", prompt)
+                self.assertIn("G-E2E-LESSONS", prompt)
+            self.assertIn("<held-out-id>", "\n".join(seen_proposer_prompts + seen_selector_prompts))
 
             # Verify STOP sentinel halts cleanly before running round 0.
             out_stop = root / "stopped"
@@ -483,6 +652,14 @@ class TestCRSILoop(unittest.TestCase):
         live_ho = live_dom.evaluate(REPO_ROOT, live_dom.list_tasks("held_out"), DeterministicBackend(), split="held_out")
         self.assertEqual(live_evo.score, 100.0, f"live structural evolve failures: {[r.error for r in live_evo.failing_tasks()]}")
         self.assertEqual(live_ho.score, 100.0, f"live structural held-out failures: {[r.error for r in live_ho.failing_tasks()]}")
+        # The full suite's held-out split carries documentation pins (e.g. the
+        # catalogue row-count consistency task) that the structural split does
+        # not; evaluate it too so a stale pin cannot hide behind evolve-only
+        # score receipts (observed 2026-12-15: prompt_compliance held-out 80
+        # while structural/evolve read 100).
+        live_all = Win11HardeningDomain(suite="all")
+        live_all_ho = live_all.evaluate(REPO_ROOT, live_all.list_tasks("held_out"), DeterministicBackend(), split="held_out")
+        self.assertEqual(live_all_ho.score, 100.0, f"live all-suite held-out failures: {[r.error for r in live_all_ho.failing_tasks()]}")
 
         # 2. Re-inject historical e3ef3ea regressions into an isolated copy and verify
         #    full cross-dataset CRSI + SIM recovery without touching REPO_ROOT.
@@ -516,6 +693,19 @@ class TestCRSILoop(unittest.TestCase):
             ps_txt = ps_path.read_bytes().decode("utf-8-sig")
             cur_bot = (
                 "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
+                "        # Specialize window (spec section 12): stage or refuse via the validated\n"
+                "        # create-or-merge helper; the config and manifest record the real outcome.\n"
+                "        $specializeOutcome = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand\n"
+                "        $preOobeResult = [string]$specializeOutcome.Result\n"
+                "        $preOobeReason = [string]$specializeOutcome.Reason\n"
+                "        if ($preOobeResult -eq 'StagedSpecialize') { $actions += 'staged-specialize-entry' }\n"
+                "        elseif ($preOobeResult -eq 'AlreadyStaged') { $actions += 'specialize-already-staged' }\n"
+                "        else { $actions += 'specialize-deferred' }\n"
+                "        # Config records a STABLE window state (spec section 12): once staged the\n"
+                "        # label stays 'Staged' across re-emissions so the config stays byte-stable;\n"
+                "        # the per-run outcome (StagedSpecialize/AlreadyStaged) lives in the manifest.\n"
+                "        $specializeConfigStatus = if ($preOobeResult -eq 'StagedSpecialize' -or $preOobeResult -eq 'AlreadyStaged') { 'Staged' } else { $preOobeResult }\n"
+                "        $configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus\n"
                 "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
                 "        $configSha = Get-Sha256StringHex -Text $configText\n"
                 "        $configAction = 'Create'\n"

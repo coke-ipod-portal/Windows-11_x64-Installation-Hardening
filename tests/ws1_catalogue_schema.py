@@ -27,7 +27,7 @@ EXPECTED_SCHEMA_VERSION = 1
 EXPECTED_HIVE = "SOFTWARE"
 EXPECTED_TYPES = ("REG_DWORD", "REG_SZ")
 EXPECTED_CATEGORIES = ("Hardening", "Privacy", "Edge", "WindowsAI", "WindowsUpdate", "AntiMDM")
-EXPECTED_STATIC_ROWS = 159
+EXPECTED_STATIC_ROWS = 164
 # Original 0-based positions of the four param-driven rows (in the pre-refactor array).
 # These are intentionally absent from the static catalogue.
 PARAM_DRIVEN_POSITIONS = (81, 87, 159, 160)

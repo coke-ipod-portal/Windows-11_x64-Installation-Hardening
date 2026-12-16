@@ -1,5 +1,55 @@
 # STATE (digest, overwrite each turn)
 
+## Current slice (2026-12-15): spec-18 ledger for the session's two real CI failures + guard amendments
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), intake head `1b97da5` -> code head `a21d94d` (this turn's RECORD commit becomes branch head after push; verify with `gh pr view 19`), MERGEABLE/CLEAN.
+- DIRECTIVE: run the optimizer as driver; read the full spec; keep advancing both workstreams every turn with no user questions.
+- INTAKE: HANDOFF verified (only stale field = RECORD self-reference head, convention now stated explicitly above); tree clean; QUEUE 6 items ALL blocked (1 evidence-exhausted B-DIRECT-PATH + 5 gate:human); no finishable queue item remained, so SELECT targeted a spec-compliance evidence gap found during intake.
+- FINDING: this session produced two REAL CI failures (R4 idempotence config drift on `c0ba196`; R1 double-BOM parse on `ab238fb`) that had executable guards but NO `state/LEDGER.jsonl` rows — spec section 18 requires a fingerprinted row after any real verifier/CI failure.
+- IMPLEMENT: appended `R4-SPECIALIZE-CONFIG-DRIFT-2026-12-15` (fp `eb8b9b8b7220`, category model, phase r4-pester-idempotence, status fixed) and `R1-DOUBLE-BOM-PARSE-2026-12-15` (fp `a09abbcf6b18`, category model, phase r1-powershell-parse, status fixed), each with trigger/observed/root_cause/guard/enforcement/scope + the exact `category|phase|normalized_error` fp inputs stored in-row; LEDGER now **145 rows**.
+- GUARDS (amended in place, still **20 non-blank** at the cap): `G-BOM` now forbids the `read_text('utf-8')`+prepend pattern and requires an exactly-once BOM; `G-EVIDENCE-PROVENANCE` now pins emission-config byte-stability (dynamic per-run values only in the manifest; no-op actions never in material Result) with both ledger ids.
+- Stale field fixed: roadmap re-verification said "477 portable tests" -> **482**.
+- Verified: **482/482** unittest; optimizer `all` 100.0 early stop problems=0; `turn_check --mutate` 4/4; `validate_state` OK (LEDGER contract incl. new fps); `verify.py` 20 pass/1 skip; `git diff --check` clean; product BOM once + LF-only. CI on `a21d94d`: runs `49795437810` + `49795450122` green 4/4 (state, portable-tests 482, parse R1/R2/R4, r5b).
+- Prior slices on the same PR: ADMX utilization (`928e608`), review pass (`ab238fb`/`045dbbb`/`733e6a4`), residual-risk overhaul (`c0ba196`/`e2506a9`/`47e271b`); CLAIMS 127; QUEUE 6 blocked; recheck gate 2027-03-13/15.
+- No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
+
+## 2026-12-15 vendored ADMX utilization slice (recorded at 928e608)
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `928e608`, MERGEABLE/CLEAN.
+- DIRECTIVE: run the optimizer as driver; search `vendor/` and all subdirectories, enumerate every file, research extensively how to use them, then actually utilize them to help the script if applicable; open/refresh the PR; double-check.
+- INTAKE: HANDOFF read (only stale field = prior RECORD self-reference); tree clean at `733e6a4`; no open issues.
+- ENUMERATE: `vendor/` = 236 Microsoft ADMX policy-definition XML files as `.txt` — `vendor/admx/` 184 files/2113 policies, `vendor/admx-archive/` 52 files/1506 policies; disjoint sets; provenance `CONFIRMED` via `OPERATOR-ADMX-OFFICIAL-VERIFIED-055`; one encoding quirk: `staging_Search.admx.txt` is UTF-16LE (PowerShell Out-File artifact).
+- RESEARCH (2 web_search, 2026-12-15): MS-GPREG ADMX Policy Definition Schema (class enum, ValueItem key+valueName, decimal=32-bit, enabledList semantics) and PolicyDefinitions schema element reference (enabledValue/disabledValue/enum/list) — both Learn; used as the `SOURCED` basis for the verifier's type/class rules; Learn "Device identity and desktop virtualization" re-confirmed as real BlockAADWorkplaceJoin evidence.
+- IMPLEMENT: `tests/test_catalogue_admx_semantics.py` (5 tests) re-derives all 94 ADMX-mapped catalogue rows from XML (policy/class/scope/key/valueName/type/data/supportedOn; `Both` accepted for either hive side; case-insensitive keys); 4 negative controls; 236-file count pin; BOM-aware parse of all 236 files. `docs/vendor-admx-inventory.md` = full 236-file enumeration with policy counts, class breakdowns, catalogue usage, provenance, schema citations.
+- FALSE CLAIM FOUND+FIXED: `WS2-OFFLINE-ADMX-001` asserted WorkplaceJoin.admx defines BlockAADWorkplaceJoin — the string is in NONE of the 236 files (that file defines autoWorkplaceJoin only). Appended `WS2-OFFLINE-ADMX-001-CORR` (CLAIMS **127 rows**); corrected `docs/ws2-artifact-matrix.md` evidence row + inspection note, `DONE.md` confirmation line, research-matrix provenance paragraph. BlockAAD evidence = Entra FAQ (WS2-WPJ-005, C-0017) + Learn device-identity page.
+- Prior review-pass slice (`ab238fb`, `045dbbb`, `733e6a4`) unchanged: -PlanOnly truthful WhatIf, LimitReached dedup, README/roadmap fixes, double-BOM guards.
+- Verified: **482/482** unittest; optimizer `all` 100.0 early stop problems=0; `turn_check --mutate` 4/4; `validate_state` OK; `verify.py` 20 pass/1 skip; `git diff --check` clean; product BOM once + LF-only. CI on 928e608: runs `49793066768` + `49793075275` green 4/4 (state, portable-tests 482, parse R1/R2/R4, r5b).
+- No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
+
+## 2026-12-15 repository review pass slice (recorded at 733e6a4)
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `045dbbb`, MERGEABLE/CLEAN.
+- DIRECTIVE: extensive research then run the LLM-agnostic fully autonomous recursive optimizer (used as this session's driver); review the repository and list the most valuable concrete improvements (bugs, risky code, missing tests, docs gaps, DX) highest-value first, then fix ALL of them; push to the existing PR #19; double-check everything.
+- INTAKE: HANDOFF verified (only stale field was head e2506a9 -> 47e271b), no open issues, state/ complete; prior residual-risk slice green (CI 4/4 on 47e271b).
+- REVIEW: `docs/repository-review-and-roadmap.md` F1-F9 re-verified against the tree and a re-verification section added (resolved: F1/F3/F4/F7/F8/F9; largely F2 single-file+PhaseGate; partial F5 C-0017 SOURCED/target matrix human; F6 retired by scope — live path removed); new findings N1-N5 recorded there.
+- FIX N2 (highest): `New-SpecializeRunSynchronousEntry -PlanOnly` runs every validation with zero writes and returns the predicted StagedSpecialize/AlreadyStaged/DeferredBlocked; the emission WhatIf plan calls it and prints the outcome (spec 6/12 plan truthfulness); contract tests assert plan returns precede every write token.
+- FIX N3: `Get-OfflineProgramDataProvisioningInventory` + `Get-OfflineTokenBrokerInventory` guard every LimitReached emission with `-not $limitReached` (a nested-loop break can no longer emit duplicate bound rows).
+- FIX N1: README known-limits + tier table no longer claim specialize staging stays DeferredBlocked / the merge is impossible (helper shipped at c0ba196); R7 boundary stated instead; checklist B9 mentions the PlanOnly prediction.
+- FIX N6 (CI catch on ab238fb): `read_text('utf-8')` keeps an existing BOM, so read+prepend produced a duplicate EF BB BF that broke the PS 5.1 parse while every startswith-BOM gate passed; collapsed to one BOM and added exact-once guards (`tests/test_review_fixes.py`, `verify.py check_encoding`).
+- Evidence/docs: roadmap re-verification section; README pin **477**; CLAIMS 126; LEDGER 143; GUARDS 20/20; QUEUE 6 blocked.
+- Verified: **477/477** unittest; optimizer `run --suite all` 100.0 early stop problems=0; `turn_check --mutate` 4/4; `validate_state` OK; `verify.py` 20 pass/1 skip; `git diff --check` clean; product BOM exactly once + LF-only. CI on 045dbbb: runs `49786181274` + `49786190499` green 4/4 (state, portable-tests 477, parse R1/R2/R4, r5b).
+- No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
+
+## 2026-12-15 residual-risk overhaul slice (recorded at 47e271b)
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `e2506a9`, MERGEABLE/CLEAN.
+- DIRECTIVE: use the optimizer as the LLM-agnostic fully autonomous recursive optimizer; extensively research, then holistically address/fix EVERY technically-feasible residual risk in the script (spec reissued and read in full).
+- INTAKE: HANDOFF verified; residual-risk.md read in full (141 lines) + recon greps. Feasible set A–G selected; H (direct AutoEnrollMDM) stays evidence-exhausted (not re-researched); inherently non-fixable items kept documented (R7, policy≠enforcement, NVRAM enum, APDP UEFI Tier C, signing-vs-hash, egress runtime).
+- RESEARCH (7 web_search batches, 2026-12-15): (A) Microsoft Learn ADK unattend RunSynchronous/RunSynchronousCommand (specialize pass, Order 1..500, Path string type 259 chars, wcm:action add, MS Path samples use %env% refs); (B) TaskCache structure — Tree Id/Index/SD + Tasks{GUID} Path/binary Actions/Triggers/DynamicInfo (Microsoft Tarrask blog + forensics write-ups; blobs undocumented → offline registration CANNOT be built without inventing them → spec §12 DeferredBlocked is the correct, researched outcome); (C) WAM/token paths — %LocalAppData%\Microsoft\TokenBroker\Cache\*.tbres, OneAuth, IdentityCache, AAD.BrokerPlugin_* package, systemprofile CloudAPCache; (D) event channels — Learn ESP names exact winevt\Logs %4 files; (F) DisableWpbtExecution primary-doc search → NO Microsoft documentation exists (sources call it undocumented) → C-0012 `UNVERIFIED (community-consistent)` label unchanged; (G) Learn WindowsAI Policy CSP → TurnOffWindowsCopilot path sourced, deprecated for the new app; (WPBT) Microsoft WPBT paper recovered via third-party verbatim preservation (purpose = persistence across OS reinstall; WDAC recommended).
+- IMPLEMENT A: `New-SpecializeRunSynchronousEntry` (created-or-merge with refusal-before-write, backup, readback hash, invariants) + emission wiring (WhatIf plan, config stable `Staged` label, manifest exact outcome, material-action exclusions), limitations[0] updated.
+- IMPLEMENT C/D/E: three read-only inventories wired into WS1 status logs, the WS2 hashed inventory bundle and the image-shape classifier (3 new evidence tokens); WS2 matrix rows 9/10/11 updated in place.
+- DOCUMENTED B: residual W3 bullet rewritten with TASKCACHE-STRUCT-001 research (DeferredBlocked justified, not guessed).
+- Evidence/docs: claims +6 → CLAIMS **126 rows** (RUNSYNC-ADK-001, TASKCACHE-STRUCT-001, EVENTLOG-PATH-001, TOKENBROKER-PATH-001, WPBT-PAPER-001, COPILOT-POLICY-001); research-matrix +6 rows; coverage doc +3 rows; checklist B9; README pin 474.
+- CI CATCH: R4 Pester idempotence failed on `c0ba196` (config byte-drift StagedSpecialize→AlreadyStaged) → fix `e2506a9` (normalize config status + exclude no-op specialize actions) → runs `49774786391` + `49774804067` green 4/4.
+- Verified: **474/474** unittest (test_specialize_unattend 7, test_offline_surface_inventories 9); optimizer `all` 100.0 early stop; turn_check --mutate OK; validate_state OK; git diff --check clean; BOM + LF-only.
+- No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
+
 ## 2026-12-15 turn 6 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
 
 - RESWEEP (interrupted turn continued): AI-tell re-audit across README + 15 prose files found 3 real violations and 2 false positives (elevated = Windows admin term; "shows `audit` overall" = mid-sentence factual). Fixed: sentence-initial "Against" (README residual risk), sentence-initial "Inside" (roadmap F2), "ensure cleanup" -> "make sure cleanup" (roadmap F1), one rhetorical triad in README prerequisites. Pinned IR-warning "For suspected..." lines exempt. Commit `f0e003b`.
@@ -94,3 +144,104 @@
 
 - T74 finding 2 (fixed): `ArrayList.Add()` emitted the inserted index int as function output, so the preview printed 326 rows and the WhatIf child exited 1; fixed by `$null = $catalog.Add(...)` (ledger WS1-CATALOGUE-002); green on push e42dcfa.
 - Remaining todo: WS2-RISKGATE-ENFORCE-076. Blocked: SEC-MDM-AUTOENROLL-DIRECTPATH-004 (evidence-exhausted, preserved).
+
+
+## 2026-12-15 — Research slice: five additional sourced provisions (directive: research and implement applicable privacy/security provisions)
+
+- INTAKE: 159-row catalogue; candidate gap analysis (PowerShell ScriptBlock/Transcription/Module/V2, AutoPlay, LLMNR, Defender PUA, Network Protection, LSA/SMB, RDP NLA, MAPS) against the operator-confirmed 236-file ADMX corpus and spec rules (default-on needs SOURCED; no Defender weakening; non-Policies needs primary evidence).
+- RESEARCH: Learn about_Group_Policy_Settings + Policy CSP WindowsPowerShell (exact SBL key/value); Intune Windows security baselines ref (SBL and 'Turn off multicast name resolution' both Baseline default Enabled); Defender PUA + 'Turn on network protection' pages fetched verbatim (values 0/1/2, GPO paths, 'We recommend keeping PUA protection turned on', audit-first advice); GitHub code search located `microsoft/ActiveDirectoryTierModel` WindowsDefender.admx with the exact `Root_PUAProtection` and `ExploitGuard_EnableNetworkProtection` policy blocks (cited in claims, NOT vendored - corpus stays operator-pinned at 236); corpus grep confirmed SBL/NLA/LLMNR mappings, including staging_PowerShellExecutionPolicy.admx.txt using the legacy GroupPolicy namespace.
+- IMPLEMENT: rows W1-0160 (SBL on), W1-0161 (Network Protection block, default off), W1-0162 (PUA block on), W1-0163 (RDP NLA on), W1-0164 (LLMNR off) -> catalogue **164** (on 94 / off 69 / opt-in 1; Hardening 32); `-EnableNetworkProtection` opt-in switch (param + filter + Assert-NotWs1Parameters + plan warning, Store-restriction pattern); claims +4 -> **131**; semantic checker now resolves each file's declared ADMX namespace; pins moved (schema/contract 159->164, non-file mappings 1->3, golden +5, README 5x, roadmap F1/F5, runbook note).
+- CI CATCH+FIX: `f2396d0` parse job failed on CI-only Pester pins (159 rows / 94 default selection) -> `f2544d5` moved them to 164/98, added W1-0161 to the default-exclusion list, restored the stripped harness BOM; ledger row `R4-CATALOGUE-PIN-DRIFT-2026-12-15` (**146 rows**). Green pair on `f2544d5`: **49805313237 + 49805332629, both 4/4**.
+- Documented skips (not implemented, rationale in TURNLOG): PowerShell Transcription (per-user Documents/cloud sync side effects), Module Logging (log volume, baseline not default-on), MAPS/sample-submission changes (rule-11 Defender-weakening gray zone), AutoPlay (USB autorun already OS-disabled since Vista; remaining CD autorun low value), LSA RunAsPPL/WDigest + SMB signing (non-Policies locations + compat burden without primary evidence in reach).
+- WS2 decision: no WS2 code change - all five rows are Tier A/W1 offline machine values; only `Assert-NotWs1Parameters` gained the new WS1 switch; nested tier mapping tokens unchanged.
+- Verification: 482 tests OK; optimizer `run --suite all` **100.0** early-stop problems=0; `turn_check --mutate` 4/4; `validate_state` valid; `verify.py` 20 pass/1 skip; product BOM exactly once + LF-only; `git diff --check` clean; README count pin **482** (test count unchanged).
+
+
+## 2026-12-15 — Double-check slice: stale-pin corrections + all-suite held-out guard
+
+- FINDING (optimizer, per directive): re-running `python3 -m optimizer.cli run --suite all` and reading the WHOLE receipt showed `held_out_curve` at **93.75 (15/16)** while `evolve_curve` read 100.0 — the research slice's "optimizer 100.0" receipt had quoted only evolve/prediction stats. Failing task: `prompt-catalogue-tier-window` (hardcoded `expected 159 catalogue rows` + literal `159` README token); per-suite evaluation confirmed it was the ONLY failure in the matrix (prompt_compliance/held_out 80.0; all other splits 100.0).
+- FIX `7ca155a`: optimizer domain row-count pin now derives from `tests/ws1_catalogue_schema.py EXPECTED_STATIC_ROWS` (single source of truth) and requires README to document the current count (`'N static'`); stale summary/description strings (`All 159...`, task description) neutralized; `tests/test_crsi_optimizer.py` e2e now evaluates `suite="all"` held-out and asserts 100.0 alongside structural (durable local guard — structural e2e never covered prompt_compliance pins).
+- DOC DRIFT fixed (missed by the research slice): catalogue `description` "159 static SOFTWARE policy rows" -> 164; `docs/operator-runbook.md`, `docs/residual-risk.md`, `docs/ws2-artifact-matrix.md` 159 -> 164; roadmap F5 "153 VERIFIED-LOCAL" -> 64 and the platform-inspection row -> "164 rows; 161 Policies / 3 Microsoft; 64 VERIFIED-LOCAL, 99 SOURCED, 1 UNVERIFIED" (label counts re-derived from the catalogue).
+- LEDGER `OPT-HELDOUT-PIN-DRIFT-2026-12-15` (fp `4b0820f8915f`) -> **147 rows**; records both the stale pin and the evolve-only receipt practice.
+- Receipts after fix: per-suite matrix all 100.0 (structural/safety_docs/prompt_compliance/deep_correctness x evolve/held_out); `run --suite all` **evolve 17/17 100.0 + held_out 16/16 100.0**, prediction problems 0, early stop; unittest **482 OK**; `turn_check --mutate` 4/4; `validate_state` valid; `verify.py` 20 pass/1 skip; product BOM exactly once + LF-only; `git diff --check` clean.
+- CI on `7ca155a`: runs **49811580869 + 49811595533 both GREEN 4/4**.
+- Verification rule recorded: optimizer receipts must cite BOTH `evolve_curve` and `held_out_curve`; `159`/count literals in optimizer domain checks must derive from schema constants.
+
+
+## 2026-12-15 — Optimizer re-verification campaign + workspace recovery + state hygiene
+
+- INTAKE: HANDOFF verified against reality; workspace found re-cloned (branch ref at base `f99e4da`, work present as uncommitted changes, remote head `f5c82c3` intact). Byte-identity proven (tracked diff vs origin = only git-diff-blind untracked paths; all 7 untracked files `cmp` MATCH) then recovered with `reset --soft` + `reset --mixed` — clean tree at `f5c82c3`, no content change.
+- OPTIMIZER CAMPAIGN (directive: fully autonomous recursive optimizer): `run --suite` for structural (4+3), safety_docs (4+6), prompt_compliance (6+5), deep_correctness (3+2), and all (17+16) — **every evolve and held_out split 100.0, prediction problems 0**, early stop "all evolve-set tasks passed". No task failures anywhere.
+- STATE HYGIENE: `state/GUARDS.md` recompiled per spec-18 — `G-CATALOGUE-EQUIV` now maps `R4-CATALOGUE-PIN-DRIFT-2026-12-15` (row-count changes move DotSource pins 164/98 + EXPECTED_STATIC_ROWS + README 'N static' together) and `G-CI-VISIBLE` maps `OPT-HELDOUT-PIN-DRIFT-2026-12-15` (receipts cite both curves; domain pins derive from EXPECTED_STATIC_ROWS) — still exactly 20 non-blank lines. `state/INTENT.json` refreshed from the stale egress-slice entry (404 tests / PR #17) to current slice facts (482 tests / PR #19 / 147 ledger / 131 claims).
+- WS2: no tier-mapping change — five research rows remain Tier A/W1 offline values; `Assert-NotWs1Parameters` already carries `EnableNetworkProtection`.
+- Verification: 482 tests OK; validate_state valid; turn_check --mutate 4/4; verify.py 20 pass/1 skip; git diff --check clean; product BOM exactly once + LF-only; QUEUE 6 all blocked (1 evidence-exhausted, 5 gate:human); no finishable non-blocked item remains.
+
+
+## 2026-12-15 — Repository review slice: guard hole, aggregation bug, state/DX fixes
+
+- INTAKE: branch/HEAD/PR matched HANDOFF (a80c0f8, PR #19 OPEN/MERGEABLE); full battery green before edits (482 tests, all suites 100/100).
+- REVIEW (optimizer as autonomous reviewer): sampled llm/loop/guards/stats/sim/domain + state tooling + workflow + docs for bugs, risky code, missing tests, doc gaps, DX.
+- FINDINGS FIXED:
+  1. **P1 optimizer integrity** — `guards.screen_proposal` never screened `write` ops for assertion loss (`domain.apply_edits` overwrites wholesale and ignores `old_text`, so proposer old_text was untrustworthy for skip/secret/PS7 counts too). Fix: `_baseline_effective_old` reads the incumbent baseline; write ops ignore `old_text`; test-path writes without a readable baseline are rejected `TEST_WRITE_UNVERIFIABLE` (fail-closed); `ASSERTION_WEAKENED` now covers `write`. loop passes `baseline_root=incumbent_dir`.
+  2. **P2 latent bug** — `loop._aggregate_feedbacks` paired `zip(feedbacks, rs)` after filtering, misattributing errors/summaries to the wrong policy when a feedback was missing a task; `by_task()` was rebuilt per task. Fixed with per-feedback maps + explicit pairing. Regression: `TestFeedbackAggregation.test_partial_policy_results_keep_error_attribution`.
+  3. **P2 honesty** — `validate_state.validate_ledger` docstring claimed fp = SHA256(category|phase|normalized_error) was part of the contract; only shape/status/supersedes are enforced and ledger data does not follow that derivation. Docstring now states exactly what is enforced and points to SPEC_STANDARDS for the creation convention.
+  4. **P1 state** — `state/BLOCKERS.md` B-CI ("Current-branch CI/R6") cited head `82e1cdf`/404 tests; updated to `a80c0f8` runs `49829616527`+`49829593790` (482 tests) with prior green heads retained.
+  5. **DX** — CONTRIBUTING local-check list now includes `turn_check.py --fast` (G-STATE closeout gate) and `--mutate` with a note on why negative controls matter; README gained a workflow status badge.
+  6. **Supply chain** — `.github/workflows/windows-powershell51-parse.yml` pins `actions/checkout` to the verified `v4` tag commit `11d5960a...` (v4.4.0) at all 4 sites; tag resolved via `gh api .../git/ref/tags/v4`.
+- LEDGER `OPT-GUARD-WRITE-WEAKEN-2026-12-15` (fp `7facdb5a0d3b`) -> LEDGER **148 rows**; GUARDS `G-SAFETY` amended (still **20/20**); INTENT acceptance/counts moved to 484.
+- Tests: 482 -> **484** (guard write-screening test + aggregation attribution test); README/roadmap/INTENT pins moved together (G-CATALOGUE-equivalent count discipline).
+- Verification: 484 tests OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer all 5 suites 100.0 on BOTH curves, problems 0.
+- WS2: no change (review touched optimizer/state/docs/CI only; product .ps1 untouched).
+
+
+## 2026-12-15 — Thread-/LLM-agnostic resume: AGENTS.md + context pack + optimizer lessons
+
+- INTAKE: HANDOFF matched (head 2c9b22f, CI 49840028363+49840047301 green); battery green at 484.
+- RESEARCH: (1) whitepaper arXiv:2611.18856v2 re-read (SIM record Eq.2, four transfer conditions, App. D.2 eight-rule memory playbook, App. D.3 record contents) — mapped every concept to repo code in docs/thread-agnostic-resume.md; (2) Arena Agent Mode help-center: lossy in-session compaction, NO cross-session context transfer, random per-session orchestrator model, GitHub push window ends when the PR merges -> the repository is the only durable transfer medium; (3) AGENTS.md open standard (Agentic AI Foundation/Linux Foundation, 20+ agents read it, plain Markdown, guidance-not-enforcement).
+- BUILT:
+  1. `AGENTS.md` (root) — standard entry: resume protocol, turn protocol, verification recipe, Always/Ask-first/Never tiers, key-file map.
+  2. `tools/resume_brief.py` — executable intake: identity, state-file presence, validate_state, HANDOFF/ledger/claims/guards counts, queue summary, README count pin (verified with --full), best-effort PR/CI via gh; exit 1 on any hard FAIL (offline-safe, --no-gh).
+  3. `tools/export_context.py` — compiles `state/CONTEXT_PACK.md` (GENERATED banner, gitignored via .gitignore): resume steps, turn protocol, acceptance, verification recipe, D.2 playbook, GUARDS full, last-12 ledger lessons, open queue, blockers, handoff snapshot; held-out IDs scrubbed.
+  4. `optimizer/loop.py::_repo_lessons_block` — bounded (9 KB) GUARDS+LEDGER lessons block appended to proposer AND selector system prompts next to SIM (paper Eq.3 repo-scoped memory); held-out IDs scrubbed via `_held_out_task_ids()`; empty when state/ absent (toy domains unaffected).
+  5. `docs/thread-agnostic-resume.md` — the research + architecture + how-to-start-a-new-thread.
+- ISOLATION NOTE: state/LEDGER.jsonl historically contains 3 held-out task IDs (docs-readme-test-count, prompt-catalogue-tier-window, repo-verify-py) — both exporters scrub them; regression-tested.
+- TESTS: +7 (`tests/test_resume_protocol.py`) -> **491**; README/roadmap/INTENT pins moved together.
+- Verification: 491 tests OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer all 5 suites 100.0 BOTH curves, problems 0 (with lessons block wired); resume_brief PASS on current tree.
+- WS2: no change; product .ps1 untouched; no image/endpoint/tenant/firmware access.
+
+
+## 2026-12-15 — README disclosure section (provenance: arena.ai + full SIM)
+
+- README gained `## How this repository was made (full disclosure)` (before the ToC, plus ToC entry): candid human-voiced statement that the repo was built with arena.ai Agent Mode (AI-written under human direction, per-session orchestrator, operator-only merges); that `optimizer/` is the CRSI+SIM implementation of arXiv:2611.18856v2 ("the full SIM") with cross-run/cross-model memory; and a plain verified/not-verified split (machine-verified portable suite + Windows CI vs. gate:human runtime, no real image/endpoint/firmware/tenant touched) with provenance pointers to state/LEDGER, HANDOFF, AGENTS.md, docs/thread-agnostic-resume.md.
+- Deliberately no test-count or run-ID literals in the disclosure (count pins stay single-sourced in the R0 row).
+- Verified: 491 tests OK (README pins intact: count, IR warning verbatim, source-image strings, catalogue reference); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; resume_brief PASS. Docs-only change; product .ps1 untouched.
+
+
+## 2026-12-15 — Second repository review pass (7 findings, all fixed)
+
+- INTAKE: head f216a09, PR #19 MERGEABLE, 491 tests green.
+- FINDINGS FIXED:
+  1. **P1** `tools/resume_brief.py` hardcoded PR #19 — now discovers the open PR by head branch (`gh pr list --head <branch> --state open`), so another branch or reopened PR is never misreported; reports "no OPEN PR" when absent.
+  2. **P2** Lessons-in-prompt wiring had no end-to-end coverage (cross-model e2e used a bare workspace, so `_repo_lessons_block` returned ""). Test now seeds `ws/state/` with GUARDS + a LEDGER row deliberately citing held-out `HO-UNIQUE-77`; asserts BOTH proposer and selector prompts carry `Repository lessons` + `G-E2E-LESSONS` and the ID appears only as `<held-out-id>` (existing leak assertion now exercises the real scrub path).
+  3. **P2** `docs/crsi-sim-optimizer.md` didn't document the repo-lessons prompt block — added a "Prompt composition" bullet (prefix + SIM + bounded lessons, scrubbing, empty-without-state) and a Design Mapping row linking `optimizer/loop.py::_repo_lessons_block` + thread-agnostic-resume doc.
+  4. **P2** `verify.py` REQUIRED_FILES missed the resume-protocol entry points — added `AGENTS.md`, `tools/resume_brief.py`, `tools/export_context.py`, `state/HANDOFF.md`, `state/GUARDS.md` (same check; still 20 pass/1 skip), so deleting any of them now fails verify instead of silently breaking "resume per AGENTS.md".
+  5. **P3** README repository layout omitted `AGENTS.md`, `tools/`, `optimizer/` — added (discoverability for humans and agents).
+  6. **P3** CONTRIBUTING had no resume pointer — added a "New session? Resume first" section with the two commands + AGENTS.md/HANDOFF pointers.
+  7. **P3** `PROGRESS.md` read like current progress but is the frozen M1 probe — added a status note pointing to state/TURNLOG.md + state/HANDOFF.md + resume_brief (anti-thrash rule cites PROGRESS.md, so agents must not treat it as live).
+- Verified: 491 tests OK (no new methods; e2e extended); verify.py 20+1 (deliverables list extended); validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer `--suite all` evolve 100.0 + held_out 100.0, problems 0.
+- WS2: no change; product .ps1 untouched; docs/tools/tests/verify only.
+
+
+## 2026-12-15 — Third repository review pass (4 findings, all fixed)
+
+- INTAKE: head 505e96d, PR #19 MERGEABLE, 491 tests green; claims recheck scan clean (0 expired of 131); repo-wide relative-link scan clean (0 broken across 29 md files).
+- FINDINGS FIXED:
+  1. **P2 missing guard** — nothing enforced the SHA-pinned `actions/checkout` (a revert to floating `@v4` would pass CI silently). Added `TestActionPinning.test_every_action_use_is_sha_pinned` in `tests/test_workflow_structure.py`: every `uses:` in every workflow must be a full 40-hex commit SHA.
+  2. **P3 gate scope** — `verify.py::check_docs` only scanned `docs/*.md`; README/AGENTS.md/CONTRIBUTING/SPEC root links and `state/*.md` were ungated. Extended to root + state (CONTEXT_PACK excluded as generated); same check, still 20 pass/1 skip.
+  3. **P3 DX** — `optimizer/config.example.json` `_alternative_backends` looked active but the loader only reads `extra_policy_backends` (never named in the example). Added a `_readme` key declaring `_`-keys inert, naming `extra_policy_backends`, and explaining the shapes; `docs/crsi-sim-optimizer.md` config section now documents the key too. Guarded by `test_config_example_parses_and_documents_inert_keys`.
+  4. **P3 stale-prone state** — `state/BLOCKERS.md` B-CI implied a timeless "current head" (had already drifted 4 heads back). Rewrote it: source of truth = `gh run list` at intake, dated last-verified snapshot (`505e96d` runs 49850200422+49850220592, 491 tests), explicit re-verify instruction, full green-head history retained.
+  5. (+P3 test) `resume_brief` PR discovery now unit-tested via monkeypatched `_gh_json` (`#42` reported, `--head` filter asserted, empty list -> "no OPEN PR").
+- TESTS: +3 -> **494**; README/roadmap/INTENT pins moved together.
+- Verified: 494 tests OK; verify.py 20+1 (link gate PASS over docs+root+state); validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer `--suite all` 100.0 both curves, problems 0.
+- Also probed clean: config example keys consumed by `_cmd_run`, analyzer/Pester versions pinned in CI (1.25.0/5.6.1), mock-server coverage of all 4 HTTP backends, checkpoint writes atomic (`_atomic_write_json` fsync+replace), JSON-repair paths tested.
+- WS2: no change; product .ps1 untouched.

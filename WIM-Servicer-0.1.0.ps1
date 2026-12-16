@@ -85,6 +85,12 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to the UNVERIFIED W1-0157 autoWorkplaceJoin policy value; no effectiveness claim is made.', ParameterSetName = 'OfflineImage') ]
     [switch] $EnableUnverifiedWorkplaceJoinValue,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing hide:ms-settings:workplace into the machine SettingsPageVisibility policy when no such value exists yet; existing content is never merged or overwritten (SOURCED-THIRD-PARTY, UI-only).', ParameterSetName = 'OfflineImage')]
+    [switch] $EnableWorkplacePageHide,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional JSON file of operator-supplied outbound egress block rules (bare IP targets plus a required evidence field). Absent means zero firewall writes.')]
+    [string] $EgressBlockListPath,
+
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing the UNVERIFIED DisableWpbtExecution DWORD value; presence does not prove WPBT suppression.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableUnverifiedWpbtValue,
 
@@ -102,6 +108,9 @@ param(
 
     [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to Store AutoDownload=2; this may prevent Store app security updates.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableStoreAutoUpdateRestriction,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to Network Protection block mode (EnableNetworkProtection=1); may block legitimate destinations and requires Defender active.', ParameterSetName = 'OfflineImage')]
+    [switch] $EnableNetworkProtection,
 
     [Parameter(Mandatory = $false, HelpMessage = 'AllowTelemetry value 0, 1, or 3 (default 0).', ParameterSetName = 'OfflineImage')]
     [ValidateSet(0, 1, 3)]
@@ -242,6 +251,14 @@ $script:WorkingCopyHashVerified = $false
 $script:EvidenceRows = [System.Collections.ArrayList]::new()
 $script:NestedWs2PhaseResults = [System.Collections.ArrayList]::new()
 $script:WpbtEvidence = $null
+# Always-defined auxiliary-action summaries (egress rules, Automatic-Device-Join
+# task, Settings page hide) so the manifest and nested phase records never
+# reference an unset variable under Set-StrictMode.
+$script:EgressRules = @()
+$script:EgressResults = @()
+$script:EgressPrestatePath = $null
+$script:DeviceJoinTaskResult = $null
+$script:WorkplacePageHideEvidence = $null
 # Rows whose catalogue label is UNVERIFIED. Populated by Get-PolicyCatalog and
 # disclosed in the plan/preview, the log and the evidence envelope so an operator
 # cannot write an unverified value without being told.
@@ -1662,6 +1679,125 @@ function Get-OfflineEnrollmentInventory {
     }
 }
 
+function Get-OfflineAutopilotInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [scriptblock] $KeyReader = $null,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 256
+    )
+
+    # Read-only presence/count metadata for researched Windows Autopilot and
+    # Windows Autopilot device preparation ("Autopilot v2") local surfaces
+    # (claims APDP-LOCAL-ARTIFACTS-010 and APDP-LOCAL-THIRD-PARTY-011):
+    # - EnrollmentStatusTracking (incl. the DevicePreparation subkey tree) is
+    #   documented by Microsoft for ESP/device-preparation troubleshooting.
+    # - Provisioning\AutopilotSettings is the classic profile staging key.
+    # - Provisioning\Diagnostics\AutoPilot holds local Autopilot diagnostics
+    #   (third-party observed value names; only presence/count is read here).
+    # Subkey names are never emitted: EnrollmentStatusTracking can contain a
+    # user SID and AutopilotSettings subkeys can carry per-device data. This is
+    # inventory, not cleanup, and says nothing about service-side registration,
+    # device association, or tenant assignment (Tier C for those).
+    $keyPaths = @(
+        'Microsoft\Windows\Autopilot\EnrollmentStatusTracking',
+        'Microsoft\Provisioning\AutopilotSettings',
+        'Microsoft\Provisioning\Diagnostics\AutoPilot'
+    )
+    $records = @()
+    foreach ($keyPath in $keyPaths) {
+        try {
+            $snapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumSubKeys $MaximumEntries)
+        }
+        catch {
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $null
+                Status = 'ReadError'; Error = $_.Exception.Message
+            }
+            continue
+        }
+        if ($snapshots.Count -eq 0) {
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $null
+                Status = 'NoSnapshot'; Error = 'Subkey reader returned no record.'
+            }
+            continue
+        }
+        $readCount = @($snapshots | Where-Object { $_.Status -eq 'Read' }).Count
+        $limitRecord = @($snapshots | Where-Object { $_.Status -eq 'LimitReached' } | Select-Object -First 1)
+        $errorRecord = @($snapshots | Where-Object { $_.Status -notin @('Read', 'LimitReached') } | Select-Object -First 1)
+        if ($errorRecord.Count -gt 0 -and $readCount -eq 0) {
+            $status = [string]$errorRecord[0].Status
+            $count = $null
+            if ($status -eq 'KeyEmpty') { $count = 0 }
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $count
+                Status = $status; Error = [string]$errorRecord[0].Error
+            }
+            continue
+        }
+        if ($limitRecord.Count -gt 0) {
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+                Status = 'LimitReached'; Error = [string]$limitRecord[0].Error
+            }
+            continue
+        }
+        if ($errorRecord.Count -gt 0) {
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+                Status = [string]$errorRecord[0].Status; Error = [string]$errorRecord[0].Error
+            }
+            continue
+        }
+        $records += [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+            Status = 'Read'; Error = ''
+        }
+    }
+
+    # APv2 (Windows Autopilot device preparation) mode marker: the Intune
+    # Management Extension detects "Autopilot v2" mode by the presence of the
+    # AutopilotDevicePrepHint value under AutopilotSettings (third-party
+    # reverse engineering, claim APDP-LOCAL-THIRD-PARTY-011). Only value-name
+    # presence is recorded; value data is never copied into the record.
+    if ($null -ne $KeyReader) {
+        $hintPresent = $null
+        $hintStatus = 'ReadError'
+        $hintError = 'Value probe failed before it started.'
+        try {
+            $valueRecords = @(& $KeyReader -HiveName $HiveName -KeyPath 'Microsoft\Provisioning\AutopilotSettings' -MaximumValues 4096)
+            $badValueRecord = @($valueRecords | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'LimitReached') } | Select-Object -First 1)
+            if ($badValueRecord.Count -gt 0) {
+                $hintStatus = [string]$badValueRecord[0].Status
+                $hintError = [string]$badValueRecord[0].Error
+            }
+            else {
+                $hintStatus = 'Read'
+                $hintError = ''
+                $hintPresent = 0
+                foreach ($valueRecord in $valueRecords) {
+                    $nameProp = $valueRecord.PSObject.Properties['ValueName']
+                    if ($null -ne $nameProp -and [string]$nameProp.Value -eq 'AutopilotDevicePrepHint') {
+                        $hintPresent = 1
+                        break
+                    }
+                }
+            }
+        }
+        catch {
+            $hintStatus = 'ReadError'
+            $hintError = $_.Exception.Message
+        }
+        $records += [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = 'Microsoft\Provisioning\AutopilotSettings#AutopilotDevicePrepHint'
+            EntryCount = $hintPresent; Status = $hintStatus; Error = $hintError
+        }
+    }
+    return ,$records
+}
+
 function Get-OfflineAutoLogonInventory {
     [CmdletBinding()]
     param(
@@ -2266,6 +2402,355 @@ function Get-OfflineProvisioningPackageInventory {
     return $results.ToArray()
 }
 
+function Get-OfflineProgramDataProvisioningInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 256
+    )
+
+    # Conventional ProgramData provisioning root (INFERRED from the Windows\
+    # Provisioning convention, not a target-build contract). Immediate entries plus
+    # one bounded subdirectory level for .ppkg metadata only: never traverse links,
+    # open package contents, parse a package, execute it, or infer enrollment
+    # attribution from its presence. Missing/limit is not clean.
+    $components = @('ProgramData', 'Microsoft', 'Provisioning')
+    $relative = $components -join '\'
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $current = $ImageRoot
+    $relativeCursor = '.'
+    try {
+        $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
+        if ($null -eq $item -or $item.PSProvider.Name -ne 'FileSystem' -or -not $item.PSIsContainer) {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Mounted image root must be a normal FileSystem directory.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Image root not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+    }
+    catch {
+        $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed.'; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+
+    foreach ($component in $components) {
+        $current = Join-Path $current $component
+        if ($relativeCursor -eq '.') { $relativeCursor = $component } else { $relativeCursor = "$relativeCursor\$component" }
+        try { $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if ($null -eq $item -or $item.PSProvider.Name -ne 'FileSystem' -or -not $item.PSIsContainer) {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+    }
+
+    $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'FolderPresent'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+    try {
+        $children = @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+    }
+    catch {
+        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+    if ($children.Count -eq 0) {
+        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EmptyDirectory'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+
+    $inspected = 0
+    $packageEntries = 0
+    $limitReached = $false
+    foreach ($child in $children) {
+        if ($inspected -ge $MaximumEntries) {
+            if (-not $limitReached) {
+                $limitReached = $true
+                $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries directory entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            }
+            break
+        }
+        $inspected++
+        $locator = $relative + '\' + (Get-RedactedIdentifierValue -Value $child.Name -Kind 'Id')
+        if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = if ($child.PSIsContainer) { 'Directory' } else { 'File' }; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Entry not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        $extension = [System.IO.Path]::GetExtension($child.Name)
+        if ($extension -ieq '.ppkg') {
+            if ($child.PSIsContainer) {
+                $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = '.ppkg'; Length = $null; Status = 'UnexpectedType'; Error = 'A directory named .ppkg is not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+                continue
+            }
+            $packageEntries++
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.ppkg'; Length = $child.Length; Status = 'PackagePresent'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        if ($child.PSIsContainer) {
+            # One bounded subdirectory level: provisioning containers commonly hold
+            # the package one level down. Nothing deeper is walked.
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SubdirectoryPresent'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+            try {
+                $grandchildren = @(Get-ChildItem -LiteralPath (Join-Path $current $child.Name) -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+            }
+            catch {
+                $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+                continue
+            }
+            foreach ($grandchild in $grandchildren) {
+                if ($inspected -ge $MaximumEntries) {
+                    if (-not $limitReached) {
+                        $limitReached = $true
+                        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries directory entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+                    }
+                    break
+                }
+                $inspected++
+                if ([System.IO.Path]::GetExtension($grandchild.Name) -ine '.ppkg') { continue }
+                if (($grandchild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    $results.Add([pscustomobject]@{ Locator = $locator + '\' + (Get-RedactedIdentifierValue -Value $grandchild.Name -Kind 'Id'); ItemType = if ($grandchild.PSIsContainer) { 'Directory' } else { 'File' }; Extension = '.ppkg'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Package link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
+                    continue
+                }
+                if ($grandchild.PSIsContainer) {
+                    $results.Add([pscustomobject]@{ Locator = $locator + '\' + (Get-RedactedIdentifierValue -Value $grandchild.Name -Kind 'Id'); ItemType = 'Directory'; Extension = '.ppkg'; Length = $null; Status = 'UnexpectedType'; Error = 'A directory named .ppkg is not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+                    continue
+                }
+                $packageEntries++
+                $results.Add([pscustomobject]@{ Locator = $locator + '\' + (Get-RedactedIdentifierValue -Value $grandchild.Name -Kind 'Id'); ItemType = 'File'; Extension = '.ppkg'; Length = $grandchild.Length; Status = 'PackagePresent'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+            }
+        }
+    }
+    if (-not $limitReached -and $packageEntries -eq 0) {
+        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoPackageEntries'; Error = 'No .ppkg entry was observed at this root or one level below; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
+    }
+    return $results.ToArray()
+}
+
+function Get-OfflineTokenBrokerInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 512,
+        [ValidateRange(1, 256)][int] $MaximumProfiles = 64
+    )
+
+    # Presence/count metadata only for WAM/token-broker surfaces (SOURCED-THIRD-PARTY
+    # claim TOKENBROKER-PATH-001): per-user TokenBroker\Cache *.tbres, OneAuth,
+    # IdentityCache and Microsoft.AAD.BrokerPlugin_* package folders, plus the machine
+    # systemprofile CloudAPCache. Token files are never opened, read, hashed or copied;
+    # profile and entry names are redacted to stable IDs. Missing/limit is not clean.
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $usersRoot = Join-Path $ImageRoot 'Users'
+    $profiles = @()
+    try {
+        if (-not (Test-Path -LiteralPath $usersRoot -PathType Container)) {
+            $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed.'; Attribution = 'unknown'; ContentsRead = $false })
+        }
+        else {
+            $usersItem = Get-Item -LiteralPath $usersRoot -Force -ErrorAction Stop
+            if (($usersItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Users root not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            }
+            else {
+                $profiles = @(Get-ChildItem -LiteralPath $usersRoot -Force -Directory -ErrorAction Stop | Where-Object { (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) } | Select-Object -First $MaximumProfiles)
+                if ($profiles.Count -eq 0) {
+                    $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoProfileDirectories'; Error = 'No immediate Users profile directory was observed; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
+                }
+            }
+        }
+    }
+    catch {
+        $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = ''; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+    }
+
+    $inspected = 0
+    $limitReached = $false
+    $perUserSurfaces = @(
+        @{ Relative = 'AppData\Local\Microsoft\TokenBroker\Cache'; Kind = 'Cache' },
+        @{ Relative = 'AppData\Local\Microsoft\OneAuth'; Kind = 'Directory' },
+        @{ Relative = 'AppData\Local\Microsoft\IdentityCache'; Kind = 'Directory' },
+        @{ Relative = 'AppData\Local\Packages\Microsoft.AAD.BrokerPlugin'; Kind = 'PackagePrefix' }
+    )
+    $surfaceHits = @{}
+    foreach ($surface in $perUserSurfaces) { $surfaceHits[[string]$surface.Relative] = 0 }
+
+    foreach ($profile in $profiles) {
+        if ($inspected -ge $MaximumEntries) {
+            if (-not $limitReached) {
+                $limitReached = $true
+                $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries profile/surface inspections; remaining surfaces were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            }
+            break
+        }
+        $inspected++
+        $redactedProfile = Get-RedactedIdentifierValue -Value $profile.Name -Kind 'Id'
+        foreach ($surface in $perUserSurfaces) {
+            $surfaceRelative = [string]$surface.Relative
+            $surfaceLocator = 'Users\' + $redactedProfile + '\' + $surfaceRelative
+            if ([string]$surface.Kind -eq 'PackagePrefix') {
+                $packagesRoot = Join-Path (Join-Path $ImageRoot 'Users') (Join-Path $profile.Name 'AppData\Local\Packages')
+                try {
+                    if (-not (Test-Path -LiteralPath $packagesRoot -PathType Container)) { continue }
+                    $packageDirs = @(Get-ChildItem -LiteralPath $packagesRoot -Force -Directory -ErrorAction Stop | Where-Object { $_.Name -like 'Microsoft.AAD.BrokerPlugin_*' -and (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) } | Select-Object -First 17)
+                    if ($packageDirs.Count -gt 0) {
+                        $surfaceHits[$surfaceRelative] = [int]$surfaceHits[$surfaceRelative] + $packageDirs.Count
+                        $results.Add([pscustomobject]@{ Locator = $surfaceLocator + '*'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $packageDirs.Count })
+                    }
+                }
+                catch {
+                    $results.Add([pscustomobject]@{ Locator = $surfaceLocator + '*'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+                }
+                continue
+            }
+            $concrete = Join-Path (Join-Path $ImageRoot 'Users') (Join-Path $profile.Name ($surfaceRelative -replace '/', '\'))
+            if (-not (Test-Path -LiteralPath $concrete -PathType Container)) { continue }
+            try {
+                $surfaceItem = Get-Item -LiteralPath $concrete -Force -ErrorAction Stop
+            }
+            catch {
+                $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+                continue
+            }
+            if (($surfaceItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+                continue
+            }
+            if ([string]$surface.Kind -eq 'Cache') {
+                try {
+                    $tbres = @(Get-ChildItem -LiteralPath $concrete -Force -File -Filter '*.tbres' -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+                }
+                catch {
+                    $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+                    continue
+                }
+                if ($tbres.Count -eq 0) { continue }
+                if ($tbres.Count -gt $MaximumEntries) {
+                    if (-not $limitReached) {
+                        $limitReached = $true
+                        $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries .tbres entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+                    }
+                    break
+                }
+                $totalLength = 0
+                foreach ($entry in $tbres) { $totalLength += $entry.Length }
+                $surfaceHits[$surfaceRelative] = [int]$surfaceHits[$surfaceRelative] + $tbres.Count
+                $results.Add([pscustomobject]@{ Locator = $surfaceLocator + '\*.tbres'; ItemType = 'File'; Extension = '.tbres'; Length = $totalLength; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $tbres.Count })
+            }
+            else {
+                $surfaceHits[$surfaceRelative] = [int]$surfaceHits[$surfaceRelative] + 1
+                $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = 1 })
+            }
+        }
+    }
+    foreach ($surface in $perUserSurfaces) {
+        $surfaceRelative = [string]$surface.Relative
+        if (-not $limitReached -and [int]$surfaceHits[$surfaceRelative] -eq 0) {
+            $results.Add([pscustomobject]@{ Locator = 'Users\<redacted id>\' + $surfaceRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoPresentEntries'; Error = 'Surface not observed in any inspected profile; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
+        }
+    }
+
+    $machineRelative = 'Windows\System32\config\systemprofile\AppData\Local\Microsoft\Windows\CloudAPCache'
+    $machineCurrent = $ImageRoot
+    $machineMissing = $false
+    $machineReparse = $false
+    foreach ($component in @('Windows', 'System32', 'config', 'systemprofile', 'AppData', 'Local', 'Microsoft', 'Windows', 'CloudAPCache')) {
+        $machineCurrent = Join-Path $machineCurrent $component
+        try { $machineItem = Get-Item -LiteralPath $machineCurrent -Force -ErrorAction Stop }
+        catch {
+            $machineMissing = $true
+            break
+        }
+        if ($null -eq $machineItem -or -not $machineItem.PSIsContainer) { $machineMissing = $true; break }
+        if (($machineItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $machineReparse = $true; break }
+    }
+    if ($machineReparse) {
+        $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+    }
+    elseif ($machineMissing) {
+        $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
+    }
+    else {
+        try {
+            $machineChildren = @(Get-ChildItem -LiteralPath $machineCurrent -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+            $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $machineChildren.Count })
+        }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+        }
+    }
+    return $results.ToArray()
+}
+
+function Get-OfflineEventLogInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot,
+        [ValidateRange(1, 64)][int] $MaximumChannels = 16
+    )
+
+    # File-presence inventory for documented MDM/AAD/device-preparation event
+    # channels (SOURCED claim EVENTLOG-PATH-001, Microsoft Learn ESP troubleshooting
+    # lists the exact winevt\Logs file names). Presence and file metadata only:
+    # channels are never opened, parsed, exported or copied, and an absent file is
+    # not proof the channel is disabled or empty.
+    $channelNames = @(
+        'Microsoft-Windows-AAD%4Operational.evtx',
+        'Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Admin.evtx',
+        'Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Operational.evtx',
+        'Microsoft-Windows-Provisioning-Diagnostics-Provider%4Admin.evtx',
+        'Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Autopilot.evtx'
+    )
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $logsRelative = 'Windows\System32\winevt\Logs'
+    $logsDir = $ImageRoot
+    foreach ($component in @('Windows', 'System32', 'winevt', 'Logs')) {
+        $logsDir = Join-Path $logsDir $component
+        try { $item = Get-Item -LiteralPath $logsDir -Force -ErrorAction Stop }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $logsRelative; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed; channel presence was not evaluated.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if ($null -eq $item -or -not $item.PSIsContainer) {
+            $results.Add([pscustomobject]@{ Locator = $logsRelative; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $logsRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+    }
+
+    $channels = @($channelNames | Select-Object -First $MaximumChannels)
+    foreach ($channel in $channels) {
+        $locator = $logsRelative + '\' + $channel
+        $channelPath = Join-Path $logsDir $channel
+        if (-not (Test-Path -LiteralPath $channelPath -PathType Leaf)) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Channel file not found; this is not proof the channel is disabled or empty.'; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        try {
+            $channelItem = Get-Item -LiteralPath $channelPath -Force -ErrorAction Stop
+        }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        if (($channelItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $channelItem.Length; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; LastWriteUtc = $channelItem.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ') })
+    }
+    return $results.ToArray()
+}
+
 function Get-OfflineStartupFolderInventory {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $ImageRoot)
@@ -2614,6 +3099,60 @@ function Test-OfflinePolicyValue {
         $actual = $key.GetValue($Policy.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
         $passed = Test-PolicyValueData -Type $Policy.Type -ActualKind $kind -Actual $actual -Expected $Policy.Data
         return @{ Passed = $passed; Actual = $actual; ActualKind = $kind }
+    }
+    finally { $key.Dispose() }
+}
+
+function Add-OfflineEgressBlockRule {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Rule,
+        [Parameter(Mandatory = $true)][string] $RunId
+    )
+    if ($HiveName -ne $script:SystemHiveName) { throw 'WS1 refuses live registry writes; egress rules target only the script-owned offline SYSTEM hive alias.' }
+    if ($ControlSet -notmatch '^ControlSet(?!000)[0-9]{3}$') { throw "Invalid selected control-set name '$ControlSet'." }
+    $valueName = Get-EgressFirewallValueName -Rule $Rule
+    $data = ConvertTo-EgressFirewallRuleString -Rule $Rule -RunId $RunId
+    $keyPath = "$HiveName\$ControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules"
+    if (-not $PSCmdlet.ShouldProcess("$keyPath\$valueName", 'Write an outbound egress block rule into the offline SYSTEM hive')) { return $false }
+    $key = $null
+    try {
+        $key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey($keyPath)
+        if ($null -eq $key) { throw "Cannot open HKLM\$keyPath for writing." }
+        $key.SetValue($valueName, $data, [Microsoft.Win32.RegistryValueKind]::String)
+        return $true
+    }
+    finally { if ($null -ne $key) { $key.Dispose() } }
+}
+
+function Test-OfflineEgressBlockRule {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][string] $ValueName,
+        [Parameter(Mandatory = $true)][string] $ExpectedData,
+        [switch] $NormalizeRunTag
+    )
+    $keyPath = "$HiveName\$ControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules"
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($keyPath)
+    if ($null -eq $key) { return @{ Passed = $false; Actual = '<missing key>' } }
+    try {
+        if ($key.GetValueNames() -notcontains $ValueName) { return @{ Passed = $false; Actual = '<missing value>' } }
+        $kind = $key.GetValueKind($ValueName)
+        if ($kind -ne [Microsoft.Win32.RegistryValueKind]::String) { return @{ Passed = $false; Actual = "<kind:$kind>" } }
+        $actual = [string]$key.GetValue($ValueName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($NormalizeRunTag) {
+            # A later phase invocation carries its own run id, so the run tag is
+            # normalized on both sides; every other byte must still match.
+            $normActual = [regex]::Replace($actual, '; run=[0-9a-f]{32}', '; run=<normalized>')
+            $normExpected = [regex]::Replace($ExpectedData, '; run=[0-9a-f]{32}', '; run=<normalized>')
+            $passed = [string]::Equals($normActual, $normExpected, [System.StringComparison]::Ordinal)
+            return @{ Passed = $passed; Actual = $actual }
+        }
+        return @{ Passed = [string]::Equals($actual, $ExpectedData, [System.StringComparison]::Ordinal); Actual = $actual }
     }
     finally { $key.Dispose() }
 }
@@ -2989,6 +3528,7 @@ function Get-PolicyCatalog {
     # Honour catalogue defaults. Unsourced rows are opt-in, not implicitly written.
     $catalog = @($catalog | Where-Object {
         if ($_.CatalogueId -eq 'W1-0152') { $EnableStoreAutoUpdateRestriction }
+        elseif ($_.CatalogueId -eq 'W1-0161') { $EnableNetworkProtection }
         elseif ($_.BlockedReason) { $false }
         elseif ($_.DefaultState -eq 'on') { $true }
         elseif ($_.DefaultState -eq 'off' -and $_.Label -eq 'VERIFIED-LOCAL') { $EnableUnsourcedCatalogueRows }
@@ -3554,7 +4094,7 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'StageFirstLogonTask', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'StageFirstLogonTask', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
@@ -3675,6 +4215,387 @@ function Get-WS2OfflineRiskGateSummary {
 # INVENTORY (read-only)
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Egress block list parsing and v2.30 rule rendering (pure; no hive or file I/O).
+# The v2.30 field vocabulary is SOURCED-THIRD-PARTY only (claim C-0022): community
+# rule exports and GPO policy strings agree on Action/Active/Dir/Profile/RA4/RA6/
+# Name/Desc/EmbedCtxt, but Microsoft publishes no format contract. These strings
+# ship opt-in behind -EgressBlockListPath; byte presence is proven offline, BFE
+# parsing and enforcement stay an R7 runtime gate.
+# ---------------------------------------------------------------------------
+
+function Get-EgressBlockSanitizedText {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Text,
+        [Parameter(Mandatory = $true)][int] $MaxLength
+    )
+    $clean = $Text -replace '[|\r\n\t]', ' '
+    $clean = ($clean -replace '\s+', ' ').Trim()
+    if ($clean.Length -gt $MaxLength) { $clean = $clean.Substring(0, $MaxLength) }
+    return $clean
+}
+
+function Test-EgressBlockAddress {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Address)
+    # Bare addresses only: no CIDR, no hostnames, no keywords. A slash, space or
+    # other stray character is refused so nothing outside RA4/RA6 literals can be
+    # emitted; colons are allowed because IPv6 literals need them. Parsing is
+    # done by hand: IPAddress::TryParse with a [ref] out parameter throws
+    # "Argument types do not match" under the strict parser context, and the
+    # manual checks stay stricter (four decimal octets, hex-and-colon groups).
+    if ($Address -match '[/\\*?\"<>|\s]') { return $false }
+    if ($Address -match '^\d{1,3}(\.\d{1,3}){3}$') {
+        foreach ($octet in $Address.Split('.')) {
+            if ([int]::Parse($octet) -gt 255) { return $false }
+        }
+        return $true
+    }
+    if ($Address.IndexOf(':') -ge 0) {
+        if ($Address.Length -gt 45) { return $false }
+        if ($Address -notmatch '^[0-9A-Fa-f:]+$') { return $false }
+        if ($Address -notmatch '[0-9A-Fa-f]') { return $false }
+        $firstDouble = $Address.IndexOf('::')
+        if ($firstDouble -ge 0 -and $Address.IndexOf('::', $firstDouble + 1) -ge 0) { return $false }
+        foreach ($group in $Address.Split(':')) {
+            if ($group.Length -gt 4) { return $false }
+        }
+        return $true
+    }
+    return $false
+}
+
+function Get-EgressBlockRulesFromList {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $ListPath)
+    if ([string]::IsNullOrWhiteSpace($ListPath)) { throw 'EgressBlockListPath is empty.' }
+    if (-not (Test-Path -LiteralPath $ListPath -PathType Leaf)) { throw "Egress block list not found: '$ListPath'." }
+    $raw = Get-Content -LiteralPath $ListPath -Raw -ErrorAction Stop
+    try { $parsed = ConvertFrom-Json -InputObject $raw -ErrorAction Stop }
+    catch { throw "Egress block list is not valid JSON: $($_.Exception.Message)" }
+    $ruleList = $null
+    if ($parsed -is [System.Array]) { $ruleList = @($parsed) }
+    elseif ($parsed.PSObject.Properties['id'] -and $parsed.PSObject.Properties['remote_addresses']) {
+        # PS 5.1 can hand back a single-element top-level rule array unwrapped;
+        # a lone rule object is accepted as a one-rule list and still fully validated.
+        $ruleList = @($parsed)
+    }
+    elseif ($parsed.PSObject.Properties['schema'] -or $parsed.PSObject.Properties['rules']) {
+        if ($parsed.PSObject.Properties['schema'] -and [string]$parsed.schema -ne 'wimservicer-egressblock-v1') {
+            throw "Egress block list schema must be 'wimservicer-egressblock-v1'."
+        }
+        if (-not $parsed.PSObject.Properties['rules']) { throw 'Egress block list object is missing the rules array.' }
+        $ruleList = @($parsed.rules)
+    }
+    else { throw 'Egress block list must be a JSON array of rules or an object with schema and rules.' }
+    if ($ruleList.Count -lt 1) { throw 'Egress block list contains no rules.' }
+    if ($ruleList.Count -gt 64) { throw "Egress block list holds $($ruleList.Count) rules; the limit is 64." }
+    $seenIds = @{}
+    $rules = New-Object 'System.Collections.Generic.List[object]'
+    $index = 0
+    foreach ($rule in $ruleList) {
+        $index++
+        if ($null -eq $rule) { throw "Egress rule $index is null." }
+        # StrictMode forbids direct access to absent properties, so every
+        # optional field goes through the PSObject property bag first.
+        $idProp = $rule.PSObject.Properties['id']
+        $id = if ($null -ne $idProp) { [string]$idProp.Value } else { '' }
+        if ($id -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$') { throw "Egress rule $index has an invalid id '$id' (allowed: letters, digits, dot, underscore, dash; max 64)." }
+        if ($seenIds.ContainsKey($id)) { throw "Egress rule id '$id' appears more than once." }
+        $seenIds[$id] = $true
+        $addressProp = $rule.PSObject.Properties['remote_addresses']
+        # Assigned inside the if block on purpose: returning @() through an
+        # if-expression unwraps a single address to a scalar string, and
+        # scalar .Count throws under Set-StrictMode -Version Latest.
+        $addresses = @()
+        if ($null -ne $addressProp -and $null -ne $addressProp.Value) {
+            $addresses = @($addressProp.Value)
+        }
+        if ($addresses.Count -lt 1 -or $addresses.Count -gt 16) { throw "Egress rule '$id' must list 1 to 16 remote_addresses." }
+        foreach ($address in $addresses) {
+            $addressText = [string]$address
+            if (-not (Test-EgressBlockAddress -Address $addressText)) {
+                throw "Egress rule '$id' remote address '$addressText' is not a bare IPv4 or IPv6 literal; hostnames, CIDR ranges and keywords are refused offline."
+            }
+        }
+        $evidenceProp = $rule.PSObject.Properties['evidence']
+        $evidence = if ($null -ne $evidenceProp) { [string]$evidenceProp.Value } else { '' }
+        if ([string]::IsNullOrWhiteSpace($evidence)) { throw "Egress rule '$id' is missing the required evidence field (local evidence or authoritative intelligence reference)." }
+        if ($evidence.Length -gt 512) { throw "Egress rule '$id' evidence exceeds 512 characters." }
+        $description = ''
+        if ($rule.PSObject.Properties['description'] -and -not [string]::IsNullOrWhiteSpace([string]$rule.description)) {
+            $description = [string]$rule.description
+            if ($description.Length -gt 200) { throw "Egress rule '$id' description exceeds 200 characters." }
+        }
+        $rules.Add([ordered]@{
+            id = $id
+            remote_addresses = @($addresses | ForEach-Object { [string]$_ })
+            evidence = $evidence
+            description = $description
+        })
+    }
+    # ToArray() instead of @(): the array subexpression over this List threw
+    # "Argument types do not match" on the first validated list in R4.
+    return $rules.ToArray()
+}
+
+function Get-EgressFirewallRuleKey {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][System.Collections.IDictionary] $Rule)
+    $sorted = @($Rule.remote_addresses | Sort-Object -CaseSensitive)
+    return ('wimservicer-egress|' + [string]$Rule.id + '|' + [string]::Join(',', $sorted))
+}
+
+function Get-EgressFirewallValueName {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][System.Collections.IDictionary] $Rule)
+    # Deterministic value name from run-invariant rule content, so re-applying the
+    # same target updates one value instead of accumulating duplicates.
+    $key = Get-EgressFirewallRuleKey -Rule $Rule
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $bytes = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($key)) }
+    finally { $sha.Dispose() }
+    $guidBytes = New-Object byte[] 16
+    [Array]::Copy($bytes, $guidBytes, 16)
+    $guidBytes[6] = [byte](($guidBytes[6] -band 0x0F) -bor 0x50)
+    $guidBytes[8] = [byte](($guidBytes[8] -band 0x3F) -bor 0x80)
+    $hex = ([System.BitConverter]::ToString($guidBytes) -replace '-', '').ToLowerInvariant()
+    return ('{' + $hex.Substring(0, 8) + '-' + $hex.Substring(8, 4) + '-' + $hex.Substring(12, 4) + '-' + $hex.Substring(16, 4) + '-' + $hex.Substring(20, 12) + '}')
+}
+
+function ConvertTo-EgressFirewallRuleString {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Rule,
+        [Parameter(Mandatory = $true)][string] $RunId
+    )
+    $parts = New-Object 'System.Collections.Generic.List[string]'
+    $parts.Add('v2.30')
+    $parts.Add('Action=Block')
+    $parts.Add('Active=TRUE')
+    $parts.Add('Dir=Out')
+    $parts.Add('Profile=Domain')
+    $parts.Add('Profile=Private')
+    $parts.Add('Profile=Public')
+    foreach ($address in @($Rule.remote_addresses | Sort-Object -CaseSensitive)) {
+        if ($address -match ':') { $parts.Add(('RA6=' + $address)) }
+        else { $parts.Add(('RA4=' + $address)) }
+    }
+    $safeId = Get-EgressBlockSanitizedText -Text ([string]$Rule.id) -MaxLength 64
+    $parts.Add(('Name=WimServicer egress block ' + $safeId))
+    $desc = Get-EgressBlockSanitizedText -Text ([string]$Rule.description) -MaxLength 200
+    $evidence = Get-EgressBlockSanitizedText -Text ([string]$Rule.evidence) -MaxLength 512
+    $descLine = 'WimServicer egress block'
+    if (-not [string]::IsNullOrEmpty($desc)) { $descLine = $descLine + '; ' + $desc }
+    $descLine = $descLine + '; evidence=' + $evidence + '; run=' + $runId
+    $parts.Add(('Desc=' + $descLine))
+    $parts.Add('EmbedCtxt=WimServicer')
+    return [string]::Join('|', $parts)
+}
+
+# ---------------------------------------------------------------------------
+# Built-in AntiMDM file/policy actions (WS1). The Automatic-Device-Join disable
+# is default-on behind -SkipAntiMDM: Microsoft Learn documents that this task
+# re-initiates device registration (C-0019) and that a disabled task cannot run
+# (C-0020). Readback proves Enabled=false bytes in the image; runtime
+# non-execution remains an R7 observation.
+# ---------------------------------------------------------------------------
+
+function Get-Ws1EvidenceDirectory {
+    [CmdletBinding()]
+    param()
+    if (-not [string]::IsNullOrEmpty([string]$script:ManifestPathResolved)) {
+        return (Split-Path -Parent ([string]$script:ManifestPathResolved))
+    }
+    if (-not [string]::IsNullOrEmpty([string]$script:LogPathResolved)) {
+        return (Split-Path -Parent ([string]$script:LogPathResolved))
+    }
+    return $null
+}
+
+function Disable-OfflineDeviceJoinTask {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Mandatory = $true)][string] $ImageRoot,
+        [Parameter(Mandatory = $true)][string] $RunId,
+        [AllowNull()][string] $EvidenceDirectory,
+        [Parameter(Mandatory = $true)][string] $TaskRelativePath
+    )
+    $taskFile = Join-Path $ImageRoot $TaskRelativePath
+    $result = [ordered]@{
+        task = 'Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+        claim = 'C-0019'
+        run_id = $RunId
+        file = $taskFile
+        result = ''
+        reason = ''
+        before_sha256 = $null
+        after_sha256 = $null
+        backup_path = $null
+        passed = $null
+    }
+    if (-not (Test-Path -LiteralPath $taskFile -PathType Leaf)) {
+        $result['result'] = 'NotApplicable'
+        $result['reason'] = 'Automatic-Device-Join task file is not present in this image.'
+        return [pscustomobject]$result
+    }
+    $originalBytes = [System.IO.File]::ReadAllBytes($taskFile)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $beforeHash = ([System.BitConverter]::ToString($sha.ComputeHash($originalBytes)) -replace '-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    $result['before_sha256'] = $beforeHash
+    $bomPrefix = @()
+    if ($originalBytes.Length -ge 2 -and $originalBytes[0] -eq 0xFF -and $originalBytes[1] -eq 0xFE) {
+        $encoding = [System.Text.Encoding]::Unicode
+        $bomPrefix = @(0xFF, 0xFE)
+    }
+    elseif ($originalBytes.Length -ge 3 -and $originalBytes[0] -eq 0xEF -and $originalBytes[1] -eq 0xBB -and $originalBytes[2] -eq 0xBF) {
+        $encoding = New-Object System.Text.UTF8Encoding($false)
+        $bomPrefix = @(0xEF, 0xBB, 0xBF)
+    }
+    else { $encoding = New-Object System.Text.UTF8Encoding($false) }
+    $xmlText = $encoding.GetString($originalBytes)
+    if ($bomPrefix.Count -gt 0) { $xmlText = $xmlText.Substring(1) }
+    $settingsPattern = '(?s)(<Settings>[\s\S]*?<Enabled>)(true|false)(</Enabled>)'
+    $matchesFound = [regex]::Matches($xmlText, $settingsPattern)
+    if ($matchesFound.Count -lt 1) {
+        $result['result'] = 'Blocked'
+        $result['reason'] = 'Task XML has no Settings/Enabled element; refusing to guess where a disabled state belongs.'
+        return [pscustomobject]$result
+    }
+    if ($matchesFound.Count -gt 1) {
+        $result['result'] = 'Blocked'
+        $result['reason'] = "Task XML has $($matchesFound.Count) Settings/Enabled elements; expected exactly one."
+        return [pscustomobject]$result
+    }
+    if ($matchesFound[0].Groups[2].Value -eq 'false') {
+        $result['result'] = 'NotApplicable'
+        $result['reason'] = 'Automatic-Device-Join task is already disabled in this image.'
+        $result['after_sha256'] = $beforeHash
+        $result['passed'] = $true
+        return [pscustomobject]$result
+    }
+    $newText = [regex]::Replace($xmlText, $settingsPattern, '$1false$3')
+    $bodyBytes = $encoding.GetBytes($newText)
+    $probeBytes = New-Object byte[] ($bomPrefix.Count + $bodyBytes.Length)
+    for ($bomIndex = 0; $bomIndex -lt $bomPrefix.Count; $bomIndex++) {
+        $probeBytes[$bomIndex] = [byte]$bomPrefix[$bomIndex]
+    }
+    [Array]::Copy($bodyBytes, 0, $probeBytes, $bomPrefix.Count, $bodyBytes.Length)
+    try {
+        $settings = New-Object System.Xml.XmlReaderSettings
+        $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+        $settings.XmlResolver = $null
+        $memory = New-Object System.IO.MemoryStream(,$probeBytes)
+        try {
+            $reader = [System.Xml.XmlReader]::Create($memory, $settings)
+            $document = New-Object System.Xml.XmlDocument
+            $document.XmlResolver = $null
+            $document.Load($reader)
+            if ($null -eq $document.DocumentElement -or $document.DocumentElement.LocalName -ne 'Task') { throw 'XML document root is not a Task element.' }
+        }
+        finally { $memory.Dispose() }
+    }
+    catch {
+        $result['result'] = 'Blocked'
+        $result['reason'] = "Edited task XML failed validation: $($_.Exception.Message)"
+        return [pscustomobject]$result
+    }
+    if ($WhatIfPreference) {
+        $result['result'] = 'Planned'
+        $result['reason'] = 'WhatIf preview; task file not read for write and not modified.'
+        return [pscustomobject]$result
+    }
+    if ([string]::IsNullOrWhiteSpace($EvidenceDirectory)) {
+        $result['result'] = 'Blocked'
+        $result['reason'] = 'No evidence directory: set -EvidenceManifestPath or -LogPath so the original task XML can be backed up before it is changed.'
+        return [pscustomobject]$result
+    }
+    if (-not (Test-Path -LiteralPath $EvidenceDirectory -PathType Container)) {
+        $result['result'] = 'Blocked'
+        $result['reason'] = "Evidence directory does not exist: '$EvidenceDirectory'."
+        return [pscustomobject]$result
+    }
+    $backupName = 'Automatic-Device-Join.xml.bak-' + $beforeHash.Substring(0, 12)
+    $backupPath = Join-Path $EvidenceDirectory $backupName
+    if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+        $existingBackup = [System.IO.File]::ReadAllBytes($backupPath)
+        $shaB = [System.Security.Cryptography.SHA256]::Create()
+        try { $existingHash = ([System.BitConverter]::ToString($shaB.ComputeHash($existingBackup)) -replace '-', '').ToLowerInvariant() }
+        finally { $shaB.Dispose() }
+        if ($existingHash -ne $beforeHash) {
+            $result['result'] = 'Blocked'
+            $result['reason'] = "Backup '$backupPath' exists with different content; refusing to overwrite evidence."
+            return [pscustomobject]$result
+        }
+    }
+    elseif ($PSCmdlet.ShouldProcess($taskFile, 'Back up the original Automatic-Device-Join task XML, then set Settings/Enabled to false')) {
+        [System.IO.File]::WriteAllBytes($backupPath, $originalBytes)
+    }
+    else {
+        $result['result'] = 'NotApplicable'
+        $result['reason'] = 'Backup declined by ShouldProcess; task file left unchanged.'
+        return [pscustomobject]$result
+    }
+    $result['backup_path'] = $backupPath
+    [System.IO.File]::WriteAllBytes($taskFile, $probeBytes)
+    $verifyBytes = [System.IO.File]::ReadAllBytes($taskFile)
+    $shaV = [System.Security.Cryptography.SHA256]::Create()
+    try { $afterHash = ([System.BitConverter]::ToString($shaV.ComputeHash($verifyBytes)) -replace '-', '').ToLowerInvariant() }
+    finally { $shaV.Dispose() }
+    $result['after_sha256'] = $afterHash
+    $verifyText = $encoding.GetString($verifyBytes)
+    if ($bomPrefix.Count -gt 0) { $verifyText = $verifyText.Substring(1) }
+    $verifyMatch = [regex]::Match($verifyText, $settingsPattern)
+    $result['passed'] = ($verifyMatch.Success -and $verifyMatch.Groups[2].Value -eq 'false')
+    if ($result['passed']) {
+        $result['result'] = 'AppliedOffline'
+        $result['reason'] = 'Settings/Enabled flipped to false; original XML backed up beside the evidence manifest or log.'
+    }
+    else {
+        $result['result'] = 'Blocked'
+        $result['reason'] = 'Task XML readback does not show Settings/Enabled=false; image must not commit on this state.'
+    }
+    return [pscustomobject]$result
+}
+
+function Get-OfflineTaskEnabledState {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $TaskFile)
+    if (-not (Test-Path -LiteralPath $TaskFile -PathType Leaf)) { return 'missing' }
+    try {
+        $bytes = [System.IO.File]::ReadAllBytes($TaskFile)
+        $encoding = $null
+        $stripBom = $false
+        if ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {
+            $encoding = [System.Text.Encoding]::Unicode
+            $stripBom = $true
+        }
+        elseif ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+            $encoding = New-Object System.Text.UTF8Encoding($false)
+            $stripBom = $true
+        }
+        else { $encoding = New-Object System.Text.UTF8Encoding($false) }
+        $text = $encoding.GetString($bytes)
+        if ($stripBom) { $text = $text.Substring(1) }
+        $match = [regex]::Match($text, '(?s)(<Settings>[\s\S]*?<Enabled>)(true|false)(</Enabled>)')
+        if (-not $match.Success) { return 'no-enabled-element' }
+        return $match.Groups[2].Value
+    }
+    catch { return 'unreadable' }
+}
+
+function Get-WorkplacePageHideDecision {
+    [CmdletBinding()]
+    # Untyped on purpose: a [string] parameter would coerce the $null "no value
+    # yet" signal to '' and every fresh machine would be judged a Conflict.
+    param([AllowNull()][AllowEmptyString()][object] $ExistingValue)
+    if ($null -eq $ExistingValue) { return 'Write' }
+    if ($ExistingValue -match 'hide:ms-settings:workplace') { return 'AlreadyPresent' }
+    return 'Conflict'
+}
+
 function Get-WS2ReEnrollmentPolicyRows {
     [CmdletBinding()]
     param()
@@ -3696,6 +4617,9 @@ function Get-OfflineImageShapeClassification {
         [object[]] $EnrollmentInventory = @(),
         [object[]] $ScheduledTaskInventory = @(),
         [object[]] $ProvisioningPackageInventory = @(),
+        [object[]] $ProgramDataProvisioningInventory = @(),
+        [object[]] $TokenBrokerInventory = @(),
+        [object[]] $EventLogInventory = @(),
         [string] $SoftwareHiveName = '',
         [string] $SystemHiveName = '',
         [string] $ControlSet = '',
@@ -3727,6 +4651,42 @@ function Get-OfflineImageShapeClassification {
         }
     }
 
+    foreach ($row in @($ProgramDataProvisioningInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -in @('EnumerationError', 'ReadError')) { $readWarnings++; continue }
+        if ($st -eq 'PackagePresent') {
+            if (-not $evidence.Contains('programdata-provisioning-package-present')) {
+                $evidence.Add('programdata-provisioning-package-present')
+            }
+        }
+    }
+
+    foreach ($row in @($TokenBrokerInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -in @('EnumerationError', 'ReadError')) { $readWarnings++; continue }
+        if ($st -eq 'Present') {
+            if (-not $evidence.Contains('tokenbroker-surface-present')) {
+                $evidence.Add('tokenbroker-surface-present')
+            }
+        }
+    }
+
+    foreach ($row in @($EventLogInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -in @('EnumerationError', 'ReadError')) { $readWarnings++; continue }
+        if ($st -eq 'Present') {
+            if (-not $evidence.Contains('mdm-eventlog-channel-present')) {
+                $evidence.Add('mdm-eventlog-channel-present')
+            }
+        }
+    }
+
     foreach ($row in @($ScheduledTaskInventory)) {
         if ($null -eq $row) { continue }
         $tfProp = $row.PSObject.Properties['TaskFile']
@@ -3746,7 +4706,10 @@ function Get-OfflineImageShapeClassification {
             $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\CurrentVersion\CDJ\AAD'; Label = 'cdj-aad-subkeys-present' })
             $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\CurrentVersion\WorkplaceJoin'; Label = 'workplacejoin-subkeys-present' })
             $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Provisioning\OMADM\Accounts'; Label = 'omadm-accounts-subkeys-present' })
-            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Provisioning\AutopilotSettings'; Label = 'autopilot-settings-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Provisioning\AutopilotSettings'; Label = 'autopilot-settings-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Autopilot\EnrollmentStatusTracking'; Label = 'autopilot-esp-tracking-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Provisioning\Diagnostics\AutoPilot'; Label = 'autopilot-diagnostics-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Provisioning\AutopilotSettings\TSM'; Label = 'autopilot-tsm-present' })
         }
         if (-not [string]::IsNullOrWhiteSpace($SystemHiveName) -and -not [string]::IsNullOrWhiteSpace($ControlSet)) {
             $probeTargets.Add(@{ Hive = $SystemHiveName; Key = ($ControlSet + '\Control\CloudDomainJoin\JoinInfo'); Label = 'cloud-domain-joininfo-present' })
@@ -3904,7 +4867,20 @@ function Invoke-Ws1NestedWs2Phases {
     elseif ($anyApplied) { $applyResult = 'AppliedOffline' }
     elseif ($anyDeferred) { $applyResult = 'DeferredBlocked' }
     $applyReason = 'WS2 policy rows assessed from WS1 evidence: ' + (($applyJudgements | ForEach-Object { $_.name + '=' + $_.result }) -join ', ')
-    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'Apply' -Result $applyResult -Reason $applyReason -Evidence ([ordered]@{ rows = $applyJudgements })
+    $auxTaskResult = 'not-recorded'
+    if ($Context.Contains('DeviceJoinTaskResult') -and $null -ne $Context['DeviceJoinTaskResult']) { $auxTaskResult = [string]$Context['DeviceJoinTaskResult'].result }
+    $auxEgress = @()
+    if ($Context.Contains('EgressResults')) { $auxEgress = @($Context['EgressResults']) }
+    $auxPageHide = 'not-requested'
+    if ($Context.Contains('WorkplacePageHideEvidence') -and $null -ne $Context['WorkplacePageHideEvidence']) { $auxPageHide = [string]$Context['WorkplacePageHideEvidence'].decision }
+    $applyReason = $applyReason + '; auxiliary: device-join-task=' + $auxTaskResult + ', egress-rules=' + $auxEgress.Count + ', page-hide=' + $auxPageHide
+    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'Apply' -Result $applyResult -Reason $applyReason -Evidence ([ordered]@{
+        rows = $applyJudgements
+        device_join_task = $Context['DeviceJoinTaskResult']
+        egress_block = $auxEgress
+        egress_prestate = if ($Context.Contains('EgressPrestatePath')) { $Context['EgressPrestatePath'] } else { $null }
+        workplace_page_hide = $Context['WorkplacePageHideEvidence']
+    })
     Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'Re-enrollment reduction' -Result $applyResult -Reason 'AutoEnrollMDM/DisableRegistration/BlockAADWorkplaceJoin are the WS1 AntiMDM catalogue subset; reduction outcome mirrors Apply' -Evidence ([ordered]@{ rows = $applyJudgements })
 
     # Phase Verify
@@ -4053,8 +5029,21 @@ function Invoke-WS2OfflineRemediation {
     if ([string]::IsNullOrWhiteSpace($SystemHiveName)) { $script:SystemHiveName = ('SYSTEM_' + $script:RunId) } else { $script:SystemHiveName = $SystemHiveName }
     if ([string]::IsNullOrWhiteSpace($SoftwareHiveName)) { $script:SoftwareHiveName = ('SOFTWARE_' + $script:RunId) } else { $script:SoftwareHiveName = $SoftwareHiveName }
 
+    # Egress block list (opt-in): validated before the preview return and before any
+    # hive is loaded, so a malformed list fails while the run is still read-only.
+    $egressRules = @()
+    if (-not [string]::IsNullOrWhiteSpace($EgressBlockListPath)) {
+        $egressRules = @(Get-EgressBlockRulesFromList -ListPath $EgressBlockListPath)
+    }
+
     if ($WhatIfPreference) {
         Write-Host "WS2 offline preview: phase=$Phase; target mount='$ImageRoot'; would load hives under aliases '$($script:SystemHiveName)'/'$($script:SoftwareHiveName)', run read-only offline inventories, and (Apply) write only the sourced re-enrollment-reduction policy values. No hives loaded, no writes performed."
+        if ($egressRules.Count -gt 0) {
+            Write-Host ("WS2 offline preview: " + $egressRules.Count + " egress block rule(s) parsed from the supplied list; Apply would write them as outbound FirewallRules values after the reviewed plan binds them.")
+        }
+        else {
+            Write-Host 'WS2 offline preview: no egress block list supplied; zero firewall rules would be written.'
+        }
         return
     }
 
@@ -4094,8 +5083,11 @@ function Invoke-WS2OfflineRemediation {
         finally { $stream.Dispose() }
     }
 
-    $subKeyReader = { param($HiveName, $KeyPath, $MaximumSubKeys) Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys }
-    $keyReader = { param($HiveName, $KeyPath, $MaximumValues) Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues }
+    # Defaults here matter: Get-OfflineFirewallRuleInventory and other readers invoke
+    # these with two arguments, and a $null bound to the ValidateRange int parameter
+    # fails inside the real (non-mocked) run. The defaults match the callees' own.
+    $subKeyReader = { param($HiveName, $KeyPath, $MaximumSubKeys = 256) Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys }
+    $keyReader = { param($HiveName, $KeyPath, $MaximumValues = 8192) Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues }
 
     Mount-OfflineHive -HiveName $script:SystemHiveName -HiveFile $systemHiveFile -Confirm:$false
     Mount-OfflineHive -HiveName $script:SoftwareHiveName -HiveFile $softwareHiveFile -Confirm:$false
@@ -4110,6 +5102,7 @@ function Invoke-WS2OfflineRemediation {
         if ($Phase -in @('Inventory', 'Plan', 'Apply')) {
             $inventory = [ordered]@{
                 Enrollment = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader)
+                Autopilot = @(Get-OfflineAutopilotInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader -KeyReader $keyReader)
                 Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
                 ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
                 ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
@@ -4120,6 +5113,9 @@ function Invoke-WS2OfflineRemediation {
                 Lsa = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
                 PrintMonitors = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
                 TimeProviders = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+                ProgramDataProvisioning = @(Get-OfflineProgramDataProvisioningInventory -ImageRoot $ImageRoot)
+                TokenBroker = @(Get-OfflineTokenBrokerInventory -ImageRoot $ImageRoot)
+                EventLogs = @(Get-OfflineEventLogInventory -ImageRoot $ImageRoot)
             }
 
             $invObj = [pscustomobject]$inventory
@@ -4127,6 +5123,9 @@ function Invoke-WS2OfflineRemediation {
                 -EnrollmentInventory @($inventory.Enrollment) `
                 -ScheduledTaskInventory @($inventory.ScheduledTasks) `
                 -ProvisioningPackageInventory @($inventory.ProvisioningPackages) `
+                -ProgramDataProvisioningInventory @($inventory.ProgramDataProvisioning) `
+                -TokenBrokerInventory @($inventory.TokenBroker) `
+                -EventLogInventory @($inventory.EventLogs) `
                 -SoftwareHiveName $script:SoftwareHiveName `
                 -SystemHiveName $script:SystemHiveName `
                 -ControlSet $controlSet `
@@ -4145,6 +5144,28 @@ function Invoke-WS2OfflineRemediation {
             $plannedRows = @($reviewedPlan.ApplicableReEnrollmentReduction | ForEach-Object { '{0}|{1}|{2}|{3}' -f $_.Path, $_.Name, $_.Data, $_.Claim } | Sort-Object)
             if ($plannedRows.Count -ne $expectedRows.Count -or [string]::Join("`n", $plannedRows) -cne [string]::Join("`n", $expectedRows)) {
                 throw 'Offline WS2 Apply refused: reviewed policy rows do not match the current allowlisted reduction catalogue. (PhaseGate)'
+            }
+            # Egress rules come from the hash-verified plan. A list supplied at Apply
+            # time must match the reviewed plan exactly; an absent list inherits the
+            # plan's rules, and a plan without rules refuses a late list.
+            $planEgress = @()
+            if ($reviewedPlan.PSObject.Properties['EgressBlockRules'] -and $null -ne $reviewedPlan.EgressBlockRules) {
+                $planEgress = @($reviewedPlan.EgressBlockRules)
+            }
+            $planEgressRules = @($planEgress | ForEach-Object {
+                [ordered]@{
+                    id = [string]$_.id
+                    remote_addresses = @($_.remote_addresses | ForEach-Object { [string]$_ })
+                    evidence = [string]$_.evidence
+                    description = [string]$_.description
+                }
+            })
+            if ($egressRules.Count -gt 0 -or $planEgressRules.Count -gt 0) {
+                $suppliedKeys = @($egressRules | ForEach-Object { Get-EgressFirewallRuleKey -Rule $_ } | Sort-Object)
+                $planKeys = @($planEgressRules | ForEach-Object { Get-EgressFirewallRuleKey -Rule $_ } | Sort-Object)
+                if ($suppliedKeys.Count -gt 0 -and ($suppliedKeys.Count -ne $planKeys.Count -or [string]::Join("`n", $suppliedKeys) -cne [string]::Join("`n", $planKeys))) {
+                    throw 'Offline WS2 Apply refused: -EgressBlockListPath does not match the reviewed Plan EgressBlockRules. Re-run Plan with the intended list. (PhaseGate)'
+                }
             }
         }
 
@@ -4179,6 +5200,12 @@ function Invoke-WS2OfflineRemediation {
                 ImageRoot = $currentImageRoot
                 InventoryHash = if ($invHash) { $invHash } else { $null }
                 ApplicableReEnrollmentReduction = @($reductionRows | ForEach-Object { [pscustomobject]$_ })
+                EgressBlockRules = @($egressRules | ForEach-Object { [pscustomobject]$_ })
+                TaskActions = @([pscustomobject]@{
+                    relative_path = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+                    action = 'Disable'
+                    claim = 'C-0019'
+                })
                 Note = 'Image-applicable config plan only; no live incident enrollment is selected or linked offline. Apply writes these sourced policy values; prohibited artifact deletion remains Blocked.'
             }
             $planJson = $plan | ConvertTo-Json -Depth 8
@@ -4208,10 +5235,53 @@ function Invoke-WS2OfflineRemediation {
             }
             Write-Host ("WS2 offline Apply: wrote $wroteCount of $($results.Count) sourced re-enrollment-reduction policy value(s) to the mounted SOFTWARE hive. No artifact was deleted.")
             foreach ($r in $results) { Write-Host ("  $($r.Path)\$($r.Name) = $($r.Data) (wrote=$($r.Wrote), passed=$($r.Passed))") }
+
+            # Egress block rules from the hash-verified plan: snapshot the whole
+            # FirewallRules key first, write each run-tagged v2.30 outbound block
+            # value, then reread it. Byte presence only; enforcement stays R7.
+            $egressApplyEntries = @()
+            $egressPrestate = @()
+            if ($planEgressRules.Count -gt 0) {
+                $egressPrestate = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
+                foreach ($planRule in $planEgressRules) {
+                    $planValueName = Get-EgressFirewallValueName -Rule $planRule
+                    $planData = ConvertTo-EgressFirewallRuleString -Rule $planRule -RunId $script:RunId
+                    $planWrote = Add-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -Rule $planRule -RunId $script:RunId -Confirm:$false
+                    $planCheck = Test-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -ValueName $planValueName -ExpectedData $planData
+                    $egressApplyEntries += [pscustomobject]@{
+                        id = [string]$planRule.id
+                        value_name = $planValueName
+                        addresses = @($planRule.remote_addresses)
+                        wrote = [bool]$planWrote
+                        passed = [bool]$planCheck.Passed
+                        expected_string = $planData
+                    }
+                }
+                $egressApplyFailed = @($egressApplyEntries | Where-Object { -not $_.passed }).Count
+                Write-Host ("WS2 offline Apply: " + $egressApplyEntries.Count + " egress block rule(s) written and reread ($egressApplyFailed failed); pre-write snapshot of " + @($egressPrestate).Count + " existing value(s) captured.")
+            }
+
+            # Automatic-Device-Join task disable from the reviewed plan (Tier A file
+            # action; backup lands beside the plan/apply evidence).
+            $taskApplyResult = $null
+            if ($reviewedPlan.PSObject.Properties['TaskActions'] -and @($reviewedPlan.TaskActions).Count -gt 0) {
+                $taskActionPlan = @($reviewedPlan.TaskActions)[0]
+                $taskEvidenceDir = $resolvedOutput
+                if ([string]::IsNullOrWhiteSpace($taskEvidenceDir)) { $taskEvidenceDir = Split-Path -Parent $PlanPath }
+                $taskApplyResult = Disable-OfflineDeviceJoinTask -ImageRoot $ImageRoot -RunId $script:RunId -EvidenceDirectory $taskEvidenceDir -TaskRelativePath ([string]$taskActionPlan.relative_path) -Confirm:$false
+                Write-Host ("WS2 offline Apply: Automatic-Device-Join task -> " + [string]$taskApplyResult.result + " (" + [string]$taskApplyResult.reason + ")")
+            }
+
             if ($resolvedOutput) {
                 $applyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
                 if (Test-Path -LiteralPath $applyPath) { throw "Refusing to overwrite existing evidence file: '$applyPath'. Choose a fresh -OutputDirectory." }
-                & $writeUtf8New $applyPath ($results | ConvertTo-Json -Depth 8)
+                $applyPayload = [pscustomobject]@{
+                    policies = @($results)
+                    egress_block = @($egressApplyEntries)
+                    egress_prestate = @($egressPrestate)
+                    device_join_task = $taskApplyResult
+                }
+                & $writeUtf8New $applyPath ($applyPayload | ConvertTo-Json -Depth 8)
                 Write-Host "Apply results written: $applyPath"
             }
         }
@@ -4225,11 +5295,66 @@ function Invoke-WS2OfflineRemediation {
             $failed = @($verify | Where-Object { -not $_.Passed }).Count
             Write-Host ("WS2 offline Verify: $($verify.Count) value(s) reread from mounted image; $failed failed.")
             foreach ($v in $verify) { Write-Host ("  $($v.Path)\$($v.Name) expected=$($v.Expected) actual=$($v.Actual) passed=$($v.Passed)") }
+
+            # Egress and task verification against the evidence Apply wrote into this
+            # -OutputDirectory; run tags are normalized across separate invocations.
+            $auxFailed = 0
+            if ([string]::IsNullOrWhiteSpace($resolvedOutput)) {
+                Write-Host 'WS2 offline Verify: egress/task verification not run (no -OutputDirectory supplied).'
+            }
+            else {
+                $auxApplyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
+                if (Test-Path -LiteralPath $auxApplyPath -PathType Leaf) {
+                    $auxPayload = $null
+                    try { $auxPayload = Get-Content -LiteralPath $auxApplyPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+                    catch { $auxPayload = $null }
+                    if ($null -eq $auxPayload) {
+                        Write-Host 'WS2 offline Verify: egress/task verification not run (ws2-offline-apply.json could not be parsed).'
+                    }
+                    else {
+                        $storedEgress = @()
+                        if ($auxPayload.PSObject.Properties['egress_block']) { $storedEgress = @($auxPayload.egress_block) }
+                        foreach ($storedRule in $storedEgress) {
+                            $auxCheck = Test-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -ValueName ([string]$storedRule.value_name) -ExpectedData ([string]$storedRule.expected_string) -NormalizeRunTag
+                            if (-not $auxCheck.Passed) { $auxFailed++ }
+                            Write-Host ("  egress " + [string]$storedRule.id + " (" + [string]$storedRule.value_name + ") passed=" + [bool]$auxCheck.Passed)
+                        }
+                        if ($storedEgress.Count -gt 0) {
+                            Write-Host ("WS2 offline Verify: " + $storedEgress.Count + " egress block rule(s) reread with run tags normalized across invocations.")
+                        }
+                        if ($auxPayload.PSObject.Properties['device_join_task'] -and $null -ne $auxPayload.device_join_task) {
+                            $storedTaskResult = [string]$auxPayload.device_join_task.result
+                            $taskFileV = Join-Path $ImageRoot 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+                            $taskStateV = Get-OfflineTaskEnabledState -TaskFile $taskFileV
+                            if ($storedTaskResult -eq 'AppliedOffline') {
+                                if ($taskStateV -eq 'false') {
+                                    Write-Host '  task Automatic-Device-Join: disabled state confirmed in the image.'
+                                }
+                                else {
+                                    $auxFailed++
+                                    Write-Host ("  task Automatic-Device-Join: apply recorded AppliedOffline but state=" + $taskStateV)
+                                }
+                            }
+                            elseif ($storedTaskResult -eq 'Blocked') {
+                                $auxFailed++
+                                Write-Host ("  task Automatic-Device-Join: apply recorded Blocked (" + [string]$auxPayload.device_join_task.reason + ")")
+                            }
+                            else {
+                                Write-Host ("  task Automatic-Device-Join: apply result " + $storedTaskResult + "; state=" + $taskStateV)
+                            }
+                        }
+                    }
+                }
+                else {
+                    Write-Host 'WS2 offline Verify: egress/task verification not run (no ws2-offline-apply.json in this -OutputDirectory; Verify must reuse the Apply OutputDirectory).'
+                }
+            }
+            $failed = $failed + $auxFailed
             if ($failed -gt 0) { $phaseExitCode = $ExitCode.VerifyUnresolved }
         }
 
         if ($Phase -eq 'Rollback') {
-            Write-Host 'WS2 offline Rollback: offline policy writes live only in the mounted image (prior values recorded in ws2-offline-apply.json Before/BeforeKind). Rollback = discard the mount (do not commit) or restore the verified working copy. No live endpoint artifact is rolled back; server-side enrollment cannot be recreated locally.'
+            Write-Host 'WS2 offline Rollback: offline policy writes live only in the mounted image (prior values recorded in ws2-offline-apply.json Before/BeforeKind). Rollback = discard the mount (do not commit) or restore the verified working copy. No live endpoint artifact is rolled back; server-side enrollment cannot be recreated locally. Egress block values roll back by deleting the value names recorded under egress_block in ws2-offline-apply.json (pre-write state under egress_prestate); the Automatic-Device-Join task rolls back from its Automatic-Device-Join.xml.bak-<hash> copy beside the plan evidence.'
         }
     }
     finally {
@@ -4249,6 +5374,446 @@ function Invoke-WS2OfflineRemediation {
 # Primary staged window: W2 (SetupComplete.cmd, SYSTEM, before first logon; SOURCED
 # SETUPCOMPLETE-RUNTIME-004). W3 first-logon task and specialize RunSynchronous staging are
 # recorded as DeferredBlocked with reasons until their offline paths are implemented/proven.
+# Stage the specialize-pass RunSynchronous entry for the first-boot payload
+# (spec section 12 second window; SetupComplete.cmd stays primary W2). The
+# entry re-invokes the same payload with the same RunId, so the endpoint
+# marker de-duplicates whichever window runs first (rule 24). The Panther
+# answer file is created when absent; an existing answer file is merged ONLY
+# after parse, root/namespace, content-model and element-count validation
+# proves the merge safe - otherwise the outcome is DeferredBlocked and
+# nothing is written. Schema from the Microsoft Learn ADK unattend docs
+# (SOURCED): pass="specialize", Microsoft-Windows-Deployment\RunSynchronous\
+# RunSynchronousCommand with Description, Order (1..500) and Path (string
+# type limited to 259 characters); Microsoft's own Path samples use
+# %SystemRoot%-style environment references. Existing files are backed up as
+# unattend.xml.bak.<sha12> before modification (same convention as the
+# payload/config backups) and the written bytes are hash-verified on readback.
+function New-SpecializeRunSynchronousEntry {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $WindowsDir,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Command,
+
+        # Plan-only mode (WhatIf): run every validation and decision path and
+        # return the truthful predicted outcome without creating directories,
+        # writing bytes, or taking a backup.
+        [switch] $PlanOnly
+    )
+
+    $nsUnattend = 'urn:schemas-microsoft-com:unattend'
+    $nsWcm = 'http://schemas.microsoft.com/WMIConfig/2002/State'
+    $nsXsi = 'http://www.w3.org/2001/XMLSchema-instance'
+    $nsXmlns = 'http://www.w3.org/2000/xmlns/'
+    $description = 'WimServicer first-boot payload (specialize window)'
+    $unattendPath = [System.IO.Path]::Combine($WindowsDir, 'Panther', 'unattend.xml')
+    $pantherDir = [System.IO.Path]::Combine($WindowsDir, 'Panther')
+    $commandPathXPath = '/u:unattend/u:settings[@pass="specialize"]/u:component[@name="Microsoft-Windows-Deployment"]/u:RunSynchronous/u:RunSynchronousCommand'
+
+    if ($Command.Length -gt 259) {
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'specialize Path length ' + $Command.Length + ' exceeds the 259-character RunSynchronousCommand Path limit; entry not staged'
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+
+    $escapedCommand = [System.Security.SecurityElement]::Escape($Command)
+    $escapedDescription = [System.Security.SecurityElement]::Escape($description)
+    $commandFragment = {
+        param($order)
+        '<RunSynchronousCommand wcm:action="add">' +
+        '<Description>' + $escapedDescription + '</Description>' +
+        '<Order>' + [string]$order + '</Order>' +
+        '<Path>' + $escapedCommand + '</Path>' +
+        '</RunSynchronousCommand>'
+    }
+
+    $shaAlgo = [System.Security.Cryptography.SHA256]::Create()
+    $writeVerified = {
+        param($bytes)
+        [System.IO.File]::WriteAllBytes($unattendPath, $bytes)
+        $expected = ([System.BitConverter]::ToString($shaAlgo.ComputeHash($bytes)) -replace '-', '').ToLowerInvariant()
+        $actual = Get-Sha256FileHex -Path $unattendPath
+        return ($expected -eq $actual)
+    }
+
+    if (Test-Path -LiteralPath $unattendPath -PathType Leaf) {
+        # Existing answer file: validate before any mutation, merge in memory,
+        # re-validate the serialized result, back up, then write and read back.
+        $oldBytes = [System.IO.File]::ReadAllBytes($unattendPath)
+        $oldSha = Get-Sha256FileHex -Path $unattendPath
+        try {
+            $answerText = [System.IO.File]::ReadAllText($unattendPath)
+            $doc = New-Object System.Xml.XmlDocument
+            $doc.PreserveWhitespace = $false
+            $doc.LoadXml($answerText)
+        }
+        catch {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'existing answer file could not be parsed as XML; merge refused: ' + $_.Exception.Message
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        if ($doc.DocumentElement.LocalName -ne 'unattend' -or $doc.DocumentElement.NamespaceURI -ne $nsUnattend) {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'existing answer file root is not {urn:schemas-microsoft-com:unattend}unattend; merge refused'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        $nsMgr = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
+        $nsMgr.AddNamespace('u', $nsUnattend)
+
+        $baselineElements = $doc.SelectNodes('//*').Count
+        $baselinePassCounts = @{}
+        foreach ($s in $doc.SelectNodes('/u:unattend/u:settings', $nsMgr)) {
+            $passName = [string]$s.GetAttribute('pass')
+            if ($baselinePassCounts.ContainsKey($passName)) { $baselinePassCounts[$passName] = [int]$baselinePassCounts[$passName] + 1 }
+            else { $baselinePassCounts[$passName] = 1 }
+        }
+        $baselineForeignPaths = @()
+        $baselineOurs = @()
+        $maxOrder = 0
+        foreach ($c in $doc.SelectNodes($commandPathXPath, $nsMgr)) {
+            $d = $c.SelectSingleNode('u:Description', $nsMgr)
+            $p = $c.SelectSingleNode('u:Path', $nsMgr)
+            if ($null -ne $d -and [string]$d.InnerText -eq $description) { $baselineOurs += $c }
+            elseif ($null -ne $p) { $baselineForeignPaths += [string]$p.InnerText }
+            $o = $c.SelectSingleNode('u:Order', $nsMgr)
+            if ($null -ne $o) {
+                $parsedOrder = 0
+                if ([int]::TryParse([string]$o.InnerText, [ref]$parsedOrder) -and $parsedOrder -gt $maxOrder) { $maxOrder = $parsedOrder }
+            }
+        }
+
+        $settings = $doc.SelectSingleNode('/u:unattend/u:settings[@pass="specialize"]', $nsMgr)
+        $component = $null
+        $runSync = $null
+        if ($null -ne $settings) {
+            $component = $settings.SelectSingleNode('u:component[@name="Microsoft-Windows-Deployment"]', $nsMgr)
+        }
+        if ($null -ne $component) {
+            foreach ($child in $component.ChildNodes) {
+                if ($child.NodeType -eq [System.Xml.XmlNodeType]::Element -and $child.LocalName -ne 'RunSynchronous') {
+                    return [pscustomobject]@{
+                        Result = 'DeferredBlocked'
+                        Reason = 'existing Microsoft-Windows-Deployment specialize component contains "' + $child.LocalName + '" beyond RunSynchronous; merge refused'
+                        Path   = $unattendPath
+                        Action = 'None'
+                    }
+                }
+            }
+            $runSync = $component.SelectSingleNode('u:RunSynchronous', $nsMgr)
+        }
+
+        $createdSettings = $false
+        $createdComponent = $false
+        $createdRunSync = $false
+        $appendedCommand = $false
+        $refreshedCommand = $false
+
+        if ($baselineOurs.Count -gt 0) {
+            # Idempotence: one WimServicer entry per answer file; a changed RunId
+            # refreshes the Path of the existing entry instead of appending.
+            $target = $baselineOurs[0]
+            $pathNode = $target.SelectSingleNode('u:Path', $nsMgr)
+            if ($null -ne $pathNode -and [string]$pathNode.InnerText -eq $Command) {
+                return [pscustomobject]@{
+                    Result = 'AlreadyStaged'
+                    Reason = 'specialize RunSynchronous entry already staged for this invocation; no change'
+                    Path   = $unattendPath
+                    Action = 'None'
+                }
+            }
+            if ($null -eq $pathNode) {
+                $pathNode = $doc.CreateElement('Path', $nsUnattend)
+                $target.AppendChild($pathNode) | Out-Null
+            }
+            $pathNode.InnerText = $Command
+            $refreshedCommand = $true
+        }
+        else {
+            $nextOrder = $maxOrder + 1
+            if ($nextOrder -gt 500) {
+                return [pscustomobject]@{
+                    Result = 'DeferredBlocked'
+                    Reason = 'existing specialize RunSynchronous Orders reach ' + $maxOrder + '; the documented 1..500 range is exhausted; merge refused'
+                    Path   = $unattendPath
+                    Action = 'None'
+                }
+            }
+            if ($null -eq $settings) {
+                $settings = $doc.CreateElement('settings', $nsUnattend)
+                $settings.SetAttribute('pass', 'specialize')
+                $doc.DocumentElement.AppendChild($settings) | Out-Null
+                $createdSettings = $true
+            }
+            if ($null -eq $component) {
+                $component = $doc.CreateElement('component', $nsUnattend)
+                $component.SetAttribute('name', 'Microsoft-Windows-Deployment')
+                $component.SetAttribute('processorArchitecture', 'amd64')
+                $component.SetAttribute('publicKeyToken', '31bf3856ad364e35')
+                $component.SetAttribute('language', 'neutral')
+                $component.SetAttribute('versionScope', 'nonSxS')
+                $attrWcm = $doc.CreateAttribute('xmlns', 'wcm', $nsXmlns)
+                $attrWcm.Value = $nsWcm
+                $component.SetAttributeNode($attrWcm) | Out-Null
+                $attrXsi = $doc.CreateAttribute('xmlns', 'xsi', $nsXmlns)
+                $attrXsi.Value = $nsXsi
+                $component.SetAttributeNode($attrXsi) | Out-Null
+                $settings.AppendChild($component) | Out-Null
+                $createdComponent = $true
+            }
+            if ($null -eq $runSync) {
+                $runSync = $doc.CreateElement('RunSynchronous', $nsUnattend)
+                $component.AppendChild($runSync) | Out-Null
+                $createdRunSync = $true
+            }
+            $fragDoc = New-Object System.Xml.XmlDocument
+            $fragDoc.LoadXml('<RunSynchronous xmlns:wcm="' + $nsWcm + '">' + (& $commandFragment $nextOrder) + '</RunSynchronous>')
+            $imported = $doc.ImportNode($fragDoc.DocumentElement.FirstChild, $true)
+            $runSync.AppendChild($imported) | Out-Null
+            $appendedCommand = $true
+        }
+
+        $addedElements = 0
+        if ($createdSettings) { $addedElements++ }
+        if ($createdComponent) { $addedElements++ }
+        if ($createdRunSync) { $addedElements++ }
+        if ($appendedCommand) { $addedElements++ }
+
+        # Normalize the declaration to utf-8 so the on-disk bytes match it.
+        $declNode = $doc.FirstChild
+        if ($null -ne $declNode -and $declNode.NodeType -eq [System.Xml.XmlNodeType]::XmlDeclaration) {
+            ([System.Xml.XmlDeclaration]$declNode).Encoding = 'utf-8'
+        }
+
+        $ms = New-Object System.IO.MemoryStream
+        $writerSettings = New-Object System.Xml.XmlWriterSettings
+        $writerSettings.Encoding = New-Object System.Text.UTF8Encoding($false)
+        $writerSettings.Indent = $true
+        $writerSettings.NewLineChars = "`r`n"
+        $writer = [System.Xml.XmlWriter]::Create($ms, $writerSettings)
+        $doc.Save($writer)
+        $writer.Flush()
+        $writer.Dispose()
+        $newBytes = $ms.ToArray()
+        $ms.Dispose()
+
+        $mergedText = [System.Text.Encoding]::UTF8.GetString($newBytes)
+        try {
+            $verifyDoc = New-Object System.Xml.XmlDocument
+            $verifyDoc.LoadXml($mergedText)
+        }
+        catch {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'merged answer file failed post-merge XML validation; nothing written: ' + $_.Exception.Message
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        if ($verifyDoc.DocumentElement.LocalName -ne 'unattend' -or $verifyDoc.DocumentElement.NamespaceURI -ne $nsUnattend) {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'merged answer file root check failed; nothing written'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        $vns = New-Object System.Xml.XmlNamespaceManager($verifyDoc.NameTable)
+        $vns.AddNamespace('u', $nsUnattend)
+        $newElementCount = $verifyDoc.SelectNodes('//*').Count
+        if ($newElementCount -ne ($baselineElements + $addedElements)) {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'element-count invariant failed after merge (expected ' + ($baselineElements + $addedElements) + ', got ' + $newElementCount + '); nothing written'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        $newPassCounts = @{}
+        foreach ($s in $verifyDoc.SelectNodes('/u:unattend/u:settings', $vns)) {
+            $passName = [string]$s.GetAttribute('pass')
+            if ($newPassCounts.ContainsKey($passName)) { $newPassCounts[$passName] = [int]$newPassCounts[$passName] + 1 }
+            else { $newPassCounts[$passName] = 1 }
+        }
+        foreach ($passName in $baselinePassCounts.Keys) {
+            $expectedPassCount = [int]$baselinePassCounts[$passName]
+            if ($passName -eq 'specialize' -and $createdSettings) { $expectedPassCount++ }
+            $actualPassCount = 0
+            if ($newPassCounts.ContainsKey($passName)) { $actualPassCount = [int]$newPassCounts[$passName] }
+            if ($actualPassCount -ne $expectedPassCount) {
+                return [pscustomobject]@{
+                    Result = 'DeferredBlocked'
+                    Reason = 'settings pass "' + $passName + '" count changed unexpectedly during merge; nothing written'
+                    Path   = $unattendPath
+                    Action = 'None'
+                }
+            }
+        }
+        $newPathTexts = @()
+        foreach ($c in $verifyDoc.SelectNodes($commandPathXPath, $vns)) {
+            $p = $c.SelectSingleNode('u:Path', $vns)
+            if ($null -ne $p) { $newPathTexts += [string]$p.InnerText }
+        }
+        foreach ($foreignPath in $baselineForeignPaths) {
+            if ($newPathTexts -notcontains $foreignPath) {
+                return [pscustomobject]@{
+                    Result = 'DeferredBlocked'
+                    Reason = 'pre-existing RunSynchronousCommand Path was lost during merge; nothing written'
+                    Path   = $unattendPath
+                    Action = 'None'
+                }
+            }
+        }
+        $expectedOurs = $baselineOurs.Count
+        if ($appendedCommand) { $expectedOurs++ }
+        $newOurs = 0
+        $newOursWithPath = $false
+        foreach ($c in $verifyDoc.SelectNodes($commandPathXPath, $vns)) {
+            $d = $c.SelectSingleNode('u:Description', $vns)
+            if ($null -ne $d -and [string]$d.InnerText -eq $description) {
+                $newOurs++
+                $p = $c.SelectSingleNode('u:Path', $vns)
+                if ($null -ne $p -and [string]$p.InnerText -eq $Command) { $newOursWithPath = $true }
+            }
+        }
+        if ($newOurs -ne $expectedOurs -or -not $newOursWithPath) {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'staged-entry invariant failed after merge (expected ' + $expectedOurs + ' WimServicer command(s) with the current Path); nothing written'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+
+        if ($PlanOnly) {
+            if ($refreshedCommand) {
+                $planReason = 'plan-only: the existing WimServicer specialize entry would be refreshed in place after validation; no bytes written'
+            }
+            else {
+                $planReason = 'plan-only: the entry would be appended to the existing answer file after validation (parse, root namespace, element-count, pass and Path invariants all hold); no bytes written'
+            }
+            return [pscustomobject]@{ Result = 'StagedSpecialize'; Reason = $planReason; Path = $unattendPath; Action = 'Planned' }
+        }
+        if (-not (Test-Path -LiteralPath $pantherDir -PathType Container)) {
+            New-Item -ItemType Directory -Path $pantherDir -Force | Out-Null
+        }
+        $backupPath = $unattendPath + '.bak.' + $oldSha.Substring(0, 12)
+        if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) {
+            Copy-Item -LiteralPath $unattendPath -Destination $backupPath -Force
+        }
+        $writeOk = & $writeVerified $newBytes
+        if (-not $writeOk) {
+            [System.IO.File]::WriteAllBytes($unattendPath, $oldBytes)
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'post-write readback hash mismatch; original answer file restored; entry not staged'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        if ($refreshedCommand) {
+            $stageReason = 'existing WimServicer specialize RunSynchronous entry refreshed in place for this RunId; backup ' + [System.IO.Path]::GetFileName($backupPath)
+        }
+        else {
+            $stageReason = 'specialize RunSynchronous entry appended to the existing answer file (merge validated: parse, root namespace, element-count, pass-preservation and Path-preservation invariants); backup ' + [System.IO.Path]::GetFileName($backupPath)
+        }
+        return [pscustomobject]@{
+            Result = 'StagedSpecialize'
+            Reason = $stageReason
+            Path   = $unattendPath
+            Action = $(if ($refreshedCommand) { 'Refreshed' } else { 'Appended' })
+        }
+    }
+
+    # No answer file: create a minimal specialize-only file with a single entry.
+    $createdLines = @(
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<unattend xmlns="' + $nsUnattend + '">',
+        '  <settings pass="specialize">',
+        '    <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="' + $nsWcm + '" xmlns:xsi="' + $nsXsi + '">',
+        '      <RunSynchronous>',
+        '        ' + (& $commandFragment 1),
+        '      </RunSynchronous>',
+        '    </component>',
+        '  </settings>',
+        '</unattend>'
+    )
+    $createdText = ($createdLines -join "`r`n") + "`r`n"
+    try {
+        $checkDoc = New-Object System.Xml.XmlDocument
+        $checkDoc.LoadXml($createdText)
+    }
+    catch {
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'generated answer file failed self-validation; nothing written: ' + $_.Exception.Message
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+    if ($checkDoc.DocumentElement.LocalName -ne 'unattend' -or $checkDoc.DocumentElement.NamespaceURI -ne $nsUnattend) {
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'generated answer file root check failed; nothing written'
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+    $checkNs = New-Object System.Xml.XmlNamespaceManager($checkDoc.NameTable)
+    $checkNs.AddNamespace('u', $nsUnattend)
+    $checkCmds = $checkDoc.SelectNodes($commandPathXPath, $checkNs)
+    if ($checkCmds.Count -ne 1) {
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'generated answer file does not contain exactly one specialize RunSynchronous entry; nothing written'
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+    if ($PlanOnly) {
+        return [pscustomobject]@{
+            Result = 'StagedSpecialize'
+            Reason = 'plan-only: the Panther answer file would be created with one specialize RunSynchronous entry (self-validated); no bytes written'
+            Path   = $unattendPath
+            Action = 'Planned'
+        }
+    }
+    $createdBytes = [System.Text.Encoding]::UTF8.GetBytes($createdText)
+    if (-not (Test-Path -LiteralPath $pantherDir -PathType Container)) {
+        New-Item -ItemType Directory -Path $pantherDir -Force | Out-Null
+    }
+    $createOk = & $writeVerified $createdBytes
+    if (-not $createOk) {
+        if (Test-Path -LiteralPath $unattendPath -PathType Leaf) {
+            Remove-Item -LiteralPath $unattendPath -Force
+        }
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'post-write readback hash mismatch; created answer file removed; entry not staged'
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+    return [pscustomobject]@{
+        Result = 'StagedSpecialize'
+        Reason = 'created the Panther answer file with a specialize RunSynchronous entry for the first-boot payload (Order 1, Path verified by self-validation and readback hash)'
+        Path   = $unattendPath
+        Action = 'Created'
+    }
+}
+
 function New-WimServicerFirstBootPayload {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
@@ -4548,6 +6113,14 @@ function Get-NvramClassification {
         return 'unknown'
     }
     if ($g -eq '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}') {
+        # Windows Autopilot device preparation device association ("Autopilot v2"):
+        # Microsoft's remove-association page lists exactly these four Device Link
+        # variables as the tenant affinity stored in UEFI (claims NVRAM-DEVICELINK-002,
+        # APDP-ASSOC-PERSIST-009). The affinity persists across Windows reset,
+        # OS reinstallation, and removal of enrollment, so these four are the
+        # endpoint-local expression of the association and stay deletion candidates
+        # under EnrollmentOnly; clearing them never unenrolls the service-side
+        # device record (Tier C) and a still-enrolled MDM provider can re-associate.
         $deviceLink = @('DeviceLinkId', 'DeviceLinkJwtCompressed', 'DeviceLinkJwtLastWrite', 'DeviceLinkCreationTimeUtc')
         if ($deviceLink -contains $Name) { return 'enrollment-candidate' }
         return 'unknown'
@@ -4574,65 +6147,94 @@ function Get-NvramDeletionDecision {
     return $false
 }
 
+function ConvertFrom-NtEnumBuffer {
+    # Parses NtEnumerateSystemEnvironmentValuesEx records in the WDK/phnt
+    # VARIABLE_NAME_AND_VALUE layout (claim NVRAM-ENUM-VALUES-007):
+    # NextEntryOffset@0, ValueOffset@4, ValueLength@8, Attributes@12,
+    # VendorGuid@16, Name@32 (UTF-16LE up to ValueOffset), Value@ValueOffset.
+    # Bounds are enforced per field; any violation throws so the caller can
+    # fall back to the curated probe list instead of trusting a bad parse.
+    param([byte[]] $Buffer, [uint32] $Length)
+    $parsed = @()
+    $pos = 0
+    $limit = [int]$Length
+    while ($pos -lt $limit) {
+        if (($pos + 32) -gt $limit) { throw 'NVRAM record header out of bounds' }
+        $next = [BitConverter]::ToUInt32($Buffer, $pos)
+        $valueOffset = [BitConverter]::ToUInt32($Buffer, $pos + 4)
+        $valueLength = [BitConverter]::ToUInt32($Buffer, $pos + 8)
+        $attributes = [BitConverter]::ToUInt32($Buffer, $pos + 12)
+        $guidBytes = New-Object byte[] 16
+        [Array]::Copy($Buffer, $pos + 16, $guidBytes, 0, 16)
+        $vendorGuid = (New-Object Guid (,$guidBytes)).ToString('B').ToUpperInvariant()
+        if ($valueOffset -lt 32) { throw 'NVRAM record value offset below header size' }
+        $nameStart = $pos + 32
+        $nameEnd = $pos + [int]$valueOffset
+        if ($next -gt 0 -and ($pos + [int]$next) -lt $nameEnd) { $nameEnd = $pos + [int]$next }
+        if ($nameEnd -gt $limit) { $nameEnd = $limit }
+        if ($nameEnd -lt $nameStart) { throw 'NVRAM record name bounds inverted' }
+        $nameBytes = $nameEnd - $nameStart
+        $name = ''
+        if ($nameBytes -gt 0) { $name = [System.Text.Encoding]::Unicode.GetString($Buffer, $nameStart, $nameBytes).TrimEnd([char]0) }
+        $value = New-Object byte[] 0
+        if ($valueLength -gt 0) {
+            $valueStart = $pos + [int]$valueOffset
+            if (($valueStart + [int]$valueLength) -gt $limit) { throw 'NVRAM record value out of bounds' }
+            $value = New-Object byte[] ([int]$valueLength)
+            [Array]::Copy($Buffer, $valueStart, $value, 0, [int]$valueLength)
+        }
+        $parsed += [pscustomobject]@{
+            name       = $name
+            guid       = $vendorGuid
+            attributes = $attributes
+            value      = $value
+            source     = 'nt-enumerate'
+        }
+        if ($next -eq 0) { break }
+        $pos = $pos + [int]$next
+    }
+    return ,$parsed
+}
+
 function Get-NvramEnumeration {
-    # Primary: undocumented NtEnumerateSystemEnvironmentValuesEx (SOURCED-THIRD-PARTY
-    # NVRAM-ENUM-NT-001). Fallback: curated per-name probes (authoritative per name).
+    # Primary: undocumented NtEnumerateSystemEnvironmentValuesEx with
+    # InformationClass=2 (SystemEnvironmentValueInformation) so every record carries
+    # name+guid+attributes+value (claim NVRAM-ENUM-VALUES-007 supersedes the
+    # InformationClass=1 detail of NVRAM-ENUM-NT-001: class 1 is names-only and the
+    # earlier parser read fields at the wrong offsets, silently degrading discovery
+    # to the curated probe list). Fallback: curated per-name probes (authoritative
+    # per name).
     # result: method, status, absence_provable, variables (name/guid/attributes/value/source)
     $result = [ordered]@{ method = 'unavailable'; status = 'not-attempted'; absence_provable = $false; variables = @() }
     if (Initialize-NvramApi) {
         try {
             $length = [uint32]0
-            $st1 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]1, $null, [ref]$length)
-            $sized = $false
-            if ($length -gt 0 -and $length -le 33554432) { $sized = $true }
-            if ($sized) {
-                $buffer = New-Object byte[] ([int]$length)
-                $st2 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]1, $buffer, [ref]$length)
+            $st1 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]2, $null, [ref]$length)
+            $parsed = $null
+            $st2 = [int]0
+            $size = [uint32]$length
+            $tried = 0
+            while ($size -gt 0 -and $size -le 33554432 -and $tried -lt 4) {
+                $tried = $tried + 1
+                $buffer = New-Object byte[] ([int]$size)
+                $used = [uint32]$size
+                $st2 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]2, $buffer, [ref]$used)
                 if ($st2 -ge 0) {
-                    $parsed = @()
-                    $pos = 0
-                    $limit = [int]$length
-                    while ($pos -lt $limit) {
-                        if (($pos + 32) -gt $limit) { throw 'NVRAM record header out of bounds' }
-                        $next = [BitConverter]::ToUInt32($buffer, $pos)
-                        $attributes = [BitConverter]::ToUInt32($buffer, $pos + 4)
-                        $guidBytes = New-Object byte[] 16
-                        [Array]::Copy($buffer, $pos + 8, $guidBytes, 0, 16)
-                        $vendorGuid = (New-Object Guid (,$guidBytes)).ToString('B').ToUpperInvariant()
-                        $valueOffset = [BitConverter]::ToUInt32($buffer, $pos + 24)
-                        $valueLength = [BitConverter]::ToUInt32($buffer, $pos + 28)
-                        if ($valueOffset -lt 32) { throw 'NVRAM record value offset below header size' }
-                        $nameStart = $pos + 32
-                        $nameEnd = $pos + [int]$valueOffset
-                        if ($next -gt 0 -and ($pos + [int]$next) -lt $nameEnd) { $nameEnd = $pos + [int]$next }
-                        if ($nameEnd -gt $limit) { $nameEnd = $limit }
-                        if ($nameEnd -lt $nameStart) { throw 'NVRAM record name bounds inverted' }
-                        $nameBytes = $nameEnd - $nameStart
-                        $name = ''
-                        if ($nameBytes -gt 0) { $name = [System.Text.Encoding]::Unicode.GetString($buffer, $nameStart, $nameBytes).TrimEnd([char]0) }
-                        $value = New-Object byte[] 0
-                        if ($valueLength -gt 0) {
-                            $valueStart = $pos + [int]$valueOffset
-                            if (($valueStart + [int]$valueLength) -gt $limit) { throw 'NVRAM record value out of bounds' }
-                            $value = New-Object byte[] ([int]$valueLength)
-                            [Array]::Copy($buffer, $valueStart, $value, 0, [int]$valueLength)
-                        }
-                        $parsed += [pscustomobject]@{
-                            name       = $name
-                            guid       = $vendorGuid
-                            attributes = $attributes
-                            value      = $value
-                            source     = 'nt-enumerate'
-                        }
-                        if ($next -eq 0) { break }
-                        $pos = $pos + [int]$next
-                    }
-                    $result.method = 'nt-enumerate'
-                    $result.status = ('nt-status-0x{0:X8}' -f $st2)
-                    $result.absence_provable = $true
-                    $result.variables = $parsed
-                    return $result
+                    $parsed = ConvertFrom-NtEnumBuffer -Buffer $buffer -Length $used
+                    $length = $used
+                    break
                 }
+                if ($used -le $size) { break }
+                $size = $used
+            }
+            if ($null -ne $parsed) {
+                $result.method = 'nt-enumerate'
+                $result.status = ('nt-status-0x{0:X8}' -f $st2)
+                $result.absence_provable = $true
+                $result.variables = $parsed
+                return $result
+            }
+            if ($tried -gt 0) {
                 $result.status = ('nt-status-0x{0:X8}' -f $st2)
             }
             else {
@@ -4843,6 +6445,15 @@ function Invoke-NvramCleanupStep {
                     Write-PayloadEvidence -Level 'info' -Message ('nvram audit plan: delete ' + $v.name + ' (' + $class + ')') -Data $record
                     continue
                 }
+                if ([string]$v.absence -eq 'proven-absent' -or [string]$v.source -eq 'probe-absent') {
+                    # Already proven absent by the probe enumeration: no firmware write is
+                    # attempted and the outcome is recorded as already-absent, never as a
+                    # deletion that did not happen.
+                    $record['outcome'] = 'already-absent'
+                    $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = 'already-absent' }
+                    Write-PayloadEvidence -Level 'info' -Message ('nvram delete skipped ' + $v.name + ': already absent') -Data $record
+                    continue
+                }
                 $outcome = Remove-NvramVariableEntry -Entry $v
                 $record['outcome'] = $outcome.outcome
                 $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = $outcome.outcome; win32_set = $outcome.win32_set; win32_set_name = $outcome.win32_set_name }
@@ -4866,15 +6477,17 @@ function Invoke-NvramCleanupStep {
         }
         if ($script:AuditMode) { return [ordered]@{ status = 'ok'; detail = 'audit-read-only'; data = $summary } }
         $deleted = @($outcomes | Where-Object { $_.outcome -eq 'deleted-verified' }).Count
-        $blocked = @($outcomes | Where-Object { $_.outcome -ne 'deleted-verified' }).Count
+        $alreadyAbsent = @($outcomes | Where-Object { $_.outcome -eq 'already-absent' }).Count
+        $blocked = @($outcomes | Where-Object { $_.outcome -ne 'deleted-verified' -and $_.outcome -ne 'already-absent' }).Count
         # Not-confirmed deletions are recorded outcomes (firmware-locked or write-protected
         # variables stay with their exact error), never a simulated success. Report
-        # 'blocked' when nothing deleted, 'partial' when mixed, and 'ok' only when all
-        # planned deletions were verified absent (or none were planned).
+        # 'blocked' when no planned variable ended absent, 'partial' when mixed, and 'ok'
+        # only when every planned deletion verified absent (deleted or already absent).
+        $satisfied = $deleted + $alreadyAbsent
         $nvramStatus = 'ok'
-        if ($planned.Count -gt 0 -and $deleted -eq 0) { $nvramStatus = 'blocked' }
-        elseif ($deleted -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }
-        $detail = ('deleted-verified=' + $deleted + '; not-confirmed=' + $blocked)
+        if ($planned.Count -gt 0 -and $satisfied -eq 0) { $nvramStatus = 'blocked' }
+        elseif ($satisfied -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }
+        $detail = ('deleted-verified=' + $deleted + '; already-absent=' + $alreadyAbsent + '; not-confirmed=' + $blocked)
         return [ordered]@{ status = $nvramStatus; detail = $detail; data = $summary }
     }
     finally { Disable-NvramPrivilege }
@@ -5462,7 +7075,9 @@ exit 0
     $setupCmdPath = Join-Path $scriptsDir 'SetupComplete.cmd'
     $manifestPath = Join-Path $payloadDir 'WimServicer-Emission.json'
     $preOobeResult = 'DeferredBlocked'
-    $preOobeReason = 'specialize RunSynchronous merge validation is not implemented; SetupComplete.cmd is the primary W2 window and an unvalidated specialize entry risks blocking OOBE.'
+    $preOobeReason = 'specialize RunSynchronous staging has not run yet; the emission records StagedSpecialize, AlreadyStaged or DeferredBlocked (refusal whenever the existing answer file cannot be validated)'
+
+    $specializeCommand = 'powershell.exe -NonInteractive -ExecutionPolicy Bypass -File "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1" -RunId "' + $RunId + '" -Config "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-Config.json"'
 
     if ($WhatIfPreference) {
         Write-Host 'First-boot payload emission plan (WhatIf; no writes, no directory creation):'
@@ -5474,7 +7089,10 @@ exit 0
         Write-Host "  NVRAM mode:          $NvramMode"
         Write-Host "  Verify values:       $($verifyRows.Count)"
         Write-Host "  W3 first-logon:      $w3Result"
-        Write-Host "  Specialize RunSynchronous: DeferredBlocked (merge validation not implemented)"
+        $specializePlan = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand -PlanOnly
+        $preOobeResult = [string]$specializePlan.Result
+        $preOobeReason = [string]$specializePlan.Reason
+        Write-Host "  Specialize RunSynchronous: $preOobeResult - $preOobeReason"
         return [pscustomobject]@{
             Result                     = 'Planned'
             ImageRoot                  = $root
@@ -5685,6 +7303,19 @@ exit 0
             $actions += 'w3-not-requested'
         }
         $configObject['windows']['w3_first_logon'] = $w3Result
+        # Specialize window (spec section 12): stage or refuse via the validated
+        # create-or-merge helper; the config and manifest record the real outcome.
+        $specializeOutcome = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand
+        $preOobeResult = [string]$specializeOutcome.Result
+        $preOobeReason = [string]$specializeOutcome.Reason
+        if ($preOobeResult -eq 'StagedSpecialize') { $actions += 'staged-specialize-entry' }
+        elseif ($preOobeResult -eq 'AlreadyStaged') { $actions += 'specialize-already-staged' }
+        else { $actions += 'specialize-deferred' }
+        # Config records a STABLE window state (spec section 12): once staged the
+        # label stays 'Staged' across re-emissions so the config stays byte-stable;
+        # the per-run outcome (StagedSpecialize/AlreadyStaged) lives in the manifest.
+        $specializeConfigStatus = if ($preOobeResult -eq 'StagedSpecialize' -or $preOobeResult -eq 'AlreadyStaged') { 'Staged' } else { $preOobeResult }
+        $configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus
         $configText = ($configObject | ConvertTo-Json -Depth 8)
         $configSha = Get-Sha256StringHex -Text $configText
         $configAction = 'Create'
@@ -5750,7 +7381,7 @@ exit 0
             specialize_run_synchronous = $preOobeResult
             specialize_reason          = $preOobeReason
             limitations                = @(
-                'SetupComplete.cmd is disabled on OEM-keyed images except Enterprise/Server editions (SOURCED SETUPCOMPLETE-RUNTIME-004).',
+                'SetupComplete.cmd is disabled on OEM-keyed images except Enterprise/Server editions (SOURCED SETUPCOMPLETE-RUNTIME-004); the specialize RunSynchronous window (spec section 12 second window) is staged only when the existing answer file validates.',
                 'NVRAM enumeration uses the undocumented NtEnumerateSystemEnvironmentValuesEx (SOURCED-THIRD-PARTY NVRAM-ENUM-NT-001); absence claims require successful enumeration or per-name probe.',
                 'Deletion uses zero-length SetFirmwareEnvironmentVariableEx (UNVERIFIED community-consistent NVRAM-DELETE-ZERO-005) and is only reported after readback proves absence.',
                 'Tier B staging never embeds device IDs, UPNs, enrollment IDs or per-device hashes.'
@@ -5769,7 +7400,7 @@ exit 0
 
         Write-StatusLog "First-boot payload staged: $payloadPath (sha256 $payloadSha)." -Level Success
         Write-StatusLog "SetupComplete.cmd action: $setupActionFinal." -Level Success
-        $materialActions = @($actions | Where-Object { $_ -notin @('setup-already-staged', 'w3-not-requested', 'w3-already-staged') })
+        $materialActions = @($actions | Where-Object { $_ -notin @('setup-already-staged', 'w3-not-requested', 'w3-already-staged', 'specialize-already-staged', 'specialize-deferred') })
         return [pscustomobject]@{
             Result                     = $(if ($materialActions.Count -gt 0) { 'Staged' } else { 'AlreadyStaged' })
             ImageRoot                  = $root
@@ -5840,6 +7471,10 @@ try {
         Write-StatusLog '-SkipStoreAutoUpdate omits the Store auto-update write; it does not remove any existing AutoDownload value or guarantee updates.' -Level Warning
     }
     else { Write-StatusLog 'Store AutoDownload restriction is default off; it does not disable Windows Update.' -Level Verbose }
+
+    if (-not $SkipHardening -and $EnableNetworkProtection) {
+        Write-StatusLog 'Network Protection block mode (EnableNetworkProtection=1) is planned: connections Defender judges dangerous will be blocked and legitimate destinations can be caught as false positives; audit mode (2) is the safer first trial. Requires Defender active with real-time protection; use -SkipHardening to omit.' -Level Warning
+    }
 
     Assert-WindowsHost
     if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1 -or -not [Environment]::Is64BitProcess) {
@@ -5941,6 +7576,13 @@ try {
     Write-StatusLog "Catalogue: '$($script:CatalogueSnapshot.Path)' SHA-256 $($script:CatalogueSnapshot.Sha256) (schema $($script:CatalogueSnapshot.SchemaVersion))."
     $catalog = @(Get-PolicyCatalog -Snapshot $script:CatalogueSnapshot)
     $script:CatalogueSelectedCount = $catalog.Count
+    # Egress block list: parsed and validated while the run is still read-only, so a
+    # malformed list fails before any write. Absent path means zero firewall writes.
+    $script:EgressRules = @()
+    if (-not [string]::IsNullOrWhiteSpace($EgressBlockListPath)) {
+        $script:EgressRules = @(Get-EgressBlockRulesFromList -ListPath $EgressBlockListPath)
+        Write-StatusLog "Egress block list: $($script:EgressRules.Count) rule(s) parsed from '$EgressBlockListPath'; every target is a bare IP address carrying its own evidence field."
+    }
     Write-StatusLog "Temporary hive names: HKLM\$($script:SystemHiveName) and HKLM\$($script:SoftwareHiveName)."
     $plannedImage = $ImageFile
     if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) { $plannedImage = $script:WorkingCopyPathResolved }
@@ -5975,6 +7617,26 @@ try {
         foreach ($item in $catalog) {
             $unverifiedSuffix = if ([string]$item.Label -like 'UNVERIFIED*') { ' [UNVERIFIED: ' + [string]$item.CatalogueId + ']' } else { '' }
             Write-StatusLog "Would set HKLM\SOFTWARE\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]$unverifiedSuffix"
+        }
+        if ($script:EgressRules.Count -gt 0) {
+            foreach ($egressRule in $script:EgressRules) {
+                Write-StatusLog ("Would add outbound firewall block rule '" + (Get-EgressFirewallValueName -Rule $egressRule) + "' for " + [string]::Join(', ', $egressRule.remote_addresses) + " (v2.30 string tagged with the run; enforcement stays UNVERIFIED until a runtime observation).")
+            }
+        }
+        else {
+            Write-StatusLog 'No egress block list supplied; zero firewall rules would be written.'
+        }
+        if ($EnableWorkplacePageHide) {
+            Write-StatusLog 'Would write hide:ms-settings:workplace into the machine SettingsPageVisibility policy only when no such value exists; existing content is never merged or overwritten.'
+        }
+        else {
+            Write-StatusLog 'Workplace Settings page hide not requested; SettingsPageVisibility would stay unchanged.'
+        }
+        if (-not $SkipAntiMDM) {
+            Write-StatusLog 'Would disable the Automatic-Device-Join task in the image (Settings/Enabled=false) after backing up the original XML; absent or already-disabled tasks are left alone.'
+        }
+        else {
+            Write-StatusLog 'AntiMDM skipped; the Automatic-Device-Join task would stay unchanged.'
         }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
@@ -6251,6 +7913,45 @@ try {
             Write-StatusLog "Provisioning-package inventory failed; no package was opened or changed: $($_.Exception.Message)" -Level Warning
         }
 
+        # --- Read-only ProgramData provisioning-package metadata; never opened or removed ---
+        try {
+            $programDataProvisioningInventory = @(Get-OfflineProgramDataProvisioningInventory -ImageRoot $script:MountDirPath)
+            $programDataProvisioningReview = @($programDataProvisioningInventory | Where-Object { $_.Status -notin @('FolderPresent', 'EmptyDirectory', 'NoPackageEntries', 'PackagePresent', 'SubdirectoryPresent') })
+            Write-StatusLog "Offline ProgramData provisioning inventory: $($programDataProvisioningInventory.Count) record(s); $($programDataProvisioningReview.Count) need review. Immediate .ppkg metadata only; no package contents were opened and no package was changed. Attribution remains unknown."
+            foreach ($programDataProvisioningRecord in $programDataProvisioningInventory) {
+                Write-StatusLog ("ProgramData provisioning inventory record: " + ($programDataProvisioningRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "ProgramData provisioning inventory failed; no package was opened or changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only WAM/token-broker presence inventory; token files never opened ---
+        try {
+            $tokenBrokerInventory = @(Get-OfflineTokenBrokerInventory -ImageRoot $script:MountDirPath)
+            $tokenBrokerReview = @($tokenBrokerInventory | Where-Object { $_.Status -notin @('Present', 'MissingOrInaccessible', 'NoPresentEntries', 'NoProfileDirectories') })
+            Write-StatusLog "Offline token-broker inventory: $($tokenBrokerInventory.Count) record(s); $($tokenBrokerReview.Count) need review. Presence/count metadata only; token files were never opened, read, hashed or copied and profile names are redacted."
+            foreach ($tokenBrokerRecord in $tokenBrokerInventory) {
+                Write-StatusLog ("Token-broker inventory record: " + ($tokenBrokerRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Token-broker inventory failed; no token material was read: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only event-channel file-presence inventory; channels never opened ---
+        try {
+            $eventLogInventory = @(Get-OfflineEventLogInventory -ImageRoot $script:MountDirPath)
+            $eventLogReview = @($eventLogInventory | Where-Object { $_.Status -notin @('Present', 'MissingOrInaccessible') })
+            Write-StatusLog "Offline event-channel inventory: $($eventLogInventory.Count) record(s); $($eventLogReview.Count) need review. File presence and metadata only; .evtx channels were never opened, parsed, exported or copied."
+            foreach ($eventLogRecord in $eventLogInventory) {
+                Write-StatusLog ("Event-channel inventory record: " + ($eventLogRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Event-channel inventory failed; no channel was opened: $($_.Exception.Message)" -Level Warning
+        }
+
         # --- Default-profile hive candidate metadata only; never loaded ---
         $defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath
         Write-StatusLog ("Default-profile hive candidate (not loaded or validated): " + ($defaultHiveCandidate | ConvertTo-Json -Compress))
@@ -6400,6 +8101,90 @@ try {
             }
         }
 
+        # --- AntiMDM: disable the Automatic-Device-Join task (default-on behind -SkipAntiMDM).
+        # The task's registration role is SOURCED (C-0019) and 'a disabled task cannot run'
+        # is SOURCED (C-0020); readback proves Enabled=false bytes, runtime non-execution is
+        # an R7 observation. Pre-write refusals are recorded, not silent; a failed readback
+        # after a write refuses the commit.
+        $script:DeviceJoinTaskResult = $null
+        if ($SkipAntiMDM) {
+            $script:DeviceJoinTaskResult = [pscustomobject]@{ task = 'Automatic-Device-Join'; result = 'NotApplicable'; reason = 'AntiMDM category skipped via -SkipAntiMDM; task file unchanged.' }
+            Write-StatusLog 'Automatic-Device-Join task disable skipped: -SkipAntiMDM selected.'
+        }
+        else {
+            $taskEvidenceDir = Get-Ws1EvidenceDirectory
+            $taskAction = Disable-OfflineDeviceJoinTask -ImageRoot $script:MountDirPath -RunId $runId -EvidenceDirectory $taskEvidenceDir -TaskRelativePath 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join' -Confirm:$false
+            $script:DeviceJoinTaskResult = $taskAction
+            if ([string]$taskAction.result -eq 'AppliedOffline') {
+                Write-StatusLog ("Automatic-Device-Join task disabled in the mounted image; original XML backed up at '" + [string]$taskAction.backup_path + "'.") -Level Success
+            }
+            elseif ([string]$taskAction.result -eq 'NotApplicable') {
+                Write-StatusLog ("Automatic-Device-Join task: " + [string]$taskAction.reason)
+            }
+            elseif ([string]$taskAction.result -eq 'Blocked' -and $null -eq $taskAction.backup_path) {
+                Write-StatusLog ("Automatic-Device-Join task NOT changed (recorded as Blocked): " + [string]$taskAction.reason) -Level Warning
+            }
+            else {
+                Write-StatusLog ("Automatic-Device-Join task action failed: " + [string]$taskAction.reason) -Level Error
+                throw ("Automatic-Device-Join task readback failed after a write: " + [string]$taskAction.reason)
+            }
+        }
+
+        # --- Opt-in egress block rules: outbound FirewallRules values in the offline
+        # SYSTEM hive. Snapshot first, write only operator-supplied targets, reread every
+        # value, and refuse the commit if any readback fails.
+        $script:EgressResults = @()
+        $script:EgressPrestatePath = $null
+        if ($script:EgressRules.Count -gt 0) {
+            $egressEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($egressEvidenceDir)) {
+                throw 'Egress block list supplied but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the pre-write FirewallRules snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $egressEvidenceDir -PathType Container)) {
+                throw "Egress evidence directory does not exist: '$egressEvidenceDir'."
+            }
+            $egressPrestate = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader {
+                param($HiveName, $KeyPath)
+                Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues 4096
+            })
+            $prestatePath = Join-Path $egressEvidenceDir ("egress-firewall-prestate-" + $runId + ".json")
+            $prestateJson = ConvertTo-Json -InputObject @($egressPrestate) -Depth 6
+            $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+            [System.IO.File]::WriteAllText($prestatePath, $prestateJson, $utf8NoBom)
+            $script:EgressPrestatePath = $prestatePath
+            Write-StatusLog "FirewallRules pre-write snapshot: $(@($egressPrestate).Count) value(s) stored at '$prestatePath' before any egress rule is added."
+            foreach ($egressRule in $script:EgressRules) {
+                $egressValueName = Get-EgressFirewallValueName -Rule $egressRule
+                $egressExpected = ConvertTo-EgressFirewallRuleString -Rule $egressRule -RunId $runId
+                $preHit = @($egressPrestate | Where-Object { [string]$_.ValueName -eq $egressValueName })
+                $egressEntry = [ordered]@{
+                    id = [string]$egressRule.id
+                    value_name = $egressValueName
+                    addresses = @($egressRule.remote_addresses)
+                    existed_before = ($preHit.Count -gt 0)
+                    wrote = $false
+                    passed = $null
+                }
+                $wroteEgress = Add-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -Rule $egressRule -RunId $runId -Confirm:$false
+                $egressEntry['wrote'] = [bool]$wroteEgress
+                $egressCheck = Test-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -ValueName $egressValueName -ExpectedData $egressExpected
+                $egressEntry['passed'] = [bool]$egressCheck.Passed
+                $script:EgressResults += [pscustomobject]$egressEntry
+                if ($egressCheck.Passed) {
+                    $script:VerifyPassed++
+                    Write-StatusLog ("Egress block rule readback confirmed: " + $egressValueName + " (" + [string]::Join(', ', $egressRule.remote_addresses) + "). Bytes only; enforcement is an R7 observation.") -Level Success
+                }
+                else {
+                    $script:VerifyFailed++
+                    Write-StatusLog ("Egress block rule readback FAILED: " + $egressValueName + " (actual: " + [string]$egressCheck.Actual + ")") -Level Error
+                }
+            }
+            $egressFailed = @($script:EgressResults | Where-Object { $_.passed -ne $true }).Count
+            if ($egressFailed -gt 0) {
+                throw "Verification failed for $egressFailed egress block rule(s). Refusing to commit a partially-written image."
+            }
+        }
+
         Dismount-OfflineHive -HiveName $script:SystemHiveName -Confirm:$false
         $script:SystemHiveLoaded = $false
 
@@ -6472,6 +8257,21 @@ try {
         Write-StatusLog "Offline MDM enrollment inventory: $($enrollmentInventory.Count) record(s); $($enrollmentReview.Count) need review. Presence/count metadata only; enrollment entry names/values are not emitted, no enrollment state was changed or removed."
         foreach ($enrollmentRecord in $enrollmentInventory) {
             Write-StatusLog ("Enrollment inventory record: " + ($enrollmentRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
+        # Read-only Autopilot / Autopilot device preparation local surfaces
+        # (presence/count only; subkey names and values are never emitted).
+        $autopilotInventory = @(Get-OfflineAutopilotInventory -HiveName $script:SoftwareHiveName -SubKeyReader {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+        } -KeyReader {
+            param($HiveName, $KeyPath, $MaximumValues)
+            Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+        })
+        $autopilotReview = @($autopilotInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'MissingOrInaccessible') })
+        Write-StatusLog "Offline Autopilot/device-preparation inventory: $($autopilotInventory.Count) record(s); $($autopilotReview.Count) need review. Presence/count metadata only; subkey names and values are not emitted, no Autopilot or association state was changed. Service-side registration, device association, and tenant assignment remain Tier C."
+        foreach ($autopilotRecord in $autopilotInventory) {
+            Write-StatusLog ("Autopilot inventory record: " + ($autopilotRecord | ConvertTo-Json -Compress -Depth 5))
         }
 
         # --- Read-only AppInit-related value inventory before policy writes ---
@@ -6572,6 +8372,62 @@ try {
         }
         else {
             Write-StatusLog 'Verification skipped via -SkipVerification (not recommended).' -Level Warning
+        }
+
+        # --- Opt-in AntiMDM: hide the Access work or school Settings page (C-0023,
+        # SOURCED-THIRD-PARTY). A brand-new machine SettingsPageVisibility value is the
+        # only write; existing content is never merged or overwritten because the
+        # multi-entry separator is not first-party documented. UI-only: the underlying
+        # enrollment mechanisms are addressed by the policy rows above.
+        $script:WorkplacePageHideEvidence = $null
+        if ($EnableWorkplacePageHide) {
+            $spvPolicyPath = 'Microsoft\Windows\CurrentVersion\Policies\Explorer'
+            $spvExisting = $null
+            $spvConflictReason = ''
+            $spvKey = $null
+            try {
+                $spvKey = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$($script:SoftwareHiveName)\$spvPolicyPath")
+                if ($null -ne $spvKey -and ($spvKey.GetValueNames() -contains 'SettingsPageVisibility')) {
+                    $spvKind = $spvKey.GetValueKind('SettingsPageVisibility')
+                    if ($spvKind -eq [Microsoft.Win32.RegistryValueKind]::String) {
+                        $spvExisting = [string]$spvKey.GetValue('SettingsPageVisibility', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                    }
+                    else {
+                        $spvConflictReason = "existing SettingsPageVisibility is $($spvKind.ToString()), not REG_SZ; left unchanged for the operator to resolve."
+                    }
+                }
+            }
+            finally { if ($null -ne $spvKey) { $spvKey.Dispose() } }
+            $spvDecision = if ([string]::IsNullOrEmpty($spvConflictReason)) { Get-WorkplacePageHideDecision -ExistingValue $spvExisting } else { 'Conflict' }
+            if ($spvDecision -eq 'Write') {
+                $spvPolicy = @{ Hive = 'SOFTWARE'; Path = $spvPolicyPath; Name = 'SettingsPageVisibility'; Type = 'REG_SZ'; Data = 'hide:ms-settings:workplace'; Category = 'AntiMDM'; OriginalLine = 0 }
+                Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $spvPolicy -Confirm:$false
+                $spvCheck = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $spvPolicy
+                if ($spvCheck.Passed) {
+                    $script:VerifyPassed++
+                    $script:WorkplacePageHideEvidence = @{ decision = 'Written'; value = 'hide:ms-settings:workplace'; passed = $true; note = 'UI-only page hide; bytes confirmed by readback.' }
+                    Write-StatusLog 'SettingsPageVisibility written with hide:ms-settings:workplace (new value only; UI-level page hide, not an enrollment block).' -Level Success
+                }
+                else {
+                    $script:VerifyFailed++
+                    $script:WorkplacePageHideEvidence = @{ decision = 'Written'; value = 'hide:ms-settings:workplace'; passed = $false; note = "readback failed (actual: $($spvCheck.Actual))" }
+                    Write-StatusLog "SettingsPageVisibility readback failed (actual: $($spvCheck.Actual))." -Level Error
+                    throw 'Verification failed for SettingsPageVisibility. Refusing to commit a partially-written image.'
+                }
+            }
+            elseif ($spvDecision -eq 'AlreadyPresent') {
+                $spvPolicy = @{ Hive = 'SOFTWARE'; Path = $spvPolicyPath; Name = 'SettingsPageVisibility'; Type = 'REG_SZ'; Data = $spvExisting; Category = 'AntiMDM'; OriginalLine = 0 }
+                $spvCheck = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $spvPolicy
+                $script:WorkplacePageHideEvidence = @{ decision = 'AlreadyPresent'; passed = [bool]$spvCheck.Passed; note = 'workplace hide token already present; no write performed.' }
+                if ($spvCheck.Passed) { $script:VerifyPassed++ }
+                else { $script:VerifyFailed++ }
+                Write-StatusLog 'SettingsPageVisibility already contains hide:ms-settings:workplace; no write performed.'
+            }
+            else {
+                $reason = if ([string]::IsNullOrEmpty($spvConflictReason)) { 'existing SettingsPageVisibility content does not include the workplace token and is never extended or overwritten (merge separator is not first-party documented)' } else { $spvConflictReason }
+                $script:WorkplacePageHideEvidence = @{ decision = 'Conflict'; passed = $null; note = $reason }
+                Write-StatusLog ("SettingsPageVisibility NOT changed (recorded as Conflict): " + $reason) -Level Warning
+            }
         }
 
         # --- Offline target metadata (provenance: mounted image; presence only) ---
@@ -6685,6 +8541,9 @@ try {
         $script:SourceRecoveryVerified = $nestedRecoveryOk
         $ws1TaskInv = Get-Variable -Name taskInventory -ValueOnly -ErrorAction SilentlyContinue
         $ws1ProvInv = Get-Variable -Name provisioningInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1PdProvInv = Get-Variable -Name programDataProvisioningInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1TokenInv = Get-Variable -Name tokenBrokerInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1EventInv = Get-Variable -Name eventLogInventory -ValueOnly -ErrorAction SilentlyContinue
         $ws1SubKeyReader = {
             param($HiveName, $KeyPath, $MaximumSubKeys)
             Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
@@ -6693,6 +8552,9 @@ try {
             -EnrollmentInventory @($enrollmentInventory) `
             -ScheduledTaskInventory $(if ($null -ne $ws1TaskInv) { @($ws1TaskInv) } else { @() }) `
             -ProvisioningPackageInventory $(if ($null -ne $ws1ProvInv) { @($ws1ProvInv) } else { @() }) `
+            -ProgramDataProvisioningInventory $(if ($null -ne $ws1PdProvInv) { @($ws1PdProvInv) } else { @() }) `
+            -TokenBrokerInventory $(if ($null -ne $ws1TokenInv) { @($ws1TokenInv) } else { @() }) `
+            -EventLogInventory $(if ($null -ne $ws1EventInv) { @($ws1EventInv) } else { @() }) `
             -SoftwareHiveName $script:SoftwareHiveName `
             -SystemHiveName $script:SystemHiveName `
             -ControlSet $controlSet `
@@ -6711,10 +8573,15 @@ try {
             VerifyFailed                = [int]$script:VerifyFailed
             EvidenceRows                = $script:EvidenceRows
             EnrollmentInventoryCount    = @($enrollmentInventory).Count
+            AutopilotInventoryCount     = @($autopilotInventory).Count
             CertificateInventoryCount   = @($certificateInventory).Count
             ScheduledTaskInventoryCount = $nestedTaskCount
             ProvisioningPackageCount    = $nestedProvCount
             RunId                       = $runId
+            DeviceJoinTaskResult        = $script:DeviceJoinTaskResult
+            EgressResults               = @($script:EgressResults)
+            EgressPrestatePath          = $script:EgressPrestatePath
+            WorkplacePageHideEvidence   = $script:WorkplacePageHideEvidence
         }
         Invoke-Ws1NestedWs2Phases -Context $nestedContext -PhaseSink $script:NestedWs2Phases
 
@@ -6953,6 +8820,10 @@ finally {
                     catalogue_rows_requiring_runtime_validation = $script:CatalogueRowsWithRuntimeGate
                     catalogue_rows_requiring_before_first_boot = $script:CatalogueRowsRequiringBeforeFirstBoot
                     nested_ws2_phases               = @($script:NestedWs2Phases)
+                    device_join_task                = $script:DeviceJoinTaskResult
+                    egress_block_rules              = @($script:EgressResults)
+                    egress_block_prestate           = $script:EgressPrestatePath
+                    workplace_page_hide             = $script:WorkplacePageHideEvidence
                     image_shape                     = $script:ImageShapeClassification
                     target_metadata                 = $script:TargetMetadata
                     default_user_profile             = $script:DefaultUserProfileSummary

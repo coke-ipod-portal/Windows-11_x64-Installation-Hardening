@@ -1,11 +1,13 @@
 # Windows 11 x64 Installation Hardening
 
+[![Windows PowerShell 5.1 parse](https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/workflows/windows-powershell51-parse.yml/badge.svg)](https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/workflows/windows-powershell51-parse.yml)
+
 Defensive, offline-first hardening for Windows 11 x64 installation images. Think of it
 as a way to service an image you don't fully trust yet, without ever modifying the
 original in place. Build engineers use it. IR folks use it when they need a mounted
 image cleaned up before anyone boots it. Everything ships as one PowerShell file,
 `WIM-Servicer-0.1.0.ps1`, plus a data-driven policy catalogue
-(`WIM-Servicer-Catalogue.json`, 159 static rows) and the contract tests that keep both
+(`WIM-Servicer-Catalogue.json`, 164 static rows) and the contract tests that keep both
 of them honest.
 
 Two workstreams, kept strictly apart:
@@ -64,8 +66,51 @@ What it doesn't do, and this part matters:
 - Doesn't silently write anything questionable. `UNVERIFIED` rows are excluded by
   default. You opt in per row, by name. Blocked rows stay blocked.
 
+## How this repository was made (full disclosure)
+
+**This project was built with [arena.ai](https://arena.ai) Agent Mode.** A human
+operator set the direction, reviewed the work, and approved every external
+action; an AI coding agent did most of the actual writing of code, tests, and
+documentation across many sessions against this GitHub repository. The specific
+model is not fixed — Arena assigns an orchestrator per session — so treat every
+line here as machine-written under human direction, not as the work of a single
+human author. Work ships through pull requests; merging is operator-only.
+
+**The automation layer is the "full SIM."** The `optimizer/` directory implements
+Continual Recursive Self-Improvement (CRSI) and Self-Improvement Memory (SIM) as
+described in:
+
+> Xin Yu et al., *Self-Improvement Memory Enables Continual Recursive
+> Self-Improvement*, arXiv:2611.18856v2 (2026).
+
+That optimizer proposes harness edits, screens them with anti-gaming guards,
+scores them on disjoint evolve/held-out splits using any LLM backend (or a
+deterministic offline mode), and records root causes, rationales, predicted and
+observed outcomes in a memory that carries across runs and across models. This
+is what makes the work thread- and LLM-agnostic: a brand-new session on any
+model can resume exactly where the previous one stopped, because the durable
+memory lives in this repository (`state/`), not in any chat. The paper's
+Appendix D.2 memory-playbook rules are compiled into every optimizer prompt and
+into the generated `state/CONTEXT_PACK.md`.
+
+**What was verified, and what was not — stated plainly:**
+
+- **Machine-verified:** the portable test suite, the malformed-state negative
+  controls, and both GitHub Actions runs on every push (Windows PowerShell 5.1
+  parser, PSScriptAnalyzer, Pester contracts, preview harness, hive-fixture
+  checks) — see [Tests and verification status](#tests-and-verification-status).
+- **Not verified:** these sessions never serviced a real Windows image, touched
+  an endpoint, firmware, or a tenant. Runtime behavior remains `gate:human` per
+  `docs/human-validation-checklist.md`; every claim's evidence label in
+  `state/CLAIMS.csv` says exactly what it rests on.
+- **Provenance:** every correction, decision, and lesson is append-only in
+  `state/LEDGER.jsonl` and summarized in `state/HANDOFF.md`; `AGENTS.md` and
+  `docs/thread-agnostic-resume.md` document how any agent or thread picks the
+  work up from this repository alone.
+
 ## Table of contents
 
+- [How this repository was made (full disclosure)](#how-this-repository-was-made-full-disclosure)
 - [Repository layout](#repository-layout)
 - [Prerequisites](#prerequisites)
 - [Execution order](#execution-order)
@@ -96,8 +141,11 @@ What it doesn't do, and this part matters:
 ```
 WIM-Servicer-0.1.0.ps1        Canonical WS1 + mounted-image-only nested WS2 implementation
                               (single production file; all shared helpers are functions inside it)
-WIM-Servicer-Catalogue.json   WS1 static offline-policy catalogue (159 rows, data-driven; see below)
+WIM-Servicer-Catalogue.json   WS1 static offline-policy catalogue (164 rows, data-driven; see below)
+AGENTS.md                     Entry point for AI coding agents: resume + turn protocol, rules
 tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
+tools/                        Resume brief, context-pack export, state validators (R0 gates)
+optimizer/                    LLM-agnostic CRSI+SIM optimizer (arXiv:2611.18856v2)
 docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
 state/                        Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
 ```
@@ -228,14 +276,17 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-SkipEdge` | switch | Skip Edge policy rows. |
 | `-SkipWindowsAI` | switch | Skip Windows AI policy rows. |
 | `-SkipPrivacy` | switch | Skip privacy and telemetry policy rows. |
-| `-SkipAntiMDM` | switch | Skip anti-MDM policy rows. |
+| `-SkipAntiMDM` | switch | Skip anti-MDM policy rows **and** the built-in Automatic-Device-Join task disable. |
 | `-SkipHardening` | switch | Skip hardening policy rows. |
 | `-SkipWindowsUpdate` | switch | Skip Windows Update policy rows. |
 | `-SkipStoreAutoUpdate` | switch | Omit the Store automatic app-update restriction. An existing policy is not cleared. |
 | `-EnableUnverifiedWorkplaceJoinValue` | switch | Opt in to the `UNVERIFIED` `W1-0157` `autoWorkplaceJoin` row. No effectiveness claim is made. Excluded from default runs. |
+| `-EnableWorkplacePageHide` | switch | Opt in to writing `hide:ms-settings:workplace` into the machine `SettingsPageVisibility` policy, and only when no such value exists yet. Existing content is never merged or overwritten; a conflict is recorded instead. UI-only page hide, `SOURCED-THIRD-PARTY` (C-0023). |
+| `-EgressBlockListPath <path>` | string, none | JSON list of outbound egress block rules (bare IPv4/IPv6 targets plus a required `evidence` field per rule). Absent means zero firewall writes. Each accepted rule becomes one run-tagged `v2.30` outbound `Block` value under `FirewallPolicy\FirewallRules`, written only with `-EvidenceManifestPath` or `-LogPath` set so the pre-write snapshot has somewhere to land. BFE parsing stays an R7 check (C-0022). Also accepted on the `OfflineRemediation` set. |
 | `-EnableUnverifiedWpbtValue` | switch | Opt in to writing the `UNVERIFIED` `DisableWpbtExecution` DWORD. Presence does not prove WPBT suppression. The value is not in the catalogue file; it gets written only when this switch is supplied. |
 | `-EnableUnsourcedCatalogueRows` | switch | Opt in to catalogue rows whose exact value has no primary-source mapping. Excluded rows remain blocked. |
 | `-EnableStoreAutoUpdateRestriction` | switch | Opt in to Store `AutoDownload=2`. May prevent Store app security updates. |
+| `-EnableNetworkProtection` | switch | Opt in to Defender Network Protection block mode (`EnableNetworkProtection=1`). May block legitimate destinations; requires Defender active with real-time protection. Default off; `-SkipHardening` still omits it. |
 | `-AllowTelemetryValue <0\|1\|3>` | int, `0` | AllowTelemetry value (ValidateSet 0, 1, 3). |
 | `-DODownloadMode <0\|1\|2\|3\|99\|100>` | int, `0` | Delivery Optimization mode. `0` means HTTP only. |
 | `-DeferFeatureDays <0-365>` | int, `30` | Feature-update deferral in days. |
@@ -267,6 +318,7 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-SoftwareHiveName <alias>` | string, auto | Unique `reg.exe` load alias for the SOFTWARE hive. Auto-generated when omitted. |
 | `-AuthorizeOfflineApply` | switch | First of the two mandatory Apply authorizations. Authorizes the offline Apply of selected re-enrollment-reduction values to the mounted image. |
 | `-AuthorizeOfflinePolicyWrite` | switch | Second mandatory Apply authorization. Authorizes writing the sourced policy values to the mounted image. Both switches are required together. |
+| `-EgressBlockListPath <path>` | string, none | Same egress block list as the WS1 set. At Plan time the validated rules are embedded in the hash-bound plan; Apply writes exactly those rules, Verify rereads them (run tags normalized across invocations), and a list that disagrees with the reviewed plan is refused. |
 
 ## Usage examples, every scenario
 
@@ -419,7 +471,7 @@ this switch.**
   -Index 1 `                                     # target index
   -WorkingCopyPath C:\work\serviced.wim `        # mandatory for any commit
   -Backup `                                      # .bak of source, hash-verified
-  -CataloguePath C:\work\catalogue.json `        # custom catalogue (or omit for shipped 159 rows)
+  -CataloguePath C:\work\catalogue.json `        # custom catalogue (or omit for shipped 164 rows)
   -MountDir C:\mount\wim -ScratchDir C:\scratch\dism `
   -ReferenceSha256 <64-hex> `                    # refuse on source hash mismatch
   -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl `
@@ -716,8 +768,12 @@ first-logon window is **opt-in** (`-StageFirstLogonTask`): staging writes a plai
 scheduled-task XML plus a standalone marker script, labeled
 `OFFLINE-TASK-REGISTRATION-UNVERIFIED`. File placement only, never
 `Register-ScheduledTask`. Registration and first-logon execution have to be
-observed on a real boot before anyone claims they work. Specialize `RunSynchronous`
-staging stays `DeferredBlocked` until its offline merge path is proven. NVRAM
+observed on a real boot before anyone claims they work. Specialize
+`RunSynchronous` staging is a validated create-or-merge of
+`Windows\Panther\unattend.xml` (`StagedSpecialize`/`AlreadyStaged`, claim
+`RUNSYNC-ADK-001`); an existing answer file that cannot be validated stays
+`DeferredBlocked` with no write, and the merged entry's effect on a real
+specialize pass is still R7. NVRAM
 absence gets claimed only where enumeration
 (`NtEnumerateSystemEnvironmentValuesEx`, undocumented) or a per-name probe resolved.
 Everything is local state. No server-side or tenant record is touched.
@@ -741,7 +797,7 @@ workflow and verify policy without bypassing execution policy.
 | Plan | A | Build plan bound to inventory hash | W1 | `Planned` | Server-side state, per-device selection on a golden image |
 | Risk gate | A | Image integrity, cleanup, recovery-source gate | W1 | `Planned` | Real sign-in, EDR, and network impact |
 | Apply: policy/files | A | Write sourced machine Policies values only; artifact deletion refused | W1 | `AppliedOffline` / `Blocked` | Anything requiring a running OS or linked cleanup |
-| Apply: NVRAM/live APIs | B | Staged first-boot payload (`SetupComplete.cmd`) | W2 (W3 opt-in) | `StagedFirstBoot` / `DeferredBlocked` | Firmware-locked vars; specialize `RunSynchronous` merge |
+| Apply: NVRAM/live APIs | B | Staged first-boot payload (`SetupComplete.cmd`) + specialize `RunSynchronous` merge | W2 (W3 opt-in) | `StagedFirstBoot` / `StagedSpecialize` / `DeferredBlocked` | Firmware-locked vars; runtime execution of the staged specialize entry (R7) |
 | Re-enrollment reduction | A/B | Three sourced Policies rows offline; runtime checks staged | W1/W2 | `AppliedOffline` / `StagedFirstBoot` | Server-side unenrollment, tenant-side assignment |
 | Verify | A/B | Reread offline hives; payload self-report at boot | W1/W3 | `AppliedOffline` / `StagedFirstBoot` | Runtime confirmation without a real boot |
 | Rollback | A/B | Working copy restore, `.oem.<hash12>` de-chaining, `-RestoreNvram` | W1/W3 | `AppliedOffline` / `StagedFirstBoot` | Server-side re-enrollment, firmware state |
@@ -782,7 +838,7 @@ curated candidate list plus `bcdedit /enum firmware` fallback.
 
 ## WS1 offline-policy catalogue (data-driven)
 
-`WIM-Servicer-Catalogue.json` holds the 159 static rows of the WS1 catalogue. Same
+`WIM-Servicer-Catalogue.json` holds the 164 static rows of the WS1 catalogue. Same
 hive, path, name, type, data, category and original_line values, same order, as the
 operator-authored inline catalogue. Each row carries a source label
 (`VERIFIED-LOCAL` / `SOURCED` / `UNVERIFIED`) and a `claims` array mapping to
@@ -891,10 +947,10 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 405 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 494 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
-| R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
+| R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 164 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
 | R4 | Pester (mocked) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): authored Pester contracts passed for shared helpers, WIM dot-source/context isolation, mounted-image parameter boundaries and preview, WS1 preview/catalogue, mounted-image IR warning, and bounded provisioning-package metadata. Tests use mocks/synthetic fixtures; no real image or live endpoint was modified. Windows PowerShell is unavailable locally. |
 | R5 | WhatIf/preview/failure-injection | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): synthetic preview/discard harness passed, including strict no-write WhatIf, explicit-index behavior, native-DISM isolation, and failure-cleanup assertions. This does not establish real-image servicing outcomes. |
 | R5b | Byte-level hive verification | **RUN — current-branch Windows CI run 49537740759**: regipy 6.5.0 parsed the `reg.exe save`-exported fixture hive; positive assertions and five negative controls passed. Portable rejection-path tests also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI); that remains a human gate. |
@@ -929,9 +985,10 @@ highest-impact boundaries.
   sandbox. It's gated, backed-up and idempotent by design, but full validation is a
   human/Windows gate (R7).
 - **No automatic network blocks.** Per Part 13, attacker-tenant traffic may share
-  Microsoft endpoints. Blocking them would break Windows Update, Entra and M365.
-  Network containment is deferred to an operator decision with tenant-owned
-  infrastructure.
+  Microsoft endpoints, and blocking them would break Windows Update, Entra and M365.
+  The only network write is the opt-in `-EgressBlockListPath` list you supply
+  yourself, with its limits in `docs/residual-risk.md`; a generic block list stays
+  out of scope.
 
 ## Deliverables index
 

@@ -14,6 +14,17 @@
   label Windows/image/firmware/tenant items as `UNEXECUTED` or `gate:human` unless
   observed directly.
 
+## New session? Resume first
+
+Every session starts from the repository, never from chat memory:
+
+```bash
+python3 tools/resume_brief.py --full   # intake brief; exit 1 = fix before acting
+python3 tools/export_context.py        # compile state/CONTEXT_PACK.md (gitignored)
+```
+
+Then read `AGENTS.md` (entry point for any agent) and `state/HANDOFF.md`.
+
 ## Local Portable Checks (R0 / R3)
 
 Run these on Linux, macOS, or Windows before pushing:
@@ -22,8 +33,14 @@ Run these on Linux, macOS, or Windows before pushing:
 python3 verify.py
 python3 -m unittest discover -s tests -q
 python3 tools/validate_state.py
+python3 tools/turn_check.py --fast    # state gate + full suite (run before closeout)
+python3 tools/turn_check.py --mutate  # malformed-state negative controls
 git diff --check
 ```
+
+`turn_check.py --mutate` proves the state guards actually reject corrupted
+input (bad CSV row, dangling ledger supersedes, expired claim dates, multiple
+active queue items); a guard without a demonstrated rejection is a suggestion.
 
 `verify.py` reports Windows PowerShell 5.1 checks (R1 parser, R2 PSScriptAnalyzer,
 R4 Pester) as `SKIP` when no PowerShell runtime is installed.

@@ -20,14 +20,19 @@ the runbook, and the research matrix. It does not certify production readiness.
   `default_user_profile` (`DefaultUserHiveLoaded` is wired into `Dismount-OfflineHive`
   and `finally -HivesUnloaded`). Neither path has been executed against a real Windows
   image or hive fixture in this sandbox; both remain `gate:human` (R7).
-- **WPBT is opt-in and unverified.** `DisableWpbtExecution=1` (via `-EnableUnverifiedWpbtValue`)
-  is a community-consistent recipe. Readback proves only that the DWORD was written; it
-  does not prove WPBT suppression, and it cannot remove firmware, ESP, SPI, or
+- **WPBT is opt-in and `UNVERIFIED (community-consistent)`.** `DisableWpbtExecution=1` (via `-EnableUnverifiedWpbtValue`)
+  is a community-consistent recipe (claim `C-0012`). A primary-document search on 2026-12-15
+  found no Microsoft documentation of the value (GRC and other sources explicitly call it
+  undocumented), so the label stands unchanged. Microsoft's own WPBT paper (recovered via
+  third-party verbatim preservation, claim `WPBT-PAPER-001`) defines the table as
+  firmware-supplied persistence that survives OS reinstallation and recommends WDAC for
+  WPBT binaries - not this registry value. Readback proves only that the DWORD was written;
+  it does not prove WPBT suppression, and it cannot remove firmware, ESP, SPI, or
   already-executed payloads. Default runs leave the value unchanged.
 - **Policy presence is not policy enforcement.** A registry value can be ignored,
   overridden by higher-precedence configuration, or differ by build/SKU/role. The
   manifest records bytes and typed readback, not runtime effectiveness.
-- **The catalogue is data-driven and reviewable, not infallible.** The 159 static rows
+- **The catalogue is data-driven and reviewable, not infallible.** The 164 static rows
   are validated against the schema and the pre-refactor golden snapshot. The WindowsAI
   rows retain a non-`Policies\...` path convention; that asymmetry is preserved rather
   than silently normalized and remains opt-in because the exact mapping is unverified.
@@ -52,9 +57,11 @@ the runbook, and the research matrix. It does not certify production readiness.
 - **Apply/Verify/Rollback are not runtime-validated against a real image.** They are
   gated (`-PlanPath`, `-PlanHash`, current inventory digest, `-AuthorizeOfflineApply`,
   `-AuthorizeOfflinePolicyWrite`, `-OfflineRecoverySourceAvailable` or categorized
-  override, and `ShouldProcess`), backed up where applicable, and write only the three
+  override, and `ShouldProcess`), backed up where applicable, and write the three
   sourced machine Policies rows (`AutoEnrollMDM=0`, `DisableRegistration=1`,
-  `BlockAADWorkplaceJoin=1`). Generic artifact deletion, task unregistration, and service
+  `BlockAADWorkplaceJoin=1`) plus the Automatic-Device-Join task disable; opt-in
+  `-EgressBlockListPath` adds plan-bound firewall values when a list is supplied.
+  Generic artifact deletion, task unregistration, and service
   stop/disable remain refused (`Blocked`).
 - **Inventory is finite and context-limited.** It covers documented local surfaces,
   not every user hive, WAM/token store, provisioning-package location or content, event
@@ -75,30 +82,81 @@ the runbook, and the research matrix. It does not certify production readiness.
 - **W3 first-logon task is opt-in and unverified (`OFFLINE-TASK-REGISTRATION-UNVERIFIED`).**
   `-StageFirstLogonTask` places a plain task XML file and standalone marker script
   without calling `Register-ScheduledTask`; `TaskCache` registration and first-logon
-  execution remain unverified until observed on a real boot. Specialize `RunSynchronous`
-  merge validation is not implemented (`DeferredBlocked`).
+  execution remain unverified until observed on a real boot. The TaskCache *structure*
+  is researched (claim `TASKCACHE-STRUCT-001`, SOURCED-THIRD-PARTY): `Tree\<path>`
+  carries `Id`/`Index`/`SD` (the `SD` gates Task Scheduler visibility) and
+  `Tasks\{GUID}` carries `Path` plus binary `Actions`/`Triggers`/`DynamicInfo` blobs
+  whose layouts are undocumented reverse-engineered formats - offline registration
+  cannot be built without inventing them, so spec section 12 keeps `DeferredBlocked`
+  as the correct outcome rather than guessing.
+- **Specialize `RunSynchronous` staging is implemented as validated create-or-merge
+  (spec section 12 second window; claim `RUNSYNC-ADK-001`, SOURCED).**
+  `New-SpecializeRunSynchronousEntry` creates `Windows\Panther\unattend.xml` when
+  absent or merges a `Microsoft-Windows-Deployment\RunSynchronous` command into an
+  existing answer file only after parse, root/namespace, element-count,
+  pass-preservation and Path-preservation invariants all hold; any refusal records
+  `DeferredBlocked` with no write (backups as `unattend.xml.bak.<sha12>`, readback
+  hash verification on every write). What cannot be proven offline remains: the
+  specialize pass never runs in this environment (R7), so the merged file's effect
+  on a real OOBE is unobserved, and the entry's Path length/order guards (259/500)
+  follow the Learn string-type limits rather than an executed constraint test.
 - **NVRAM enumeration uses an undocumented API (`NVRAM-ENUM-NT-001`, SOURCED-THIRD-PARTY).**
   `NtEnumerateSystemEnvironmentValuesEx` (plural `ValuesEx`; prompt text references
   singular `NtEnumerateSystemEnvironmentValueEx`) is undocumented and gated behind a
   curated candidate-list + `bcdedit /enum firmware` fallback. Absence claims require
   successful enumeration or a per-name probe; otherwise absence is
   `blocked(unfalsifiable-by-available-artifacts)`.
-- **Zero-length NVRAM deletion is `UNVERIFIED (community-consistent)` (`NVRAM-DELETE-ZERO-005`).**
-  `SetFirmwareEnvironmentVariableEx` with `nSize=0` and a null buffer has no located
-  primary Microsoft documentation for deletion semantics. It ships only inside the
-  first-boot payload after mandatory dump-before-delete; success is reported only after
-  readback returns `ERROR_ENVVAR_NOT_FOUND`. Firmware-locked variables are reported
-  `Blocked` verbatim. Server-side enrollment records, TPM state, and tenant device
-  objects are never changed.
+- **Zero-length NVRAM deletion mechanism is `SOURCED` (`NVRAM-DELETE-DOC-008`, upgrading
+  `NVRAM-DELETE-ZERO-005`); the safety posture is unchanged.** HP's `Set-HPUEFIVariable`
+  documentation states a NULL value deletes the variable, and the phnt
+  `NtSetSystemEnvironmentValueEx` doc-comment states a zero parameter deletes it. The
+  payload still deletes only inside the first-boot payload after mandatory
+  dump-before-delete; success is reported only after readback returns
+  `ERROR_ENVVAR_NOT_FOUND`. Firmware-locked variables are reported `Blocked` verbatim.
+  Server-side enrollment records, TPM state, and tenant device objects are never changed.
+- **Autopilot device preparation association outlives local cleanup (added 2026-12-15,
+  `APDP-ASSOC-PERSIST-009`, SOURCED).** Device association stores tenant affinity in the
+  Device Link UEFI namespace `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` (four variables),
+  and Microsoft documents that the affinity persists across a Windows reset, OS
+  reinstallation, and removal of enrollment. The payload removes all four at
+  `EnrollmentOnly` with dump + readback proof, but that clears only the local
+  association: deleting the Intune device record is Tier C, and a device that remains
+  MDM-enrolled can be re-associated by the provider on its next check-in. Absence of the
+  four variables is provable only by endpoint enumeration at runtime.
 - **Signing vs pinned hash.** The emitted first-boot payload is **not** Authenticode-signed
   by this repository. Its integrity is pinned by SHA-256 in `WimServicer-Emission.json`
   and logged in the WS1 evidence manifest and every payload evidence record (`self_hash`).
 
+## Egress blocks, Automatic-Device-Join disable, and page hide (added 2026-12-15)
+
+- **Egress writes are opt-in and runtime-unverified (`C-0021` SOURCED, `C-0022`
+  SOURCED-THIRD-PARTY).** `-EgressBlockListPath` writes `v2.30` outbound `Block`
+  values only when the operator supplies a list; default runs write nothing.
+  Readback proves bytes across invocations (run tags normalized), not Base
+  Filtering Engine pickup or effective enforcement on the target build; first-boot
+  BFE load and block-over-allow precedence stay R7 observations. The string format
+  has no first-party contract. Bare IPv4/IPv6 literals only: no hostnames, CIDR,
+  ports or protocols, and no generic or multi-tenant block list. Rollback deletes
+  exactly the recorded value names from the apply evidence and restores nothing
+  else; the pre-write snapshot proves what existed before.
+- **Automatic-Device-Join disable proves bytes, not runtime non-execution
+  (`C-0019`/`C-0020` SOURCED).** Readback shows `Settings/Enabled=false` plus an
+  XML reparse and a backup beside the evidence; whether the scheduler honors it on
+  the target build is R7. Community reports of disabled tasks still running exist
+  (the traced first-party Q&A case was a re-enablement), so the doubt stays
+  recorded. A missing evidence directory means `Blocked` with no write; a missing
+  task file is `NotApplicable`.
+- **Page hide is UI-only (`C-0023` SOURCED-THIRD-PARTY).**
+  `hide:ms-settings:workplace` hides one Settings page and only when no
+  `SettingsPageVisibility` value exists yet; it never merges existing content and
+  does not disable any enrollment mechanism. Enrollment paths stay covered by the
+  policy rows and remain subject to the README's covered/uncovered statement.
+
 ## Scope boundaries
 
-- No automatic network blocks. Attacker and legitimate tenant traffic may share
+- No automatic or default network blocks. Attacker and legitimate tenant traffic may share
   Microsoft multi-tenant endpoints; blocking shared infrastructure would break Update,
-  Entra, or M365 connectivity. G4 (network containment) is a deliberate non-goal
-  deferred to operator decision with tenant-owned infrastructure.
+  Entra, or M365 connectivity. G4 ships only as the opt-in `-EgressBlockListPath`
+  operator-supplied list documented above; a generic block list remains a non-goal.
 - No production endpoint, tenant infrastructure, firmware, or external destructive
   testing is authorized by this repository. Human lab validation remains a separate gate.

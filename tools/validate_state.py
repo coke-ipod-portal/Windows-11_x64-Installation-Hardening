@@ -87,9 +87,16 @@ def validate_ledger(root=ROOT):
 
     Every row carries a unique non-empty id, an ISO date, and a non-empty
     category. Rows that carry a fingerprint (failure/fix/correction rows) must
-    use the first 12 lowercase hex characters of SHA256(category|phase|normalized_error)
-    and must carry a non-empty status. `supersedes` must reference a row that
-    appears earlier in the file, so corrections append and never edit history.
+    use 12 lowercase hex characters and must carry a non-empty status.
+    `supersedes` must reference a row that appears earlier in the file, so
+    corrections append and never edit history.
+
+    The validator enforces the fp SHAPE only; it does not recompute the
+    derivation from row content. SPEC_STANDARDS.md section 5 defines the
+    creation convention (fp = first 12 hex of
+    SHA256(category|phase|normalized_error)), and recent correction rows use
+    fp = first 12 hex of SHA256(id); neither is machine-verified here, so do
+    not describe this gate as enforcing a derivation.
 
     Historical rows that predate this guard may keep a malformed fp ONLY when a
     later row supersedes them; each such legacy violation is therefore

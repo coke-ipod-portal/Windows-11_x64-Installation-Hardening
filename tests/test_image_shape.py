@@ -66,7 +66,13 @@ class TestImageShapeClassification(unittest.TestCase):
             "workplacejoin-subkeys-present",
             "omadm-accounts-subkeys-present",
             "autopilot-settings-subkeys-present",
+            "autopilot-esp-tracking-present",
+            "autopilot-diagnostics-present",
+            "autopilot-tsm-present",
             "cloud-domain-joininfo-present",
+            "programdata-provisioning-package-present",
+            "tokenbroker-surface-present",
+            "mdm-eventlog-channel-present",
         ):
             with self.subTest(token=tok):
                 self.assertIn(tok, self.fn)

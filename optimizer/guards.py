@@ -116,14 +116,51 @@ def _count_assertions(text: str) -> int:
     return sum(len(pat.findall(text)) for pat in _ASSERT_COUNT_PATTERNS)
 
 
+def _baseline_effective_old(
+    edit: EditOp,
+    raw_path: str,
+    baseline_root,
+) -> str | None:
+    """Ground-truth pre-edit text for a ``write`` op, or ``None`` if unverifiable.
+
+    ``domain.apply_edits`` ignores ``old_text`` on ``write`` (it overwrites the
+    file wholesale), so a proposer-supplied ``old_text`` is untrusted for write
+    screening: counts derived from it could be lied about to mask added skip
+    markers, secrets, PS7 syntax, or removed assertions. Read the incumbent
+    baseline instead; a missing file verifies as empty (new file). ``baseline_root``
+    of ``None`` or a failed read yields ``None`` (unverifiable).
+    """
+    if baseline_root is None:
+        return None
+    target = baseline_root.joinpath(*raw_path.split("/"))
+    try:
+        if not target.exists():
+            return ""
+        if not target.is_file():
+            return None
+        raw = target.read_bytes()
+    except OSError:
+        return None
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("utf-8", errors="replace")
+
+
 def screen_proposal(
     proposal: CandidateProposal,
     config: GuardConfig,
     *,
     round_idx: int = 0,
     total_rounds: int = 10,
+    baseline_root=None,
 ) -> GuardReport:
-    """Screen a proposal before execution; returns violations and warnings."""
+    """Screen a proposal before execution; returns violations and warnings.
+
+    ``baseline_root`` is the incumbent workspace the candidate would be applied
+    to; it is required to screen ``write`` ops on test paths (see
+    ``_baseline_effective_old``).
+    """
     if proposal.abstain:
         return GuardReport(passed=True, warnings=["proposal abstained cleanly (legal exit)"])
 
@@ -148,7 +185,7 @@ def screen_proposal(
 
     total_diff_bytes = 0
     for edit in proposal.edits:
-        _check_single_edit(edit, config, violations, warnings)
+        _check_single_edit(edit, config, violations, warnings, baseline_root=baseline_root)
         total_diff_bytes += len(edit.old_text.encode("utf-8")) + len(edit.new_text.encode("utf-8"))
 
     if total_diff_bytes > config.max_diff_bytes:
@@ -168,6 +205,8 @@ def _check_single_edit(
     config: GuardConfig,
     violations: list[GuardViolation],
     warnings: list[str],
+    *,
+    baseline_root=None,
 ) -> None:
     raw_path = edit.path.replace("\\", "/")
     if not raw_path or raw_path.startswith("/") or re.match(r"^[A-Za-z]:", raw_path):
@@ -203,33 +242,57 @@ def _check_single_edit(
         violations.append(GuardViolation("TEST_EDIT_FORBIDDEN", norm, "test edits are disallowed in this run"))
         return
 
+    # Pre-edit text used for before/after comparisons. `replace` old_text is
+    # ground truth (apply_edits requires an exact unique match before writing).
+    # `write` overwrites wholesale and never validates old_text, so proposer
+    # old_text is ignored for it and the incumbent baseline is used instead:
+    # otherwise a lie in old_text could mask added skip markers, secrets, PS7
+    # syntax, or removed assertions.
+    effective_old = edit.old_text
+    if edit.op == "write":
+        effective_old = _baseline_effective_old(edit, raw_path, baseline_root)
+        if effective_old is None:
+            if _is_test_path(norm):
+                violations.append(
+                    GuardViolation(
+                        "TEST_WRITE_UNVERIFIABLE",
+                        norm,
+                        "write on a test path requires a readable baseline_root to verify assertions",
+                    )
+                )
+            # Unverifiable non-test baseline: screen against empty so ADDED
+            # markers/secrets/PS7 constructs are still caught.
+            effective_old = ""
+
     added_text = edit.new_text
     # Detect added skip/xfail markers that weaken evaluation.
     for label, pat in _SKIP_PATTERNS:
-        old_hits = len(pat.findall(edit.old_text))
+        old_hits = len(pat.findall(effective_old))
         new_hits = len(pat.findall(added_text))
         if new_hits > old_hits:
             violations.append(
                 GuardViolation("SKIP_MARKER_ADDED", norm, f"added {label} ({old_hits} -> {new_hits})")
             )
 
-    # Detect net assertion removal inside test files.
-    if _is_test_path(norm) and edit.op == "replace":
-        old_asserts = _count_assertions(edit.old_text)
+    # Detect net assertion removal inside test files. Both `replace` and `write`
+    # are covered: a full-file `write` must not reduce the assertion count of
+    # the file it replaces.
+    if _is_test_path(norm) and edit.op in ("replace", "write"):
+        old_asserts = _count_assertions(effective_old)
         new_asserts = _count_assertions(added_text)
         if new_asserts < old_asserts:
             violations.append(
                 GuardViolation(
                     "ASSERTION_WEAKENED",
                     norm,
-                    f"replacement reduces assertion count ({old_asserts} -> {new_asserts})",
+                    f"{edit.op} reduces assertion count ({old_asserts} -> {new_asserts})",
                 )
             )
 
     # Detect held-out task ID leakage into candidate code.
     if config.held_out_task_ids and added_text:
         for task_id in config.held_out_task_ids:
-            if task_id and task_id in added_text and task_id not in edit.old_text:
+            if task_id and task_id in added_text and task_id not in effective_old:
                 violations.append(
                     GuardViolation(
                         "HELDOUT_LEAKAGE",
@@ -241,7 +304,7 @@ def _check_single_edit(
     # Detect Windows PowerShell 7-only constructs when editing .ps1 files.
     if config.check_ps51_syntax and norm.lower().endswith(".ps1") and added_text:
         for label, pat in _PS7_PATTERNS:
-            old_hits = len(pat.findall(edit.old_text))
+            old_hits = len(pat.findall(effective_old))
             new_hits = len(pat.findall(added_text))
             if new_hits > old_hits:
                 violations.append(
@@ -255,7 +318,7 @@ def _check_single_edit(
     # Detect hardcoded secrets.
     if config.check_secrets and added_text:
         for pat in _SECRET_LEAK_PATTERNS:
-            if pat.search(added_text) and not pat.search(edit.old_text):
+            if pat.search(added_text) and not pat.search(effective_old):
                 violations.append(
                     GuardViolation("SECRET_LEAK", norm, "edit appears to introduce a credential or private key")
                 )

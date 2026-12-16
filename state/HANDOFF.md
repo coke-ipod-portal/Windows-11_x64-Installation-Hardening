@@ -1,21 +1,11 @@
-# HANDOFF (<=25 lines) — current slice
-Branch: arena/9db1fc72-windows-11-x64-installation-ha; base f99e4da (merge of PR #16 into main).
-PR #18 OPEN per explicit user request: https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/pull/18
-(base main, head f0e003b, 16 files +914/-287, MERGEABLE; PR-head CI run 49720549746 green 4/4).
-PR #17 earlier MERGED (head 4d26205). Merge/close stays operator-only.
-Slice: humanize README + related docs so no AI/LLM sniff remains, workflow-pinned content exempt.
-Research first (5 sources on AI tells: em-dash density, triads, prep-start connectives, false
-contrast, hedges, uniform rhythm, flagged vocab) plus the user's negatives: no em dashes, no
-rule-of-three, no sentence-initial prepositions, casual fragments, minuscule grammar slips.
-Delivered: full README rewrite in a human researcher voice (fragments, uneven sections,
-sentence-case headings, 2 seeded agreement slips); 45 exact substitutions across 10 files
-(runbook, ws2-artifact-matrix, roadmap, checklist, live-lab, offline-inventory, crsi docs,
-SPEC_WS1/2/STANDARDS): dashes to commas/colons, prep-starts rephrased, one seeded runbook slip.
-Exempt and untouched: README rung table RUN — rows (regex-pinned), IR warning blockquote
-(verbatim), code blocks/commands, state/*, PROGRESS, DONE, SKILL file, product .ps1, tests.
-Verified: 405/405 unittest; validate_state OK; verify.py 19 pass / 1 PS skip; optimizer all
-100.0/100.0; diff --check clean; README pins + IR exact rechecked; 0 dashes outside the rung
-table; 0 prep-starts outside the pinned warning; 24/24 TOC anchors resolve.
-Guards 20/20; queue 6 blocked (5 gate:human, 1 evidence-exhausted). R7 = gate:human.
-CI GREEN: run 49715253827 on head 08dd569 — state, parse (R1/R2/R4/R5), portable-tests (405), r5b 4/4.
-Next: operator reviews/merges PR #18; then executes docs/human-validation-checklist.md (R7).
+# HANDOFF — resume toolchain landed: AGENTS.md + intake + context pack + optimizer lessons
+
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 intake head `505e96d` -> this RECORD lands as head; verify `gh pr view 19`, MERGEABLE/CLEAN; base `f99e4da`. README carries the arena.ai + full-SIM disclosure; intake PR lookup is branch-based; workflow `uses:` are SHA-pinned and test-enforced.
+- **New session? Start here:** `python3 tools/resume_brief.py --full` (exit 1 = fix first), then `python3 tools/export_context.py` -> `state/CONTEXT_PACK.md` (generated, gitignored — never commit), then read this file + the pack. Root `AGENTS.md` documents the full protocol for any agent/LLM.
+- Optimizer: proposer+selector system prompts now carry a bounded repo-lessons block (state/GUARDS.md + newest LEDGER rows, 9 KB cap, held-out IDs scrubbed) alongside SIM — repo-scoped memory per arXiv:2611.18856v2 App. D.2 (playbook also compiled into the pack). Design/research: `docs/thread-agnostic-resume.md`.
+- Isolation: LEDGER historically cites 3 held-out task IDs; both exporters scrub them (regression-tested).
+- Receipts: **491 tests** OK (README/roadmap/INTENT pins moved); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; BOM exactly once + LF-only; diff-check clean; optimizer all 5 suites 100.0 BOTH curves, problems 0; resume_brief PASS; LEDGER **148**; CLAIMS **131**; catalogue **164**; GUARDS **20/20** (G-STATE now cites RESUME-PROTOCOL-2026-12-15).
+- CI at intake: `2c9b22f` runs `49840028363` + `49840047301` GREEN 4/4; this RECORD's runs follow (verify with `gh run list`).
+- QUEUE: 6 ALL blocked (1 evidence-exhausted, 5 gate:human). No finishable non-blocked item remains.
+- WS2: unchanged — five research rows Tier A/W1; product `.ps1` untouched this slice.
+- Next: any newly surfaced feasible item; count pins move with test count; receipts cite both curves; merge/close PR #19 operator-only.

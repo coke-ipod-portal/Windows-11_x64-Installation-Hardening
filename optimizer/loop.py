@@ -21,7 +21,7 @@ import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from .domain import (
     CandidateProposal,
@@ -198,16 +198,21 @@ def _aggregate_feedbacks(
     mean_score = sum(f.score for f in feedbacks) / n
     total_cost = sum(f.token_cost for f in feedbacks)
     task_ids = [r.task_id for r in feedbacks[0].results]
+    # One by_task() map per feedback; policies are paired with THEIR OWN result
+    # when a feedback is missing a task, so errors/summaries can never be
+    # attributed to the wrong policy by a positional zip.
+    by_policy = [(f, f.by_task()) for f in feedbacks]
     agg_results: list[TaskResult] = []
     passed_count = 0
     for tid in task_ids:
-        rs = [f.by_task()[tid] for f in feedbacks if tid in f.by_task()]
+        present = [(f, m[tid]) for f, m in by_policy if tid in m]
+        rs = [r for _, r in present]
         all_pass = all(r.passed for r in rs)
         if all_pass:
             passed_count += 1
         avg_s = sum(r.score for r in rs) / len(rs)
-        errs = [f"[{f.policy_name}] {r.error}" for f, r in zip(feedbacks, rs) if r.error]
-        summaries = [f"[{f.policy_name}] {r.summary}" for f, r in zip(feedbacks, rs) if r.summary]
+        errs = [f"[{f.policy_name}] {r.error}" for f, r in present if r.error]
+        summaries = [f"[{f.policy_name}] {r.summary}" for f, r in present if r.summary]
         hints: list[str] = []
         for r in rs:
             for h in r.files_hint:
@@ -235,6 +240,66 @@ def _aggregate_feedbacks(
         token_cost=total_cost,
         results=agg_results,
     )
+
+
+def _repo_lessons_block(
+    harness_dir: Path,
+    *,
+    held_out_ids: Sequence[str] = (),
+    max_bytes: int = 9000,
+    ledger_rows: int = 8,
+    field_max: int = 280,
+) -> str:
+    """Bounded repo-scoped memory block (GUARDS + newest LEDGER rows) for prompts.
+
+    The whitepaper's SIM is run-scoped; this is the repository-scoped equivalent:
+    durable lessons compiled from state/ into the proposer/selector system
+    prompts so any model continuing in this repo inherits them. Held-out task IDs
+    are scrubbed (ledger rows may legitimately cite them historically) so the
+    held-out split stays outside the loop. Missing state files yield "".
+    """
+    state_dir = harness_dir / "state"
+    guards = ""
+    try:
+        guards = (state_dir / "GUARDS.md").read_text(encoding="utf-8").strip()
+    except OSError:
+        pass
+    lessons: list[str] = []
+    try:
+        raw_lines = (state_dir / "LEDGER.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        raw_lines = []
+    rows: list[dict[str, Any]] = []
+    for line in raw_lines:
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    for r in rows[-ledger_rows:]:
+        def trim(key: str) -> str:
+            val = str(r.get(key) or "").replace("\n", " ").strip()
+            return val if len(val) <= field_max else val[: field_max - 1] + "…"
+        lessons.append(
+            f"- {r.get('id', '?')} [{r.get('category', '?')}] {r.get('status', '?')}: "
+            f"{trim('root_cause') or trim('observed')} (guard: {trim('guard') or trim('enforcement')})"
+        )
+    if not guards and not lessons:
+        return ""
+    parts = ["## Repository lessons (durable repo-scoped memory — GUARDS + LEDGER)"]
+    if guards:
+        parts.append("### Guards\n" + guards)
+    if lessons:
+        parts.append("### Recent corrections\n" + "\n".join(lessons))
+    block = "\n".join(parts)
+    for hid in held_out_ids:
+        if hid:
+            block = block.replace(hid, "<held-out-id>")
+    encoded = block.encode("utf-8")
+    if len(encoded) > max_bytes:
+        block = encoded[:max_bytes].decode("utf-8", errors="ignore") + "\n… (truncated)"
+    return block
 
 
 def _format_history_summary(history: list[dict[str, Any]], max_entries: int = 8) -> str:
@@ -288,6 +353,13 @@ class CRSIOptimizer:
     @property
     def _policy_label(self) -> str:
         return "+".join(p.label for p in self._all_policies)
+
+    def _held_out_task_ids(self) -> tuple[str, ...]:
+        """Held-out task IDs for prompt scrubbing (isolation, paper section 3.1)."""
+        try:
+            return tuple(t.id for t in self.domain.list_tasks("held_out"))
+        except Exception:
+            return ()
 
     def _evaluate_split(self, harness_dir: Path, tasks: list[TaskSpec], split: str) -> EvalFeedback:
         feedbacks = [
@@ -354,6 +426,11 @@ class CRSIOptimizer:
         system = PROPOSER_SYSTEM_PREFIX
         if sim_block:
             system += "\n" + sim_block
+        lessons_block = _repo_lessons_block(
+            self.incumbent_dir, held_out_ids=self._held_out_task_ids()
+        )
+        if lessons_block:
+            system += "\n" + lessons_block
 
         context_files = self.domain.read_context_files(self.incumbent_dir, feedback)
         user_payload = {
@@ -524,6 +601,11 @@ class CRSIOptimizer:
         system = SELECTOR_SYSTEM_PREFIX
         if sim_block:
             system += "\n" + sim_block
+        lessons_block = _repo_lessons_block(
+            self.incumbent_dir, held_out_ids=self._held_out_task_ids()
+        )
+        if lessons_block:
+            system += "\n" + lessons_block
         inc_map = incumbent_fb.by_task()
         cand_summaries = []
         for prop, fb in eligible:
@@ -705,6 +787,7 @@ class CRSIOptimizer:
                         guard_cfg,
                         round_idx=round_idx,
                         total_rounds=self.config.rounds,
+                        baseline_root=self.incumbent_dir,
                     )
                     if not report.passed:
                         screened_out[prop.sample] = report.reasons

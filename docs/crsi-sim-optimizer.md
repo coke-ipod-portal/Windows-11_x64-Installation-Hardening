@@ -26,6 +26,7 @@ during verification.
 | Cosine-annealed edit budget `b_t`, noise floor `delta`, cost rule, `STOP` / resume | RRSI (arXiv:2609.24972) | [optimizer/guards.py](../optimizer/guards.py), [optimizer/loop.py](../optimizer/loop.py) |
 | Protected paths, editable allowlist, test-weakening/skip/leakage/PS7/secret screening, legal `abstain` | ModularRSI & anti-reward-hacking | [optimizer/guards.py](../optimizer/guards.py) |
 | Disjoint evolve/held-out domain suites (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | Repository invariants | [optimizer/domains/win11_hardening.py](../optimizer/domains/win11_hardening.py) |
+| Repo-scoped lessons (GUARDS + LEDGER) injected into proposer/selector prompts, held-out IDs scrubbed | Paper D.2 memory playbook, repo as memory | [optimizer/loop.py](../optimizer/loop.py) (`_repo_lessons_block`), [docs/thread-agnostic-resume.md](thread-agnostic-resume.md) |
 
 ## Zero-Dependency LLM Backends
 
@@ -89,7 +90,10 @@ python3 -m optimizer continue \
 
 Run with external LLM backends via JSON config (copy
 [optimizer/config.example.json](../optimizer/config.example.json) and export the
-referenced API key environment variables):
+referenced API key environment variables). Keys prefixed `_` in the example are
+inert reference shapes; to run extra policies for equal-weight multi-policy
+synthesis (§4.3.3 S2), list their specs under the top-level
+`extra_policy_backends` array:
 
 ```bash
 python3 -m optimizer run --config /tmp/my-crsi-config.json --output-dir /tmp/crsi-llm
@@ -115,9 +119,20 @@ python3 -m optimizer run --config /tmp/my-crsi-config.json --output-dir /tmp/crs
 
 ## Safety Boundaries & Limitations
 
+- **Prompt composition (what actually reaches the models)**: the proposer and
+  selector system prompts are `role prefix + full SIM (sim.render_for_prompt) +
+  repo-lessons block`. The lessons block is a bounded (9 KB) compile of the
+  incumbent workspace's `state/GUARDS.md` plus the newest `state/LEDGER.jsonl`
+  rows — the repository-scoped memory that complements the run-scoped SIM — so
+  durable lessons travel with any model that runs the loop. Held-out task IDs
+  are scrubbed from the block before it reaches a prompt (ledger history may
+  cite them), and the block is empty when the workspace has no `state/` dir.
+  The user payload then carries evolve feedback, recent history, and bounded
+  context-file snippets. Nothing outside the workspace is read.
 - **Held-out isolation**: `held_out` task IDs, traces, and errors are evaluated
   outside the proposer, selector, SIM, and stopping logic. Proposals referencing
-  held-out task IDs are rejected before execution.
+  held-out task IDs are rejected before execution (and ledger-cited IDs are
+  scrubbed from prompt lessons — regression-tested in the cross-model e2e).
 - **No silent repository mutation**: Candidate evaluation happens inside a
   temporary directory; promoted states live under `<output-dir>/incumbent/`
   unless `--apply-to-workspace` is supplied. The default `--output-dir`

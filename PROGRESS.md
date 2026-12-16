@@ -1,5 +1,11 @@
 # Progress
 
+> **Status note (2026-12-15):** this file is the historical M1 environment
+> probe from the first session — a point-in-time workspace snapshot, not a
+> running log. Current progress, receipts, and next steps live in
+> `state/TURNLOG.md` and `state/HANDOFF.md` (start every session with
+> `python3 tools/resume_brief.py`).
+
 ## M1 — environment probe
 === Environment probe ===
 Mon Dec 14 02:00:38 UTC 2026

@@ -47,6 +47,13 @@ REQUIRED_FILES = [
     "docs/antimdm-scope.md",
     "docs/live-lab-validation-plan.md",
     "docs/residual-risk.md",
+    # Resume protocol entry points (thread-/LLM-agnostic intake): deleting any
+    # of these silently breaks "resume per AGENTS.md" while verify stays green.
+    "AGENTS.md",
+    "tools/resume_brief.py",
+    "tools/export_context.py",
+    "state/HANDOFF.md",
+    "state/GUARDS.md",
 ]
 
 failures: list[str] = []
@@ -100,12 +107,15 @@ def check_required_files() -> None:
 
 def check_encoding() -> None:
     bad_bom = []
+    double_bom = []
     crlf = []
     undecodable = []
     for path in [ROOT / "WIM-Servicer-0.1.0.ps1"]:
         raw = path.read_bytes()
         if not raw.startswith(b"\xef\xbb\xbf"):
             bad_bom.append(str(path.relative_to(ROOT)))
+        if raw.count(b"\xef\xbb\xbf") != 1:
+            double_bom.append(str(path.relative_to(ROOT)))
         if b"\r" in raw:
             crlf.append(str(path.relative_to(ROOT)))
         try:
@@ -113,6 +123,7 @@ def check_encoding() -> None:
         except UnicodeDecodeError:
             undecodable.append(str(path.relative_to(ROOT)))
     ok(not bad_bom, "PowerShell source files retain UTF-8 BOM")
+    ok(not double_bom, "PowerShell source files have exactly one UTF-8 BOM (no double-BOM)")
     ok(not crlf, "PowerShell source files use LF-only line endings")
     ok(not undecodable, "PowerShell source files decode as UTF-8")
 
@@ -200,11 +211,20 @@ def broken_relative_links(text, source_path):
 
 
 def check_docs() -> None:
+    # docs/ plus ROOT and state/ markdown: AGENTS.md, README, CONTRIBUTING and
+    # SPEC files are entry points too — a broken link there strands readers.
     broken = []
-    for path in sorted((ROOT / "docs").glob("*.md")):
+    targets = (
+        sorted((ROOT / "docs").glob("*.md"))
+        + sorted(ROOT.glob("*.md"))
+        + sorted((ROOT / "state").glob("*.md"))
+    )
+    for path in targets:
+        if path.name == "CONTEXT_PACK.md":
+            continue  # generated, gitignored; regenerated at intake
         text = path.read_text(encoding="utf-8")
         broken.extend(broken_relative_links(text, path))
-    ok(not broken, "relative Markdown links in docs resolve")
+    ok(not broken, "relative Markdown links in docs, root, and state resolve")
     if broken:
         print("[FAIL] broken docs links: " + "; ".join(broken[:10]))
 
