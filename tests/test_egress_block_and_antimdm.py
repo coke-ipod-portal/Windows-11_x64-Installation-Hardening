@@ -234,9 +234,9 @@ class EgressBlockSourceContract(unittest.TestCase):
         tests_text = (ROOT / "tests" / "WS2.Remediation.Tests.ps1").read_text(
             encoding="utf-8-sig"
         )
-        self.assertIn("198.51.100.{1}", tests_text)
-        self.assertIn("-f $_, $_", tests_text)
-        self.assertNotIn("198.51.100.{0}\"]", tests_text)
+        self.assertIn("198.51.100.' + $_ + '\"], \"evidence\": \"x\"}'", tests_text)
+        # -f is banned in this fixture: literal JSON braces are format specifiers.
+        self.assertNotIn('198.51.100.{0}"', tests_text)
 
 
 if __name__ == "__main__":

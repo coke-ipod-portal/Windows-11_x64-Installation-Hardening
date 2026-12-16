@@ -356,7 +356,7 @@ Describe 'Egress block list, Automatic-Device-Join task, and page-hide decisions
         }
 
         It 'refuses more than 64 rules' {
-            $items = 0..64 | ForEach-Object { '{ "id": "r{0}", "remote_addresses": ["198.51.100.{1}"], "evidence": "x" }' -f $_, $_ }
+            $items = 0..64 | ForEach-Object { '{"id": "r' + $_ + '", "remote_addresses": ["198.51.100.' + $_ + '"], "evidence": "x"}' }
             $list = Join-Path $TestDrive 'egress-many.json'
             ('[' + ($items -join ',') + ']') | Set-Content -LiteralPath $list -Encoding UTF8
             { Get-EgressBlockRulesFromList -ListPath $list } | Should -Throw '*the limit is 64*'
