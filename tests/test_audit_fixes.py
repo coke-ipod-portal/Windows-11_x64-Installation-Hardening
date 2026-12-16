@@ -118,8 +118,9 @@ class TestAuditFixes(unittest.TestCase):
 
     def test_nvram_cleanup_and_payload_self_cleanup_and_w3_report(self) -> None:
         fn = _extract_top_level_fn(self.src, "New-WimServicerFirstBootPayload")
-        self.assertIn("if ($planned.Count -gt 0 -and $deleted -eq 0) { $nvramStatus = 'blocked' }", fn)
-        self.assertIn("elseif ($deleted -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }", fn)
+        self.assertIn("if ($planned.Count -gt 0 -and $satisfied -eq 0) { $nvramStatus = 'blocked' }", fn)
+        self.assertIn("elseif ($satisfied -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }", fn)
+        self.assertIn("$satisfied = $deleted + $alreadyAbsent", fn)
         self.assertIn("return [ordered]@{ status = $nvramStatus;", fn)
         self.assertIn("if ($failedCount -eq 0 -and $timeoutCount -eq 0)", fn)
         self.assertIn("self-cleanup skipped: retaining payload/config for diagnostics", fn)

@@ -5178,65 +5178,94 @@ function Get-NvramDeletionDecision {
     return $false
 }
 
+function ConvertFrom-NtEnumBuffer {
+    # Parses NtEnumerateSystemEnvironmentValuesEx records in the WDK/phnt
+    # VARIABLE_NAME_AND_VALUE layout (claim NVRAM-ENUM-VALUES-007):
+    # NextEntryOffset@0, ValueOffset@4, ValueLength@8, Attributes@12,
+    # VendorGuid@16, Name@32 (UTF-16LE up to ValueOffset), Value@ValueOffset.
+    # Bounds are enforced per field; any violation throws so the caller can
+    # fall back to the curated probe list instead of trusting a bad parse.
+    param([byte[]] $Buffer, [uint32] $Length)
+    $parsed = @()
+    $pos = 0
+    $limit = [int]$Length
+    while ($pos -lt $limit) {
+        if (($pos + 32) -gt $limit) { throw 'NVRAM record header out of bounds' }
+        $next = [BitConverter]::ToUInt32($Buffer, $pos)
+        $valueOffset = [BitConverter]::ToUInt32($Buffer, $pos + 4)
+        $valueLength = [BitConverter]::ToUInt32($Buffer, $pos + 8)
+        $attributes = [BitConverter]::ToUInt32($Buffer, $pos + 12)
+        $guidBytes = New-Object byte[] 16
+        [Array]::Copy($Buffer, $pos + 16, $guidBytes, 0, 16)
+        $vendorGuid = (New-Object Guid (,$guidBytes)).ToString('B').ToUpperInvariant()
+        if ($valueOffset -lt 32) { throw 'NVRAM record value offset below header size' }
+        $nameStart = $pos + 32
+        $nameEnd = $pos + [int]$valueOffset
+        if ($next -gt 0 -and ($pos + [int]$next) -lt $nameEnd) { $nameEnd = $pos + [int]$next }
+        if ($nameEnd -gt $limit) { $nameEnd = $limit }
+        if ($nameEnd -lt $nameStart) { throw 'NVRAM record name bounds inverted' }
+        $nameBytes = $nameEnd - $nameStart
+        $name = ''
+        if ($nameBytes -gt 0) { $name = [System.Text.Encoding]::Unicode.GetString($Buffer, $nameStart, $nameBytes).TrimEnd([char]0) }
+        $value = New-Object byte[] 0
+        if ($valueLength -gt 0) {
+            $valueStart = $pos + [int]$valueOffset
+            if (($valueStart + [int]$valueLength) -gt $limit) { throw 'NVRAM record value out of bounds' }
+            $value = New-Object byte[] ([int]$valueLength)
+            [Array]::Copy($Buffer, $valueStart, $value, 0, [int]$valueLength)
+        }
+        $parsed += [pscustomobject]@{
+            name       = $name
+            guid       = $vendorGuid
+            attributes = $attributes
+            value      = $value
+            source     = 'nt-enumerate'
+        }
+        if ($next -eq 0) { break }
+        $pos = $pos + [int]$next
+    }
+    return ,$parsed
+}
+
 function Get-NvramEnumeration {
-    # Primary: undocumented NtEnumerateSystemEnvironmentValuesEx (SOURCED-THIRD-PARTY
-    # NVRAM-ENUM-NT-001). Fallback: curated per-name probes (authoritative per name).
+    # Primary: undocumented NtEnumerateSystemEnvironmentValuesEx with
+    # InformationClass=2 (SystemEnvironmentValueInformation) so every record carries
+    # name+guid+attributes+value (claim NVRAM-ENUM-VALUES-007 supersedes the
+    # InformationClass=1 detail of NVRAM-ENUM-NT-001: class 1 is names-only and the
+    # earlier parser read fields at the wrong offsets, silently degrading discovery
+    # to the curated probe list). Fallback: curated per-name probes (authoritative
+    # per name).
     # result: method, status, absence_provable, variables (name/guid/attributes/value/source)
     $result = [ordered]@{ method = 'unavailable'; status = 'not-attempted'; absence_provable = $false; variables = @() }
     if (Initialize-NvramApi) {
         try {
             $length = [uint32]0
-            $st1 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]1, $null, [ref]$length)
-            $sized = $false
-            if ($length -gt 0 -and $length -le 33554432) { $sized = $true }
-            if ($sized) {
-                $buffer = New-Object byte[] ([int]$length)
-                $st2 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]1, $buffer, [ref]$length)
+            $st1 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]2, $null, [ref]$length)
+            $parsed = $null
+            $st2 = [int]0
+            $size = [uint32]$length
+            $tried = 0
+            while ($size -gt 0 -and $size -le 33554432 -and $tried -lt 4) {
+                $tried = $tried + 1
+                $buffer = New-Object byte[] ([int]$size)
+                $used = [uint32]$size
+                $st2 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]2, $buffer, [ref]$used)
                 if ($st2 -ge 0) {
-                    $parsed = @()
-                    $pos = 0
-                    $limit = [int]$length
-                    while ($pos -lt $limit) {
-                        if (($pos + 32) -gt $limit) { throw 'NVRAM record header out of bounds' }
-                        $next = [BitConverter]::ToUInt32($buffer, $pos)
-                        $attributes = [BitConverter]::ToUInt32($buffer, $pos + 4)
-                        $guidBytes = New-Object byte[] 16
-                        [Array]::Copy($buffer, $pos + 8, $guidBytes, 0, 16)
-                        $vendorGuid = (New-Object Guid (,$guidBytes)).ToString('B').ToUpperInvariant()
-                        $valueOffset = [BitConverter]::ToUInt32($buffer, $pos + 24)
-                        $valueLength = [BitConverter]::ToUInt32($buffer, $pos + 28)
-                        if ($valueOffset -lt 32) { throw 'NVRAM record value offset below header size' }
-                        $nameStart = $pos + 32
-                        $nameEnd = $pos + [int]$valueOffset
-                        if ($next -gt 0 -and ($pos + [int]$next) -lt $nameEnd) { $nameEnd = $pos + [int]$next }
-                        if ($nameEnd -gt $limit) { $nameEnd = $limit }
-                        if ($nameEnd -lt $nameStart) { throw 'NVRAM record name bounds inverted' }
-                        $nameBytes = $nameEnd - $nameStart
-                        $name = ''
-                        if ($nameBytes -gt 0) { $name = [System.Text.Encoding]::Unicode.GetString($buffer, $nameStart, $nameBytes).TrimEnd([char]0) }
-                        $value = New-Object byte[] 0
-                        if ($valueLength -gt 0) {
-                            $valueStart = $pos + [int]$valueOffset
-                            if (($valueStart + [int]$valueLength) -gt $limit) { throw 'NVRAM record value out of bounds' }
-                            $value = New-Object byte[] ([int]$valueLength)
-                            [Array]::Copy($buffer, $valueStart, $value, 0, [int]$valueLength)
-                        }
-                        $parsed += [pscustomobject]@{
-                            name       = $name
-                            guid       = $vendorGuid
-                            attributes = $attributes
-                            value      = $value
-                            source     = 'nt-enumerate'
-                        }
-                        if ($next -eq 0) { break }
-                        $pos = $pos + [int]$next
-                    }
-                    $result.method = 'nt-enumerate'
-                    $result.status = ('nt-status-0x{0:X8}' -f $st2)
-                    $result.absence_provable = $true
-                    $result.variables = $parsed
-                    return $result
+                    $parsed = ConvertFrom-NtEnumBuffer -Buffer $buffer -Length $used
+                    $length = $used
+                    break
                 }
+                if ($used -le $size) { break }
+                $size = $used
+            }
+            if ($null -ne $parsed) {
+                $result.method = 'nt-enumerate'
+                $result.status = ('nt-status-0x{0:X8}' -f $st2)
+                $result.absence_provable = $true
+                $result.variables = $parsed
+                return $result
+            }
+            if ($tried -gt 0) {
                 $result.status = ('nt-status-0x{0:X8}' -f $st2)
             }
             else {
@@ -5447,6 +5476,15 @@ function Invoke-NvramCleanupStep {
                     Write-PayloadEvidence -Level 'info' -Message ('nvram audit plan: delete ' + $v.name + ' (' + $class + ')') -Data $record
                     continue
                 }
+                if ([string]$v.absence -eq 'proven-absent' -or [string]$v.source -eq 'probe-absent') {
+                    # Already proven absent by the probe enumeration: no firmware write is
+                    # attempted and the outcome is recorded as already-absent, never as a
+                    # deletion that did not happen.
+                    $record['outcome'] = 'already-absent'
+                    $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = 'already-absent' }
+                    Write-PayloadEvidence -Level 'info' -Message ('nvram delete skipped ' + $v.name + ': already absent') -Data $record
+                    continue
+                }
                 $outcome = Remove-NvramVariableEntry -Entry $v
                 $record['outcome'] = $outcome.outcome
                 $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = $outcome.outcome; win32_set = $outcome.win32_set; win32_set_name = $outcome.win32_set_name }
@@ -5470,15 +5508,17 @@ function Invoke-NvramCleanupStep {
         }
         if ($script:AuditMode) { return [ordered]@{ status = 'ok'; detail = 'audit-read-only'; data = $summary } }
         $deleted = @($outcomes | Where-Object { $_.outcome -eq 'deleted-verified' }).Count
-        $blocked = @($outcomes | Where-Object { $_.outcome -ne 'deleted-verified' }).Count
+        $alreadyAbsent = @($outcomes | Where-Object { $_.outcome -eq 'already-absent' }).Count
+        $blocked = @($outcomes | Where-Object { $_.outcome -ne 'deleted-verified' -and $_.outcome -ne 'already-absent' }).Count
         # Not-confirmed deletions are recorded outcomes (firmware-locked or write-protected
         # variables stay with their exact error), never a simulated success. Report
-        # 'blocked' when nothing deleted, 'partial' when mixed, and 'ok' only when all
-        # planned deletions were verified absent (or none were planned).
+        # 'blocked' when no planned variable ended absent, 'partial' when mixed, and 'ok'
+        # only when every planned deletion verified absent (deleted or already absent).
+        $satisfied = $deleted + $alreadyAbsent
         $nvramStatus = 'ok'
-        if ($planned.Count -gt 0 -and $deleted -eq 0) { $nvramStatus = 'blocked' }
-        elseif ($deleted -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }
-        $detail = ('deleted-verified=' + $deleted + '; not-confirmed=' + $blocked)
+        if ($planned.Count -gt 0 -and $satisfied -eq 0) { $nvramStatus = 'blocked' }
+        elseif ($satisfied -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }
+        $detail = ('deleted-verified=' + $deleted + '; already-absent=' + $alreadyAbsent + '; not-confirmed=' + $blocked)
         return [ordered]@{ status = $nvramStatus; detail = $detail; data = $summary }
     }
     finally { Disable-NvramPrivilege }

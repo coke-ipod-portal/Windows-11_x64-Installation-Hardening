@@ -157,3 +157,77 @@ Describe 'first-boot payload emission on Windows PowerShell 5.1' {
         Test-Path -LiteralPath (Join-Path $root 'Windows\Setup') | Should -BeFalse
     }
 }
+Describe 'NVRAM NT enumeration parsing and step wiring' {
+    BeforeAll {
+        # Extract only the pure record parser from the payload here-string and load it;
+        # no firmware API is called by these tests, only synthetic buffers are parsed.
+        $src = [System.IO.File]::ReadAllText($global:FirstBootProductScript)
+        $m = [regex]::Match($src, '(?s)function ConvertFrom-NtEnumBuffer \{.*?\r?\n\}')
+        if (-not $m.Success) { throw 'ConvertFrom-NtEnumBuffer not found in product script' }
+        Invoke-Expression $m.Value
+    }
+
+    It 'parses VARIABLE_NAME_AND_VALUE records: name, guid, attributes and value' {
+        $name1 = [System.Text.Encoding]::Unicode.GetBytes('BootOrder' + [char]0)
+        $vo1 = [uint32](32 + $name1.Length)
+        $val1 = [byte[]]@(1, 2, 3, 4)
+        $rec1 = New-Object byte[] ([int]($vo1 + $val1.Length))
+        [BitConverter]::GetBytes([uint32]$rec1.Length).CopyTo($rec1, 0)
+        [BitConverter]::GetBytes($vo1).CopyTo($rec1, 4)
+        [BitConverter]::GetBytes([uint32]$val1.Length).CopyTo($rec1, 8)
+        [BitConverter]::GetBytes([uint32]7).CopyTo($rec1, 12)
+        ([guid]'8BE4DF61-93CA-11D2-AA0D-00E098032B8C').ToByteArray().CopyTo($rec1, 16)
+        $name1.CopyTo($rec1, 32)
+        $val1.CopyTo($rec1, [int]$vo1)
+
+        $name2 = [System.Text.Encoding]::Unicode.GetBytes('DeviceLinkId' + [char]0)
+        $vo2 = [uint32](32 + $name2.Length)
+        $rec2 = New-Object byte[] ([int]$vo2)
+        [BitConverter]::GetBytes([uint32]0).CopyTo($rec2, 0)
+        [BitConverter]::GetBytes($vo2).CopyTo($rec2, 4)
+        [BitConverter]::GetBytes([uint32]0).CopyTo($rec2, 8)
+        [BitConverter]::GetBytes([uint32]7).CopyTo($rec2, 12)
+        ([guid]'B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7').ToByteArray().CopyTo($rec2, 16)
+        $name2.CopyTo($rec2, 32)
+
+        $buf = New-Object byte[] ($rec1.Length + $rec2.Length)
+        $rec1.CopyTo($buf, 0)
+        $rec2.CopyTo($buf, $rec1.Length)
+        $parsed = ConvertFrom-NtEnumBuffer -Buffer $buf -Length ([uint32]$buf.Length)
+        @($parsed).Count | Should -Be 2
+        @($parsed)[0].name | Should -Be 'BootOrder'
+        @($parsed)[0].guid | Should -Be '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
+        @($parsed)[0].attributes | Should -Be 7
+        @(@($parsed)[0].value).Count | Should -Be 4
+        @(@($parsed)[0].value)[3] | Should -Be 4
+        @($parsed)[0].source | Should -Be 'nt-enumerate'
+        @($parsed)[1].name | Should -Be 'DeviceLinkId'
+        @($parsed)[1].guid | Should -Be '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'
+        @(@($parsed)[1].value).Count | Should -Be 0
+    }
+
+    It 'throws when a record value runs past the buffer instead of trusting a bad parse' {
+        $bad = New-Object byte[] 40
+        [BitConverter]::GetBytes([uint32]0).CopyTo($bad, 0)
+        [BitConverter]::GetBytes([uint32]32).CopyTo($bad, 4)
+        [BitConverter]::GetBytes([uint32]64).CopyTo($bad, 8)
+        [BitConverter]::GetBytes([uint32]7).CopyTo($bad, 12)
+        ([guid]'8BE4DF61-93CA-11D2-AA0D-00E098032B8C').ToByteArray().CopyTo($bad, 16)
+        { ConvertFrom-NtEnumBuffer -Buffer $bad -Length ([uint32]$bad.Length) } | Should -Throw
+    }
+
+    It 'throws when a record value offset points inside the header' {
+        $bad = New-Object byte[] 64
+        [BitConverter]::GetBytes([uint32]16).CopyTo($bad, 4)
+        { ConvertFrom-NtEnumBuffer -Buffer $bad -Length ([uint32]$bad.Length) } | Should -Throw
+    }
+
+    It 'emitted config wires dump before cleanup before bcdedit with EnrollmentOnly default' {
+        $root = New-FirstBootFakeImageRoot -Parent $TestDrive
+        $r = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
+        $cfg = Get-Content -LiteralPath $r.ConfigPath -Raw | ConvertFrom-Json
+        $ids = @($cfg.steps | ForEach-Object { [string]$_.id })
+        ($ids -join ',') | Should -Be 'nvram_dump,nvram_cleanup,bcdedit_enum,verify_policy,network_verify'
+        [string]$cfg.nvram_mode | Should -Be 'EnrollmentOnly'
+    }
+}
