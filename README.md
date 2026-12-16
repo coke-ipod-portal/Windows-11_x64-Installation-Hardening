@@ -116,7 +116,7 @@ state/                        Durable engineering ledger (HANDOFF, QUEUE, CLAIMS
 - **Python 3** for the portable test suite. **Pester 5** on Windows for the
   Windows-only parse and runtime harnesses.
 - A disposable VM, if you plan to reach the R7 gates. This sandbox and its CI prove
-  parsing, contracts, and synthetic previews. They never prove real-image behavior.
+  parsing and contracts, plus synthetic previews. They never prove real-image behavior.
 
 ## Execution order
 
@@ -918,8 +918,7 @@ highest-impact boundaries.
   under `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM`, plus
   `BlockAADWorkplaceJoin=1` under
   `SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin`. They follow the documented
-  GPO *Policies* path only (see `docs/antimdm-scope.md`). Against a mounted image,
-  the `-OfflineRemediation` path writes these only after reviewed-plan,
+  GPO *Policies* path only (see `docs/antimdm-scope.md`). The `-OfflineRemediation` path writes these to a mounted image only after reviewed-plan,
   current-inventory, explicit authorization, recovery acknowledgment and
   `ShouldProcess` gates. The direct non-`Policies` `AutoEnrollMDM` path remains out
   of scope (`blocked(evidence-exhausted)`). Adding these values does not guarantee a
