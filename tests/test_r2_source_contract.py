@@ -137,5 +137,30 @@ class TestR2WorkflowContract(unittest.TestCase):
         self.assertIn("::error", step.group(0), "R2 step must write ::error:: annotations on failure")
 
 
+
+    def test_analyzer_harness_uses_portable_temp(self) -> None:
+        """R2-ANALYZER-PWSH-TEMP-2026-12-16: $env:TEMP is null on Linux pwsh.
+
+        The analyzer-pwsh CI job executes tests/ps-analyzer-check.ps1 under
+        pwsh on ubuntu; $env:TEMP does not exist there, so Join-Path threw
+        'Cannot bind argument to parameter Path because it is null' and the
+        job died before the analyzer ran. Temp paths must use
+        [System.IO.Path]::GetTempPath(), which resolves on both platforms.
+        """
+        text = (ROOT / "tests" / "ps-analyzer-check.ps1").read_text(encoding="utf-8")
+
+        def flagged(src: str) -> bool:
+            return "$env:TEMP" in src
+
+        # Negative control: the detector must flag the exact defect class.
+        self.assertTrue(flagged("$p = Join-Path $env:TEMP ('x')"),
+                        "detector must reject $env:TEMP usage")
+        # The real harness must be clean.
+        self.assertFalse(flagged(text),
+                         "ps-analyzer-check.ps1 must not use $env:TEMP "
+                         "(null on Linux pwsh; use [System.IO.Path]::GetTempPath())")
+        self.assertIn("GetTempPath()", text)
+
+
 if __name__ == "__main__":
     unittest.main()

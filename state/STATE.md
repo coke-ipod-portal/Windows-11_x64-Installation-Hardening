@@ -279,3 +279,12 @@
 - CLASSIFY: `environment|analyzer-pwsh-first-run|exit-1-no-diagnostic` (not yet fingerprinted: no normalized error text exists; fp deferred until the annotated run produces the real message).
 - ACTION: step now wraps the harness in try/catch and emits `::error title=analyzer-pwsh failure::<full diagnostic>` (same pattern as the r5b job, added there for exactly this reason). This is the evidence-gathering change, not a guess-fix: no root cause is asserted until the annotation shows it.
 - Candidate causes to test against the annotation (NOT claimed): NuGet/PowerShellGet bootstrap on ubuntu, edition-aware negative control 2 (`??`-vs-5.1 finding path under net8), or a real PSUseCompatibleSyntax/Commands finding on product/tests under pwsh.
+
+
+## 2026-12-16 — analyzer-pwsh root cause: $env:TEMP null on Linux (fixed)
+
+- EVIDENCE (from the annotation wrapper in 39ca01f; runs 49868162287 push + 49868184255 PR at `39ca01f`, identical to 1c394a7's runs): `tests/ps-analyzer-check.ps1:49 Join-Path $env:TEMP ... Cannot bind argument to parameter 'Path' because it is null` on ubuntu-latest pwsh. Harness died at negative control 1; analyzer never ran. Other 4 jobs green both times (parse twins, 499 tests, r5b included).
+- CLASSIFY: `model|analyzer-pwsh|Cannot bind argument to parameter 'Path' because it is null` -> fp `e9d8666314b6` (first occurrence, recurrence_count 0). Root cause: ported a Windows-only harness to Linux without auditing env assumptions ($env:TEMP exists on Windows, null on Linux).
+- FIX: both Join-Path sites -> `[System.IO.Path]::GetTempPath()` (works on 5.1 Desktop and pwsh); guard `tests/test_r2_source_contract.py::test_analyzer_harness_uses_portable_temp` flags any `$env:TEMP` regression (negative control included); LEDGER row `R2-ANALYZER-PWSH-TEMP-2026-12-16`; GUARDS G-PS-HARNESS recomputed with the fp + portable-temp clause (still 20 non-blank lines).
+- OUT OF SCOPE (recorded): product .ps1 `$env:TEMP` uses (lines 503/6500/6501/6621/6622) run only on Windows servicing hosts where TEMP is always set; parse-powershell51 encoding twin's TEMP is inside the Desktop+1252 gate; parse-ws2 runs on the windows job.
+- Test count 499 -> 500 (pins moved in this commit).

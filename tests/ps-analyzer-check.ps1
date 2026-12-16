@@ -46,7 +46,7 @@ foreach ($f in $productFiles) {
 }
 
 # Negative control 1: a malformed settings file must fail the gate.
-$badSettingsPath = Join-Path $env:TEMP ('pssa-bad-' + [guid]::NewGuid().ToString('N') + '.psd1')
+$badSettingsPath = Join-Path ([System.IO.Path]::GetTempPath()) ('pssa-bad-' + [guid]::NewGuid().ToString('N') + '.psd1')
 try {
     Set-Content -LiteralPath $badSettingsPath -Value '$this = [this is not valid powershell' -Encoding ASCII
     $threw = $false
@@ -68,7 +68,7 @@ try {
 # constructor-vs-3.0 flag fires; under pwsh (net8 build) the PS7-syntax checks
 # gated #if PSV7 fire against a 5.1 target - the exact rule the 5.1 runtime can
 # never execute. Each rung proves ITS build detects incompatible syntax.
-$fixturePath = Join-Path $env:TEMP ('pssa-neg-' + [guid]::NewGuid().ToString('N') + '.ps1')
+$fixturePath = Join-Path ([System.IO.Path]::GetTempPath()) ('pssa-neg-' + [guid]::NewGuid().ToString('N') + '.ps1')
 try {
     if ($PSVersionTable.PSEdition -eq 'Desktop') {
         Set-Content -LiteralPath $fixturePath -Value '$x = [MyClass]::new()' -Encoding ASCII

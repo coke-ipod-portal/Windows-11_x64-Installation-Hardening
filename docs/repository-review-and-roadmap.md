@@ -30,7 +30,7 @@
 ## Re-verification (2026-12-15, branch `arena/9db1fc72-windows-11-x64-installation-ha`)
 
 The F-findings above were raised on branch `arena/0db274e1` at base `8a4009b`.
-Re-verified against the current tree (499 portable tests green; CI parse/R1/R2/R4/R5b
+Re-verified against the current tree (500 portable tests green; CI parse/R1/R2/R4/R5b
 green on PR #19); status of each finding:
 
 | ID | Status | Evidence on the current tree |

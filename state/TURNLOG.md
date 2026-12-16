@@ -247,3 +247,12 @@
 - verified: pyyaml parse OK; test_workflow_structure 17 OK (incl. SHA-pin guard on the new job).
 - not run: the annotated CI run itself (push follows this commit).
 - next: read the ::error annotation from the re-run; root-cause and fix, then LEDGER fp if it recurs.
+
+
+## 2026-12-16 — Fix analyzer-pwsh: portable temp paths + guard + ledger fp e9d8666314b6
+
+- ROOT CAUSE via annotation: $env:TEMP null on Linux pwsh killed ps-analyzer-check.ps1 at Join-Path line 49 before the analyzer ran (model-class, first occurrence).
+- CHANGED: GetTempPath() at both harness temp sites; +1 guard test (negative control); LEDGER row R2-ANALYZER-PWSH-TEMP-2026-12-16; GUARDS G-PS-HARNESS fold-in (20 lines kept); pins 499->500; STATE record.
+- verified: full battery (venv + system skip path) and optimizer curves in this commit; CI runs for this head follow - analyzer-pwsh must go green; other 4 jobs already green at 39ca01f.
+- not run: R1/R2/R4 windows legs (CI), R7 human.
+- next: confirm 5/5 jobs green; then PR #20 Evidence update.
