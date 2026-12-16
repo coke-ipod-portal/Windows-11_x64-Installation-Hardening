@@ -38,7 +38,7 @@ from optimizer.llm import (
     parse_json_response,
     redact_secrets,
 )
-from optimizer.loop import CRSIOptimizer, RunConfig
+from optimizer.loop import CRSIOptimizer, RunConfig, _copy_workspace
 from optimizer.sim import AttemptRecord, SIMStore
 from optimizer.stats import paired_comparison
 
@@ -679,6 +679,34 @@ class TestCRSILoop(unittest.TestCase):
             self.assertTrue(evo)
             self.assertTrue(held)
             self.assertEqual(evo & held, set())
+
+    def test_workspace_copy_excludes_default_run_output_dir(self) -> None:
+        """Default in-workspace output (`.crsi-runs`) must never recurse into incumbents.
+
+        Regression guard: the default ``--output-dir`` resolves to
+        ``<workspace>/.crsi-runs/<arm>``; a workspace copy that includes it nests
+        each prior run inside the next one until the filesystem rejects the path
+        (observed here as ENAMETOOLONG over 914 MB of recursive copies).
+        """
+        domain = Win11HardeningDomain()
+        self.assertIn(".crsi-runs", domain.ignore_copy_names)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "ws"
+            stale = root / ".crsi-runs" / "crsi-run" / "incumbent"
+            stale.mkdir(parents=True)
+            (stale / "marker.txt").write_text("prior run", encoding="utf-8")
+            (root / "README.md").write_text("# ws\n", encoding="utf-8")
+            dst = Path(td) / "incumbent"
+            _copy_workspace(root, dst, domain.ignore_copy_names)
+            self.assertTrue((dst / "README.md").is_file())
+            self.assertFalse((dst / ".crsi-runs").exists())
+            # Negative control: without the ignore the stale run dir is copied —
+            # the exact precondition for recursive nesting.
+            dst2 = Path(td) / "incumbent-unignored"
+            _copy_workspace(root, dst2, ())
+            self.assertTrue(
+                (dst2 / ".crsi-runs" / "crsi-run" / "incumbent" / "marker.txt").is_file()
+            )
 
 
 if __name__ == "__main__":

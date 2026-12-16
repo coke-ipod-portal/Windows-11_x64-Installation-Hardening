@@ -120,7 +120,10 @@ python3 -m optimizer run --config /tmp/my-crsi-config.json --output-dir /tmp/crs
   held-out task IDs are rejected before execution.
 - **No silent repository mutation**: Candidate evaluation happens inside a
   temporary directory; promoted states live under `<output-dir>/incumbent/`
-  unless `--apply-to-workspace` is supplied.
+  unless `--apply-to-workspace` is supplied. By default `--output-dir`
+  resolves to `<workspace>/.crsi-runs/<arm-name>`; that directory is
+  git-ignored and excluded from workspace copies (`ignore_copy_names`), so run
+  artifacts can never recurse into an incumbent copy or reach Git.
 - **Windows execution still required for PS 5.1 claims**: On Linux, the bundled
   `win11_hardening` adapter verifies portable structural, contract, CI, BOM/LF,
   and state invariants. Live Windows PowerShell 5.1 parsing, Pester 5 execution,

@@ -1,5 +1,14 @@
 # STATE (digest, overwrite each turn)
 
+## 2026-12-15 turn 4 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
+
+- DIRECTIVE: use the optimizer as the LLM-agnostic fully autonomous recursive optimizer for this environment; double-check everything and fix defects.
+- VERIFIED CLAIMS: `optimizer/` imports are stdlib-only (AST scan: only intra-package modules); `list-backends` lists 7 providers incl. `deterministic`; `inspect-sim` works; docs Quick Start commands match the CLI; all suites ran on the offline `deterministic` backends (`deterministic:offline` policy, `deterministic:win11-hardening-engine` proposer) — no LLM dependency.
+- DEFECT FOUND + FIXED: default `--output-dir` resolves to `<workspace>/.crsi-runs/<arm>` (cli.py:51) but `DomainAdapter.ignore_copy_names` omitted `.crsi-runs`, so every workspace->incumbent copy nested prior run outputs inside the next run (observed this session: ENAMETOOLONG over 914 MB of recursive copies). Fixes: (1) `.crsi-runs` added to `ignore_copy_names` (optimizer/domain.py); (2) `.crsi-runs/` added to `.gitignore`; (3) regression test `test_workspace_copy_excludes_default_run_output_dir` with negative control (unignored copy reproduces nesting); (4) docs safety-boundary note documenting default output dir, git-ignore, and copy exclusion; (5) README R0 row 404 -> 405 tests (count-sync contract enforced by `test_readme_test_count_matches_discovery`).
+- CAMPAIGN (autonomous, full_sim, rounds 4): continue-chain `camp-struct` -> `camp-safety` -> `camp-prompt` -> `camp-deep` all 100.0 evolve + 100.0 held-out, `carried_from` intact at every hop (struct -> safety -> prompt -> deep, mode `full_sim`); fresh `camp-all` 100.0/100.0 early-stop "all evolve-set tasks passed". Default-output-dir smoke run (`smoke-default`) 100.0/100.0 with incumbent clean of `.crsi-runs` — fix proven at the default path.
+- VERIFIED (local): 405/405 unittest; validate_state OK; verify.py 19 pass / 1 PS skip (mutation controls included); git diff --check clean. UNEXECUTED: R1/R2/R4/R5/R5b (windows-latest CI), R7 human gate. Product `WIM-Servicer-0.1.0.ps1` untouched.
+- Next: push -> watch CI -> record run id; follow-up PR to main only if the user asks.
+
 ## 2026-12-15 turn 3 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
 
 - INTAKE: PR #17 (head `4d26205`) MERGED — operator action observed via `gh pr view 17`; harness branch remains active. README.md was 388 lines; tree clean at `4d26205`.

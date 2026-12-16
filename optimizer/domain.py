@@ -173,7 +173,7 @@ class DomainAdapter(ABC):
     name: str
     editable_paths: tuple[str, ...] = ()
     protected_paths: tuple[str, ...] = ()
-    ignore_copy_names: tuple[str, ...] = (".git", "__pycache__", ".pytest_cache", "node_modules", ".arena")
+    ignore_copy_names: tuple[str, ...] = (".git", "__pycache__", ".pytest_cache", "node_modules", ".arena", ".crsi-runs")
 
     @abstractmethod
     def list_tasks(self, split: str) -> list[TaskSpec]:
