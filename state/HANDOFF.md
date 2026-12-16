@@ -1,6 +1,8 @@
 # HANDOFF (<=25 lines) — current slice
 Branch: arena/9db1fc72-windows-11-x64-installation-ha; base f99e4da (merge of PR #16 into main).
-PR #18 MERGED by operator (head f0e003b, merged as c76e64d); PR #17 earlier MERGED. Merge/close stays operator-only.
+PR #19 OPEN per explicit user request: https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/pull/19
+(base main a2990d7, head 794c122 + state receipt, 14 files +1291/-55, MERGEABLE; PR-head CI run 49739707859 pending).
+PR #18 MERGED by operator (head c76e64d, merged as a2990d7); PR #17 earlier MERGED. Merge/close stays operator-only.
 Slice: optimizer directive — researched anti-MDM provisions + WS2 firewall egress blocks + full regression before/after/between.
 Delivered: `-EgressBlockListPath` on both param sets (bare-IP evidence-bearing list, plan-bound, pre-write
 FirewallRules snapshot, run-tagged v2.30 outbound Block values, byte readback at Verify, default run = zero
@@ -17,4 +19,4 @@ concat fixture (literal JSON braces break -f).
 CI GREEN: run 49738068747 on head 65ee77b — state, portable-tests (414), parse (R1/R2/R4/R5), r5b 4/4.
 Optimizer: `run --suite all` 100.0/100.0 at round 0 (17 evolve / 16 held), stopped early.
 Guards 20/20 = LIMIT; queue 6 blocked (5 gate:human, 1 evidence-exhausted). R7 = gate:human.
-Next: operator executes docs/human-validation-checklist.md (R7); queue items stay human-gated.
+Next: operator reviews/merges PR #19; then executes docs/human-validation-checklist.md (R7). Queue items stay human-gated.
