@@ -1,5 +1,14 @@
 # STATE (digest, overwrite each turn)
 
+## 2026-12-15 turn 2 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
+
+- INTAKE: sandbox re-cloned to base `f99e4da` with the prior patchset as working-tree mods; `git diff da83b9d` empty -> mixed reset to `da83b9d` (no content lost, no operator edit discarded); remote head confirmed `da83b9d`.
+- DELIVERED: section 5 claims `recheck_by` freshness guard — `validate_state` (valid ISO date strictly after access/date anchor; time-sensitive base labels SOURCED/SOURCED-THIRD-PARTY/UNVERIFIED* must carry recheck_by; VERIFIED-LOCAL/CONFIRMED/INFERRED exempt with documented rationale), `turn_check --mutate` claims controls (4 total), 7 unittests, catalogue-contract expiry gate (`expired_default_on_claim_refs`, real-clock test + synthetic negative control), optimizer task `prompt-claims-recheck-freshness` (prompt_compliance, independent rescan). Product runtime does not read CLAIMS.csv by documented design; expiry gating is repository/CI-level (residual gap noted in PLATFORM).
+- PROMOTION (section 18): README count-drift family (3 prior occurrences, fp `0fbc8d2ef6f9` not reproducible — own fp `9a716155c192` recorded) enforced one level up: core unittest `test_readme_test_count_matches_discovery` with nested discovery; README count 394 -> 404.
+- CAMPAIGN: autonomous deterministic CRSI continue-chain structural -> safety_docs -> prompt_compliance -> deep_correctness all 100/100 with SIM `carried_from` intact; final `all` 17/17 evolve + 16/16 held_out.
+- VERIFIED (local): 404/404 unittest; validate_state OK; turn_check --mutate 4/4; verify.py 19 pass / 1 PS skip; optimizer all 100/100; git diff --check clean. UNEXECUTED: R1/R2/R4/R5/R5b (Windows CI), R7 human gate. Product .ps1 untouched; no image/endpoint/tenant/firmware access.
+- Prior sections below are historical and retain their own branch attribution.
+
 ## 2026-12-15 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
 
 - INTAKE: PR #16 merged (main tip `f99e4da`, CI run 49671069942 success); prior HANDOFF/BLOCKERS/INTENT/STATE still named the merged branch — reconciled this slice. Fresh branch had no commits; tree was clean.

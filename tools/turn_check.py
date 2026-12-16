@@ -134,6 +134,68 @@ def ledger_mutation_check():
     return 0
 
 
+def claims_recheck_mutation_check():
+    """Negative controls for the section 5 recheck_by contract.
+
+    Proves validate() rejects a time-sensitive claim without a recheck_by date
+    and a recheck_by that is not a real calendar date.
+    """
+    def build_state(root: Path, claim_row) -> None:
+        state = root / "state"
+        state.mkdir()
+        (state / "QUEUE.json").write_text("[]", encoding="utf-8")
+        (state / "INTENT.json").write_text("{}", encoding="utf-8")
+        (state / "HANDOFF.md").write_text("# HANDOFF\n\n- line\n", encoding="utf-8")
+        (state / "GUARDS.md").write_text("# GUARDS\n\n- G-ONE: line\n", encoding="utf-8")
+        (state / "LEDGER.jsonl").write_text(
+            json.dumps({"id": "L-1", "date": "2026-12-10", "category": "tool",
+                        "fp": "0123456789ab", "status": "fixed"}) + "\n",
+            encoding="utf-8",
+        )
+        with (state / "CLAIMS.csv").open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow([
+                "id", "date", "label", "claim", "source_url", "publisher",
+                "published_or_updated", "accessed", "supporting_excerpt", "limits",
+                "recheck_by",
+            ])
+            writer.writerow(claim_row)
+
+    sourced_no_recheck = ["C-1", "2026-12-10", "SOURCED", "claim", "", "", "",
+                          "2026-12-10", "excerpt", "limits", ""]
+    bad_recheck_date = ["C-2", "2026-12-10", "SOURCED", "claim", "", "", "",
+                        "2026-12-10", "excerpt", "limits", "2027-13-45"]
+
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        build_state(root, sourced_no_recheck)
+        try:
+            validate(root)
+        except ValueError as error:
+            if "requires recheck_by" not in str(error):
+                raise
+        else:
+            print("claims recheck mutation check failed: SOURCED without recheck accepted",
+                  file=sys.stderr)
+            return 1
+
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        build_state(root, bad_recheck_date)
+        try:
+            validate(root)
+        except ValueError as error:
+            if "invalid recheck_by" not in str(error):
+                raise
+        else:
+            print("claims recheck mutation check failed: invalid recheck_by accepted",
+                  file=sys.stderr)
+            return 1
+
+    print("mutation check passed: time-sensitive claim without recheck and invalid recheck_by rejected")
+    return 0
+
+
 def queue_mutation_check():
     item = {"id": "NEG", "title": "negative fixture", "goal": "G7", "dependencies": [],
             "status": "in_progress", "done_when": ["test"], "evidence": []}
@@ -160,7 +222,8 @@ def main():
         csv_result = mutation_check()
         queue_result = queue_mutation_check()
         ledger_result = ledger_mutation_check()
-        return csv_result or queue_result or ledger_result
+        claims_result = claims_recheck_mutation_check()
+        return csv_result or queue_result or ledger_result or claims_result
     validate(ROOT)
     print("state JSON, LEDGER.jsonl, and claims CSV are valid")
     if args.strict:

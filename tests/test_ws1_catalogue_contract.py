@@ -14,6 +14,7 @@ Negative controls mutate a valid document and assert the schema validator raises
 import copy
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,8 @@ sys.path.insert(0, str(ROOT / "tests"))  # import sibling schema module (tests/ 
 
 from ws1_catalogue_schema import (  # noqa: E402
     CATALOGUE, CLAIMS, GOLDEN, EXPECTED_STATIC_ROWS, PARAM_DRIVEN_POSITIONS,
-    catalogue_path_allowed, load_catalogue, load_claims, load_json, validate_catalogue, CatalogueSchemaError,
+    catalogue_path_allowed, expired_default_on_claim_refs, load_catalogue, load_claims,
+    load_claim_recheck_rows, load_json, validate_catalogue, CatalogueSchemaError,
 )
 
 PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
@@ -163,6 +165,37 @@ class TestWs1CatalogueSchema(unittest.TestCase):
         for row in SHIPPED_SETTINGS:
             for c in row["claims"]:
                 self.assertIn(c, self.claims, f"claim {c!r} referenced by {row['id']} missing from CLAIMS.csv")
+
+    def test_no_default_on_row_is_gated_by_an_expired_claim(self):
+        """Section 5: an expired time-sensitive claim may not gate a write.
+
+        Uses the real clock on purpose: when a default-on row's claim passes its
+        recheck_by date this test fails until the evidence is re-verified and the
+        recheck_by refreshed (or the row is demoted). That forcing function is the
+        contract, not a flake.
+        """
+        claim_rows = load_claim_recheck_rows(CLAIMS)
+        violations = expired_default_on_claim_refs(SHIPPED_SETTINGS, claim_rows, date.today())
+        self.assertEqual(
+            violations, [],
+            "section 5: expired claims must not gate default-on writes; "
+            f"violations (row, claim, recheck_by): {violations}",
+        )
+
+    def test_expired_default_on_claim_negative_control(self):
+        """The expiry detector must fire on a stale claim and stay quiet for off rows."""
+        stale = {"label": "SOURCED", "recheck_by": "2020-01-01",
+                 "accessed": "2019-10-03", "date": "2019-10-03"}
+        on_rows = [{"id": "W1-FAKE-ON", "default_state": "on", "claims": ["X-STALE"]}]
+        off_rows = [{"id": "W1-FAKE-OFF", "default_state": "off", "claims": ["X-STALE"]}]
+        optin_rows = [{"id": "W1-FAKE-OPT", "default_state": "opt-in", "claims": ["X-STALE"]}]
+        today = date(2026, 12, 15)
+        self.assertEqual(
+            expired_default_on_claim_refs(on_rows, {"X-STALE": stale}, today),
+            [("W1-FAKE-ON", "X-STALE", "2020-01-01")],
+        )
+        self.assertEqual(expired_default_on_claim_refs(off_rows, {"X-STALE": stale}, today), [])
+        self.assertEqual(expired_default_on_claim_refs(optin_rows, {"X-STALE": stale}, today), [])
 
     def test_anti_mdm_rows_carry_specific_claim_anchors(self):
         for row in SHIPPED_SETTINGS:

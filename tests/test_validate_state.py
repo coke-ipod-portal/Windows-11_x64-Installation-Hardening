@@ -278,6 +278,75 @@ class ValidateStateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "non-ISO date"):
                 validate_ledger(root)
 
+    # --- CLAIMS.csv recheck_by contract (section 5: time-sensitive claims) ---
+
+    @staticmethod
+    def claim_row(label="VERIFIED-LOCAL", recheck_by="", accessed="2026-12-10",
+                  claim_date="2026-12-10", claim_id="C-1"):
+        return [claim_id, claim_date, label, "claim text", "", "", "", accessed,
+                "excerpt", "limits", recheck_by]
+
+    def test_claims_accepts_time_sensitive_row_with_future_recheck(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [self.claim_row(label="SOURCED", recheck_by="2027-03-10")])
+            validate(root)
+
+    def test_claims_reject_invalid_recheck_date_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [self.claim_row(recheck_by="2027-13-45")])
+            with self.assertRaisesRegex(ValueError, "invalid recheck_by"):
+                validate(root)
+
+    def test_claims_reject_malformed_recheck_shape_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [self.claim_row(recheck_by="03/13/2027")])
+            with self.assertRaisesRegex(ValueError, "invalid recheck_by"):
+                validate(root)
+
+    def test_claims_reject_time_sensitive_label_without_recheck_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [self.claim_row(label="SOURCED", recheck_by="")])
+            with self.assertRaisesRegex(ValueError, "time-sensitive .* requires recheck_by"):
+                validate(root)
+
+    def test_claims_reject_parenthesized_unverified_without_recheck_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(
+                root, [self.claim_row(label="UNVERIFIED (community-consistent)", recheck_by="")]
+            )
+            with self.assertRaisesRegex(ValueError, "time-sensitive .* requires recheck_by"):
+                validate(root)
+
+    def test_claims_reject_recheck_not_after_anchor_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(
+                root,
+                [self.claim_row(label="SOURCED", recheck_by="2026-12-09",
+                                accessed="2026-12-10")],
+            )
+            with self.assertRaisesRegex(ValueError, "not after its anchor date"):
+                validate(root)
+
+    def test_claims_local_labels_exempt_from_recheck_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(
+                root,
+                [
+                    self.claim_row(label="VERIFIED-LOCAL", recheck_by="", claim_id="C-LOCAL"),
+                    self.claim_row(label="CONFIRMED (operator assumption)", recheck_by="",
+                                   claim_id="C-CONF"),
+                    self.claim_row(label="INFERRED", recheck_by="", claim_id="C-INFER"),
+                ],
+            )
+            validate(root)
+
 
 if __name__ == "__main__":
     unittest.main()

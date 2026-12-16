@@ -14,7 +14,24 @@ MAX_OPEN_QUEUE_ITEMS = 12
 MAX_HANDOFF_LINES = 25
 MAX_GUARDS_LINES = 20
 LEDGER_FP_RE = re.compile(r"^[0-9a-f]{12}$")
-LEDGER_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Section 5: these labels cite external or unverified-external behavior, so they are
+# time-sensitive by nature and must carry recheck_by (default 90 days). VERIFIED-LOCAL
+# (repository provenance/test evidence), CONFIRMED (operator assumptions per section 2),
+# and INFERRED (carries its limitation in `limits`) do not decay with vendor documents
+# and are exempt from the coverage rule; an expired recheck_by still blocks any write
+# gating regardless of label (enforced by the catalogue contract test).
+TIME_SENSITIVE_CLAIM_BASE_LABELS = frozenset({"SOURCED", "SOURCED-THIRD-PARTY", "UNVERIFIED"})
+
+
+def parse_iso_date(value):
+    """Return a datetime.date for a strict ISO calendar date, else None."""
+    if not isinstance(value, str) or not ISO_DATE_RE.match(value):
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        return None
 
 
 def non_blank_line_count(path):
@@ -114,7 +131,7 @@ def validate_ledger(root=ROOT):
             raise ValueError(f"LEDGER.jsonl line {line_number} has duplicate id {row_id!r}")
         seen_ids.add(row_id)
         date = row.get("date")
-        if not isinstance(date, str) or not LEDGER_DATE_RE.match(date):
+        if not isinstance(date, str) or not ISO_DATE_RE.match(date):
             raise ValueError(f"LEDGER.jsonl line {line_number} has a non-ISO date")
         try:
             datetime.strptime(date, "%Y-%m-%d")
@@ -182,6 +199,32 @@ def validate(root=ROOT):
                 )
             if not row[0] or not row[1] or not row[2]:
                 raise ValueError(f"CLAIMS.csv line {line_number} has an empty id/date/label")
+            # Section 5 recheck_by contract: a non-empty recheck_by must be a real
+            # calendar date strictly after the claim's access/date anchor, and every
+            # time-sensitive label must carry one. Expiry against write-gating rows is
+            # enforced by tests/test_ws1_catalogue_contract.py (the product cannot read
+            # CLAIMS.csv at an operator site by documented design).
+            recheck_raw = (row[10] or "").strip()
+            if recheck_raw:
+                recheck = parse_iso_date(recheck_raw)
+                if recheck is None:
+                    raise ValueError(
+                        f"CLAIMS.csv line {line_number} has an invalid recheck_by {recheck_raw!r}; "
+                        "expected an ISO calendar date"
+                    )
+                anchor_raw = (row[7] or "").strip() or (row[1] or "").strip()
+                anchor = parse_iso_date(anchor_raw)
+                if anchor is not None and recheck <= anchor:
+                    raise ValueError(
+                        f"CLAIMS.csv line {line_number} has recheck_by {recheck_raw!r} "
+                        f"not after its anchor date {anchor_raw!r}"
+                    )
+            base_label = row[2].split(" (", 1)[0]
+            if base_label in TIME_SENSITIVE_CLAIM_BASE_LABELS and not recheck_raw:
+                raise ValueError(
+                    f"CLAIMS.csv line {line_number} label {row[2]!r} is time-sensitive "
+                    "and requires recheck_by (section 5: default 90 days)"
+                )
 
 
 if __name__ == "__main__":

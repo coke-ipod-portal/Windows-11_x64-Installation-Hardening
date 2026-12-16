@@ -6,8 +6,10 @@ catalogue is structurally sound and every row's claims resolve to state/CLAIMS.c
 It doubles as the negative-control fixture generator: mutate a valid document and
 assert the validator raises.
 """
+from datetime import date
 from pathlib import Path
 import csv
+import io
 import json
 import re
 
@@ -57,6 +59,64 @@ def load_claims(claims_path=CLAIMS):
                 raise ValueError(f"CLAIMS.csv line {line_number} has {len(row)} fields; expected 11")
             ids.add(row[0])
         return ids
+
+
+def load_claim_recheck_rows(claims_path=CLAIMS):
+    """Return {claim_id: {label, recheck_by, accessed, date}} for freshness checks.
+
+    Complements load_claims (ids only) with the fields section 5 needs: the
+    recheck_by expiry date and its access/date anchor.
+    """
+    out = {}
+    raw = Path(claims_path).read_bytes()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        raw = raw[3:]
+    stream = io.StringIO(raw.decode("utf-8"))
+    reader = csv.reader(stream)
+    header = next(reader, None)
+    if header != EXPECTED_CLAIMS_HEADER:
+        raise ValueError("CLAIMS.csv must use the eleven expected columns")
+    for row in reader:
+        if not row:
+            continue
+        if len(row) != len(EXPECTED_CLAIMS_HEADER):
+            raise ValueError(f"CLAIMS.csv has {len(row)} fields; expected 11")
+        out[row[0]] = {
+            "label": row[2],
+            "recheck_by": row[10].strip(),
+            "accessed": row[7].strip(),
+            "date": row[1].strip(),
+        }
+    return out
+
+
+def expired_default_on_claim_refs(settings, claim_rows, today):
+    """Section 5: a claim whose recheck_by has passed may not gate a write.
+
+    Returns [(row_id, claim_id, recheck_by)] for every default-on catalogue row
+    that references a claim with a non-empty recheck_by strictly before ``today``.
+    Claims without recheck_by are governed by the time-sensitive coverage rule in
+    tools/validate_state.py; this function is the expiry half only. Missing claim
+    ids are reported by test_every_row_claim_resolves, not duplicated here.
+    """
+    violations = []
+    for row in settings:
+        if str(row.get("default_state", "")).strip().lower() != "on":
+            continue
+        for claim_id in row.get("claims") or []:
+            info = claim_rows.get(str(claim_id))
+            if not info:
+                continue
+            recheck = info.get("recheck_by", "")
+            if not recheck:
+                continue
+            try:
+                recheck_date = date.fromisoformat(recheck)
+            except ValueError:
+                continue  # malformed dates are rejected by the state gate
+            if recheck_date < today:
+                violations.append((row.get("id"), str(claim_id), recheck))
+    return violations
 
 
 class CatalogueSchemaError(ValueError):

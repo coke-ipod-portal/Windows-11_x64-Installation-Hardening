@@ -5,6 +5,10 @@ Windows APIs. Each guard asserts the safety-relevant marker in the canonical imp
 compatibility shims are checked separately.
 """
 from pathlib import Path
+import os
+import re
+import subprocess
+import sys
 import unittest
 
 
@@ -163,6 +167,32 @@ class ReviewFixGuards(unittest.TestCase):
         self.assertIn("T112-CI-GREEN-CORRECTION", claims)
         self.assertIn("not on the current branch", claims)
         self.assertIn("T115-CURRENT-BRANCH-CI", claims)
+
+    def test_readme_test_count_matches_discovery(self):
+        """README count-drift family (3 prior ledger occurrences, fp 0fbc8d2ef6f9).
+
+        The README R0 'RUN - N tests pass' figure must equal real discovery. This
+        promotes enforcement from the optimizer's held-out docs-readme-test-count
+        task into the core suite that CI portable-tests runs on every push. The
+        nested discovery sets CRSI_EVAL_NESTED=1 so this test and the optimizer
+        end-to-end test skip their own subprocesses (no recursion).
+        """
+        if os.environ.get("CRSI_EVAL_NESTED") == "1":
+            return
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        documented = re.search(r"RUN — (\d+) tests pass", readme)
+        self.assertIsNotNone(documented, "README R0 row must document a test count")
+        env = {**os.environ, "CRSI_EVAL_NESTED": "1"}
+        proc = subprocess.run(
+            [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+            cwd=ROOT, env=env, text=True, capture_output=True, timeout=300,
+        )
+        ran = re.search(r"Ran (\d+) tests?", proc.stderr + proc.stdout)
+        self.assertIsNotNone(ran, "nested discovery must report a test count")
+        self.assertEqual(
+            int(documented.group(1)), int(ran.group(1)),
+            f"README claims {documented.group(1)} tests; discovery ran {ran.group(1)}",
+        )
 
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")

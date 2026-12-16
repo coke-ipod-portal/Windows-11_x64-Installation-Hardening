@@ -440,6 +440,99 @@ def _check_ledger_row_contract(harness_dir: Path) -> TaskResult:
     )
 
 
+def _check_claims_recheck_freshness(harness_dir: Path) -> TaskResult:
+    """Independent scan of the section 5 claims recheck_by contract.
+
+    Deliberately does NOT import tools/validate_state or the test schema module:
+    if either gate is weakened, this scan still fails on a malformed recheck_by,
+    a time-sensitive label (SOURCED / SOURCED-THIRD-PARTY / UNVERIFIED*) without
+    one, a recheck date not after its access/date anchor, or a default-on
+    catalogue row gated by an expired claim.
+    """
+    claims_path = harness_dir / "state" / "CLAIMS.csv"
+    catalogue_path = harness_dir / "WIM-Servicer-Catalogue.json"
+    if not claims_path.is_file():
+        return TaskResult(task_id="prompt-claims-recheck-freshness", passed=False,
+                          score=0.0, error="state/CLAIMS.csv missing",
+                          files_hint=["state/CLAIMS.csv"])
+    if not catalogue_path.is_file():
+        return TaskResult(task_id="prompt-claims-recheck-freshness", passed=False,
+                          score=0.0, error="WIM-Servicer-Catalogue.json missing",
+                          files_hint=["WIM-Servicer-Catalogue.json"])
+    import csv as _csv
+    from datetime import date as _date
+
+    def parse_iso(value):
+        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            return None
+        try:
+            return _date.fromisoformat(value)
+        except ValueError:
+            return None
+
+    problems = []
+    claim_rows = {}
+    with claims_path.open(encoding="utf-8", newline="") as stream:
+        reader = _csv.reader(stream)
+        header = next(reader, None)
+        if header != ["id", "date", "label", "claim", "source_url", "publisher",
+                      "published_or_updated", "accessed", "supporting_excerpt",
+                      "limits", "recheck_by"]:
+            return TaskResult(task_id="prompt-claims-recheck-freshness", passed=False,
+                              score=0.0, error="CLAIMS.csv header drift",
+                              files_hint=["state/CLAIMS.csv"])
+        for line_number, row in enumerate(reader, start=2):
+            if not row:
+                continue
+            if len(row) != 11:
+                problems.append(f"line {line_number} has {len(row)} fields")
+                continue
+            claim_id, claim_date, label = row[0], row[1], row[2]
+            recheck_raw = (row[10] or "").strip()
+            if recheck_raw:
+                recheck = parse_iso(recheck_raw)
+                if recheck is None:
+                    problems.append(f"line {line_number} invalid recheck_by {recheck_raw!r}")
+                else:
+                    anchor_raw = (row[7] or "").strip() or (row[1] or "").strip()
+                    anchor = parse_iso(anchor_raw)
+                    if anchor is not None and recheck <= anchor:
+                        problems.append(f"line {line_number} recheck_by not after anchor")
+            base_label = label.split(" (", 1)[0]
+            if base_label in ("SOURCED", "SOURCED-THIRD-PARTY", "UNVERIFIED") and not recheck_raw:
+                problems.append(f"line {line_number} time-sensitive label {label!r} lacks recheck_by")
+            claim_rows[claim_id] = recheck_raw
+    today = _date.today()
+    catalogue = json.loads(catalogue_path.read_text(encoding="utf-8"))
+    for row in catalogue.get("settings", []):
+        if str(row.get("default_state", "")).strip().lower() != "on":
+            continue
+        for claim_id in row.get("claims") or []:
+            recheck_raw = claim_rows.get(str(claim_id), "")
+            if not recheck_raw:
+                continue
+            recheck = parse_iso(recheck_raw)
+            if recheck is not None and recheck < today:
+                problems.append(
+                    f"default-on row {row.get('id')} gated by expired claim "
+                    f"{claim_id} (recheck_by {recheck_raw})"
+                )
+    if problems:
+        return TaskResult(
+            task_id="prompt-claims-recheck-freshness",
+            passed=False,
+            score=0.0,
+            error="; ".join(problems[:5])[:600],
+            files_hint=["state/CLAIMS.csv"],
+        )
+    return TaskResult(
+        task_id="prompt-claims-recheck-freshness",
+        passed=True,
+        score=100.0,
+        summary=f"claims recheck_by contract holds ({len(claim_rows)} claims)",
+    )
+
+
 def _check_readme_test_count(harness_dir: Path) -> TaskResult:
     readme = harness_dir / "README.md"
     if not readme.is_file():
@@ -1248,6 +1341,19 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
         _check_queue_metadata_sync,
     ),
     # --- Prompt compliance suite (Sections 1-21) ---
+    "prompt-claims-recheck-freshness": (
+        TaskSpec(
+            id="prompt-claims-recheck-freshness",
+            title="Claims recheck_by freshness gate",
+            category="prompt_compliance",
+            description=(
+                "Section 5: time-sensitive claim labels carry a valid unexpired "
+                "recheck_by and no default-on catalogue row is gated by an expired claim."
+            ),
+            split="evolve",
+        ),
+        _check_claims_recheck_freshness,
+    ),
     "prompt-image-shape-classifier": (
         TaskSpec(
             id="prompt-image-shape-classifier",
