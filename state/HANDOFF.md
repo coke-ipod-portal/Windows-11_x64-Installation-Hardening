@@ -1,21 +1,20 @@
 # HANDOFF (<=25 lines) — current slice
 Branch: arena/9db1fc72-windows-11-x64-installation-ha; base f99e4da (merge of PR #16 into main).
-PR #18 OPEN per explicit user request: https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/pull/18
-(base main, head f0e003b, 16 files +914/-287, MERGEABLE; PR-head CI run 49720549746 green 4/4).
-PR #17 earlier MERGED (head 4d26205). Merge/close stays operator-only.
-Slice: humanize README + related docs so no AI/LLM sniff remains, workflow-pinned content exempt.
-Research first (5 sources on AI tells: em-dash density, triads, prep-start connectives, false
-contrast, hedges, uniform rhythm, flagged vocab) plus the user's negatives: no em dashes, no
-rule-of-three, no sentence-initial prepositions, casual fragments, minuscule grammar slips.
-Delivered: full README rewrite in a human researcher voice (fragments, uneven sections,
-sentence-case headings, 2 seeded agreement slips); 45 exact substitutions across 10 files
-(runbook, ws2-artifact-matrix, roadmap, checklist, live-lab, offline-inventory, crsi docs,
-SPEC_WS1/2/STANDARDS): dashes to commas/colons, prep-starts rephrased, one seeded runbook slip.
-Exempt and untouched: README rung table RUN — rows (regex-pinned), IR warning blockquote
-(verbatim), code blocks/commands, state/*, PROGRESS, DONE, SKILL file, product .ps1, tests.
-Verified: 405/405 unittest; validate_state OK; verify.py 19 pass / 1 PS skip; optimizer all
-100.0/100.0; diff --check clean; README pins + IR exact rechecked; 0 dashes outside the rung
-table; 0 prep-starts outside the pinned warning; 24/24 TOC anchors resolve.
-Guards 20/20; queue 6 blocked (5 gate:human, 1 evidence-exhausted). R7 = gate:human.
-CI GREEN: run 49715253827 on head 08dd569 — state, parse (R1/R2/R4/R5), portable-tests (405), r5b 4/4.
-Next: operator reviews/merges PR #18; then executes docs/human-validation-checklist.md (R7).
+PR #18 MERGED by operator (head f0e003b, merged as c76e64d); PR #17 earlier MERGED. Merge/close stays operator-only.
+Slice: optimizer directive — researched anti-MDM provisions + WS2 firewall egress blocks + full regression before/after/between.
+Delivered: `-EgressBlockListPath` on both param sets (bare-IP evidence-bearing list, plan-bound, pre-write
+FirewallRules snapshot, run-tagged v2.30 outbound Block values, byte readback at Verify, default run = zero
+firewall writes); Automatic-Device-Join task disable (default-on behind `-SkipAntiMDM`, BOM-preserving Enabled
+flip, .xml.bak beside evidence, NotApplicable/Blocked paths); `-EnableWorkplacePageHide` (absent-only
+SettingsPageVisibility, never merges, Conflict recorded); WS1+WS2 plan/apply/verify/rollback wiring plus nested
+context and manifest fields.
+Evidence: claims C-0019..C-0023, all recheck_by 2027-03-15; CLAIMS.csv 116 lines.
+Docs: README param rows + count pin 414; ws2-artifact-matrix firewall/task rows; research matrix G2/G4/WS2-NET;
+antimdm-scope new section; human checklist B5/B5a/B12/C/F rows.
+Tests: 414/414 unittest; tests/test_egress_block_and_antimdm.py (9); Pester Describe with diagnostics. R4 fixes:
+PSObject property bag, ref-free IP parse, untyped ExistingValue, array-safe address assignment, ToArray return,
+concat fixture (literal JSON braces break -f).
+CI GREEN: run 49738068747 on head 65ee77b — state, portable-tests (414), parse (R1/R2/R4/R5), r5b 4/4.
+Optimizer: `run --suite all` 100.0/100.0 at round 0 (17 evolve / 16 held), stopped early.
+Guards 20/20 = LIMIT; queue 6 blocked (5 gate:human, 1 evidence-exhausted). R7 = gate:human.
+Next: operator executes docs/human-validation-checklist.md (R7); queue items stay human-gated.

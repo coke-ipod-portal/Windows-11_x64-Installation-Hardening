@@ -1,18 +1,18 @@
 {
-  "schema": "intent/1",
-  "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
-  "current_slice": "Turn 2: claims recheck_by freshness guard (validate_state rules + 2 mutation controls + 7 unittests + catalogue expiry contract tests + optimizer prompt-claims-recheck-freshness task), README count-drift enforcement promotion to core unittest (family fp 0fbc8d2ef6f9 unreproducible; own fp 9a716155c192), autonomous CRSI continue-chain campaign across all 4 suites at 100% with SIM transfer, sandbox re-clone reconciled to da83b9d. Product .ps1 untouched. Push 82e1cdf -> Actions run 49691157906: state/parse/portable-tests/r5b all success. PR #17 opened per explicit user request (create only); PR-head run 49703285675 green.",
-  "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
-  "acceptance_checks": [
-    "python3 -m unittest discover -s tests passes (404 tests, incl. README count == discovery).",
-    "python3 verify.py passes with 19 pass and only the documented Windows-runtime skip.",
-    "python3 tools/validate_state.py exits 0 including ledger and claims recheck rules.",
-    "python3 tools/turn_check.py --mutate passes all four negative controls.",
-    "Optimizer continue-chain (structural->safety_docs->prompt_compliance->deep_correctness) and --suite all reach 100/100.",
-    "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5).",
-    "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
-  ],
-  "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. PR #17 is the merge vehicle; closing it (operator-only) reverses the external write.",
-  "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
-  "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human."
+ "schema": "intent/1",
+ "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
+ "current_slice": "Anti-MDM + egress slice complete: Automatic-Device-Join task disable (default-on, -SkipAntiMDM), -EnableWorkplacePageHide absent-only page hide, -EgressBlockListPath plan-bound opt-in firewall egress blocks with pre-write snapshot and Verify readback; claims C-0019..C-0023; README/matrix/checklist/scope docs updated; 414/414 portable tests; CI run 49738068747 green 4/4 on 65ee77b after six R4 defect fixes; optimizer suite all 100.0/100.0. No PR requested this slice; R7 and queue items remain gate:human.",
+ "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
+ "acceptance_checks": [
+  "python3 -m unittest discover -s tests passes (404 tests, incl. README count == discovery).",
+  "python3 verify.py passes with 19 pass and only the documented Windows-runtime skip.",
+  "python3 tools/validate_state.py exits 0 including ledger and claims recheck rules.",
+  "python3 tools/turn_check.py --mutate passes all four negative controls.",
+  "Optimizer continue-chain (structural->safety_docs->prompt_compliance->deep_correctness) and --suite all reach 100/100.",
+  "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5).",
+  "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
+ ],
+ "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. PR #17 is the merge vehicle; closing it (operator-only) reverses the external write.",
+ "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
+ "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human."
 }
