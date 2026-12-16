@@ -66,11 +66,14 @@ reduction, so the image receives the same researched local baseline that is vali
 |---|---|---|---|
 | `AutoEnrollMDM` | `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM` | `REG_DWORD 0` | ADMX `MDM.admx` policy `MDM_JoinMDM_DisplayName` (valueName `AutoEnrollMDM`); Microsoft Learn "Enroll a Windows 10 device automatically using Group Policy" (GPO = automatic MDM enrollment using default Entra credentials). `SOURCED` (C-0014). |
 | `DisableRegistration` | `SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM` | `REG_DWORD 1` | ADMX `MDM.admx` policy `MDM_MDM_DisplayName` (valueName `DisableRegistration`); Microsoft Learn "Mobile device enrollment": "Corresponding registry key: HKLM\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM\DisableRegistration (REG_DWORD)." `SOURCED` (C-0015, WS1-ADMX-EXACT-MAPPING-001). |
-| `BlockAADWorkplaceJoin` | `SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` | `REG_DWORD 1` | ADMX `WorkplaceJoin.admx`; Microsoft Learn "Device identity and desktop virtualization": set `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin: "BlockAADWorkplaceJoin"=dword:00000001` (Windows 10 1803+); Microsoft Entra FAQ (WS2-WPJ-005, C-0017). `SOURCED`. |
+| `BlockAADWorkplaceJoin` | `SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` | `REG_DWORD 1` | Microsoft Learn "Device identity and desktop virtualization": set `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin: "BlockAADWorkplaceJoin"=dword:00000001` (Windows 10 1803+); Microsoft Entra FAQ (WS2-WPJ-005, C-0017). `SOURCED`. |
 
-ADMX contract verified locally on 2026-12-14 by inspecting `vendor/admx/staging_MDM.admx.txt` and
-`vendor/admx/staging_WorkplaceJoin.admx.txt` (`VERIFIED-LOCAL`; package authenticity is
-operator-asserted per WS1-ADMX-EXACT-MAPPING-001).
+ADMX contract verified locally by inspecting `vendor/admx/staging_MDM.admx.txt` (defines
+`AutoEnrollMDM`, `DisableRegistration`) and `vendor/admx/staging_WorkplaceJoin.admx.txt` (defines
+`autoWorkplaceJoin` only) on 2026-12-14 (`VERIFIED-LOCAL`; package authenticity is operator-asserted
+per WS1-ADMX-EXACT-MAPPING-001). Re-inspection on 2026-12-15 confirmed `BlockAADWorkplaceJoin`
+appears in none of the 236 vendored files; its evidence is the Entra FAQ claims, recorded as
+`WS2-OFFLINE-ADMX-001-CORR`. Full corpus inventory: `docs/vendor-admx-inventory.md`.
 
 ### What the mounted-image path cannot do (must not be simulated)
 

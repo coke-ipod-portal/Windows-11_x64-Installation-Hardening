@@ -56,7 +56,14 @@ Research backing the three local policy rows is recorded in `state/CLAIMS.csv` (
 C-0017, WS2-WPJ-005) and in the ADMX crosswalk in this repository. The exact MDM and Workplace Join
 mappings were inspected in `vendor/admx/staging_MDM.admx.txt` and
 `vendor/admx/staging_WorkplaceJoin.admx.txt` on 2026-12-14 (`VERIFIED-LOCAL`, not a claim about runtime
-behavior or the corpus's vendor authenticity). Microsoft Learn sources opened this session support
+behavior or the corpus's vendor authenticity); re-inspection on 2026-12-15 found `BlockAADWorkplaceJoin`
+in none of the 236 files (`WS2-OFFLINE-ADMX-001-CORR`). All 94 ADMX-mapped catalogue rows are now
+re-derived from the XML by `tests/test_catalogue_admx_semantics.py`, using the Microsoft
+[MS-GPREG ADMX Policy Definition Schema](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpreg/81a89003-5121-4216-b788-fde8daa71c78)
+and the
+[PolicyDefinitions schema element reference](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/policy/schema-root)
+(both accessed 2026-12-15) for class/value-type semantics; the full corpus inventory is
+`docs/vendor-admx-inventory.md`. Microsoft Learn sources opened this session support
 the exact policy names/paths and their documented scope; the limits above are retained. Network
 containment remains a deliberate non-goal because shared endpoints and bypasses make generic blocking
 unsafe. URLs and supporting excerpts live in `state/CLAIMS.csv`.
