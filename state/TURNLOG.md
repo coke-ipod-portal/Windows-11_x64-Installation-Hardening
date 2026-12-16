@@ -163,3 +163,13 @@
 - CI CATCH+FIX: `f2396d0` pushed -> parse job FAILED (runs 49804436572 + 49804452359): DotSource Pester pins `159` and default selection `94` (CI-only; local suite green). Fix `f2544d5`: 164 / 98 (94 sourced static + 4 parameter rows), W1-0161 added to default-exclusion list, harness BOM restored after edit_file strip. New pair **49805313237 + 49805332629 GREEN 4/4** (portable-tests, state, parse, r5b). Ledger `R4-CATALOGUE-PIN-DRIFT-2026-12-15` fp recorded -> LEDGER **146 rows**.
 - Battery: unittest **482 OK**; optimizer `run --suite all` **100.0** (round 0, problems 0); `turn_check --mutate` 4/4; `validate_state` OK; `verify.py` 20 pass/1 skip; BOM exactly once + LF-only on product and harness; `git diff --check` clean.
 - UNEXECUTED: R1/R2/R4/R5/R5b locally (Windows CI only - both executed green in CI); R7 runtime effect of all five rows (booted-image human gate); Defender-active requirement for PUA/NP. No image, endpoint, tenant or firmware touched.
+
+
+## 2026-12-15 — Double-check pass over the research slice (corrections)
+
+- INTAKE: re-verified git/PR/CI state (head `caea7ab` CLEAN, prior pairs green), then swept the repo for stale count pins the research slice missed: catalogue `description` (159), operator-runbook, residual-risk, ws2-artifact-matrix, roadmap F5 label count (153) and platform-inspection row (159/156/153), and — critically — `optimizer/domains/win11_hardening.py` (literal 159 row pin + literal README token + stale summary strings).
+- OPTIMIZER: full-matrix evaluation (5 suites x evolve/held_out) isolated exactly one failure: `prompt-catalogue-tier-window` (prompt_compliance/held_out 80.0; all/held_out 93.75). Root cause: legitimate row-count change (159 -> 164) vs hardcoded pin; the prior turn's receipt read only `evolve_curve` (17/17) and missed `held_out_curve`.
+- FIXES: dynamic EXPECTED_STATIC_ROWS pin + `'N static'` README token in the domain check; neutralized stale summaries; e2e extended to assert suite=all held_out 100.0 (promotion of the finding into a durable test per spec-17); docs/description 159->164 x4; roadmap label counts corrected to 64 VL / 99 SOURCED / 1 UNVERIFIED (re-derived); ledger `OPT-HELDOUT-PIN-DRIFT-2026-12-15` fp `4b0820f8915f` -> LEDGER 147.
+- Battery: per-suite matrix all 100.0; `run --suite all` evolve 17/17 + held_out 16/16 (both 100.0), problems 0; unittest **482 OK** (e2e extended in place, no count change); `turn_check --mutate` 4/4; `validate_state` OK; `verify.py` 20+1; BOM once/LF-only; `git diff --check` clean.
+- CI: `7ca155a` pushed -> runs **49811580869 + 49811595533 GREEN 4/4** (portable-tests, state, parse, r5b).
+- UNEXECUTED unchanged: R1/R2/R4/R5/R5b local (CI-only, green in CI); R7 runtime gates for the five new rows.
