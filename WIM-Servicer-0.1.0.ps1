@@ -31,6 +31,9 @@ PSScriptInfo
     It never weakens a safety gate: no Skip*, -Discard, -Force, or
     -SkipVerification; -NvramMode stays EnrollmentOnly; WS2 authorizations,
     risk-gate acknowledgments, and operator-supplied paths are never set.
+    An explicit -<name>:$false alongside -KitchenSink opts that one flag
+    out; any operator-supplied Skip* still wins at catalogue-filter time.
+    KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
     .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
@@ -176,7 +179,7 @@ param(
     # (Aggressive keeps its own explicit confirmation), WS2 authorizations and
     # risk-gate acknowledgments (fact assertions, not capabilities), and
     # operator-supplied paths such as -EgressBlockListPath (never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every explicit opt-in capability switch in one flag (-Backup, all Enable* opt-ins, -StageFirstBootPayload, -StageFirstLogonTask). Never weakens a safety gate: no Skip*, -Discard, -Force, -SkipVerification; -NvramMode stays EnrollmentOnly; WS2 authorization/risk-gate parameters and operator-supplied paths (e.g. -EgressBlockListPath) are never set.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every explicit opt-in capability switch in one flag (-Backup, all Enable* opt-ins, -StageFirstBootPayload, -StageFirstLogonTask). Never weakens a safety gate: no Skip*, -Discard, -Force, -SkipVerification; -NvramMode stays EnrollmentOnly; WS2 authorization/risk-gate parameters and operator-supplied paths (e.g. -EgressBlockListPath) are never set; an explicit -<name>:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -7468,20 +7471,26 @@ try {
     # opt-in capability in one flag. Runs after parameter binding inside the
     # non-dot-sourced main path, so -WhatIf preview and real runs observe the
     # same values, and every downstream variable-based reader sees them.
+    # Each assignment is guarded by a presence check: an operator who spelled
+    # a flag explicitly (-EnableX:$false) keeps that choice; only unnamed
+    # flags are filled in. Presence here is the deliberate mechanism (a
+    # reader must never test presence after this expansion - the key stays
+    # absent while the variable is $true; readers use the variables).
     # Deliberately NOT expanded (see the parameter HelpMessage): Skip*,
     # -Discard, -Force, -SkipVerification, -NvramMode, WS2 authorizations /
-    # risk-gate acknowledgments, and operator-supplied paths.
+    # risk-gate acknowledgments, and operator-supplied paths. Any
+    # operator-supplied Skip* still wins at catalogue-filter time.
     if ($KitchenSink) {
-        $Backup = $true
-        $EnableUnverifiedWorkplaceJoinValue = $true
-        $EnableWorkplacePageHide = $true
-        $EnableUnverifiedWpbtValue = $true
-        $EnableUnsourcedCatalogueRows = $true
-        $EnableStoreAutoUpdateRestriction = $true
-        $EnableNetworkProtection = $true
-        $StageFirstBootPayload = $true
-        $StageFirstLogonTask = $true
-        Write-StatusLog '-KitchenSink enabled explicit opt-ins: Backup, EnableUnverifiedWorkplaceJoinValue, EnableWorkplacePageHide, EnableUnverifiedWpbtValue, EnableUnsourcedCatalogueRows, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, StageFirstBootPayload, StageFirstLogonTask. Unchanged: Skip* (none set), -Discard, -Force, -SkipVerification, -NvramMode EnrollmentOnly, -EgressBlockListPath (operator-supplied).' -Level Warning
+        if (-not $PSBoundParameters.ContainsKey('Backup')) { $Backup = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableUnverifiedWorkplaceJoinValue')) { $EnableUnverifiedWorkplaceJoinValue = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableWorkplacePageHide')) { $EnableWorkplacePageHide = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableUnverifiedWpbtValue')) { $EnableUnverifiedWpbtValue = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableUnsourcedCatalogueRows')) { $EnableUnsourcedCatalogueRows = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableStoreAutoUpdateRestriction')) { $EnableStoreAutoUpdateRestriction = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableNetworkProtection')) { $EnableNetworkProtection = $true }
+        if (-not $PSBoundParameters.ContainsKey('StageFirstBootPayload')) { $StageFirstBootPayload = $true }
+        if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
+        Write-StatusLog '-KitchenSink enabled explicit opt-ins: Backup, EnableUnverifiedWorkplaceJoinValue, EnableWorkplacePageHide, EnableUnverifiedWpbtValue, EnableUnsourcedCatalogueRows, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, StageFirstBootPayload, StageFirstLogonTask. Not set by -KitchenSink (an explicit -<name>:$false opts that one out): Skip*, -Discard, -Force, -SkipVerification, -NvramMode EnrollmentOnly, -EgressBlockListPath (operator-supplied); any operator-supplied Skip* still wins at catalogue-filter time.' -Level Warning
     }
     Write-StatusLog 'Disable-WpbtExecution v4 — offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
