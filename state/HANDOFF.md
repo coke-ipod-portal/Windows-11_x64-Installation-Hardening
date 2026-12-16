@@ -15,5 +15,7 @@ Campaign: optimizer continue-chain structural -> safety_docs -> prompt_complianc
 (all 100/100, SIM carried_from camp-prompt -> camp-deep) + all 17/17 evolve, 16/16 held_out.
 Local: verify.py 19 pass / 1 PS skip; 404/404 unittest; validate_state OK; 4 mutation controls OK;
 diff --check clean. R1/R2/R4/R5/R5b = windows-latest CI only; R7 = gate:human.
+CI GREEN: run 49691157906 on head 82e1cdf — state, parse (R1/R2/R4/R5 on windows-latest),
+portable-tests (404 incl. count-promotion test), r5b all success; annotations upstream only.
 Open items: 6 blocked (5 gate:human, 1 evidence-exhausted SEC-MDM-AUTOENROLL-DIRECTPATH-004).
-Next: push, record Windows CI run ID on this head; operator then executes R7 checklist.
+Next: operator executes docs/human-validation-checklist.md (R7) on an authorized Windows host.
