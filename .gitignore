@@ -21,3 +21,7 @@ plan.json
 apply-results.json
 verify.json
 ws2-eventlog.jsonl
+
+# CRSI+SIM optimizer run outputs (default --output-dir is <workspace>/.crsi-runs/<arm>).
+# Excluded from workspace copies too; never commit run artifacts.
+.crsi-runs/

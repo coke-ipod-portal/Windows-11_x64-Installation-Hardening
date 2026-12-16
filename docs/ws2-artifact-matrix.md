@@ -1,6 +1,6 @@
 # WS2 artifact-category matrix (mounted-image-only; live path retired)
 
-> **STATUS — CODE-AUDITED, NOT RUNTIME-VERIFIED.** WS2 is restricted to an already-mounted
+> **STATUS: CODE-AUDITED, NOT RUNTIME-VERIFIED.** WS2 is restricted to an already-mounted
 > Windows image (`-ImageRoot`). The former live-endpoint parameter set, dispatcher, orchestrator,
 > and live inventory/apply helpers have been removed from the canonical script. This matrix documents
 > bounded offline surfaces only; it does not claim runtime coverage.
@@ -37,7 +37,7 @@ mapping below for shared helpers and offline limitations.
 - Offline inventory is bounded and cannot establish current endpoint state or prove a finding.
 - Never delete `MS-Organization-Access` certificates or unrelated accounts/configuration.
 
-## WS2 mounted-image-only (WHIM) remediation model — live path retired
+## WS2 mounted-image-only (WHIM) remediation model, live path retired
 
 The correction point for WS2 is the **Windows image already mounted by WS1**, not a live endpoint.
 The `LiveRemediation` parameter set, dispatcher, orchestrator, and compatibility wrapper route have
@@ -59,7 +59,7 @@ file/hive inventory and image-applicable configuration work; it does not fabrica
 ### The three sourced Policies values (the only offline writes)
 
 All three are real Microsoft **machine** policy values (`class="Machine"` in the Windows ADMX),
-written under `HKLM\SOFTWARE\Policies\...` in the mounted hive — identical path/type/data to the live
+written under `HKLM\SOFTWARE\Policies\...` in the mounted hive, identical path/type/data to the live
 reduction, so the image receives the same researched local baseline that is valid before first boot.
 
 | Value | Path | Data | Evidence |
@@ -86,7 +86,7 @@ The image receives the same researched *local policy baseline* as WS1 before fir
 identical runtime state, **not** server-side enrollment removal, and **not** guaranteed future-enrollment
 prevention. Every claim is labeled; Windows runtime (R7) remains a human gate.
 
-## UEFI NVRAM enrollment artifacts (Tier B, window W2 — added 2026-12-15)
+## UEFI NVRAM enrollment artifacts (Tier B, window W2, added 2026-12-15)
 
 NVRAM lives on the endpoint, not in the image bytes; only the removal action is baked into the
 image as first-boot payload (`WimServicer-FirstBoot.ps1`, emitted from the in-file here-string).
@@ -96,7 +96,7 @@ Absence is provable only when enumeration succeeds or a per-name probe resolves;
 | # | Category / locator | Tier / window | Offline (mounted-image) handling | First-boot handling | Provability of absence | Action boundary |
 |---|---|---|---|---|---|---|
 | 13 | Autopilot device-association tenant affinity: UEFI `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` → `DeviceLinkId`, `DeviceLinkJwtCompressed`, `DeviceLinkJwtLastWrite`, `DeviceLinkCreationTimeUtc` (SOURCED NVRAM-DEVICELINK-002) | B / W2 (SetupComplete) | Not present in image bytes; inventoried only via payload at first boot | Dump-before-delete to `ProgramData\WimServicer\Nvram\<runid>.json` + `.bin`, then delete under default `EnrollmentOnly` mode; success only after readback returns `ERROR_ENVVAR_NOT_FOUND`; restore via `-RestoreNvram` | Provable per variable when enumeration/probe resolves at runtime | Never touches TPM, server-side association records, or Intune device lists; firmware-locked variables recorded Blocked with exact error; classification default is `keep` for everything else |
-| 14 | DFCI management variables (`UEFISettingsCurrent`, `DfciSettingsCurrent`, `DfciPermissionCurrent`, `DfciIdentityCurrent`, `DfciDeviceIdentifier` — SOURCED-THIRD-PARTY NVRAM-DFCI-VARS-003) | B / W2 (SetupComplete) | Not present in image bytes | Same dump-before-delete flow; classified `enrollment-candidate`; deleted only in `EnrollmentOnly`/`Aggressive` modes after dump | Provable per variable when enumeration/probe resolves | Per-vendor GUID sets beyond the researched table stay `unknown` (retained); `Aggressive` also covers secure-boot-class variables only with operator ack at emission; boot-critical variables (`BootOrder`, `Boot####`, …) are never deleted by default |
+| 14 | DFCI management variables (`UEFISettingsCurrent`, `DfciSettingsCurrent`, `DfciPermissionCurrent`, `DfciIdentityCurrent`, `DfciDeviceIdentifier`, SOURCED-THIRD-PARTY NVRAM-DFCI-VARS-003) | B / W2 (SetupComplete) | Not present in image bytes | Same dump-before-delete flow; classified `enrollment-candidate`; deleted only in `EnrollmentOnly`/`Aggressive` modes after dump | Provable per variable when enumeration/probe resolves | Per-vendor GUID sets beyond the researched table stay `unknown` (retained); `Aggressive` also covers secure-boot-class variables only with operator ack at emission; boot-critical variables (`BootOrder`, `Boot####`, …) are never deleted by default |
 | 15 | First-boot staging surface: `\Windows\Setup\Scripts\SetupComplete.cmd` + `\Windows\Setup\Scripts\WimServicer\*` | B / W2 | Written into the mounted image by `New-WimServicerFirstBootPayload` (ShouldProcess-gated; `-WhatIf` writes nothing) | Chain preserves any pre-existing script as `SetupComplete.cmd.oem.<sha256-12>` and ends in unconditional `exit /b 0`; payload is idempotent via `ProgramData\WimServicer\state.json` | Emission-time: byte-stability + PS 5.1 parse (`FirstBootPayload.Tests.ps1`, green on Windows CI synthetic fixture; real boot is R7) | W3 first-logon task is opt-in (`-StageFirstLogonTask`, `OFFLINE-TASK-REGISTRATION-UNVERIFIED`) and specialize `RunSynchronous` is `DeferredBlocked` until offline merge is proven; payload never embeds device IDs, UPNs or enrollment IDs |
 
 > **API name note (Section 5):** Prompt text names `NtEnumerateSystemEnvironmentValueEx` (singular); the researched undocumented `ntdll.dll` export implemented in the payload is **`NtEnumerateSystemEnvironmentValuesEx`** (plural `ValuesEx`, `SOURCED-THIRD-PARTY` claim `NVRAM-ENUM-NT-001`), gated behind a curated candidate-list + `bcdedit /enum firmware` fallback.
@@ -123,7 +123,7 @@ policy, firmware, or online workflow later enables it.
 | Management agents | IME binaries/data, tenant EDR/onboarding artifacts | A (read-only metadata) / B (service state) / C (server-side) | W1 / W2 | Bounded file/service metadata only | **Uncovered for mutation:** no agent/service removal or disablement (`Blocked` without reviewed linkage). |
 | Network residue (Wi-Fi/VPN/proxy/firewall) | `ProgramData\Microsoft\Wlansvc\Profiles\Interfaces\*\*.xml`, `NetworkList\Profiles`, `ProgramData\Microsoft\Network\Connections\Pbk\rasphone.pbk`, `Ras` keys, machine WinINet/WinHTTP proxy values, `SYSTEM\<CS>\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules` | A (offline read/firewall registry path exists; no auto block list) / B (BFE reload at boot) | W1 / W2 | Offline file/key presence provable when readable; effective runtime rule precedence requires running OS | **Inventory / deliberate non-goal for blocking:** read-only `Get-OfflineFirewallRuleInventory` exists; no generic multi-tenant block list written; any future firewall write requires export/backup and semantic diff. |
 | Policy tattoo & security baselines | `PolicyManager\current\device\*`, Defender exclusions/ASR, update rings, LAPS, WHfB, BitLocker escrow state, WDAC/AppLocker | A (catalogue policy writes only) / C (escrow rotation & server-side policy) | W1 | Presence of inspected hive values provable; runtime precedence/enforcement unprovable offline | **Partially covered:** 159-row catalogue writes researched defaults; BitLocker recovery escrow rotation, WDAC/AppLocker, Defender exclusions, LAPS, and WHfB tattooing **uncovered** (never silently cleared). |
-| WMI repository | `Windows\System32\wbem\Repository\*` | A (opt-in destructive offline delete — NOT enabled) / B (first-boot rebuild) | W1 / W2 | File presence provable offline; rebuild completeness unprovable until boot | **Deliberately not modified:** deleting `wbem\Repository\*` drops third-party registrations; never executed by default. |
+| WMI repository | `Windows\System32\wbem\Repository\*` | A (opt-in destructive offline delete, NOT enabled) / B (first-boot rebuild) | W1 / W2 | File presence provable offline; rebuild completeness unprovable until boot | **Deliberately not modified:** deleting `wbem\Repository\*` drops third-party registrations; never executed by default. |
 | Services | `SYSTEM\<CS>\Services\<name>\Start` | A (read-only inventory; non-boot-critical write requires explicit plan) | W1 | Start value readable offline; runtime state unprovable offline | **Read-only:** `Get-OfflineServiceInventory` inspects metadata; no service Start mutation or stop/disable performed. |
 | Token metadata (WAM) | Per-user WAM/token-broker cache locations (build-dependent) | B / C | W2 / W3 | Unprovable without user profile hive/build research | **Uncovered:** token contents are never read, exported, or parsed. |
 | Accounts & provisioning packages | Local admin/groups, work/school accounts, `Windows\Provisioning\Packages\*.ppkg`, `ProgramData\Microsoft\Provisioning` | A (bounded metadata) / C (user/domain authority) | W1 | Immediate `.ppkg` presence provable (redacted); contents/attribution unprovable | **Read-only:** `.ppkg` names redacted, contents never read, never deleted; account changes require explicit human authorization. |
