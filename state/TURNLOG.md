@@ -1,6 +1,19 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice (2026-12-15): residual-risk overhaul — specialize RunSynchronous staging + surface inventories
+## Current slice (2026-12-15): repository review pass — truthful WhatIf plan, inventory dedup, stale-doc fixes
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `045dbbb`, MERGEABLE/CLEAN.
+- DIRECTIVE: extensive research then run the LLM-agnostic fully autonomous recursive optimizer (used as this session's driver); review the repository and list the most valuable concrete improvements (bugs, risky code, missing tests, docs gaps, DX) highest-value first, then fix ALL of them; push to the existing PR #19; double-check everything.
+- INTAKE: HANDOFF verified (only stale field was head e2506a9 -> 47e271b), no open issues, state/ complete; prior residual-risk slice green (CI 4/4 on 47e271b).
+- REVIEW: `docs/repository-review-and-roadmap.md` F1-F9 re-verified against the tree and a re-verification section added (resolved: F1/F3/F4/F7/F8/F9; largely F2 single-file+PhaseGate; partial F5 C-0017 SOURCED/target matrix human; F6 retired by scope — live path removed); new findings N1-N5 recorded there.
+- FIX N2 (highest): `New-SpecializeRunSynchronousEntry -PlanOnly` runs every validation with zero writes and returns the predicted StagedSpecialize/AlreadyStaged/DeferredBlocked; the emission WhatIf plan calls it and prints the outcome (spec 6/12 plan truthfulness); contract tests assert plan returns precede every write token.
+- FIX N3: `Get-OfflineProgramDataProvisioningInventory` + `Get-OfflineTokenBrokerInventory` guard every LimitReached emission with `-not $limitReached` (a nested-loop break can no longer emit duplicate bound rows).
+- FIX N1: README known-limits + tier table no longer claim specialize staging stays DeferredBlocked / the merge is impossible (helper shipped at c0ba196); R7 boundary stated instead; checklist B9 mentions the PlanOnly prediction.
+- FIX N6 (CI catch on ab238fb): `read_text('utf-8')` keeps an existing BOM, so read+prepend produced a duplicate EF BB BF that broke the PS 5.1 parse while every startswith-BOM gate passed; collapsed to one BOM and added exact-once guards (`tests/test_review_fixes.py`, `verify.py check_encoding`).
+- Evidence/docs: roadmap re-verification section; README pin **477**; CLAIMS 126; LEDGER 143; GUARDS 20/20; QUEUE 6 blocked.
+- Verified: **477/477** unittest; optimizer `run --suite all` 100.0 early stop problems=0; `turn_check --mutate` 4/4; `validate_state` OK; `verify.py` 20 pass/1 skip; `git diff --check` clean; product BOM exactly once + LF-only. CI on 045dbbb: runs `49786181274` + `49786190499` green 4/4 (state, portable-tests 477, parse R1/R2/R4, r5b).
+- No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
+
+## 2026-12-15 residual-risk overhaul slice (recorded at 47e271b)
 - Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `e2506a9`, MERGEABLE/CLEAN.
 - DIRECTIVE: use the optimizer as the LLM-agnostic fully autonomous recursive optimizer; extensively research, then holistically address/fix EVERY technically-feasible residual risk in the script (spec reissued and read in full).
 - INTAKE: HANDOFF verified; residual-risk.md read in full (141 lines) + recon greps. Feasible set A–G selected; H (direct AutoEnrollMDM) stays evidence-exhausted (not re-researched); inherently non-fixable items kept documented (R7, policy≠enforcement, NVRAM enum, APDP UEFI Tier C, signing-vs-hash, egress runtime).

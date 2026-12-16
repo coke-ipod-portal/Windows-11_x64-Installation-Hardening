@@ -1,3 +1,10 @@
+## 2026-12-15 (repository review pass)
+
+- Intake probes: `uname -srm` -> `Linux 6.1.158+ x86_64`; `python3 --version` -> 3.11.2; `git --version` -> 2.39.5; `gh --version` -> 2.23.0; `command -v powershell powershell.exe pwsh dism reg.exe` -> none; `df -h .` -> 21G total, 20G available. No connector app; no external write or CI dispatch beyond pushes to this branch.
+- Battery: `python3 -m unittest discover -s tests -q` -> 477 OK; `python3 verify.py` -> 20 pass / 1 explicit PowerShell skip (new exact-once BOM check); `python3 -m optimizer run --suite all` -> 100.0 early stop, problems=0; `tools/turn_check.py --mutate` -> 4 mutation controls passed; `tools/validate_state.py` -> valid; `git diff --check` clean; product BOM count 1, CRLF 0.
+- CI (read-only queries): push+PR runs on `045dbbb` -> `49786181274` + `49786190499` both success 4/4; `ab238fb` runs `49785320932` + `49785332321` failure = parse R1 only (duplicate UTF-8 BOM, fixed in `045dbbb`); `gh pr view 19` -> head `045dbbb`, MERGEABLE/CLEAN; `gh issue list` -> empty.
+- Active branch: `arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4daacc0626dcad40cba38157c993054d1ee4`. Earlier branch references in this file are historical.
+
 ## 2026-12-14 (offline provisioning-package inventory)
 
 - `python3 -m unittest discover -s tests -q` -> 383 passed; `python3 -m unittest tests.test_ws1_provisioning_inventory tests.test_ws2_ir_warning -q` -> 15 passed; catalogue+snapshot 58; strict+catalogue+snapshot 60. `python3 verify.py` -> 16 passed / 1 explicit PowerShell skip; `git diff --check` clean; `turn_check.py --fast` -> 383; `--mutate` -> both controls passed. BOM/LF verified on canonical/Pester/parse files. Authored Pester: 27 (17 WS2 + 10 WIM); none executed locally. Fresh current-branch Actions query -> `[]`.
