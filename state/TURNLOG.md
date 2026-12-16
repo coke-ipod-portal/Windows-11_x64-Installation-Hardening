@@ -227,3 +227,14 @@
 - DIAGNOSED without CI logs (log hosts not allowlisted): reproduced the pull_request checkout via `git fetch --depth 1 origin refs/pull/19/merge` — got both failures locally, root-caused to resume_brief's branch-gated PR lookup on detached HEAD + cascade through the all-suite held-out verify task.
 - FIXED: resume_brief detached path (PR by head SHA, CI by --commit), test checkout-agnostic, doc diagram. No test-count change (494).
 - VERIFIED: branch 494 OK + detached merge-ref 494 OK; verify 20+1; validate; mutate 4/4; resume_brief PASS; diff clean; BOM/LF; optimizer all 100/100. UNEXECUTED: R1/R2/R4/R5/R5b (CI), R7 human gates. .ps1 untouched.
+
+
+## 2026-12-16 — R5b local positive rung + R1 twins + analyzer-pwsh leg
+
+- slice: sandbox rigor upgrade (pre-hardware error elimination); WS1 = parse fail-first twins + edition-aware R2 negative control + analyzer-pwsh CI job; WS2 = synthetic-hive R5b positive/rejection rung for Phase 6 Verify.
+- changed: tests/test_r5b_hive_verify.py (+5, mixin), tests/parse-powershell51.ps1 (twins), tests/ps-analyzer-check.ps1 (edition-aware neg2), .github/workflows/... (+analyzer-pwsh job), pins 494->499, state receipts.
+- verified: r5b venv 20/20; r5b system OK(5 skipped); workflow structure 16 OK; YAML parse OK; full battery + optimizer --suite all in commit; CI runs for this head follow (verify gh run list; expect 5 jobs incl. analyzer-pwsh).
+- not run: R1/R2/R4/R5b-real-hive (CI windows), local pwsh (blocked network-allowlist), R7 human.
+- claims: none added; learning: nk-signature layout bug + sibling-class helper (authoring-only, no fp row - never shipped red).
+- blocked: local pwsh acquisition `blocked(network-allowlist)` recorded in PLATFORM.md; QUEUE unchanged (all gate:human/evidence-exhausted).
+- next: watch analyzer-pwsh first run for edition-aware negative control 2 behavior; if red, read annotation and adjust per fail-first.

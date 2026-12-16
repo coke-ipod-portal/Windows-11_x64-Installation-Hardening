@@ -64,15 +64,25 @@ try {
 }
 
 # Negative control 2: a real finding must be produced by the analyzer.
+# Edition-aware (2026-12-16): under Windows PowerShell 5.1 (net462 build) the
+# constructor-vs-3.0 flag fires; under pwsh (net8 build) the PS7-syntax checks
+# gated #if PSV7 fire against a 5.1 target - the exact rule the 5.1 runtime can
+# never execute. Each rung proves ITS build detects incompatible syntax.
 $fixturePath = Join-Path $env:TEMP ('pssa-neg-' + [guid]::NewGuid().ToString('N') + '.ps1')
 try {
-    Set-Content -LiteralPath $fixturePath -Value '$x = [MyClass]::new()' -Encoding ASCII
-    $negativeFindings = @(Invoke-ScriptAnalyzer -Path $fixturePath -Settings @{
-        Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @('3.0') } }
-    })
+    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+        Set-Content -LiteralPath $fixturePath -Value '$x = [MyClass]::new()' -Encoding ASCII
+        $negSettings = @{ Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @('3.0') } } }
+        $negExpect = 'a constructor targeted at 3.0'
+    } else {
+        Set-Content -LiteralPath $fixturePath -Value '$x = $null ?? 1' -Encoding ASCII
+        $negSettings = @{ Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @('5.1') } } }
+        $negExpect = 'null-coalescing targeted at 5.1'
+    }
+    $negativeFindings = @(Invoke-ScriptAnalyzer -Path $fixturePath -Settings $negSettings)
     $negativeFlagged = @($negativeFindings | Where-Object { $_.RuleName -eq 'PSUseCompatibleSyntax' })
     if ($negativeFlagged.Count -lt 1) {
-        throw 'R2 negative control 2 FAILED: analyzer returned no PSUseCompatibleSyntax finding for a constructor targeted at 3.0.'
+        throw "R2 negative control 2 FAILED: analyzer returned no PSUseCompatibleSyntax finding for $negExpect."
     }
     $negMsg = $negativeFlagged[0].Message.Split("`n")[0]
     Write-Host "R2 negative control passed (finding detected: $negMsg)."
