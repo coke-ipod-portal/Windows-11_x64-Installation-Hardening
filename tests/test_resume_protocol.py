@@ -48,13 +48,22 @@ class TestResumeBrief(unittest.TestCase):
         self.assertIn("[info] branch:", proc.stdout)
 
     def test_pr_lookup_discovers_by_branch_not_number(self) -> None:
-        """Intake must report the PR for THIS head branch (never a hardcoded #19)."""
+        """Intake must report the PR for THIS head (never a hardcoded #19).
+
+        Must pass in BOTH checkout shapes: a branch checkout (filters by
+        `--head <branch>`) and a detached HEAD (CI merge ref — match open PRs
+        by head SHA). Observed 2026-12-16: the pull_request CI run checked out
+        the merge ref, the branch was empty, lookup was skipped, and this test
+        failed there while passing on push/branch checkouts.
+        """
         calls: list[tuple] = []
+        head_full = resume_brief._git("rev-parse", "HEAD") or ""
+        branch = resume_brief._git("branch", "--show-current")
 
         def fake_gh(*args: str):
             calls.append(args)
             if args[:2] == ("pr", "list"):
-                return [{"number": 42, "state": "OPEN", "headRefOid": "abc1234def",
+                return [{"number": 42, "state": "OPEN", "headRefOid": head_full,
                          "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN"}]
             return None
 
@@ -67,8 +76,14 @@ class TestResumeBrief(unittest.TestCase):
         self.assertEqual(code, 0)
         joined = "\n".join(lines)
         self.assertIn("#42", joined)
-        self.assertTrue(any(a[:2] == ("pr", "list") and "--head" in a for a in calls),
-                        "PR lookup must filter by head branch")
+        pr_calls = [a for a in calls if a[:2] == ("pr", "list")]
+        self.assertTrue(pr_calls, "PR lookup must run on detached HEAD too")
+        if branch:
+            self.assertTrue(any("--head" in a for a in pr_calls),
+                            "branch checkout must filter PRs by head branch")
+        else:
+            self.assertTrue(all("--head" not in a for a in pr_calls),
+                            "detached checkout has no branch to filter by")
 
         def fake_gh_empty(*args: str):
             return [] if args[:2] == ("pr", "list") else None

@@ -13,9 +13,12 @@
       "Run strict state validation and diff check"
     ],
     "evidence": [
-      "Evidence exhausted across three source classes (primary Microsoft docs, operator-confirmed 236-file ADMX corpus, bounded GitHub/Learn search). All 236 ADMX define AutoEnrollMDM only under Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM (enabled 1/disabled 0) + DisableRegistration; no direct non-Policies path found. No absence claim; product keeps only the documented GPO/Policies writes."
+      "Evidence exhausted across three source classes (primary Microsoft docs, operator-confirmed 236-file ADMX corpus, bounded GitHub/Learn search). All 236 ADMX define AutoEnrollMDM only under Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM (enabled 1/disabled 0) + DisableRegistration; no direct non-Policies path found. No absence claim; product keeps only the documented GPO/Policies writes.",
+      "2026-12-15 operator directive: block reset for a fresh research round (round 2). New strategies beyond the exhausted round-1 classes: direct-path string searches on Microsoft-owned GitHub repos via web search, Policy CSP DDF/numeric-encoding angle, GPO reference re-verification, and value-semantics (0/1/2) research.",
+      "2026-12-15 round-2 results: claims MS-MDM-DIRECTPATH-R2-056 (search-negative), MS-MDM-ADMX-XML-R2-057 (MDM.admx contract, mirror), MS-MDM-LEARN-DIAGNOSE-R2-058 + MS-MDM-LEARN-TROUBLESHOOT-R2-059 (opened pages, no path named), MS-MDM-SETTINGS-CATALOG-R2-060 (community lead). Observed-behavior class not runnable here (requires Windows + real enrollment)."
     ],
-    "blocked_reason": "evidence-exhausted: no authoritative Microsoft contract for direct non-Policies AutoEnrollMDM path/value/applicability; GPO/Policies mapping remains the only evidenced write (gate:human/authoritative-source)."
+    "blocked_reason": "Round-2 research (2026-12-15, operator reset) exhausted four new-strategy attempts: Learn diagnose + troubleshoot pages opened in full, MDM.admx full XML via two GitHub mirrors (Policies-only, clientExtension {7909AD9E-09EE-4247-BAB9-7029D5F0A278}), Settings Catalog/no-CSP-toggle angle, and direct-path + value-semantics searches - no primary source for a direct non-Policies AutoEnrollMDM contract or numeric encoding. Product keeps Policies-only writes; direct path stays unimplementable without exact mapping/applicability evidence (done_when not met).",
+    "reset_by": "operator directive 2026-12-15 (Utilizing the CRSI and the SIM: reset the block on the evidence-exhausted item, then do extensive additional research)"
   },
   {
     "id": "WS2-RUNTIME-VALIDATE-112",

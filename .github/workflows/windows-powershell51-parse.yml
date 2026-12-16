@@ -201,6 +201,39 @@ jobs:
           }
           exit 0
 
+  # PSUseCompatibleSyntax's 5.1-target checks (??, ??=, ?, ternary, &&/||) are
+  # compiled net8-only (#if PSV7), so the Windows PowerShell 5.1 leg can never
+  # fire them - this job runs the SAME pinned analyzer + settings under pwsh on
+  # ubuntu so that rule is exercised somewhere real. Negative control 2 in
+  # tests/ps-analyzer-check.ps1 is edition-aware and proves the finding path.
+  analyzer-pwsh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned; verify tag before bumping)
+      - name: PSScriptAnalyzer under pwsh (PSUseCompatibleSyntax 5.1 target)
+        shell: pwsh
+        run: |
+          # Annotation-backed diagnostics (same pattern as the r5b job): a bare
+          # exit 1 with no ::error line is undiagnosable from this sandbox,
+          # because CI log hosts are outside its network allowlist.
+          $diagnostic = ''
+          $exitCode = 0
+          try {
+            $null = Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser -SkipPublisherCheck
+            if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { throw 'PSScriptAnalyzer was not available after installation.' }
+            ./tests/ps-analyzer-check.ps1
+          } catch {
+            $diagnostic = ($_ | Out-String)
+            $exitCode = 1
+          }
+          if ($exitCode -ne 0) {
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=analyzer-pwsh failure::$annotation"
+            Write-Output $diagnostic
+            exit 1
+          }
+
   r5b:
     runs-on: windows-latest
     timeout-minutes: 30

@@ -620,3 +620,51 @@ if ($negativeErrors.Count -eq 0) {
     throw 'Parser negative control failed: deliberately malformed syntax was accepted.'
 }
 Write-Host 'Parser negative control passed: malformed syntax was rejected.'
+
+# Fail-first twins (researched pattern, 2026-12-16): prove this gate is
+# sensitive to the two classes a pwsh-only CI would never see.
+# Class 1 - PS7-only syntax: ternary and ?? must be REJECTED by the 5.1
+# parser, and (executable caveat) pwsh must ACCEPT them - that asymmetry is
+# exactly why a pwsh parse result is never labeled Windows PowerShell 5.1.
+foreach ($ps7Sample in @(
+    'function T7 { $x = $true ? 1 : 0 }',
+    'function T7 { $x = $null ?? 1 }'
+)) {
+    $t7 = $null
+    $e7 = $null
+    $null = [System.Management.Automation.Language.Parser]::ParseInput($ps7Sample, [ref] $t7, [ref] $e7)
+    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+        if ($e7.Count -eq 0) {
+            throw "Fail-first twin failed: Windows PowerShell accepted PS7-only syntax: $ps7Sample"
+        }
+    } elseif ($e7.Count -ne 0) {
+        throw "Fail-first twin failed: pwsh rejected its own syntax (gate misconfigured): $ps7Sample"
+    }
+}
+Write-Host 'PS7-syntax fail-first twins passed (5.1 rejects / pwsh accepts - weaker-rung caveat is executable).'
+
+# Class 2 - encoding: a BOM-less non-ASCII byte sequence in a double-quoted
+# string must fail the 5.1 parser when the ANSI code page is 1252 (the UTF-8
+# em dash decodes to U+201D, which closes the string early). On any other
+# code page or under pwsh the twin is SKIPPED with an explicit message -
+# a UTF-8 runner would make the assertion vacuous, so it never pretends to run.
+if ($PSVersionTable.PSEdition -eq 'Desktop' -and [System.Text.Encoding]::Default.CodePage -eq 1252) {
+    $encTwinPath = Join-Path $env:TEMP ('enc-twin-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    try {
+        $ascii = [System.Text.Encoding]::ASCII
+        $bytes = $ascii.GetBytes('Write-Host "a ') + [byte[]] (0xE2, 0x80, 0x94) + $ascii.GetBytes(' b"')
+        [System.IO.File]::WriteAllBytes($encTwinPath, $bytes)
+        $et = $null
+        $ee = $null
+        $null = [System.Management.Automation.Language.Parser]::ParseFile($encTwinPath, [ref] $et, [ref] $ee)
+        if ($ee.Count -eq 0) {
+            throw 'Encoding fail-first twin failed: 5.1 parser accepted BOM-less non-ASCII text under ANSI 1252.'
+        }
+        Write-Host 'Encoding fail-first twin passed: BOM-less non-ASCII rejected under ANSI 1252.'
+    } finally {
+        if (Test-Path -LiteralPath $encTwinPath) { Remove-Item -LiteralPath $encTwinPath -Force }
+    }
+} else {
+    $cp = [System.Text.Encoding]::Default.CodePage
+    Write-Host "Encoding fail-first twin SKIPPED: needs Desktop + ANSI 1252 (this run: $($PSVersionTable.PSEdition), code page $cp)."
+}

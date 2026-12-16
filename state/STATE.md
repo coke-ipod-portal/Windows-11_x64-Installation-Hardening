@@ -1,15 +1,34 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice (2026-12-15): spec-18 ledger for the session's two real CI failures + guard amendments
-- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), intake head `1b97da5` -> code head `a21d94d` (this turn's RECORD commit becomes branch head after push; verify with `gh pr view 19`), MERGEABLE/CLEAN.
-- DIRECTIVE: run the optimizer as driver; read the full spec; keep advancing both workstreams every turn with no user questions.
-- INTAKE: HANDOFF verified (only stale field = RECORD self-reference head, convention now stated explicitly above); tree clean; QUEUE 6 items ALL blocked (1 evidence-exhausted B-DIRECT-PATH + 5 gate:human); no finishable queue item remained, so SELECT targeted a spec-compliance evidence gap found during intake.
-- FINDING: this session produced two REAL CI failures (R4 idempotence config drift on `c0ba196`; R1 double-BOM parse on `ab238fb`) that had executable guards but NO `state/LEDGER.jsonl` rows — spec section 18 requires a fingerprinted row after any real verifier/CI failure.
-- IMPLEMENT: appended `R4-SPECIALIZE-CONFIG-DRIFT-2026-12-15` (fp `eb8b9b8b7220`, category model, phase r4-pester-idempotence, status fixed) and `R1-DOUBLE-BOM-PARSE-2026-12-15` (fp `a09abbcf6b18`, category model, phase r1-powershell-parse, status fixed), each with trigger/observed/root_cause/guard/enforcement/scope + the exact `category|phase|normalized_error` fp inputs stored in-row; LEDGER now **145 rows**.
-- GUARDS (amended in place, still **20 non-blank** at the cap): `G-BOM` now forbids the `read_text('utf-8')`+prepend pattern and requires an exactly-once BOM; `G-EVIDENCE-PROVENANCE` now pins emission-config byte-stability (dynamic per-run values only in the manifest; no-op actions never in material Result) with both ledger ids.
-- Stale field fixed: roadmap re-verification said "477 portable tests" -> **482**.
-- Verified: **482/482** unittest; optimizer `all` 100.0 early stop problems=0; `turn_check --mutate` 4/4; `validate_state` OK (LEDGER contract incl. new fps); `verify.py` 20 pass/1 skip; `git diff --check` clean; product BOM once + LF-only. CI on `a21d94d`: runs `49795437810` + `49795450122` green 4/4 (state, portable-tests 482, parse R1/R2/R4, r5b).
-- Prior slices on the same PR: ADMX utilization (`928e608`), review pass (`ab238fb`/`045dbbb`/`733e6a4`), residual-risk overhaul (`c0ba196`/`e2506a9`/`47e271b`); CLAIMS 127; QUEUE 6 blocked; recheck gate 2027-03-13/15.
+## Current slice (2026-12-15): evidence currency refresh #2 - rung table repointed to ecb27c0 CI
+
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #20 OPEN/MERGEABLE/CLEAN (merge operator-only); base `f99e4da`.
+- DIRECTIVE: full spec re-issued (read in its entirety); both workstreams each turn; no user questions; never merge/close/force-push/switch branches.
+- INTAKE: workspace clean @ `ecb27c0` = origin (no re-clone this turn); resume_brief PASS; HANDOFF receipts verified against reality (511 tests, CLAIMS 136, LEDGER 149, catalogue 164).
+- FINDING (staleness sweep): README rung table had gone stale again - rows R1/R2/R4/R5/R5b/R6 still cited "current-branch Windows CI runs 49907475922 + 49907491429 (head `54e2c8e`)" while three further green heads had landed (`93974ad`, `39d4588`, `ecb27c0`). Same defect class as the first currency slice.
+- FIX (WS1 rung rows + shared WS2 rows): five rung rows repointed to runs `49924859910` + `49924877161` at head `ecb27c0` (verified 5/5: state, portable-tests=511, parse, r5b, analyzer-pwsh); R6 names commit `ecb27c0` with its runs; drift-control test `test_ci_status_table_tracks_current_run_and_preserves_historical_correction` pins repointed and superseded set extended 4 -> 10 (adds 49907475922, 49907491429, 54e2c8e, d727657, 49906694216, 49906713984); CLAIMS T112/T115 history assertions kept. WS2 coverage rides the same strings (R1 row covers WS2 parser checks, R4 row covers WS2 Pester contracts).
+- RECEIPTS: 511 tests OK (5 skip); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; optimizer both curves 100.0, problems 0; resume_brief PASS; BOM 1 / LF-only / diff-check clean; CI at `3795bb4` runs `49927230829` + `49927243300` GREEN 5/5.
+- QUEUE unchanged: 6 ALL blocked (1 evidence-exhausted after the operator-reset round-2 research, 5 gate:human) - no finishable queue item; this slice came from the staleness sweep, not the queue. Unchanged gates: R7 lab evidence, `B-WS2-LAB`, merge/close/force-push operator-only.
+
+## 2026-12-15 round-2 direct-AutoEnrollMDM research slice (recorded at 93974ad, receipts ecb27c0)
+
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #20 OPEN/MERGEABLE/CLEAN (merge operator-only); intake base `f99e4da`.
+- DIRECTIVE: reset the block on the evidence-exhausted item (SEC-MDM-AUTOENROLL-DIRECTPATH-004), then do extensive additional research; full spec re-issued; both workstreams every turn; no user questions; never merge/close/force-push/switch branches.
+- INTAKE: workspace re-cloned at base with 72 dirty files - hash-verified 72/72 byte-identical to origin, `reset --hard` to `f06a533` (hash-match protocol, never blind hard reset); QUEUE item reset to in_progress per operator directive.
+- ROUND-2 STRATEGIES (distinct from round-1's three classes): direct-path string search; value-semantics (0/1/2) search; Microsoft-adjacent GitHub MDM.admx artifacts (full XML opened via the mxk mirror - Policies-only, clientExtension {7909AD9E-09EE-4247-BAB9-7029D5F0A278}, UseAADCredentialType 1/2, DisableRegistration 1/0); Policy CSP/Settings Catalog backing angle (community: no device-side CSP toggle - UNVERIFIED lead); Microsoft Learn Diagnose (3 chunks) + Troubleshoot (2 chunks, updated 2026-03-30) pages opened in full - neither names any AutoEnrollMDM registry path.
+- OUTCOME: no primary source for a direct non-Policies AutoEnrollMDM contract or numeric encoding; done_when unmet -> item re-blocked (blocked/evidence-exhausted round-2, recorded in QUEUE, BLOCKERS B-DIRECT-PATH, docs/antimdm-scope.md 2 paragraphs + 3 sources); product keeps Policies-only writes; absence claims scoped to inspected artifacts only; observed-behavior class not runnable in this sandbox.
+- CLAIMS: +5 (MS-MDM-DIRECTPATH-R2-056, MS-MDM-ADMX-XML-R2-057, MS-MDM-LEARN-DIAGNOSE-R2-058, MS-MDM-LEARN-TROUBLESHOOT-R2-059, MS-MDM-SETTINGS-CATALOG-R2-060), all recheck_by 2027-03-15 per section 5 time-sensitive rule -> CLAIMS 131->136; LEDGER 149 unchanged; tests 511 unchanged; QUEUE.json restored to the repo's indent-2 convention.
+- RECEIPTS: 511 tests OK (5 skip); validate_state OK (its recheck gate caught the missing recheck_by mid-slice - fixed pre-commit); turn_check --mutate 4/4; verify.py 20+1; optimizer both curves 100.0, problems 0; resume_brief PASS; CI at `93974ad` runs `49922904841` + `49922895276` GREEN 5/5.
+- Unchanged gates: R7 lab evidence, B-WS2-LAB lab tenant, and 5 gate:human QUEUE items remain operator/lab work; merge/close/force-push operator-only.
+
+## 2026-12-15 evidence-currency slice (recorded at f06a533)
+
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #20 OPEN/MERGEABLE/CLEAN (merge operator-only), intake head `54e2c8e`; main `6bb4971`.
+- DIRECTIVE: CRSI+SIM driver; full spec re-issued; advance both workstreams; no user questions.
+- INTAKE: HANDOFF verified accurate; tree clean at `54e2c8e` (no re-clone this turn); QUEUE 6 ALL blocked (1 evidence-exhausted, 5 gate:human); optimizer evolve+held-out 100.0/100.0, problems 0.
+- SELECT: no queue item finishable, so a newly surfaced verification gap: the README rung table's "current-branch" CI pointers were frozen 5+ slices old (run 49537740759 / commit ac84538 / run 49539069381) AND test_ci_status_table tracked those stale literals as if current; no executable guard backed the spec-21 readiness claim; the spec-15 tiered-mapping README table existed only as an optimizer held-out task, not core-suite.
+- IMPLEMENT: rung rows R1/R2/R4/R5/R5b now cite runs `49907475922` + `49907491429` (head `54e2c8e`), R6 cites those plus prior-head `d727657` runs; test tracks the new pointers and asserts the four superseded literals leave README (CLAIMS T112/T115 history assertions kept); new `test_handoff_readiness_claim_matches_queue` (HANDOFF no-finishable claim must hold of QUEUE.json, injected-item negative control); new `test_readme_tiered_mapping_documents_every_phase` in tests/test_ws1_nesting.py (spec-15 header, 8 phase rows, 7 result codes, W1-W3, mutated-phase negative control - promotion of the optimizer held-out docs task per the readme-count precedent); pins 509->511.
+- Verified: unittest 511 OK (5 skip); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once + LF-only; optimizer both curves 100.0 problems 0; resume_brief PASS; CI on `6184470` runs `49913019127` + `49913028954` GREEN 5/5.
 - No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
 
 ## 2026-12-15 vendored ADMX utilization slice (recorded at 928e608)
@@ -245,3 +264,46 @@
 - Verified: 494 tests OK; verify.py 20+1 (link gate PASS over docs+root+state); validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer `--suite all` 100.0 both curves, problems 0.
 - Also probed clean: config example keys consumed by `_cmd_run`, analyzer/Pester versions pinned in CI (1.25.0/5.6.1), mock-server coverage of all 4 HTTP backends, checkpoint writes atomic (`_atomic_write_json` fsync+replace), JSON-repair paths tested.
 - WS2: no change; product .ps1 untouched.
+
+
+## 2026-16/15 — CI red on pull_request run: detached-HEAD intake bug (fixed)
+
+- INCIDENT: head 063b96a push run 49852420498 all green; pull_request run 49852445612 portable-tests FAILED twice (attempt 1 + rerun). CI log hosts are outside this sandbox's network allowlist — diagnosis done by reproducing the exact CI checkout locally: shallow fetch of `refs/pull/19/merge` into /tmp/prsim (detached HEAD, depth 1).
+- ROOT CAUSE: `tools/resume_brief.py` gated PR discovery on `git branch --show-current` — on a detached HEAD (every pull_request CI checkout is the merge ref) the branch is empty, lookup was skipped, and the new `test_pr_lookup_discovers_by_branch_not_number` failed only in that context; its failure then cascaded into `test_win11_hardening_isolated_end_to_end_and_cli_continue` because that e2e's all-suite held-out task runs verify.py -> full suite nested (CRSI_EVAL_NESTED=1 guard skips the nested e2e, so the resume test was the single nested failure -> verify FAIL -> held-out 93.75 != 100).
+- FIX: resume_brief now discovers PRs by head SHA when detached (`gh pr list --state open` filtered on `headRefOid` prefix) and lists CI runs with `--commit <full head>` instead of `--branch ""`; branch-path behavior byte-identical to before. Test made checkout-agnostic (asserts lookup runs in both shapes, `--head` filter only when a branch exists). Doc diagram notes both discovery modes.
+- VERIFIED BOTH CONTEXTS: branch checkout 494 OK; detached merge-ref (/tmp/prsim) 494 OK (was 2 failures). Full battery: verify 20+1, validate, mutate 4/4, resume_brief PASS, diff clean, BOM once/LF-only, optimizer all 100/100 problems 0.
+- LESSON (recorded): a test that shells into repo tooling can be green locally and on push yet red on the PR merge-ref checkout — always repro a CI red in BOTH checkout shapes before calling it flake.
+
+
+## 2026-16/15 — PR #19 merged by operator; detached-HEAD fix rides follow-up PR
+
+- PR #19 MERGED at head `063b96a` (main `6bb4971`) while its pull_request run (49852445612) was red on the detached-HEAD intake bug fixed in `88c49dc`; the merge deleted the remote branch, so the fix push recreated it (expected, not an incident).
+- Tree check: `git diff origin/main HEAD` = exactly the 6 fix files (resume_brief detached PR/CI lookup, checkout-agnostic test, doc diagram, state receipts) — follow-up PR diff is clean.
+- Follow-up PR opened from the same branch; its pull_request run is the real-world validation (merge-ref checkout was the failing shape).
+
+
+## 2026-12-16 — Sandbox rigor upgrade: local R5b rung + R1 fail-first twins + R2-pwsh CI leg
+
+- SELECT (slice: eliminate pre-hardware error classes reachable without Windows): tier A/W1 verification hardening; acceptance = all new rungs green or honestly skipped, both workstreams touched, pins moved together.
+- WS1: `tests/parse-powershell51.ps1` gains fail-first twins - planted ternary + `??` must be REJECTED by the 5.1 parser (and accepted by pwsh: the weaker-rung caveat is now executable), plus the encoding twin (BOM-less em dash under ANSI 1252, gated with explicit SKIP on other code pages so it can never be vacuous). `tests/ps-analyzer-check.ps1` negative control 2 is edition-aware (Desktop: constructor-vs-3.0; Core: `??`-vs-5.1 - the net8-only rule the 5.1 runtime cannot fire). New CI job `analyzer-pwsh` (ubuntu + pwsh + PSScriptAnalyzer 1.25.0 pinned, same checkout SHA) runs the same gate so PSUseCompatibleSyntax(5.1) finally executes somewhere real.
+- WS2 (Phase 6 Verify): local R5b independent byte-level rung - `TestR5bPositivePathSyntheticHive` (5 tests) builds a spec-layout regf (nk/lh/vk cells, inline DWORD, REG_SZ data cell, spec header checksum) and drives `tools/r5b_hive_verify.py` through positive + data-mismatch + missing-value + missing-key + corrupt-hive-parse-failure paths with real regipy 6.5.0. The corrupt-hive branch (`regipy could not parse hive`) was previously untested.
+- Errors during authoring (pre-commit, real outputs): (1) `_nk()` omitted the `nk` cell signature -> regipy `iter_cells` consumed the flags bytes as cell_type -> root parsed with subkey_count 0 / values 0xFFFF0000 -> `Did not find subkey at Test`; fixed by prepending `b"nk"`. (2) new class referenced `assert_rejects` defined only in the sibling class -> AttributeError; fixed with a shared `RejectionAssertions` mixin. Neither defect ever landed in CI.
+- Evidence: regipy 6.5.0 in /tmp/r5benv (pypi, MIT); regipy structs.py = layout ground truth; pwsh binary blocked by network allowlist (PLATFORM.md); research x5 recorded in PLATFORM.md.
+- Verified: r5b module venv 20/20 OK, system python OK (5 skipped); workflow structure 16 OK; workflow YAML parses (pyyaml). Full battery + optimizer follow in this RECORD's commit.
+
+
+## 2026-12-16 — analyzer-pwsh first run RED (both runs 49867340064/49867353420): bare exit 1, no diagnostics
+
+- OBSERVED (real CI): head `1c394a7` push + pull_request runs both fail on `analyzer-pwsh` ONLY; state, parse (incl. fail-first twins), portable-tests (499), r5b all green 4/4. Annotation = "Process completed with exit code 1" only; log hosts (results-receiver/blob.core.windows.net) remain outside the sandbox allowlist -> logs unreachable.
+- CLASSIFY: `environment|analyzer-pwsh-first-run|exit-1-no-diagnostic` (not yet fingerprinted: no normalized error text exists; fp deferred until the annotated run produces the real message).
+- ACTION: step now wraps the harness in try/catch and emits `::error title=analyzer-pwsh failure::<full diagnostic>` (same pattern as the r5b job, added there for exactly this reason). This is the evidence-gathering change, not a guess-fix: no root cause is asserted until the annotation shows it.
+- Candidate causes to test against the annotation (NOT claimed): NuGet/PowerShellGet bootstrap on ubuntu, edition-aware negative control 2 (`??`-vs-5.1 finding path under net8), or a real PSUseCompatibleSyntax/Commands finding on product/tests under pwsh.
+
+
+## 2026-12-16 — analyzer-pwsh root cause: $env:TEMP null on Linux (fixed)
+
+- EVIDENCE (from the annotation wrapper in 39ca01f; runs 49868162287 push + 49868184255 PR at `39ca01f`, identical to 1c394a7's runs): `tests/ps-analyzer-check.ps1:49 Join-Path $env:TEMP ... Cannot bind argument to parameter 'Path' because it is null` on ubuntu-latest pwsh. Harness died at negative control 1; analyzer never ran. Other 4 jobs green both times (parse twins, 499 tests, r5b included).
+- CLASSIFY: `model|analyzer-pwsh|Cannot bind argument to parameter 'Path' because it is null` -> fp `e9d8666314b6` (first occurrence, recurrence_count 0). Root cause: ported a Windows-only harness to Linux without auditing env assumptions ($env:TEMP exists on Windows, null on Linux).
+- FIX: both Join-Path sites -> `[System.IO.Path]::GetTempPath()` (works on 5.1 Desktop and pwsh); guard `tests/test_r2_source_contract.py::test_analyzer_harness_uses_portable_temp` flags any `$env:TEMP` regression (negative control included); LEDGER row `R2-ANALYZER-PWSH-TEMP-2026-12-16`; GUARDS G-PS-HARNESS recomputed with the fp + portable-temp clause (still 20 non-blank lines).
+- OUT OF SCOPE (recorded): product .ps1 `$env:TEMP` uses (lines 503/6500/6501/6621/6622) run only on Windows servicing hosts where TEMP is always set; parse-powershell51 encoding twin's TEMP is inside the Desktop+1252 gate; parse-ws2 runs on the windows job.
+- Test count 499 -> 500 (pins moved in this commit).

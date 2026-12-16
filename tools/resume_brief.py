@@ -154,24 +154,37 @@ def run_brief(*, full: bool, use_gh: bool) -> tuple[int, list[str]]:
     # --- GitHub (best-effort; skipped offline) -----------------------------
     if use_gh:
         # Discover the PR by HEAD BRANCH (never hardcode a PR number: another
-        # branch or a reopened PR must not be reported as #19).
+        # branch or a reopened PR must not be reported as #19). A detached
+        # checkout (CI merge ref, bisect, tag) has no branch — match open PRs
+        # by head SHA instead so intake still reports the PR there.
         prs = None
         if branch:
             prs = _gh_json("pr", "list", "--head", branch, "--state", "open",
                            "--json", "number,state,headRefOid,mergeable,mergeStateStatus")
+        elif head:
+            prs = _gh_json("pr", "list", "--state", "open",
+                           "--json", "number,state,headRefOid,mergeable,mergeStateStatus")
+            if isinstance(prs, list):
+                prs = [p for p in prs if str(p.get("headRefOid", "")).startswith(head)]
         if not isinstance(prs, list):
             soft("pr", "gh unavailable or PR lookup failed (skipped)")
         elif not prs:
-            soft("pr", f"no OPEN PR for branch {branch or '?'} (open one before closeout)")
+            soft("pr", f"no OPEN PR for {branch or 'head ' + str(head)} (open one before closeout)")
         else:
             pr = prs[0]
             soft("pr", f"#{pr.get('number')} {pr.get('state')} head {str(pr.get('headRefOid', ''))[:7]} "
                        f"{pr.get('mergeable')} {pr.get('mergeStateStatus')}")
         if head:
-            runs = _gh_json(
-                "run", "list", "--branch", branch or "", "--limit", "6",
-                "--json", "databaseId,status,conclusion,headSha",
-            )
+            full_head = _git("rev-parse", "HEAD")
+            if branch:
+                run_args = ["run", "list", "--branch", branch, "--limit", "6"]
+            elif full_head:
+                # Detached: pull_request runs are filed under the PR head, and
+                # the merge ref itself never has runs — best-effort either way.
+                run_args = ["run", "list", "--commit", full_head, "--limit", "6"]
+            else:
+                run_args = None
+            runs = _gh_json(*run_args, "--json", "databaseId,status,conclusion,headSha") if run_args else None
             if isinstance(runs, list):
                 matched = [r for r in runs if str(r.get("headSha", "")).startswith(head)]
                 for r in matched[:2]:

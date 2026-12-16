@@ -336,6 +336,66 @@ try {
         -PreviewOutput $output -UnexpectedPaths @($backupPath, $logPath, $mountPath, $scratchPath)
     Write-Host 'Preview no-write contract passed: WIM/source hashes unchanged; backup, log, mount, and scratch outputs absent.'
 
+    # -KitchenSink meta-switch preview: the same no-write contract must hold,
+    # and the plan must disclose the expansion line plus every enabled
+    # opt-in's planned-write warning (variable-based readers observe the
+    # post-bind assignments exactly like explicit flags).
+    $kitchenWimHashBefore = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $kitchenFixtureHashBefore = Get-PreviewFixtureHash -Root $sourceRoot
+    $kitchenPreview = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; WhatIf = $true; KitchenSink = $true
+    })
+    if ($kitchenPreview.ExitCode -ne 0) {
+        throw "KitchenSink preview exited $($kitchenPreview.ExitCode). Output: $($kitchenPreview.Output)"
+    }
+    foreach ($token in @(
+        '-KitchenSink enabled explicit opt-ins',
+        'opt-in write of unverified DisableWpbtExecution value',
+        'Store AutoDownload=2 is planned',
+        'Network Protection block mode (EnableNetworkProtection=1) is planned',
+        'backup=True'
+    )) {
+        if ($kitchenPreview.ComparableOutput.IndexOf($token, [System.StringComparison]::Ordinal) -lt 0) {
+            throw "KitchenSink preview did not disclose '$token'. Output: $($kitchenPreview.Output)"
+        }
+    }
+    $kitchenWimHashAfter = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $kitchenFixtureHashAfter = Get-PreviewFixtureHash -Root $sourceRoot
+    Assert-PreviewNoWrites -BeforeWimHash $kitchenWimHashBefore -AfterWimHash $kitchenWimHashAfter `
+        -BeforeFixtureHash $kitchenFixtureHashBefore -AfterFixtureHash $kitchenFixtureHashAfter `
+        -PreviewOutput $kitchenPreview.Output -UnexpectedPaths @($backupPath, $logPath, $mountPath, $scratchPath)
+    Write-Host 'KitchenSink preview disclosed every enabled opt-in and wrote nothing.'
+
+    # Explicit opt-out contract: -KitchenSink fills only unnamed flags, so
+    # -EnableUnverifiedWpbtValue:$false and -Backup:$false must survive the
+    # expansion (presence-guard semantics validated here on real PS5.1).
+    $optOutWimHashBefore = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $optOutFixtureHashBefore = Get-PreviewFixtureHash -Root $sourceRoot
+    $optOutPreview = Invoke-ServicerCommandChild -Executable $childPowerShell -ScriptPath $scriptPath -Parameters ([ordered]@{
+        ImageFile = $wimPath; Index = '1'; WhatIf = $true; KitchenSink = $true; EnableUnverifiedWpbtValue = $false; Backup = $false
+    })
+    if ($optOutPreview.ExitCode -ne 0) {
+        throw "KitchenSink opt-out preview exited $($optOutPreview.ExitCode). Output: $($optOutPreview.Output)"
+    }
+    foreach ($token in @(
+        '-KitchenSink enabled explicit opt-ins',
+        'WPBT value unchanged (opt-in not selected)',
+        'backup=False'
+    )) {
+        if ($optOutPreview.ComparableOutput.IndexOf($token, [System.StringComparison]::Ordinal) -lt 0) {
+            throw "KitchenSink opt-out preview did not disclose '$token'. Output: $($optOutPreview.Output)"
+        }
+    }
+    if ($optOutPreview.ComparableOutput.IndexOf('opt-in write of unverified DisableWpbtExecution value', [System.StringComparison]::Ordinal) -ge 0) {
+        throw "KitchenSink opt-out preview still planned the opted-out WPBT write. Output: $($optOutPreview.Output)"
+    }
+    $optOutWimHashAfter = (Get-FileHash -LiteralPath $wimPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $optOutFixtureHashAfter = Get-PreviewFixtureHash -Root $sourceRoot
+    Assert-PreviewNoWrites -BeforeWimHash $optOutWimHashBefore -AfterWimHash $optOutWimHashAfter `
+        -BeforeFixtureHash $optOutFixtureHashBefore -AfterFixtureHash $optOutFixtureHashAfter `
+        -PreviewOutput $optOutPreview.Output -UnexpectedPaths @($backupPath, $logPath, $mountPath, $scratchPath)
+    Write-Host 'KitchenSink explicit opt-outs survived the expansion and wrote nothing.'
+
     $catalogueCopy = Join-Path $workRoot 'operator catalogue.json'
     $catalogueSource = Join-Path $PSScriptRoot '..\WIM-Servicer-Catalogue.json'
     Copy-Item -LiteralPath $catalogueSource -Destination $catalogueCopy -ErrorAction Stop

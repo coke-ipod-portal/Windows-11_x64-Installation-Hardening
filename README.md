@@ -297,6 +297,7 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-StageFirstBootPayload` | switch | Stage the Tier B first-boot payload into the mounted image during a real WS1 apply. Default off, so existing runs stay byte-stable. |
 | `-NvramMode <Off\|EnrollmentOnly\|Aggressive>` | string, `EnrollmentOnly` | UEFI NVRAM first-boot mode used with `-StageFirstBootPayload`. Payload-side classification only. WS1 itself never reads or writes firmware variables. |
 | `-StageFirstLogonTask` | switch | Opt-in W3. Also stages the first-logon task XML and marker along with the payload. Registration and execution stay `UNVERIFIED` until someone observes them on a real boot. |
+| `-KitchenSink` | switch | Convenience meta-switch: enables every explicit opt-in capability in one flag — `-Backup`, `-EnableUnverifiedWorkplaceJoinValue`, `-EnableWorkplacePageHide`, `-EnableUnverifiedWpbtValue`, `-EnableUnsourcedCatalogueRows`, `-EnableStoreAutoUpdateRestriction`, `-EnableNetworkProtection`, `-StageFirstBootPayload`, `-StageFirstLogonTask`. **Never weakens a gate:** no `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`; `-NvramMode` stays `EnrollmentOnly`; WS2 authorizations, risk-gate acknowledgments, and operator-supplied paths (`-EgressBlockListPath`) are never set. The expansion is disclosed in the run log and fills only flags you did not name: an explicit `-<name>:$false` alongside `-KitchenSink` opts that one out, and any operator-supplied `Skip*` still wins at catalogue-filter time. It also satisfies the commit-time `-Backup` requirement. Default off; preview with `-WhatIf` first. |
 | `-SkipVerification` | switch | Skips post-write verification **only in a discard rehearsal**. A commit with this switch is refused. |
 | `-Force` | switch | Rejected, see the common table. |
 
@@ -479,6 +480,29 @@ this switch.**
   -AllowTelemetryValue 0 -DODownloadMode 0 `     # tunables at their defaults
   -DeferFeatureDays 30 -DeferQualityDays 0 `
   -StageFirstBootPayload -NvramMode EnrollmentOnly -StageFirstLogonTask `
+  -LogPath C:\logs\ws1-run.log `
+  -Confirm
+```
+
+**17b. The opt-in half of example 17 in one flag.** `-KitchenSink` enables exactly
+`-Backup`, every `Enable*` opt-in, `-StageFirstBootPayload`, and `-StageFirstLogonTask`
+— and nothing else. It never sets `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`,
+never escalates `-NvramMode` (stays `EnrollmentOnly`), and never invents
+operator-supplied paths such as `-EgressBlockListPath` (full rules in the parameter
+table). Category skips stay individual flags; any `Skip*` you pass yourself still wins
+at catalogue-filter time, and an explicit `-<name>:$false` opts one enabled flag back
+out. Preview first:
+
+```powershell
+.\WIM-Servicer-0.1.0.ps1 `
+  -ImageFile C:\images\install.wim `
+  -Index 1 `
+  -WorkingCopyPath C:\work\serviced.wim `
+  -CataloguePath C:\work\catalogue.json `
+  -MountDir C:\mount\wim -ScratchDir C:\scratch\dism `
+  -ReferenceSha256 <64-hex> `
+  -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl `
+  -KitchenSink `                            # Backup + all Enable* opt-ins + both Stage* switches
   -LogPath C:\logs\ws1-run.log `
   -Confirm
 ```
@@ -947,14 +971,14 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 494 tests pass** |
-| R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
-| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 511 tests pass** |
+| R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI runs 49924859910 + 49924877161** (head `ecb27c0`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
+| R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI runs 49924859910 + 49924877161** (head `ecb27c0`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 164 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
-| R4 | Pester (mocked) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): authored Pester contracts passed for shared helpers, WIM dot-source/context isolation, mounted-image parameter boundaries and preview, WS1 preview/catalogue, mounted-image IR warning, and bounded provisioning-package metadata. Tests use mocks/synthetic fixtures; no real image or live endpoint was modified. Windows PowerShell is unavailable locally. |
-| R5 | WhatIf/preview/failure-injection | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): synthetic preview/discard harness passed, including strict no-write WhatIf, explicit-index behavior, native-DISM isolation, and failure-cleanup assertions. This does not establish real-image servicing outcomes. |
-| R5b | Byte-level hive verification | **RUN — current-branch Windows CI run 49537740759**: regipy 6.5.0 parsed the `reg.exe save`-exported fixture hive; positive assertions and five negative controls passed. Portable rejection-path tests also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI); that remains a human gate. |
-| R6 | CI green on this branch/commit | **RUN — commit `6f72270` passed current-branch CI** (workflow run 49539069381; duplicate run 49539080667 also succeeded): state, portable-tests, Windows parse/analyzer/Pester/preview, and R5b all green. Future changes still require their own check. |
+| R4 | Pester (mocked) | **RUN — current-branch Windows CI runs 49924859910 + 49924877161** (head `ecb27c0`): authored Pester contracts passed for shared helpers, WIM dot-source/context isolation, mounted-image parameter boundaries and preview, WS1 preview/catalogue, mounted-image IR warning, and bounded provisioning-package metadata. Tests use mocks/synthetic fixtures; no real image or live endpoint was modified. Windows PowerShell is unavailable locally. |
+| R5 | WhatIf/preview/failure-injection | **RUN — current-branch Windows CI runs 49924859910 + 49924877161** (head `ecb27c0`): synthetic preview/discard harness passed, including strict no-write WhatIf, explicit-index behavior, native-DISM isolation, and failure-cleanup assertions. This does not establish real-image servicing outcomes. |
+| R5b | Byte-level hive verification | **RUN — current-branch Windows CI runs 49924859910 + 49924877161**: regipy 6.5.0 parsed the `reg.exe save`-exported fixture hive; positive assertions and five negative controls passed. Portable rejection-path tests also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI); that remains a human gate. |
+| R6 | CI green on this branch/commit | **RUN — commit `ecb27c0` passed current-branch CI** (workflow runs 49924859910 + 49924877161): state, portable-tests, Windows parse/analyzer/Pester/preview, and R5b all green. Future changes still require their own check. |
 | R7 | Real Windows host / VM / firmware / tenant | **HUMAN GATE** — see `docs/human-validation-checklist.md` |
 
 ## Honest residual risk

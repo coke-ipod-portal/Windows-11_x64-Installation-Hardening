@@ -1,16 +1,8 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice (2026-12-15): spec-18 ledger for the session's two real CI failures + guard amendments
-- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), intake head `1b97da5` -> code head `a21d94d` (this turn's RECORD commit becomes branch head after push; verify with `gh pr view 19`), MERGEABLE/CLEAN.
-- DIRECTIVE: run the optimizer as driver; read the full spec; keep advancing both workstreams every turn with no user questions.
-- INTAKE: HANDOFF verified (only stale field = RECORD self-reference head, convention now stated explicitly above); tree clean; QUEUE 6 items ALL blocked (1 evidence-exhausted B-DIRECT-PATH + 5 gate:human); no finishable queue item remained, so SELECT targeted a spec-compliance evidence gap found during intake.
-- FINDING: this session produced two REAL CI failures (R4 idempotence config drift on `c0ba196`; R1 double-BOM parse on `ab238fb`) that had executable guards but NO `state/LEDGER.jsonl` rows — spec section 18 requires a fingerprinted row after any real verifier/CI failure.
-- IMPLEMENT: appended `R4-SPECIALIZE-CONFIG-DRIFT-2026-12-15` (fp `eb8b9b8b7220`, category model, phase r4-pester-idempotence, status fixed) and `R1-DOUBLE-BOM-PARSE-2026-12-15` (fp `a09abbcf6b18`, category model, phase r1-powershell-parse, status fixed), each with trigger/observed/root_cause/guard/enforcement/scope + the exact `category|phase|normalized_error` fp inputs stored in-row; LEDGER now **145 rows**.
-- GUARDS (amended in place, still **20 non-blank** at the cap): `G-BOM` now forbids the `read_text('utf-8')`+prepend pattern and requires an exactly-once BOM; `G-EVIDENCE-PROVENANCE` now pins emission-config byte-stability (dynamic per-run values only in the manifest; no-op actions never in material Result) with both ledger ids.
-- Stale field fixed: roadmap re-verification said "477 portable tests" -> **482**.
-- Verified: **482/482** unittest; optimizer `all` 100.0 early stop problems=0; `turn_check --mutate` 4/4; `validate_state` OK (LEDGER contract incl. new fps); `verify.py` 20 pass/1 skip; `git diff --check` clean; product BOM once + LF-only. CI on `a21d94d`: runs `49795437810` + `49795450122` green 4/4 (state, portable-tests 482, parse R1/R2/R4, r5b).
-- Prior slices on the same PR: ADMX utilization (`928e608`), review pass (`ab238fb`/`045dbbb`/`733e6a4`), residual-risk overhaul (`c0ba196`/`e2506a9`/`47e271b`); CLAIMS 127; QUEUE 6 blocked; recheck gate 2027-03-13/15.
-- No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
+## Superseded digest — see state/STATE.md
+
+The overwrite-each-turn digest lives in `state/STATE.md`. Sections below are historical (last current-slice entry: 2026-12-15 spec-18 ledger; this file no longer carries a current claim).
 
 ## 2026-12-15 vendored ADMX utilization slice (recorded at 928e608)
 - Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `928e608`, MERGEABLE/CLEAN.
@@ -220,3 +212,39 @@
 - FIXED: TestActionPinning guards all workflow `uses:` as full SHAs (P2); verify.py link gate extended to root+state markdown (P3); config.example.json `_readme` documents inert `_` keys + `extra_policy_backends`, doc updated, test added (P3); BLOCKERS B-CI rewritten to be stale-proof (gh run list = source of truth, dated snapshot) (P3); resume_brief PR-discovery unit test (monkeypatched gh).
 - TESTS: +3 -> **494**; pins moved (README/roadmap/INTENT).
 - VERIFIED: 494 OK; verify.py 20+1; validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer all 100/100 both curves problems 0. Probes clean: 0 expired claims, 0 broken md links, atomic checkpoints, CI version pins. UNEXECUTED: R1/R2/R4/R5/R5b (CI), R7 human gates. .ps1 untouched.
+
+
+## 2026-16/15 — Fix CI pull_request failure: detached-HEAD PR discovery
+
+- DIAGNOSED without CI logs (log hosts not allowlisted): reproduced the pull_request checkout via `git fetch --depth 1 origin refs/pull/19/merge` — got both failures locally, root-caused to resume_brief's branch-gated PR lookup on detached HEAD + cascade through the all-suite held-out verify task.
+- FIXED: resume_brief detached path (PR by head SHA, CI by --commit), test checkout-agnostic, doc diagram. No test-count change (494).
+- VERIFIED: branch 494 OK + detached merge-ref 494 OK; verify 20+1; validate; mutate 4/4; resume_brief PASS; diff clean; BOM/LF; optimizer all 100/100. UNEXECUTED: R1/R2/R4/R5/R5b (CI), R7 human gates. .ps1 untouched.
+
+
+## 2026-12-16 — R5b local positive rung + R1 twins + analyzer-pwsh leg
+
+- slice: sandbox rigor upgrade (pre-hardware error elimination); WS1 = parse fail-first twins + edition-aware R2 negative control + analyzer-pwsh CI job; WS2 = synthetic-hive R5b positive/rejection rung for Phase 6 Verify.
+- changed: tests/test_r5b_hive_verify.py (+5, mixin), tests/parse-powershell51.ps1 (twins), tests/ps-analyzer-check.ps1 (edition-aware neg2), .github/workflows/... (+analyzer-pwsh job), pins 494->499, state receipts.
+- verified: r5b venv 20/20; r5b system OK(5 skipped); workflow structure 16 OK; YAML parse OK; full battery + optimizer --suite all in commit; CI runs for this head follow (verify gh run list; expect 5 jobs incl. analyzer-pwsh).
+- not run: R1/R2/R4/R5b-real-hive (CI windows), local pwsh (blocked network-allowlist), R7 human.
+- claims: none added; learning: nk-signature layout bug + sibling-class helper (authoring-only, no fp row - never shipped red).
+- blocked: local pwsh acquisition `blocked(network-allowlist)` recorded in PLATFORM.md; QUEUE unchanged (all gate:human/evidence-exhausted).
+- next: watch analyzer-pwsh first run for edition-aware negative control 2 behavior; if red, read annotation and adjust per fail-first.
+
+
+## 2026-12-16 — CI red triage: analyzer-pwsh diagnostics wrapper
+
+- OBSERVED: both runs at `1c394a7` fail `analyzer-pwsh` only (4/5 jobs green; twins + 499 + r5b pass on the PR run). Bare exit 1, logs unreachable from sandbox.
+- CHANGED: .github/workflows analyzer-pwsh step -> try/catch + ::error annotation with full diagnostic (evidence-gathering, no guessed fix). YAML + workflow tests (17 OK) re-verified.
+- verified: pyyaml parse OK; test_workflow_structure 17 OK (incl. SHA-pin guard on the new job).
+- not run: the annotated CI run itself (push follows this commit).
+- next: read the ::error annotation from the re-run; root-cause and fix, then LEDGER fp if it recurs.
+
+
+## 2026-12-16 — Fix analyzer-pwsh: portable temp paths + guard + ledger fp e9d8666314b6
+
+- ROOT CAUSE via annotation: $env:TEMP null on Linux pwsh killed ps-analyzer-check.ps1 at Join-Path line 49 before the analyzer ran (model-class, first occurrence).
+- CHANGED: GetTempPath() at both harness temp sites; +1 guard test (negative control); LEDGER row R2-ANALYZER-PWSH-TEMP-2026-12-16; GUARDS G-PS-HARNESS fold-in (20 lines kept); pins 499->500; STATE record.
+- verified: full battery (venv + system skip path) and optimizer curves in this commit; CI runs for this head follow - analyzer-pwsh must go green; other 4 jobs already green at 39ca01f.
+- not run: R1/R2/R4 windows legs (CI), R7 human.
+- next: confirm 5/5 jobs green; then PR #20 Evidence update.
