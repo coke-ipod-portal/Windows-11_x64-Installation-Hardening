@@ -1,5 +1,12 @@
 # STATE (digest, overwrite each turn)
 
+## 2026-12-15 turn 6 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
+
+- RESWEEP (interrupted turn continued): AI-tell re-audit across README + 15 prose files found 3 real violations and 2 false positives (elevated = Windows admin term; "shows `audit` overall" = mid-sentence factual). Fixed: sentence-initial "Against" (README residual risk), sentence-initial "Inside" (roadmap F2), "ensure cleanup" -> "make sure cleanup" (roadmap F1), one rhetorical triad in README prerequisites. Pinned IR-warning "For suspected..." lines exempt. Commit `f0e003b`.
+- VERIFIED: 405/405 unittest; validate_state OK; verify.py 19 pass / 1 PS skip; diff --check clean; README pins + count row exact; 0 em dashes outside rung table; 0 prep-starts outside pinned warning.
+- PR REQUESTED (explicit user ask): `gh pr create --body-file` -> **PR #18** https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/pull/18, title "Rework README, fix optimizer workspace-copy recursion, humanize docs", base `main`, head `f0e003b`, 16 files +914/-287, state OPEN, mergeable MERGEABLE. LEDGER `PR18-REQUESTED-001` appended (scope row, mirrors PR17).
+- PR-head CI: pull_request run `49720549746` success 4/4 (state, parse R1/R2/R4/R5, portable-tests, r5b); push run `49720413231` success. Merge/close left to the operator.
+
 ## 2026-12-15 turn 5 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
 
 - DIRECTIVE: humanize README and related docs so the repo carries no AI/LLM sniff; extensive research first; user negatives = no em dashes, no rule-of-three, no sentence-initial prepositions; add casual fragments and minuscule grammar/tense slips; workflow-pinned content exempt.
