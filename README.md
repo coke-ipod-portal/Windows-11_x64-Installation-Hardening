@@ -76,9 +76,8 @@ model is not fixed — Arena assigns an orchestrator per session — so treat ev
 line here as machine-written under human direction, not as the work of a single
 human author. Work ships through pull requests; merging is operator-only.
 
-**The automation layer is the "full SIM."** The `optimizer/` directory implements
-Continual Recursive Self-Improvement (CRSI) and Self-Improvement Memory (SIM) as
-described in:
+The `optimizer/` directory implements Continual Recursive Self-Improvement
+(CRSI) and Self-Improvement Memory (SIM) as described in:
 
 > Xin Yu et al., *Self-Improvement Memory Enables Continual Recursive
 > Self-Improvement*, arXiv:2611.18856v2 (2026).
