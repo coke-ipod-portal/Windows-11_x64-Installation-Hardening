@@ -42,7 +42,7 @@ class TestSpecializeRunSynchronous(unittest.TestCase):
         )
         # Config and emission manifest carry the real staging outcome.
         self.assertIn(
-            "$configObject['windows']['specialize_run_synchronous'] = $preOobeResult",
+            "$configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus",
             self.emission,
         )
         self.assertIn('specialize_run_synchronous = $preOobeResult', self.emission)
@@ -161,6 +161,13 @@ class TestSpecializeRunSynchronous(unittest.TestCase):
         self.assertIn("Result = 'AlreadyStaged'", self.helper)
         self.assertIn('refreshed in place', self.helper)
         self.assertIn('$baselineOurs.Count -gt 0', self.helper)
+        # The emission config must stay byte-stable across re-emissions: it records
+        # a normalized window state, while the exact per-run outcome lives only in
+        # the always-rewritten manifest. No-op/refusal actions are not material.
+        self.assertIn("$specializeConfigStatus = if ($preOobeResult -eq 'StagedSpecialize' -or $preOobeResult -eq 'AlreadyStaged') { 'Staged' } else { $preOobeResult }", self.emission)
+        self.assertIn("$configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus", self.emission)
+        self.assertIn("'specialize-already-staged', 'specialize-deferred'", self.emission)
+        self.assertNotIn("$configObject['windows']['specialize_run_synchronous'] = $preOobeResult", self.emission)
 
 
 if __name__ == '__main__':

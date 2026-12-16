@@ -7273,7 +7273,11 @@ exit 0
         if ($preOobeResult -eq 'StagedSpecialize') { $actions += 'staged-specialize-entry' }
         elseif ($preOobeResult -eq 'AlreadyStaged') { $actions += 'specialize-already-staged' }
         else { $actions += 'specialize-deferred' }
-        $configObject['windows']['specialize_run_synchronous'] = $preOobeResult
+        # Config records a STABLE window state (spec section 12): once staged the
+        # label stays 'Staged' across re-emissions so the config stays byte-stable;
+        # the per-run outcome (StagedSpecialize/AlreadyStaged) lives in the manifest.
+        $specializeConfigStatus = if ($preOobeResult -eq 'StagedSpecialize' -or $preOobeResult -eq 'AlreadyStaged') { 'Staged' } else { $preOobeResult }
+        $configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus
         $configText = ($configObject | ConvertTo-Json -Depth 8)
         $configSha = Get-Sha256StringHex -Text $configText
         $configAction = 'Create'
@@ -7358,7 +7362,7 @@ exit 0
 
         Write-StatusLog "First-boot payload staged: $payloadPath (sha256 $payloadSha)." -Level Success
         Write-StatusLog "SetupComplete.cmd action: $setupActionFinal." -Level Success
-        $materialActions = @($actions | Where-Object { $_ -notin @('setup-already-staged', 'w3-not-requested', 'w3-already-staged') })
+        $materialActions = @($actions | Where-Object { $_ -notin @('setup-already-staged', 'w3-not-requested', 'w3-already-staged', 'specialize-already-staged', 'specialize-deferred') })
         return [pscustomobject]@{
             Result                     = $(if ($materialActions.Count -gt 0) { 'Staged' } else { 'AlreadyStaged' })
             ImageRoot                  = $root

@@ -152,7 +152,7 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         self.assertNotIn("unattend.xml", self.fn_text)
         self.assertNotIn("merge validation is not implemented", self.fn_text)
         self.assertIn("New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir", self.fn_text)
-        self.assertIn("$configObject['windows']['specialize_run_synchronous'] = $preOobeResult", self.fn_text)
+        self.assertIn("$configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus", self.fn_text)
 
     def test_whatif_returns_before_any_write(self):
         # Scope the ordering check to the emission-side code (after the payload
