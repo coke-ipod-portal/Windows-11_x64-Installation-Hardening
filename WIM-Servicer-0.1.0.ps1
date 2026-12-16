@@ -3857,7 +3857,9 @@ function Get-EgressBlockRulesFromList {
             description = $description
         })
     }
-    return @($rules)
+    # ToArray() instead of @(): the array subexpression over this List threw
+    # "Argument types do not match" on the first validated list in R4.
+    return $rules.ToArray()
 }
 
 function Get-EgressFirewallRuleKey {
