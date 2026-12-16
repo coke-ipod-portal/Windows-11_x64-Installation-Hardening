@@ -69,6 +69,16 @@ class ReviewFixGuards(unittest.TestCase):
                 self.assertIn("$Line + [char]10", text)
                 self.assertNotIn("$Line + [Environment]::NewLine", text)
 
+    def test_product_has_exactly_one_utf8_bom(self):
+        """A duplicated UTF-8 BOM (EF BB BF twice) breaks the Windows
+        PowerShell 5.1 parse in CI R1 while every startswith-BOM check
+        still passes — guard the exact-once invariant."""
+        raw = PRODUCT.read_bytes()
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+        self.assertEqual(
+            raw.count(b"\xef\xbb\xbf"), 1,
+            "product must contain exactly one UTF-8 BOM")
+
     def test_non_windows_precondition_is_detected_before_identity_api(self):
         for path in (PRODUCT,):
             with self.subTest(source=path.name):

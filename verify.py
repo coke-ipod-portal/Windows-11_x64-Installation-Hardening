@@ -100,12 +100,15 @@ def check_required_files() -> None:
 
 def check_encoding() -> None:
     bad_bom = []
+    double_bom = []
     crlf = []
     undecodable = []
     for path in [ROOT / "WIM-Servicer-0.1.0.ps1"]:
         raw = path.read_bytes()
         if not raw.startswith(b"\xef\xbb\xbf"):
             bad_bom.append(str(path.relative_to(ROOT)))
+        if raw.count(b"\xef\xbb\xbf") != 1:
+            double_bom.append(str(path.relative_to(ROOT)))
         if b"\r" in raw:
             crlf.append(str(path.relative_to(ROOT)))
         try:
@@ -113,6 +116,7 @@ def check_encoding() -> None:
         except UnicodeDecodeError:
             undecodable.append(str(path.relative_to(ROOT)))
     ok(not bad_bom, "PowerShell source files retain UTF-8 BOM")
+    ok(not double_bom, "PowerShell source files have exactly one UTF-8 BOM (no double-BOM)")
     ok(not crlf, "PowerShell source files use LF-only line endings")
     ok(not undecodable, "PowerShell source files decode as UTF-8")
 

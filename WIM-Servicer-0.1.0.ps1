@@ -1,4 +1,4 @@
-﻿﻿<#
+﻿<#
 PSScriptInfo
 .VERSION 0.1.0
 .AUTHOR Alex Eska (pseudonym)
