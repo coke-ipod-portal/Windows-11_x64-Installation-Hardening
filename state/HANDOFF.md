@@ -16,4 +16,5 @@ smoke run 100.0 with incumbent clean of .crsi-runs (fix proven at the default pa
 Battery: 405/405 unittest; validate_state OK; verify.py 19 pass / 1 PS skip; diff --check clean.
 Guards 20/20; queue 6 blocked (5 gate:human, 1 evidence-exhausted). Product .ps1 untouched.
 R1/R2/R4/R5/R5b = windows-latest CI only; R7 = gate:human.
-Next: watch CI on this push and record the run id; operator decides on follow-up PR / R7 checklist.
+CI GREEN: run 49711619483 on head 8780c2a — state, parse (R1/R2/R4/R5), portable-tests (405), r5b 4/4.
+Next: operator decides on follow-up PR to main; R7 = docs/human-validation-checklist.md.
