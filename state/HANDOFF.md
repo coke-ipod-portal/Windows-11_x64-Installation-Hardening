@@ -17,4 +17,5 @@ Verified: 405/405 unittest; validate_state OK; verify.py 19 pass / 1 PS skip; op
 100.0/100.0; diff --check clean; README pins + IR exact rechecked; 0 dashes outside the rung
 table; 0 prep-starts outside the pinned warning; 24/24 TOC anchors resolve.
 Guards 20/20; queue 6 blocked (5 gate:human, 1 evidence-exhausted). R7 = gate:human.
-Next: push -> watch CI -> record run id; then operator review / follow-up PR if asked.
+CI GREEN: run 49715253827 on head 08dd569 — state, parse (R1/R2/R4/R5), portable-tests (405), r5b 4/4.
+Next: operator review of the humanized docs; follow-up PR to main only if the user asks.

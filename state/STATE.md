@@ -7,7 +7,7 @@
 - DELIVERED: full README rewrite in a human researcher voice (fragments, uneven sections, sentence-case headings, contractions, 2 seeded agreement slips: "There's three gates", "All of these assumes"); 45 exact substitutions across runbook/ws2-artifact-matrix/roadmap/checklist/live-lab/offline-inventory/crsi-docs/SPEC_WS1/SPEC_WS2/SPEC_STANDARDS (em dashes to commas/colons, prep-starts rephrased, titles sentence-cased, one seeded runbook slip "Rungs not executed remains not run"). Zero em dashes outside the test-pinned rung table; zero prep-starts outside the verbatim IR warning; zero flagged-vocab/hedge hits.
 - EXEMPT (workflow): README rung table `RUN —` rows (regex-pinned), IR warning blockquote (verbatim, mutation-tested), code blocks and commands, state/*, PROGRESS.md, DONE.md, Windows_PowerShell_5.1_SKILL.md, product .ps1, tests. Untouched docs already tell-free: residual-risk, research-and-coverage-matrix, antimdm-scope, CONTRIBUTING.
 - VERIFIED (local): 405/405 unittest; validate_state OK; verify.py 19 pass / 1 PS skip (docs links resolve); optimizer `all` 100.0/100.0; diff --check clean; README pins + IR blockquote rechecked exact; 24/24 TOC anchors resolve. UNEXECUTED: R1/R2/R4/R5/R5b (windows-latest CI), R7 human gate.
-- Next: push -> watch CI -> record run id; follow-up PR to main only if the user asks.
+- CI R6 GREEN: push of head `08dd569` -> Actions run `49715253827` conclusion `success` (jobs `state`, `parse` = R1/R2/R4/R5 on windows-latest, `portable-tests` with 405 tests, `r5b`; 4/4). Follow-up PR to main only if the user asks.
 
 ## 2026-12-15 turn 4 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
 
