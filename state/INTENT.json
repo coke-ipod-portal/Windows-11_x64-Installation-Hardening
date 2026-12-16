@@ -1,18 +1,18 @@
 {
  "schema": "intent/1",
  "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
- "current_slice": "Anti-MDM + egress slice complete: Automatic-Device-Join task disable (default-on, -SkipAntiMDM), -EnableWorkplacePageHide absent-only page hide, -EgressBlockListPath plan-bound opt-in firewall egress blocks with pre-write snapshot and Verify readback; claims C-0019..C-0023; README/matrix/checklist/scope docs updated; 414/414 portable tests; CI run 49738068747 green 4/4 on 65ee77b after six R4 defect fixes; optimizer suite all 100.0/100.0. No PR requested this slice; R7 and queue items remain gate:human.",
+ "current_slice": "Optimizer re-verification + workspace recovery: the session workspace was re-cloned (reflog clone -> checkout from base f99e4da), leaving the f5c82c3 content as uncommitted changes; verified byte-identity against origin and restored the branch ref with reset --soft then reset --mixed (no content changed, no operator edit discarded). Full optimizer campaign (structural/safety_docs/prompt_compliance/deep_correctness/all) green on BOTH curves (every evolve+held_out split 100.0, problems 0). GUARDS recompiled to map R4-CATALOGUE-PIN-DRIFT-2026-12-15 and OPT-HELDOUT-PIN-DRIFT-2026-12-15 (still 20 lines); INTENT refreshed from the stale egress-slice entry. No product change this slice; the five research rows remain Tier A/W1. QUEUE: 6 all blocked (1 evidence-exhausted, 5 gate:human). PR #19 is the merge vehicle.",
  "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
  "acceptance_checks": [
-  "python3 -m unittest discover -s tests passes (404 tests, incl. README count == discovery).",
-  "python3 verify.py passes with 19 pass and only the documented Windows-runtime skip.",
-  "python3 tools/validate_state.py exits 0 including ledger and claims recheck rules.",
+  "python3 -m unittest discover -s tests passes (482 tests, incl. README count == discovery).",
+  "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",
+  "python3 tools/validate_state.py exits 0 including ledger (147 rows) and claims (131 rows) rules.",
   "python3 tools/turn_check.py --mutate passes all four negative controls.",
-  "Optimizer continue-chain (structural->safety_docs->prompt_compliance->deep_correctness) and --suite all reach 100/100.",
+  "Optimizer per-suite matrix and --suite all reach 100.0 on BOTH evolve_curve and held_out_curve.",
   "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5).",
   "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
  ],
- "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. PR #17 is the merge vehicle; closing it (operator-only) reverses the external write.",
+ "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. PR #19 is the merge vehicle; closing it (operator-only) reverses the external write.",
  "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
  "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human."
 }

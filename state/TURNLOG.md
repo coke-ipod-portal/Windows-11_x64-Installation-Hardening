@@ -173,3 +173,13 @@
 - Battery: per-suite matrix all 100.0; `run --suite all` evolve 17/17 + held_out 16/16 (both 100.0), problems 0; unittest **482 OK** (e2e extended in place, no count change); `turn_check --mutate` 4/4; `validate_state` OK; `verify.py` 20+1; BOM once/LF-only; `git diff --check` clean.
 - CI: `7ca155a` pushed -> runs **49811580869 + 49811595533 GREEN 4/4** (portable-tests, state, parse, r5b).
 - UNEXECUTED unchanged: R1/R2/R4/R5/R5b local (CI-only, green in CI); R7 runtime gates for the five new rows.
+
+
+## 2026-12-15 — Optimizer campaign after re-clone recovery (no product change)
+
+- INTAKE: HANDOFF matched reality except its CI bullet predates the RECORD runs; git showed a re-cloned workspace (reflog clone->checkout, HEAD at base f99e4da, all work uncommitted, remote at f5c82c3).
+- RECOVERY: fetch + `git diff origin/... --name-only` (only the 7 untracked paths listed) + `cmp` of all 7 against `git show origin/...:$f` (all MATCH) -> `reset --soft origin/...` -> `reset --mixed HEAD` -> clean tree at f5c82c3. Battery green immediately (482 OK, validate OK).
+- OPTIMATOR: per-suite matrix + `run --suite all` -> all 10 splits 100.0 (evolve 17/17, held_out 16/16 in `all`), problems 0, early stop. Nothing for the proposer to fix.
+- STATE: GUARDS amended in place (20/20) to map the two unmapped ledger rows; INTENT.json stale fields corrected (current_slice, acceptance_checks with 482/147/131, rollback PR #19); PLATFORM records the recovery procedure.
+- TESTS: unittest 482 OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only.
+- UNEXECUTED: R1/R2/R4/R5/R5b local (Windows CI only); R7 human gates unchanged. No code, catalogue, or claim changes this slice — commits are state/docs only.

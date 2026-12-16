@@ -166,3 +166,12 @@
 - Receipts after fix: per-suite matrix all 100.0 (structural/safety_docs/prompt_compliance/deep_correctness x evolve/held_out); `run --suite all` **evolve 17/17 100.0 + held_out 16/16 100.0**, prediction problems 0, early stop; unittest **482 OK**; `turn_check --mutate` 4/4; `validate_state` valid; `verify.py` 20 pass/1 skip; product BOM exactly once + LF-only; `git diff --check` clean.
 - CI on `7ca155a`: runs **49811580869 + 49811595533 both GREEN 4/4**.
 - Verification rule recorded: optimizer receipts must cite BOTH `evolve_curve` and `held_out_curve`; `159`/count literals in optimizer domain checks must derive from schema constants.
+
+
+## 2026-12-15 — Optimizer re-verification campaign + workspace recovery + state hygiene
+
+- INTAKE: HANDOFF verified against reality; workspace found re-cloned (branch ref at base `f99e4da`, work present as uncommitted changes, remote head `f5c82c3` intact). Byte-identity proven (tracked diff vs origin = only git-diff-blind untracked paths; all 7 untracked files `cmp` MATCH) then recovered with `reset --soft` + `reset --mixed` — clean tree at `f5c82c3`, no content change.
+- OPTIMIZER CAMPAIGN (directive: fully autonomous recursive optimizer): `run --suite` for structural (4+3), safety_docs (4+6), prompt_compliance (6+5), deep_correctness (3+2), and all (17+16) — **every evolve and held_out split 100.0, prediction problems 0**, early stop "all evolve-set tasks passed". No task failures anywhere.
+- STATE HYGIENE: `state/GUARDS.md` recompiled per spec-18 — `G-CATALOGUE-EQUIV` now maps `R4-CATALOGUE-PIN-DRIFT-2026-12-15` (row-count changes move DotSource pins 164/98 + EXPECTED_STATIC_ROWS + README 'N static' together) and `G-CI-VISIBLE` maps `OPT-HELDOUT-PIN-DRIFT-2026-12-15` (receipts cite both curves; domain pins derive from EXPECTED_STATIC_ROWS) — still exactly 20 non-blank lines. `state/INTENT.json` refreshed from the stale egress-slice entry (404 tests / PR #17) to current slice facts (482 tests / PR #19 / 147 ledger / 131 claims).
+- WS2: no tier-mapping change — five research rows remain Tier A/W1 offline values; `Assert-NotWs1Parameters` already carries `EnableNetworkProtection`.
+- Verification: 482 tests OK; validate_state valid; turn_check --mutate 4/4; verify.py 20 pass/1 skip; git diff --check clean; product BOM exactly once + LF-only; QUEUE 6 all blocked (1 evidence-exhausted, 5 gate:human); no finishable non-blocked item remains.
