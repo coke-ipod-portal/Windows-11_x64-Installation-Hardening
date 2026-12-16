@@ -3,7 +3,8 @@ Branch: arena/9db1fc72-windows-11-x64-installation-ha; base f99e4da (merge of PR
 Sandbox re-cloned this turn (reflog clone at f99e4da with prior patchset as working-tree mods);
 tree was byte-identical to pushed da83b9d (git diff empty) and was reconciled via mixed reset —
 no operator edit discarded. PR #17 OPEN (main <- this branch, head b02d249) per explicit
-user request; PR-head CI run 49703285675 green (4/4).
+user request; PR-head CI green on both heads so far (run 49703285675 @ b02d249,
+run 49703696959 @ 52e1098; 4/4 jobs each).
 Slice: claims recheck_by freshness guard (section 5) + promoted README count-drift test +
 autonomous CRSI campaign. Product WIM-Servicer-0.1.0.ps1 untouched.
 Guards: validate_state recheck rules (valid ISO recheck_by after access/date anchor; time-sensitive
