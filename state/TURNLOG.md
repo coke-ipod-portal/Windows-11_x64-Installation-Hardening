@@ -238,3 +238,12 @@
 - claims: none added; learning: nk-signature layout bug + sibling-class helper (authoring-only, no fp row - never shipped red).
 - blocked: local pwsh acquisition `blocked(network-allowlist)` recorded in PLATFORM.md; QUEUE unchanged (all gate:human/evidence-exhausted).
 - next: watch analyzer-pwsh first run for edition-aware negative control 2 behavior; if red, read annotation and adjust per fail-first.
+
+
+## 2026-12-16 — CI red triage: analyzer-pwsh diagnostics wrapper
+
+- OBSERVED: both runs at `1c394a7` fail `analyzer-pwsh` only (4/5 jobs green; twins + 499 + r5b pass on the PR run). Bare exit 1, logs unreachable from sandbox.
+- CHANGED: .github/workflows analyzer-pwsh step -> try/catch + ::error annotation with full diagnostic (evidence-gathering, no guessed fix). YAML + workflow tests (17 OK) re-verified.
+- verified: pyyaml parse OK; test_workflow_structure 17 OK (incl. SHA-pin guard on the new job).
+- not run: the annotated CI run itself (push follows this commit).
+- next: read the ::error annotation from the re-run; root-cause and fix, then LEDGER fp if it recurs.

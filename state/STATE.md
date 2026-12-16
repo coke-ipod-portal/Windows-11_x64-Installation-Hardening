@@ -271,3 +271,11 @@
 - Errors during authoring (pre-commit, real outputs): (1) `_nk()` omitted the `nk` cell signature -> regipy `iter_cells` consumed the flags bytes as cell_type -> root parsed with subkey_count 0 / values 0xFFFF0000 -> `Did not find subkey at Test`; fixed by prepending `b"nk"`. (2) new class referenced `assert_rejects` defined only in the sibling class -> AttributeError; fixed with a shared `RejectionAssertions` mixin. Neither defect ever landed in CI.
 - Evidence: regipy 6.5.0 in /tmp/r5benv (pypi, MIT); regipy structs.py = layout ground truth; pwsh binary blocked by network allowlist (PLATFORM.md); research x5 recorded in PLATFORM.md.
 - Verified: r5b module venv 20/20 OK, system python OK (5 skipped); workflow structure 16 OK; workflow YAML parses (pyyaml). Full battery + optimizer follow in this RECORD's commit.
+
+
+## 2026-12-16 — analyzer-pwsh first run RED (both runs 49867340064/49867353420): bare exit 1, no diagnostics
+
+- OBSERVED (real CI): head `1c394a7` push + pull_request runs both fail on `analyzer-pwsh` ONLY; state, parse (incl. fail-first twins), portable-tests (499), r5b all green 4/4. Annotation = "Process completed with exit code 1" only; log hosts (results-receiver/blob.core.windows.net) remain outside the sandbox allowlist -> logs unreachable.
+- CLASSIFY: `environment|analyzer-pwsh-first-run|exit-1-no-diagnostic` (not yet fingerprinted: no normalized error text exists; fp deferred until the annotated run produces the real message).
+- ACTION: step now wraps the harness in try/catch and emits `::error title=analyzer-pwsh failure::<full diagnostic>` (same pattern as the r5b job, added there for exactly this reason). This is the evidence-gathering change, not a guess-fix: no root cause is asserted until the annotation shows it.
+- Candidate causes to test against the annotation (NOT claimed): NuGet/PowerShellGet bootstrap on ubuntu, edition-aware negative control 2 (`??`-vs-5.1 finding path under net8), or a real PSUseCompatibleSyntax/Commands finding on product/tests under pwsh.
