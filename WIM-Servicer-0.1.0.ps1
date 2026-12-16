@@ -3833,7 +3833,13 @@ function Get-EgressBlockRulesFromList {
         if ($seenIds.ContainsKey($id)) { throw "Egress rule id '$id' appears more than once." }
         $seenIds[$id] = $true
         $addressProp = $rule.PSObject.Properties['remote_addresses']
-        $addresses = if ($null -ne $addressProp) { @($addressProp.Value) } else { @() }
+        # Assigned inside the if block on purpose: returning @() through an
+        # if-expression unwraps a single address to a scalar string, and
+        # scalar .Count throws under Set-StrictMode -Version Latest.
+        $addresses = @()
+        if ($null -ne $addressProp -and $null -ne $addressProp.Value) {
+            $addresses = @($addressProp.Value)
+        }
         if ($addresses.Count -lt 1 -or $addresses.Count -gt 16) { throw "Egress rule '$id' must list 1 to 16 remote_addresses." }
         foreach ($address in $addresses) {
             $addressText = [string]$address
