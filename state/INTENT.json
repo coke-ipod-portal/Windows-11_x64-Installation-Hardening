@@ -1,7 +1,7 @@
 {
   "schema": "intent/1",
   "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
-  "current_slice": "Operator-reset round-2 research on SEC-MDM-AUTOENROLL-DIRECTPATH-004: block reset per directive, four new-strategy attempt classes (Learn diagnose+troubleshoot opened in full, MDM.admx full XML via mxk/Harvester57 mirrors, Settings Catalog/no-CSP-toggle angle, direct-path + value-semantics searches) still yielded no primary non-Policies AutoEnrollMDM contract; done_when unmet -> re-blocked with round-2 evidence (QUEUE, BLOCKERS, antimdm-scope, claims 131->136 with recheck 2027-03-15); product keeps Policies-only writes; workspace recovered from re-clone via 72/72 hash-match; 511 tests, CI 93974ad GREEN 5/5. PR #20 is the merge vehicle.",
+  "current_slice": "Evidence currency refresh #2: staleness sweep found the README rung table frozen at 54e2c8e/49907475922-era pointers while three further green heads had landed; rows R1/R2/R4/R5/R5b/R6 repointed to ecb27c0 runs 49924859910+49924877161; drift-control test pins repointed and superseded set extended 4->10 (T112/T115 history kept); WS2 parser/Pester rows ride the same strings; 511 tests, CI 3795bb4 GREEN 5/5; queue unchanged 6 blocked (1 evidence-exhausted, 5 gate:human). PR #20 is the merge vehicle.",
   "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
   "acceptance_checks": [
     "python3 -m unittest discover -s tests passes (511 tests, incl. README count == discovery).",

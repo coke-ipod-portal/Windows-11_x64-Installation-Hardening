@@ -1,6 +1,16 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice (2026-12-15): operator-reset round-2 research on the direct AutoEnrollMDM path
+## Current slice (2026-12-15): evidence currency refresh #2 - rung table repointed to ecb27c0 CI
+
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #20 OPEN/MERGEABLE/CLEAN (merge operator-only); base `f99e4da`.
+- DIRECTIVE: full spec re-issued (read in its entirety); both workstreams each turn; no user questions; never merge/close/force-push/switch branches.
+- INTAKE: workspace clean @ `ecb27c0` = origin (no re-clone this turn); resume_brief PASS; HANDOFF receipts verified against reality (511 tests, CLAIMS 136, LEDGER 149, catalogue 164).
+- FINDING (staleness sweep): README rung table had gone stale again - rows R1/R2/R4/R5/R5b/R6 still cited "current-branch Windows CI runs 49907475922 + 49907491429 (head `54e2c8e`)" while three further green heads had landed (`93974ad`, `39d4588`, `ecb27c0`). Same defect class as the first currency slice.
+- FIX (WS1 rung rows + shared WS2 rows): five rung rows repointed to runs `49924859910` + `49924877161` at head `ecb27c0` (verified 5/5: state, portable-tests=511, parse, r5b, analyzer-pwsh); R6 names commit `ecb27c0` with its runs; drift-control test `test_ci_status_table_tracks_current_run_and_preserves_historical_correction` pins repointed and superseded set extended 4 -> 10 (adds 49907475922, 49907491429, 54e2c8e, d727657, 49906694216, 49906713984); CLAIMS T112/T115 history assertions kept. WS2 coverage rides the same strings (R1 row covers WS2 parser checks, R4 row covers WS2 Pester contracts).
+- RECEIPTS: 511 tests OK (5 skip); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; optimizer both curves 100.0, problems 0; resume_brief PASS; BOM 1 / LF-only / diff-check clean; CI at `3795bb4` runs `49927230829` + `49927243300` GREEN 5/5.
+- QUEUE unchanged: 6 ALL blocked (1 evidence-exhausted after the operator-reset round-2 research, 5 gate:human) - no finishable queue item; this slice came from the staleness sweep, not the queue. Unchanged gates: R7 lab evidence, `B-WS2-LAB`, merge/close/force-push operator-only.
+
+## 2026-12-15 round-2 direct-AutoEnrollMDM research slice (recorded at 93974ad, receipts ecb27c0)
 
 - Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #20 OPEN/MERGEABLE/CLEAN (merge operator-only); intake base `f99e4da`.
 - DIRECTIVE: reset the block on the evidence-exhausted item (SEC-MDM-AUTOENROLL-DIRECTPATH-004), then do extensive additional research; full spec re-issued; both workstreams every turn; no user questions; never merge/close/force-push/switch branches.
