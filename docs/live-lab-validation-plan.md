@@ -43,10 +43,10 @@ A passing registry readback proves only that the expected bytes were observed. I
 
 ## Recovery and abort procedure
 
-1. On any abort, stop additional runs and preserve logs, hashes, and the disposable image/mount state. Do not overwrite or clean a failed fixture before evidence is captured.
+1. Any abort: stop additional runs and preserve logs, hashes, and the disposable image/mount state. Do not overwrite or clean a failed fixture before evidence is captured.
 2. If the source WIM hash changed unexpectedly, do not boot or distribute it. Quarantine that copy and restore a separate verified backup to a new working path; verify the restored hash before any further use.
 3. If DISM reports a mounted image or hive unload fails, follow the Windows/DISM recovery procedure for the isolated lab host. Do not forcibly delete a mount directory or unload a hive owned by another process.
-4. For boot failure, power off using the lab recovery procedure, restore the known-good disk/image, and verify its expected hash. Do not attempt firmware flashing, secure-boot key changes, or production tenant unenrollment as ad hoc recovery.
+4. Boot failure? Power off using the lab recovery procedure, restore the known-good disk/image, and verify its expected hash. Do not attempt firmware flashing, secure-boot key changes, or production tenant unenrollment as ad hoc recovery.
 5. If any real tenant identity or production device is encountered, stop and notify the authorized environment owner through their approved incident process; do not continue enrollment tests or preserve sensitive identifiers in this repository.
 6. Resume testing only after the root cause is understood, the recovery path is re-established, and the exact failed step has a revised safe procedure.
 

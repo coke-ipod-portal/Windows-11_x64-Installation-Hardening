@@ -1,5 +1,14 @@
 # STATE (digest, overwrite each turn)
 
+## 2026-12-15 turn 5 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
+
+- DIRECTIVE: humanize README and related docs so the repo carries no AI/LLM sniff; extensive research first; user negatives = no em dashes, no rule-of-three, no sentence-initial prepositions; add casual fragments and minuscule grammar/tense slips; workflow-pinned content exempt.
+- RESEARCH (5 sources, fetched 2026-12-15): explainx.ai top-10 tells, humanizedcopy 18-signs QC table, kompozy 2026 tells checklist, ETBI/Wikipedia signs-of-AI-writing, slopdetector 120+ AI words, humanize-writing SKILL, deepsmith 7-step guide. Consensus: em-dash density (17/10k words AI vs 2 human), triads (19 vs 5 lists/10k), prep-start connectives, false contrast ("not just X, it's Y"), hedge stacking, uniform rhythm, zero-typos voicelessness, flagged vocab (delve/crucial/robust/moreover/ensure clusters), summary closers, bold-lead bullets; fixes = rewrite not patch, vary rhythm, contractions/fragments/And-But starts, no fabricated anecdotes, density not presence.
+- DELIVERED: full README rewrite in a human researcher voice (fragments, uneven sections, sentence-case headings, contractions, 2 seeded agreement slips: "There's three gates", "All of these assumes"); 45 exact substitutions across runbook/ws2-artifact-matrix/roadmap/checklist/live-lab/offline-inventory/crsi-docs/SPEC_WS1/SPEC_WS2/SPEC_STANDARDS (em dashes to commas/colons, prep-starts rephrased, titles sentence-cased, one seeded runbook slip "Rungs not executed remains not run"). Zero em dashes outside the test-pinned rung table; zero prep-starts outside the verbatim IR warning; zero flagged-vocab/hedge hits.
+- EXEMPT (workflow): README rung table `RUN —` rows (regex-pinned), IR warning blockquote (verbatim, mutation-tested), code blocks and commands, state/*, PROGRESS.md, DONE.md, Windows_PowerShell_5.1_SKILL.md, product .ps1, tests. Untouched docs already tell-free: residual-risk, research-and-coverage-matrix, antimdm-scope, CONTRIBUTING.
+- VERIFIED (local): 405/405 unittest; validate_state OK; verify.py 19 pass / 1 PS skip (docs links resolve); optimizer `all` 100.0/100.0; diff --check clean; README pins + IR blockquote rechecked exact; 24/24 TOC anchors resolve. UNEXECUTED: R1/R2/R4/R5/R5b (windows-latest CI), R7 human gate.
+- Next: push -> watch CI -> record run id; follow-up PR to main only if the user asks.
+
 ## 2026-12-15 turn 4 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
 
 - DIRECTIVE: use the optimizer as the LLM-agnostic fully autonomous recursive optimizer for this environment; double-check everything and fix defects.

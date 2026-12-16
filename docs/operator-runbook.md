@@ -1,11 +1,11 @@
-# Operator Runbook — WIM-Servicer-0.1.0.ps1 (offline WIM servicing)
+# Operator runbook: WIM-Servicer-0.1.0.ps1 (offline WIM servicing)
 
-**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remain not run.
+**Status:** operator guidance tied to the current script (`WIM-Servicer-0.1.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remains not run.
 
 ## 1) Scope (binding, unless explicitly changed)
 
 - Target (reference only; confirm before relying): Windows 11 IoT Enterprise LTSC 2024, x64, build 26100.1742.
-- In scope: **one index of one installation `.wim`**. Script operates on the path you pass as `-ImageFile`; it never commits to that path. A commit-capable run and `-Discard` require a distinct `-WorkingCopyPath`; only `-WhatIf` may omit it. The commit applies to the working copy.
+- Scope: **one index of one installation `.wim`**. Script operates on the path you pass as `-ImageFile`; it never commits to that path. A commit-capable run and `-Discard` require a distinct `-WorkingCopyPath`; only `-WhatIf` may omit it. The commit applies to the working copy.
 - Out of scope: `.esd` (script rejects; export to WIM first), `.vhd`/`.vhdx`, `.ffu`, split media, `boot.wim`, firmware, installed/running PCs, all-index servicing, direct `Registry.pol` editing.
 - Safety contracts (source-guarded in tests/CI): `-Force` is rejected (backups are never overwritten); `-WhatIf` previews with no log/backup/directory/mount/registry writes; backup copy + SHA-256 match happens before DISM mount when `-Backup` is used; offline hives are unloaded before DISM `/Commit`; a failed unload rejects commit; Discard/WhatIf do not take the commit path.
 
@@ -41,7 +41,7 @@ The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 - Mount directory must be empty/local/normal directory (not a root, not a reparse point). If specifying `-ScratchDir`, use a separate empty local directory (DISM may delete scratch contents). The script creates/removes a temp mount dir only when it created it.
 - Check mount and optional scratch drive free-space observations in the log. Microsoft documents that image servicing requires additional temporary storage, but the inspected guidance gives no general free-space threshold. The script does not enforce a universal threshold; the operator must assess capacity for the intended operation (claim `MS-DISM-TEMP-SPACE-087-CORR`).
 - Confirm the selected image index matches the intended OS/version/architecture/edition/role before apply. The script does **not** validate target OS version/edition/role/policy applicability.
-- Hardening note: if `-SkipHardening` is not used, catalog may include `RestrictRemoteClients=2` (RPC hardening) — **do not apply to a domain controller**; validate role/RPC compatibility first.
+- Hardening note: if `-SkipHardening` is not used, catalog may include `RestrictRemoteClients=2` (RPC hardening). **Do not apply it to a domain controller**; validate role/RPC compatibility first.
 - Store auto-update note: `AutoDownload=2` is off by default; only `-EnableStoreAutoUpdateRestriction` selects it (and `-SkipStoreAutoUpdate` still omits it). It can disable Store app security updates; Windows Update is separate and remains enabled.
 - No secrets, tenant IDs, device IDs, or private data in command lines/log paths you retain.
 
@@ -55,7 +55,7 @@ The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 - [ ] Operator understands: `-WhatIf` = no script-owned or native writes (native DISM suppressed; positive index required); `-Discard` = real servicing but no commit; default (no `-Discard`, no `-WhatIf`) = commit to the working copy after confirmation.
 - [ ] Human gate items acknowledged (Section 8).
 
-## 5) Preview (no-write) — run first
+## 5) Preview (no-write), run this first
 
 ```powershell
 # Preview only: no log, backup, directory, mount, or registry writes.
@@ -64,7 +64,7 @@ The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 
 Expected: script validates host/admin/args, accepts the positive operator-supplied index without native DISM enumeration/metadata validation, prints plan (including omissions and planned paths), lists "Would set ..." entries, prints `Preview only: no log, backup, directory, mount or registry writes.` and exits without creating script-owned log/backup/working-copy/mount/registry changes. It emits `Preview: no native DISM command is invoked`. An omitted/zero index is refused before prompting; a positive index is not evidence of validity. If you pass `-LogPath` with `-WhatIf`, preview still performs no script-owned writes.
 
-## 6) Discard rehearsal (real servicing, no commit) — recommended before commit
+## 6) Discard rehearsal (real servicing, no commit), recommended before commit
 
 ```powershell
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
@@ -72,13 +72,13 @@ Expected: script validates host/admin/args, accepts the positive operator-suppli
 
 Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerShell preference; script sets confirm behavior only after approval for cleanup safety), creates `<WorkingCopyPath>.bak` (fails if it exists) and verifies SHA-256 match before mount, mounts image, performs read-only inventories, loads/unloads hives, applies registry writes to mounted offline hives, verifies readback (unless `-SkipVerification`), unloads hives before unmount, then DISM unmounts with `/Discard`. Source WIM content should remain unchanged; verify by comparing source hash before/after. Treat "DISM reported successful discard" as requiring your own hash/check before use.
 
-## 7) Apply (commit) — only after preview + discard rehearsal + backups verified
+## 7) Apply (commit), only after preview, discard rehearsal and backups check out
 
 ```powershell
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -LogPath C:\logs\wim-servicer-apply.log -Confirm
 ```
 
-Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Commit /CheckIntegrity` (only when not `-Discard` and not `-WhatIf`). The commit is applied to `C:\work\serviced.wim`; the source `install-copy.wim` remains unchanged. `-Confirm` (or `-WhatIf`) is required by the confirmation contract for commit-capable runs; without an approved `ShouldProcess` decision the script exits without mounting or writing. On success, log reports writes/verification counts and `committed: True`. A failed verification refuses commit (`throw` before commit path). A failed hive unload is treated as error and commit is not taken.
+Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Commit /CheckIntegrity` (only when not `-Discard` and not `-WhatIf`). The commit is applied to `C:\work\serviced.wim`; the source `install-copy.wim` remains unchanged. `-Confirm` (or `-WhatIf`) is required by the confirmation contract for commit-capable runs; without an approved `ShouldProcess` decision the script exits without mounting or writing. The log reports writes/verification counts and `committed: True`. A failed verification refuses commit (`throw` before commit path). A failed hive unload is treated as error and commit is not taken.
 
 **Do not use `-Force`.** The script rejects it: backups are never overwritten.
 
@@ -86,10 +86,10 @@ Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Co
 
 Stop and do not retry blindly if you see:
 - `-Force` rejection, existing backup/log destination, mount dir not empty/not a normal dir, missing SYSTEM/SOFTWARE hive, image/index validation failure, backup hash mismatch.
-- `Verification failed for ... Refusing to commit.` (registry readback mismatch) — image should not be committed; inspect log and mounted-state messages.
-- `Cleanup: hive remains loaded; leaving image mounted for manual recovery.` — do **not** delete mount dir or run global DISM cleanup blindly.
-- `DISM commit failed or was interrupted; image state is uncertain...` — treat WIM as suspect; restore backup.
-- `DISM discard failed or was interrupted...` or `Mount failed or was interrupted...` — inspect `DISM /Get-MountedImageInfo` and follow DISM guidance for that specific mount; restore known-good WIM if needed.
+- `Verification failed for ... Refusing to commit.` (registry readback mismatch). The image should not be committed; inspect the log and mounted-state messages.
+- `Cleanup: hive remains loaded; leaving image mounted for manual recovery.` Do **not** delete the mount dir or run global DISM cleanup blindly.
+- `DISM commit failed or was interrupted; image state is uncertain...`. Treat the WIM as suspect and restore the backup.
+- `DISM discard failed or was interrupted...` or `Mount failed or was interrupted...`. Inspect `DISM /Get-MountedImageInfo`, follow DISM guidance for that specific mount, and restore the known-good WIM if needed.
 - Any uncertainty about which WIM was modified: compare SHA-256 against recorded pre-change hash.
 
 Manual recovery (conservative): close open handles; run `DISM /Get-MountedImageInfo`; follow Microsoft DISM guidance for the specific mount; only discard/remount when you understand the state. Prefer restoring the independent backup / known-good WIM copy over repairing an uncertain image.
