@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "WIM-Servicer offline policy catalogue (static rows)",
-  "description": "159 static SOFTWARE policy rows from the original catalogue. Default-on rows require exact first-party SOURCED value mappings; remaining rows are off/opt-in/blocked. Runtime and target-image applicability remain a human gate.",
+  "description": "164 static SOFTWARE policy rows from the original catalogue. Default-on rows require exact first-party SOURCED value mappings; remaining rows are off/opt-in/blocked. Runtime and target-image applicability remain a human gate.",
   "settings": [
     {
       "id": "W1-0001",

@@ -32,7 +32,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 - **Policy presence is not policy enforcement.** A registry value can be ignored,
   overridden by higher-precedence configuration, or differ by build/SKU/role. The
   manifest records bytes and typed readback, not runtime effectiveness.
-- **The catalogue is data-driven and reviewable, not infallible.** The 159 static rows
+- **The catalogue is data-driven and reviewable, not infallible.** The 164 static rows
   are validated against the schema and the pre-refactor golden snapshot. The WindowsAI
   rows retain a non-`Policies\...` path convention; that asymmetry is preserved rather
   than silently normalized and remains opt-in because the exact mapping is unverified.

@@ -983,15 +983,29 @@ def _check_catalogue_tier_window_documented(harness_dir: Path) -> TaskResult:
     mat = _read_utf8(harness_dir / "docs/ws2-artifact-matrix.md") if (harness_dir / "docs/ws2-artifact-matrix.md").is_file() else ""
     cat_path = harness_dir / "WIM-Servicer-Catalogue.json"
     issues = []
+    # The row count is data-driven: pin against tests/ws1_catalogue_schema.py
+    # EXPECTED_STATIC_ROWS (single source of truth) instead of a literal, and
+    # require README to document whatever that current count is.
+    expected_rows = None
     if not cat_path.is_file():
         issues.append("WIM-Servicer-Catalogue.json missing")
     else:
         cat = json.loads(_read_utf8(cat_path))
-        if len(cat.get("settings") or []) != 159:
-            issues.append(f"expected 159 catalogue rows, found {len(cat.get('settings') or [])}")
-    for tok in ("159", "EnableUnverifiedWpbtValue", "-Force"):
+        actual_rows = len(cat.get("settings") or [])
+        schema_p = harness_dir / "tests" / "ws1_catalogue_schema.py"
+        st = _read_utf8(schema_p) if schema_p.is_file() else ""
+        m = re.search(r"EXPECTED_STATIC_ROWS\s*=\s*(\d+)", st)
+        if not m:
+            issues.append("tests/ws1_catalogue_schema.py missing EXPECTED_STATIC_ROWS")
+        else:
+            expected_rows = int(m.group(1))
+            if actual_rows != expected_rows:
+                issues.append(f"catalogue rows {actual_rows} != EXPECTED_STATIC_ROWS {expected_rows}")
+    for tok in ("EnableUnverifiedWpbtValue", "-Force"):
         if tok not in rm:
             issues.append(f"README missing {tok}")
+    if expected_rows is not None and f"{expected_rows} static" not in rm:
+        issues.append(f"README missing current catalogue count token ('{expected_rows} static')")
     if "Tier A" not in mat or "Tier B" not in mat or "Tier C" not in mat:
         issues.append("docs/ws2-artifact-matrix.md missing explicit Tier A/B/C coverage")
     if issues:
@@ -1084,7 +1098,7 @@ def _check_catalogue_row_tier_window(harness_dir: Path) -> TaskResult:
         task_id="deep-catalogue-tier-window",
         passed=True,
         score=100.0,
-        summary="All 159 catalogue rows declare and enforce tier/window (A/W1)",
+        summary="All catalogue rows declare and enforce tier/window (A/W1)",
         files_hint=["WIM-Servicer-Catalogue.json", "tests/ws1_catalogue_schema.py", PRODUCT_SCRIPT],
     )
 
@@ -1450,7 +1464,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="prompt-catalogue-tier-window",
             title="Catalogue and Tier A/B/C documentation",
             category="prompt_compliance",
-            description="Held-out Sections 7/15/19: 159 rows, WPBT opt-in, -Force refusal, Tier A/B/C coverage.",
+            description="Held-out Sections 7/15/19: catalogue row-count consistency, WPBT opt-in, -Force refusal, Tier A/B/C coverage.",
             split="held_out",
         ),
         _check_catalogue_tier_window_documented,

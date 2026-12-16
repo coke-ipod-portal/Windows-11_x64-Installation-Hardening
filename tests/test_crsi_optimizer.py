@@ -483,6 +483,14 @@ class TestCRSILoop(unittest.TestCase):
         live_ho = live_dom.evaluate(REPO_ROOT, live_dom.list_tasks("held_out"), DeterministicBackend(), split="held_out")
         self.assertEqual(live_evo.score, 100.0, f"live structural evolve failures: {[r.error for r in live_evo.failing_tasks()]}")
         self.assertEqual(live_ho.score, 100.0, f"live structural held-out failures: {[r.error for r in live_ho.failing_tasks()]}")
+        # The full suite's held-out split carries documentation pins (e.g. the
+        # catalogue row-count consistency task) that the structural split does
+        # not; evaluate it too so a stale pin cannot hide behind evolve-only
+        # score receipts (observed 2026-12-15: prompt_compliance held-out 80
+        # while structural/evolve read 100).
+        live_all = Win11HardeningDomain(suite="all")
+        live_all_ho = live_all.evaluate(REPO_ROOT, live_all.list_tasks("held_out"), DeterministicBackend(), split="held_out")
+        self.assertEqual(live_all_ho.score, 100.0, f"live all-suite held-out failures: {[r.error for r in live_all_ho.failing_tasks()]}")
 
         # 2. Re-inject historical e3ef3ea regressions into an isolated copy and verify
         #    full cross-dataset CRSI + SIM recovery without touching REPO_ROOT.
