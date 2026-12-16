@@ -1,3 +1,11 @@
+## 2026-12-15 (spec-18 ledger rows)
+
+- Intake probes: `uname -srm` -> `Linux 6.1.158+ x86_64`; Python 3.11.2; git 2.39.5; gh 2.23.0; no Windows runtimes; `df -h .` -> 20G available. No connector app; no web research needed this slice (spec-18 record-keeping only).
+- LEDGER fp inputs stored in-row: `model|r4-pester-idempotence|Expected: 'AlreadyStaged' But was: 'Staged'` -> `eb8b9b8b7220`; `model|r1-powershell-parse|Product script failed Windows PowerShell parsing: UnexpectedAttribute: Unexpected attribute 'CmdletBinding'` -> `a09abbcf6b18` (fp = first 12 hex of SHA256 of the pipe-joined triple).
+- Battery: `python3 -m unittest discover -s tests -q` -> 482 OK; `python3 verify.py` -> 20 pass / 1 explicit PowerShell skip; `python3 -m optimizer run --suite all` -> 100.0 early stop, problems=0; `tools/turn_check.py --mutate` -> 4 controls passed; `tools/validate_state.py` -> valid (LEDGER 145 rows, GUARDS 20 non-blank); `git diff --check` clean; product BOM count 1, CRLF 0.
+- CI (read-only queries): push runs on `a21d94d` -> `49795437810` + `49795450122` both success 4/4; `gh pr view 19` -> head `a21d94d`, MERGEABLE/CLEAN.
+- Active branch: `arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4daacc0626dcad40cba38157c993054d1ee4`. Earlier branch references in this file are historical.
+
 ## 2026-12-15 (vendored ADMX utilization)
 
 - Intake probes: `uname -srm` -> `Linux 6.1.158+ x86_64`; `python3 --version` -> 3.11.2; `git` 2.39.5; `gh` 2.23.0; no `powershell`/`pwsh`/`dism`/`reg.exe`; `df -h .` -> 21G total, 20G available. No connector app; outbound research = 2 `web_search` calls (MS-GPREG ADMX schema, PolicyDefinitions schema overview) plus one BlockAADWorkplaceJoin verification search; no workspace content placed in queries.
