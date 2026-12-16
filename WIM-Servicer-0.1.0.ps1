@@ -26,12 +26,19 @@ PSScriptInfo
     It invokes no native DISM command; supply a positive -Index (metadata is not validated).
     -Discard requires a distinct working copy, performs real servicing and discards mounted changes.
     -Phase selects nested WS2 work against -ImageRoot, which must be a separately mounted image; no live-endpoint parameter set exists. Offline Apply requires explicit authorization.
+    -KitchenSink enables every explicit opt-in capability switch in one flag
+    (-Backup, all Enable* opt-ins, -StageFirstBootPayload, -StageFirstLogonTask).
+    It never weakens a safety gate: no Skip*, -Discard, -Force, or
+    -SkipVerification; -NvramMode stays EnrollmentOnly; WS2 authorizations,
+    risk-gate acknowledgments, and operator-supplied paths are never set.
 .EXAMPLE
     .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
     .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
     .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+.EXAMPLE
+    .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -158,6 +165,19 @@ param(
     # first-boot payload (registration/execution UNVERIFIED until observed).
     [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
     [switch] $StageFirstLogonTask,
+
+    # -KitchenSink meta-switch: one flag enables every explicit OfflineImage
+    # opt-in capability. Expanded in Main by post-bind variable assignment
+    # (community pattern, SO 75302321): every reader consumes the variables
+    # directly, never $PSBoundParameters[name] (presence-only, breaks for
+    # meta-switches). Excluded by design so no safety gate weakens: Skip*
+    # (scope reducers), -Discard (mode selector), -Force (rejected),
+    # -SkipVerification (weakens verification), -NvramMode escalation
+    # (Aggressive keeps its own explicit confirmation), WS2 authorizations and
+    # risk-gate acknowledgments (fact assertions, not capabilities), and
+    # operator-supplied paths such as -EgressBlockListPath (never invented).
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every explicit opt-in capability switch in one flag (-Backup, all Enable* opt-ins, -StageFirstBootPayload, -StageFirstLogonTask). Never weakens a safety gate: no Skip*, -Discard, -Force, -SkipVerification; -NvramMode stays EnrollmentOnly; WS2 authorization/risk-gate parameters and operator-supplied paths (e.g. -EgressBlockListPath) are never set.', ParameterSetName = 'OfflineImage')]
+    [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipVerification,
@@ -4094,7 +4114,7 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'StageFirstLogonTask', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
@@ -7444,6 +7464,25 @@ if ($MyInvocation.InvocationName -ne '.') {
     }
 try {
     if ([string]::IsNullOrEmpty($ImageFile)) { throw 'ImageFile is required when invoking offline servicing.' }
+    # -KitchenSink expansion (OfflineImage set only): enable every explicit
+    # opt-in capability in one flag. Runs after parameter binding inside the
+    # non-dot-sourced main path, so -WhatIf preview and real runs observe the
+    # same values, and every downstream variable-based reader sees them.
+    # Deliberately NOT expanded (see the parameter HelpMessage): Skip*,
+    # -Discard, -Force, -SkipVerification, -NvramMode, WS2 authorizations /
+    # risk-gate acknowledgments, and operator-supplied paths.
+    if ($KitchenSink) {
+        $Backup = $true
+        $EnableUnverifiedWorkplaceJoinValue = $true
+        $EnableWorkplacePageHide = $true
+        $EnableUnverifiedWpbtValue = $true
+        $EnableUnsourcedCatalogueRows = $true
+        $EnableStoreAutoUpdateRestriction = $true
+        $EnableNetworkProtection = $true
+        $StageFirstBootPayload = $true
+        $StageFirstLogonTask = $true
+        Write-StatusLog '-KitchenSink enabled explicit opt-ins: Backup, EnableUnverifiedWorkplaceJoinValue, EnableWorkplacePageHide, EnableUnverifiedWpbtValue, EnableUnsourcedCatalogueRows, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, StageFirstBootPayload, StageFirstLogonTask. Unchanged: Skip* (none set), -Discard, -Force, -SkipVerification, -NvramMode EnrollmentOnly, -EgressBlockListPath (operator-supplied).' -Level Warning
+    }
     Write-StatusLog 'Disable-WpbtExecution v4 — offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"

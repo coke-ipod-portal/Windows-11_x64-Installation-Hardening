@@ -4,7 +4,7 @@
  "current_slice": "Thread-/LLM-agnostic resume (optimizer memory export): root AGENTS.md entry point (open standard) wiring any agent to tools/resume_brief.py (executable intake, exit 1 on broken state) and tools/export_context.py (generated gitignored state/CONTEXT_PACK.md: turn protocol, acceptance, verification recipe, arXiv:2611.18856v2 App. D.2 memory playbook, GUARDS, ledger lessons, queue, blockers, handoff). optimizer/loop.py now appends a bounded repo-lessons block (GUARDS + newest LEDGER rows, held-out IDs scrubbed) to proposer AND selector system prompts alongside SIM. docs/thread-agnostic-resume.md records the research (Arena Agent Mode ephemerality + AGENTS.md standard + whitepaper mapping). 7 new tests -> 491; pins moved together. PR #19 is the merge vehicle.",
  "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
  "acceptance_checks": [
-  "python3 -m unittest discover -s tests passes (500 tests, incl. README count == discovery).",
+  "python3 -m unittest discover -s tests passes (507 tests, incl. README count == discovery).",
   "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",
   "python3 tools/validate_state.py exits 0 including ledger (147 rows) and claims (131 rows) rules.",
   "python3 tools/turn_check.py --mutate passes all four negative controls.",
