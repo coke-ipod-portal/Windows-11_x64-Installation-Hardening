@@ -1,6 +1,18 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice (2026-12-15): repository review pass — truthful WhatIf plan, inventory dedup, stale-doc fixes
+## Current slice (2026-12-15): vendored ADMX corpus utilization — semantic cross-check, inventory, false-claim correction
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `928e608`, MERGEABLE/CLEAN.
+- DIRECTIVE: run the optimizer as driver; search `vendor/` and all subdirectories, enumerate every file, research extensively how to use them, then actually utilize them to help the script if applicable; open/refresh the PR; double-check.
+- INTAKE: HANDOFF read (only stale field = prior RECORD self-reference); tree clean at `733e6a4`; no open issues.
+- ENUMERATE: `vendor/` = 236 Microsoft ADMX policy-definition XML files as `.txt` — `vendor/admx/` 184 files/2113 policies, `vendor/admx-archive/` 52 files/1506 policies; disjoint sets; provenance `CONFIRMED` via `OPERATOR-ADMX-OFFICIAL-VERIFIED-055`; one encoding quirk: `staging_Search.admx.txt` is UTF-16LE (PowerShell Out-File artifact).
+- RESEARCH (2 web_search, 2026-12-15): MS-GPREG ADMX Policy Definition Schema (class enum, ValueItem key+valueName, decimal=32-bit, enabledList semantics) and PolicyDefinitions schema element reference (enabledValue/disabledValue/enum/list) — both Learn; used as the `SOURCED` basis for the verifier's type/class rules; Learn "Device identity and desktop virtualization" re-confirmed as real BlockAADWorkplaceJoin evidence.
+- IMPLEMENT: `tests/test_catalogue_admx_semantics.py` (5 tests) re-derives all 94 ADMX-mapped catalogue rows from XML (policy/class/scope/key/valueName/type/data/supportedOn; `Both` accepted for either hive side; case-insensitive keys); 4 negative controls; 236-file count pin; BOM-aware parse of all 236 files. `docs/vendor-admx-inventory.md` = full 236-file enumeration with policy counts, class breakdowns, catalogue usage, provenance, schema citations.
+- FALSE CLAIM FOUND+FIXED: `WS2-OFFLINE-ADMX-001` asserted WorkplaceJoin.admx defines BlockAADWorkplaceJoin — the string is in NONE of the 236 files (that file defines autoWorkplaceJoin only). Appended `WS2-OFFLINE-ADMX-001-CORR` (CLAIMS **127 rows**); corrected `docs/ws2-artifact-matrix.md` evidence row + inspection note, `DONE.md` confirmation line, research-matrix provenance paragraph. BlockAAD evidence = Entra FAQ (WS2-WPJ-005, C-0017) + Learn device-identity page.
+- Prior review-pass slice (`ab238fb`, `045dbbb`, `733e6a4`) unchanged: -PlanOnly truthful WhatIf, LimitReached dedup, README/roadmap fixes, double-BOM guards.
+- Verified: **482/482** unittest; optimizer `all` 100.0 early stop problems=0; `turn_check --mutate` 4/4; `validate_state` OK; `verify.py` 20 pass/1 skip; `git diff --check` clean; product BOM once + LF-only. CI on 928e608: runs `49793066768` + `49793075275` green 4/4 (state, portable-tests 482, parse R1/R2/R4, r5b).
+- No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
+
+## 2026-12-15 repository review pass slice (recorded at 733e6a4)
 - Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `045dbbb`, MERGEABLE/CLEAN.
 - DIRECTIVE: extensive research then run the LLM-agnostic fully autonomous recursive optimizer (used as this session's driver); review the repository and list the most valuable concrete improvements (bugs, risky code, missing tests, docs gaps, DX) highest-value first, then fix ALL of them; push to the existing PR #19; double-check everything.
 - INTAKE: HANDOFF verified (only stale field was head e2506a9 -> 47e271b), no open issues, state/ complete; prior residual-risk slice green (CI 4/4 on 47e271b).

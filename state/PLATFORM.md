@@ -1,3 +1,11 @@
+## 2026-12-15 (vendored ADMX utilization)
+
+- Intake probes: `uname -srm` -> `Linux 6.1.158+ x86_64`; `python3 --version` -> 3.11.2; `git` 2.39.5; `gh` 2.23.0; no `powershell`/`pwsh`/`dism`/`reg.exe`; `df -h .` -> 21G total, 20G available. No connector app; outbound research = 2 `web_search` calls (MS-GPREG ADMX schema, PolicyDefinitions schema overview) plus one BlockAADWorkplaceJoin verification search; no workspace content placed in queries.
+- Corpus enumeration (local): `find vendor -type f` -> 236 files, all `.txt`, 4.6M; `vendor/admx` 184 files/2113 policies (Machine 1303/User 570/Both 240); `vendor/admx-archive` 52 files/1506 policies (Both 844); disjoint name sets; `staging_Search.admx.txt` detected as UTF-16LE (`FF FE`, `encoding='unicode'`).
+- Battery: `python3 -m unittest discover -s tests -q` -> 482 OK; `python3 verify.py` -> 20 pass / 1 explicit PowerShell skip; `python3 -m optimizer run --suite all` -> 100.0 early stop, problems=0; `tools/turn_check.py --mutate` -> 4 controls passed; `tools/validate_state.py` -> valid (CLAIMS 127 rows); `git diff --check` clean; product BOM count 1, CRLF 0; CLAIMS LF-only.
+- CI (read-only queries): push runs on `928e608` -> `49793066768` + `49793075275` both success 4/4; `gh pr view 19` -> head `928e608`, MERGEABLE/CLEAN.
+- Active branch: `arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4daacc0626dcad40cba38157c993054d1ee4`. Earlier branch references in this file are historical.
+
 ## 2026-12-15 (repository review pass)
 
 - Intake probes: `uname -srm` -> `Linux 6.1.158+ x86_64`; `python3 --version` -> 3.11.2; `git --version` -> 2.39.5; `gh --version` -> 2.23.0; `command -v powershell powershell.exe pwsh dism reg.exe` -> none; `df -h .` -> 21G total, 20G available. No connector app; no external write or CI dispatch beyond pushes to this branch.
