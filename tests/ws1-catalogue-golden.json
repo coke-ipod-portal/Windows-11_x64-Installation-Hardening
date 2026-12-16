@@ -1592,6 +1592,56 @@
       "data": 1,
       "category": "WindowsUpdate",
       "original_line": 0
+    },
+    {
+      "position": 163,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging",
+      "name": "EnableScriptBlockLogging",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 0
+    },
+    {
+      "position": 164,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Network Protection",
+      "name": "EnableNetworkProtection",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 0
+    },
+    {
+      "position": 165,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows Defender",
+      "name": "PUAProtection",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 0
+    },
+    {
+      "position": 166,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows NT\\Terminal Services",
+      "name": "UserAuthentication",
+      "type": "REG_DWORD",
+      "data": 1,
+      "category": "Hardening",
+      "original_line": 0
+    },
+    {
+      "position": 167,
+      "hive": "SOFTWARE",
+      "path": "Policies\\Microsoft\\Windows NT\\DNSClient",
+      "name": "EnableMulticast",
+      "type": "REG_DWORD",
+      "data": 0,
+      "category": "Hardening",
+      "original_line": 0
     }
   ]
 }

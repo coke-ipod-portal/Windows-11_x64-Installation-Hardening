@@ -13,7 +13,9 @@ Definition Schema, Microsoft Learn, accessed 2026-12-15):
   (key/valueName attributes) or on a child element that supplies valueName;
 - `enabledList`/`disabledList` items each carry their own key+valueName;
 - `enum` elements carry their own valueName and an item whitelist.
-Registry key and value-name comparisons are case-insensitive (registry
+Elements are resolved in the namespace each file declares (the corpus mixes
+the 2006/07 and legacy GroupPolicy namespaces).
+- Registry key and value-name comparisons are case-insensitive (registry
 semantics); class must match the catalogue scope, with `Both` accepted for
 either scope because Both means the setting exists on both hive sides.
 
@@ -63,7 +65,7 @@ HIVE_ROOT = {"SOFTWARE": "Software", "HKCU": "Software"}
 def _inner_value(node):
     """Return (admx_type_tag, value_text) for a value-bearing child of node."""
     for child in node:
-        tag = child.tag.replace(NS, "")
+        tag = child.tag.rsplit("}", 1)[-1]
         if tag == "deleted":
             return ("deleted", None)
         if tag == "string":
@@ -95,10 +97,15 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
         root = load_admx(path)
     except (ET.ParseError, UnicodeDecodeError, ValueError) as exc:
         return ["ADMX XML does not parse (%s): %s" % (fname, exc)]
+    # The corpus mixes ADMX namespaces: most files use the 2006/07 PolicyDefinitions
+    # namespace, but at least staging_PowerShellExecutionPolicy.admx.txt ships the
+    # legacy www.microsoft.com/GroupPolicy/PolicyDefinitions namespace. Resolve
+    # elements in whichever namespace the file itself declares.
+    ns = root.tag.partition("}")[0] + "}" if root.tag.startswith("{") else ""
 
     policy_name = sm.get("policy")
     pol = None
-    for candidate in root.iter(NS + "policy"):
+    for candidate in root.iter(ns + "policy"):
         if candidate.get("name") == policy_name:
             pol = candidate
             break
@@ -124,7 +131,7 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
     # --- supportedOn ------------------------------------------------------
     sm_supported = sm.get("supported_on")
     if sm_supported:
-        supported = pol.find(NS + "supportedOn")
+        supported = pol.find(ns + "supportedOn")
         actual = supported.get("ref") if supported is not None else None
         if actual != sm_supported:
             probs.append(
@@ -160,14 +167,14 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
         node = None
         element = None
         for child in pol:
-            if child.tag.replace(NS, "") == mapping:
+            if child.tag.rsplit("}", 1)[-1] == mapping:
                 node = child
                 break
         if node is None:
-            elements = pol.find(NS + "elements")
+            elements = pol.find(ns + "elements")
             if elements is not None:
                 for child in elements:
-                    if child.tag.replace(NS, "") == mapping:
+                    if child.tag.rsplit("}", 1)[-1] == mapping:
                         node, element = child, child
                         break
         if node is None:
@@ -198,14 +205,14 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
     elif mapping in ("enabledList", "disabledList"):
         list_node = None
         for child in pol:
-            if child.tag.replace(NS, "") == mapping:
+            if child.tag.rsplit("}", 1)[-1] == mapping:
                 list_node = child
                 break
         if list_node is None:
             probs.append("policy defines no %s child" % mapping)
             return probs
         match = None
-        for item in list_node.findall(NS + "item"):
+        for item in list_node.findall(ns + "item"):
             if (item.get("key") or "").lower() == full_key.lower() and (
                     item.get("valueName") or "").lower() == row_name.lower():
                 match = item
@@ -216,7 +223,7 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
                 % (mapping, full_key, row_name))
             return probs
         # ValueItem structure: <item key=... valueName=...><value><decimal .../>
-        value_node = match.find(NS + "value")
+        value_node = match.find(ns + "value")
         if value_node is None:
             probs.append("%s item carries no <value>" % mapping)
             return probs
@@ -239,10 +246,10 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
 
     elif mapping == "enum":
         enum_el = None
-        elements = pol.find(NS + "elements")
+        elements = pol.find(ns + "elements")
         if elements is not None:
             for child in elements:
-                if child.tag.replace(NS, "") == "enum":
+                if child.tag.rsplit("}", 1)[-1] == "enum":
                     enum_el = child
                     break
         if enum_el is None:
@@ -252,8 +259,8 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
         cmp_key_value(key, enum_el.get("valueName"), "enum")
         allowed = []
         admx_type = None
-        for item in enum_el.findall(NS + "item"):
-            value_node = item.find(NS + "value")
+        for item in enum_el.findall(ns + "item"):
+            value_node = item.find(ns + "value")
             if value_node is None:
                 continue
             admx_type, admx_value = _inner_value(value_node)
@@ -333,10 +340,12 @@ class CatalogueAdmxSemanticsTests(unittest.TestCase):
             if isinstance(s.get("source_mapping"), dict)
             and not s["source_mapping"].get("file")
         ]
-        self.assertEqual(len(others), 1, "expected exactly one non-file mapping row")
-        sm = others[0]["source_mapping"]
-        self.assertTrue(sm.get("source"), "non-file mapping must name its source")
-        self.assertIsNone(sm.get("policy"))
+        self.assertEqual(len(others), 3, "expected exactly three non-file mapping rows")
+        for setting in others:
+            sm = setting["source_mapping"]
+            self.assertTrue(sm.get("source"), "non-file mapping must name its source")
+            self.assertTrue(sm.get("claim"), "non-file mapping must name its claim")
+            self.assertIsNone(sm.get("policy"))
 
     def test_negative_control_doctored_rows_are_rejected(self):
         """Spec section 17: every guard needs a negative control proving it

@@ -109,6 +109,9 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to Store AutoDownload=2; this may prevent Store app security updates.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableStoreAutoUpdateRestriction,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to Network Protection block mode (EnableNetworkProtection=1); may block legitimate destinations and requires Defender active.', ParameterSetName = 'OfflineImage')]
+    [switch] $EnableNetworkProtection,
+
     [Parameter(Mandatory = $false, HelpMessage = 'AllowTelemetry value 0, 1, or 3 (default 0).', ParameterSetName = 'OfflineImage')]
     [ValidateSet(0, 1, 3)]
     [int] $AllowTelemetryValue = 0,
@@ -3525,6 +3528,7 @@ function Get-PolicyCatalog {
     # Honour catalogue defaults. Unsourced rows are opt-in, not implicitly written.
     $catalog = @($catalog | Where-Object {
         if ($_.CatalogueId -eq 'W1-0152') { $EnableStoreAutoUpdateRestriction }
+        elseif ($_.CatalogueId -eq 'W1-0161') { $EnableNetworkProtection }
         elseif ($_.BlockedReason) { $false }
         elseif ($_.DefaultState -eq 'on') { $true }
         elseif ($_.DefaultState -eq 'off' -and $_.Label -eq 'VERIFIED-LOCAL') { $EnableUnsourcedCatalogueRows }
@@ -4090,7 +4094,7 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'StageFirstLogonTask', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'StageFirstLogonTask', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
@@ -7467,6 +7471,10 @@ try {
         Write-StatusLog '-SkipStoreAutoUpdate omits the Store auto-update write; it does not remove any existing AutoDownload value or guarantee updates.' -Level Warning
     }
     else { Write-StatusLog 'Store AutoDownload restriction is default off; it does not disable Windows Update.' -Level Verbose }
+
+    if (-not $SkipHardening -and $EnableNetworkProtection) {
+        Write-StatusLog 'Network Protection block mode (EnableNetworkProtection=1) is planned: connections Defender judges dangerous will be blocked and legitimate destinations can be caught as false positives; audit mode (2) is the safer first trial. Requires Defender active with real-time protection; use -SkipHardening to omit.' -Level Warning
+    }
 
     Assert-WindowsHost
     if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1 -or -not [Environment]::Is64BitProcess) {

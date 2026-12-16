@@ -43,6 +43,7 @@ The 159 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 - Confirm the selected image index matches the intended OS/version/architecture/edition/role before apply. The script does **not** validate target OS version/edition/role/policy applicability.
 - Hardening note: if `-SkipHardening` is not used, catalog may include `RestrictRemoteClients=2` (RPC hardening). **Do not apply it to a domain controller**; validate role/RPC compatibility first.
 - Store auto-update note: `AutoDownload=2` is off by default; only `-EnableStoreAutoUpdateRestriction` selects it (and `-SkipStoreAutoUpdate` still omits it). It can disable Store app security updates; Windows Update is separate and remains enabled.
+- Network protection note: `EnableNetworkProtection=1` (block mode) is off by default; only `-EnableNetworkProtection` selects it (and `-SkipHardening` still omits it). Block mode can block legitimate destinations - trial audit mode (2) first; it requires Defender active with real-time protection.
 - No secrets, tenant IDs, device IDs, or private data in command lines/log paths you retain.
 
 ## 4) Preflight checklist (complete before apply)

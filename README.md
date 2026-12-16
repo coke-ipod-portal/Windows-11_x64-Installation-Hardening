@@ -5,7 +5,7 @@ as a way to service an image you don't fully trust yet, without ever modifying t
 original in place. Build engineers use it. IR folks use it when they need a mounted
 image cleaned up before anyone boots it. Everything ships as one PowerShell file,
 `WIM-Servicer-0.1.0.ps1`, plus a data-driven policy catalogue
-(`WIM-Servicer-Catalogue.json`, 159 static rows) and the contract tests that keep both
+(`WIM-Servicer-Catalogue.json`, 164 static rows) and the contract tests that keep both
 of them honest.
 
 Two workstreams, kept strictly apart:
@@ -96,7 +96,7 @@ What it doesn't do, and this part matters:
 ```
 WIM-Servicer-0.1.0.ps1        Canonical WS1 + mounted-image-only nested WS2 implementation
                               (single production file; all shared helpers are functions inside it)
-WIM-Servicer-Catalogue.json   WS1 static offline-policy catalogue (159 rows, data-driven; see below)
+WIM-Servicer-Catalogue.json   WS1 static offline-policy catalogue (164 rows, data-driven; see below)
 tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
 docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
 state/                        Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
@@ -238,6 +238,7 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-EnableUnverifiedWpbtValue` | switch | Opt in to writing the `UNVERIFIED` `DisableWpbtExecution` DWORD. Presence does not prove WPBT suppression. The value is not in the catalogue file; it gets written only when this switch is supplied. |
 | `-EnableUnsourcedCatalogueRows` | switch | Opt in to catalogue rows whose exact value has no primary-source mapping. Excluded rows remain blocked. |
 | `-EnableStoreAutoUpdateRestriction` | switch | Opt in to Store `AutoDownload=2`. May prevent Store app security updates. |
+| `-EnableNetworkProtection` | switch | Opt in to Defender Network Protection block mode (`EnableNetworkProtection=1`). May block legitimate destinations; requires Defender active with real-time protection. Default off; `-SkipHardening` still omits it. |
 | `-AllowTelemetryValue <0\|1\|3>` | int, `0` | AllowTelemetry value (ValidateSet 0, 1, 3). |
 | `-DODownloadMode <0\|1\|2\|3\|99\|100>` | int, `0` | Delivery Optimization mode. `0` means HTTP only. |
 | `-DeferFeatureDays <0-365>` | int, `30` | Feature-update deferral in days. |
@@ -422,7 +423,7 @@ this switch.**
   -Index 1 `                                     # target index
   -WorkingCopyPath C:\work\serviced.wim `        # mandatory for any commit
   -Backup `                                      # .bak of source, hash-verified
-  -CataloguePath C:\work\catalogue.json `        # custom catalogue (or omit for shipped 159 rows)
+  -CataloguePath C:\work\catalogue.json `        # custom catalogue (or omit for shipped 164 rows)
   -MountDir C:\mount\wim -ScratchDir C:\scratch\dism `
   -ReferenceSha256 <64-hex> `                    # refuse on source hash mismatch
   -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl `
@@ -789,7 +790,7 @@ curated candidate list plus `bcdedit /enum firmware` fallback.
 
 ## WS1 offline-policy catalogue (data-driven)
 
-`WIM-Servicer-Catalogue.json` holds the 159 static rows of the WS1 catalogue. Same
+`WIM-Servicer-Catalogue.json` holds the 164 static rows of the WS1 catalogue. Same
 hive, path, name, type, data, category and original_line values, same order, as the
 operator-authored inline catalogue. Each row carries a source label
 (`VERIFIED-LOCAL` / `SOURCED` / `UNVERIFIED`) and a `claims` array mapping to
@@ -901,7 +902,7 @@ replace R1/R2/R4 or the human Windows gates.
 | R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 482 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
-| R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 159 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
+| R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 164 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
 | R4 | Pester (mocked) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): authored Pester contracts passed for shared helpers, WIM dot-source/context isolation, mounted-image parameter boundaries and preview, WS1 preview/catalogue, mounted-image IR warning, and bounded provisioning-package metadata. Tests use mocks/synthetic fixtures; no real image or live endpoint was modified. Windows PowerShell is unavailable locally. |
 | R5 | WhatIf/preview/failure-injection | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): synthetic preview/discard harness passed, including strict no-write WhatIf, explicit-index behavior, native-DISM isolation, and failure-cleanup assertions. This does not establish real-image servicing outcomes. |
 | R5b | Byte-level hive verification | **RUN — current-branch Windows CI run 49537740759**: regipy 6.5.0 parsed the `reg.exe save`-exported fixture hive; positive assertions and five negative controls passed. Portable rejection-path tests also run on the portable runner. **NOT run against a serviced image** (no real WIM in CI); that remains a human gate. |
