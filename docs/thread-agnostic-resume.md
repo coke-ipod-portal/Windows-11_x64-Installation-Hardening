@@ -78,7 +78,8 @@ new session (any LLM)
    ├─ AGENTS.md ────────────── standard entry: protocol, rules, key files
    │      │
    │      ├─ tools/resume_brief.py ── executable intake: identity, state caps,
-   │      │        │                   queue, README pin, PR/CI (exit 1 on FAIL)
+   │      │        │                   queue, README pin, PR/CI (exit 1 on FAIL;
+   │      │        │                   PR found by branch, or head SHA if detached)
    │      │        └─ tools/validate_state.py (shared hard checks)
    │      │
    │      └─ tools/export_context.py ── compiles state/CONTEXT_PACK.md

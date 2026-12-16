@@ -245,3 +245,12 @@
 - Verified: 494 tests OK; verify.py 20+1 (link gate PASS over docs+root+state); validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer `--suite all` 100.0 both curves, problems 0.
 - Also probed clean: config example keys consumed by `_cmd_run`, analyzer/Pester versions pinned in CI (1.25.0/5.6.1), mock-server coverage of all 4 HTTP backends, checkpoint writes atomic (`_atomic_write_json` fsync+replace), JSON-repair paths tested.
 - WS2: no change; product .ps1 untouched.
+
+
+## 2026-16/15 — CI red on pull_request run: detached-HEAD intake bug (fixed)
+
+- INCIDENT: head 063b96a push run 49852420498 all green; pull_request run 49852445612 portable-tests FAILED twice (attempt 1 + rerun). CI log hosts are outside this sandbox's network allowlist — diagnosis done by reproducing the exact CI checkout locally: shallow fetch of `refs/pull/19/merge` into /tmp/prsim (detached HEAD, depth 1).
+- ROOT CAUSE: `tools/resume_brief.py` gated PR discovery on `git branch --show-current` — on a detached HEAD (every pull_request CI checkout is the merge ref) the branch is empty, lookup was skipped, and the new `test_pr_lookup_discovers_by_branch_not_number` failed only in that context; its failure then cascaded into `test_win11_hardening_isolated_end_to_end_and_cli_continue` because that e2e's all-suite held-out task runs verify.py -> full suite nested (CRSI_EVAL_NESTED=1 guard skips the nested e2e, so the resume test was the single nested failure -> verify FAIL -> held-out 93.75 != 100).
+- FIX: resume_brief now discovers PRs by head SHA when detached (`gh pr list --state open` filtered on `headRefOid` prefix) and lists CI runs with `--commit <full head>` instead of `--branch ""`; branch-path behavior byte-identical to before. Test made checkout-agnostic (asserts lookup runs in both shapes, `--head` filter only when a branch exists). Doc diagram notes both discovery modes.
+- VERIFIED BOTH CONTEXTS: branch checkout 494 OK; detached merge-ref (/tmp/prsim) 494 OK (was 2 failures). Full battery: verify 20+1, validate, mutate 4/4, resume_brief PASS, diff clean, BOM once/LF-only, optimizer all 100/100 problems 0.
+- LESSON (recorded): a test that shells into repo tooling can be green locally and on push yet red on the PR merge-ref checkout — always repro a CI red in BOTH checkout shapes before calling it flake.

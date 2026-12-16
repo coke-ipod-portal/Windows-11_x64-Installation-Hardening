@@ -220,3 +220,10 @@
 - FIXED: TestActionPinning guards all workflow `uses:` as full SHAs (P2); verify.py link gate extended to root+state markdown (P3); config.example.json `_readme` documents inert `_` keys + `extra_policy_backends`, doc updated, test added (P3); BLOCKERS B-CI rewritten to be stale-proof (gh run list = source of truth, dated snapshot) (P3); resume_brief PR-discovery unit test (monkeypatched gh).
 - TESTS: +3 -> **494**; pins moved (README/roadmap/INTENT).
 - VERIFIED: 494 OK; verify.py 20+1; validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer all 100/100 both curves problems 0. Probes clean: 0 expired claims, 0 broken md links, atomic checkpoints, CI version pins. UNEXECUTED: R1/R2/R4/R5/R5b (CI), R7 human gates. .ps1 untouched.
+
+
+## 2026-16/15 — Fix CI pull_request failure: detached-HEAD PR discovery
+
+- DIAGNOSED without CI logs (log hosts not allowlisted): reproduced the pull_request checkout via `git fetch --depth 1 origin refs/pull/19/merge` — got both failures locally, root-caused to resume_brief's branch-gated PR lookup on detached HEAD + cascade through the all-suite held-out verify task.
+- FIXED: resume_brief detached path (PR by head SHA, CI by --commit), test checkout-agnostic, doc diagram. No test-count change (494).
+- VERIFIED: branch 494 OK + detached merge-ref 494 OK; verify 20+1; validate; mutate 4/4; resume_brief PASS; diff clean; BOM/LF; optimizer all 100/100. UNEXECUTED: R1/R2/R4/R5/R5b (CI), R7 human gates. .ps1 untouched.
