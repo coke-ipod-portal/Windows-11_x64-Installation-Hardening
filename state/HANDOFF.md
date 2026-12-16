@@ -17,9 +17,8 @@ antimdm-scope new section; human checklist B5/B5a/B12/C/F rows.
 Tests: 414/414 unittest; tests/test_egress_block_and_antimdm.py (9); Pester Describe with diagnostics. R4 fixes:
 PSObject property bag, ref-free IP parse, untyped ExistingValue, array-safe address assignment, ToArray return,
 concat fixture (literal JSON braces break -f).
-Slice+1: six R4 defects now carry fp LEDGER rows (60dfca20cd29..2afde60fd113, status fixed, GUARDS at
-LIMIT so mapping lives in rows/test docstring); residual-risk + README limitations truthed up (egress,
-task disable, page hide; stale 'three rows'/'no blocks' claims fixed).
+Slice+1: six R4 defects carry fp LEDGER rows (60dfca20cd29..2afde60fd113, fixed; GUARDS at LIMIT so the
+mapping lives in rows/docstring); residual-risk + README limitations truthed up ('three rows'/'no blocks' stale).
 CI GREEN: run 49743950896 on head 31992c2 — state, portable-tests (414), parse (R1/R2/R4/R5), r5b 4/4.
 Optimizer: `run --suite all` 100.0/100.0 at round 0 (17 evolve / 16 held), stopped early.
 Guards 20/20 = LIMIT; queue 6 blocked (5 gate:human, 1 evidence-exhausted). R7 = gate:human.
