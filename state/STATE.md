@@ -1,6 +1,17 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice (2026-12-15): evidence currency + spec-21 readiness + WS2 mapping contract
+## Current slice (2026-12-15): operator-reset round-2 research on the direct AutoEnrollMDM path
+
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #20 OPEN/MERGEABLE/CLEAN (merge operator-only); intake base `f99e4da`.
+- DIRECTIVE: reset the block on the evidence-exhausted item (SEC-MDM-AUTOENROLL-DIRECTPATH-004), then do extensive additional research; full spec re-issued; both workstreams every turn; no user questions; never merge/close/force-push/switch branches.
+- INTAKE: workspace re-cloned at base with 72 dirty files - hash-verified 72/72 byte-identical to origin, `reset --hard` to `f06a533` (hash-match protocol, never blind hard reset); QUEUE item reset to in_progress per operator directive.
+- ROUND-2 STRATEGIES (distinct from round-1's three classes): direct-path string search; value-semantics (0/1/2) search; Microsoft-adjacent GitHub MDM.admx artifacts (full XML opened via the mxk mirror - Policies-only, clientExtension {7909AD9E-09EE-4247-BAB9-7029D5F0A278}, UseAADCredentialType 1/2, DisableRegistration 1/0); Policy CSP/Settings Catalog backing angle (community: no device-side CSP toggle - UNVERIFIED lead); Microsoft Learn Diagnose (3 chunks) + Troubleshoot (2 chunks, updated 2026-03-30) pages opened in full - neither names any AutoEnrollMDM registry path.
+- OUTCOME: no primary source for a direct non-Policies AutoEnrollMDM contract or numeric encoding; done_when unmet -> item re-blocked (blocked/evidence-exhausted round-2, recorded in QUEUE, BLOCKERS B-DIRECT-PATH, docs/antimdm-scope.md 2 paragraphs + 3 sources); product keeps Policies-only writes; absence claims scoped to inspected artifacts only; observed-behavior class not runnable in this sandbox.
+- CLAIMS: +5 (MS-MDM-DIRECTPATH-R2-056, MS-MDM-ADMX-XML-R2-057, MS-MDM-LEARN-DIAGNOSE-R2-058, MS-MDM-LEARN-TROUBLESHOOT-R2-059, MS-MDM-SETTINGS-CATALOG-R2-060), all recheck_by 2027-03-15 per section 5 time-sensitive rule -> CLAIMS 131->135; LEDGER 149 unchanged; tests 511 unchanged; QUEUE.json restored to the repo's indent-2 convention.
+- RECEIPTS: 511 tests OK (5 skip); validate_state OK (its recheck gate caught the missing recheck_by mid-slice - fixed pre-commit); turn_check --mutate 4/4; verify.py 20+1; optimizer both curves 100.0, problems 0; resume_brief PASS; CI at `93974ad` runs `49922904841` + `49922895276` GREEN 5/5.
+- Unchanged gates: R7 lab evidence, B-WS2-LAB lab tenant, and 5 gate:human QUEUE items remain operator/lab work; merge/close/force-push operator-only.
+
+## 2026-12-15 evidence-currency slice (recorded at f06a533)
 
 - Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #20 OPEN/MERGEABLE/CLEAN (merge operator-only), intake head `54e2c8e`; main `6bb4971`.
 - DIRECTIVE: CRSI+SIM driver; full spec re-issued; advance both workstreams; no user questions.

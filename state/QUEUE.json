@@ -1,125 +1,125 @@
 [
- {
-  "id": "SEC-MDM-AUTOENROLL-DIRECTPATH-004",
-  "title": "Resolve direct non-Policies AutoEnrollMDM registry contract and numeric policy encoding",
-  "goal": "G2",
-  "dependencies": [
-   "SEC-MDM-AUTOENROLL-CONTRACT-002"
-  ],
-  "status": "blocked",
-  "done_when": [
-   "Inspect an authoritative Microsoft MDM.admx / Policy CSP artifact for the direct non-Policies AutoEnrollMDM path + numeric value",
-   "Do not implement direct path without exact mapping/applicability evidence",
-   "Run strict state validation and diff check"
-  ],
-  "evidence": [
-   "Evidence exhausted across three source classes (primary Microsoft docs, operator-confirmed 236-file ADMX corpus, bounded GitHub/Learn search). All 236 ADMX define AutoEnrollMDM only under Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM (enabled 1/disabled 0) + DisableRegistration; no direct non-Policies path found. No absence claim; product keeps only the documented GPO/Policies writes.",
-   "2026-12-15 operator directive: block reset for a fresh research round (round 2). New strategies beyond the exhausted round-1 classes: direct-path string searches on Microsoft-owned GitHub repos via web search, Policy CSP DDF/numeric-encoding angle, GPO reference re-verification, and value-semantics (0/1/2) research.",
-   "2026-12-15 round-2 results: claims MS-MDM-DIRECTPATH-R2-056 (search-negative), MS-MDM-ADMX-XML-R2-057 (MDM.admx contract, mirror), MS-MDM-LEARN-DIAGNOSE-R2-058 + MS-MDM-LEARN-TROUBLESHOOT-R2-059 (opened pages, no path named), MS-MDM-SETTINGS-CATALOG-R2-060 (community lead). Observed-behavior class not runnable here (requires Windows + real enrollment)."
-  ],
-  "blocked_reason": "Round-2 research (2026-12-15, operator reset) exhausted four new-strategy attempts: Learn diagnose + troubleshoot pages opened in full, MDM.admx full XML via two GitHub mirrors (Policies-only, clientExtension {7909AD9E-09EE-4247-BAB9-7029D5F0A278}), Settings Catalog/no-CSP-toggle angle, and direct-path + value-semantics searches - no primary source for a direct non-Policies AutoEnrollMDM contract or numeric encoding. Product keeps Policies-only writes; direct path stays unimplementable without exact mapping/applicability evidence (done_when not met).",
-  "reset_by": "operator directive 2026-12-15 (Utilizing the CRSI and the SIM: reset the block on the evidence-exhausted item, then do extensive additional research)"
- },
- {
-  "id": "WS2-RUNTIME-VALIDATE-112",
-  "title": "Validate the mounted-image WS2 phase contracts on Windows and record real results",
-  "goal": "WS2",
-  "dependencies": [
-   "WS2-RISKGATE-ENFORCE-076",
-   "WS2-BOOTSTRAP-071"
-  ],
-  "status": "blocked",
-  "done_when": [
-   "Run tests/parse-ws2-powershell51.ps1, tests/ps-analyzer-check.ps1 and authored mounted-image Pester contracts on Windows PowerShell 5.1 and record verbatim output",
-   "Exercise the dot-source guard: dot-source canonical WIM and confirm no banner, elevation check, phase dispatch or filesystem write",
-   "Exercise mounted-image Apply/Verify/Rollback only on an authorized disposable image/hive with backup, plan/inventory binding, cleanup and discard behavior observed",
-   "Replace UNEXECUTED labels only with observed results; keep runtime/real-image claims human-gated where unavailable"
-  ],
-  "evidence": [
-   "T111/T112: the same Windows gates now run green in CI (run 49129663035): R1 parse, R2 PSScriptAnalyzer, R4 Pester (16 tests), R5 preview/discard harness, R5b regipy hive check.",
-   "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human.",
-   "2026-12-13 reconciliation: local capability probe confirms Linux x86_64 and no powershell.exe/powershell/pwsh/Pester/PSScriptAnalyzer/DISM/reg.exe; no current-branch CI run was dispatched. Human gate only; no runtime result inferred.",
-   "2026-12-14: current PR CI R4 detected an invalid WhatIf fixture (missing offline SYSTEM hive); test-only fixture corrected to represent mounted-image hive paths and snapshot them before/after. No real image was accessed.",
-   "Current-branch CI run 49537740759 passed Windows PowerShell 5.1 parse, PSScriptAnalyzer, authored Pester, WhatIf/discard and R5b fixture tests. This does not test a real mounted WIM or actual WS1 servicing.",
-   "Current branch head 6f72270 passed run 49539069381 (duplicate 49539080667 also green): Windows parser, PSScriptAnalyzer, Pester, preview/discard, R5b fixture, portable tests and state validation. Real-image Apply/Verify/Rollback remains gate:human.",
-   "2026-12-15 PR #16 product commit aaae6e8 passed Actions run 49657621552: state, portable-tests, r5b, and parse (R1 parse + neg controls, R2 PSScriptAnalyzer, hardened R4 Pester incl. FirstBootPayload/WS2/DotSource, and R5 synthetic preview). Real-image Apply/Verify/Rollback remains gate:human."
-  ],
-  "blocked_reason": "gate:human - product commit aaae6e8 (run 49657621552) passed all Windows CI synthetic parse/analyzer/Pester/preview and R5b fixture gates; remaining item requires an authorized disposable real mounted image/hive to observe servicing and Apply/Verify/Rollback cleanup."
- },
- {
-  "id": "WS1-REAL-IMAGE-SERVICE-113",
-  "title": "Service a real Windows image and validate boot/OOBE behaviour",
-  "goal": "G7",
-  "dependencies": [
-   "WS1-WS2-SINGLE-FILE-MIGRATION-103"
-  ],
-  "status": "blocked",
-  "done_when": [
-   "Run against a verified working copy of a real Windows 11 image on an elevated Windows host",
-   "Record source/working-copy/output SHA-256 and confirm clean mount + hive unload",
-   "Boot the serviced image and confirm every catalogue value present at runtime",
-   "Record unsupported or ineffective settings honestly rather than assuming success"
-  ],
-  "evidence": [
-   "Only a synthetic DISM-captured fixture exists in CI; no real WIM can be serviced here (no Windows host, no image, no tenant)."
-  ],
-  "blocked_reason": "gate:human - requires an elevated Windows host, a licensed Windows image, and boot/OOBE observation that no sandbox can provide."
- },
- {
-  "id": "WS1-CATALOGUE-RUNTIME-EXEC-114",
-  "title": "Execute Get-PolicyCatalog's documented-row contract on a real Windows PowerShell 5.1 host",
-  "goal": "G5",
-  "dependencies": [
-   "WS1-CATALOGUE-ROW-DOCUMENTATION-113"
-  ],
-  "status": "blocked",
-  "done_when": [
-   "Get-PolicyCatalog runs on PS 5.1 and returns 94 default effective entries (90 sourced static plus 4 parameter rows) with applicability and provenance",
-   "A mutated catalogue (missing documented field, bad goal, missing source mapping for SOURCED rows, malformed claim id) throws with the row id",
-   "-WhatIf prints W1-0157 only when explicitly opted in; unsourced rows remain opt-in",
-   "Evidence manifest includes catalogue_id, claims, evidence_label, applicability and provenance_role on setting lines"
-  ],
-  "evidence": [
-   "Blocked on a Windows PowerShell 5.1 host: the new loader checks use PSObject.Properties, ConvertFrom-Json and $setting.$field dispatch, which are only statically reviewed here (UNEXECUTED)",
-   "2026-12-13 reconciliation: capability probe found no Windows PowerShell runtime locally; gate remains human and behavior UNEXECUTED."
-  ],
-  "gate": "human",
-  "blocked_reason": "gate:human - execution specifically requires Windows PowerShell 5.1; portable static checks cannot establish PSObject.Properties, ConvertFrom-Json, or dynamic-property runtime behavior."
- },
- {
-  "id": "WS1-TARGET-METADATA-001",
-  "title": "Capture and validate actual image edition/architecture/build/UBR/languages/index",
-  "goal": "G6/G7",
-  "dependencies": [
-   "WS1-REAL-IMAGE-SERVICE-113"
-  ],
-  "status": "blocked",
-  "blocked_reason": "gate:human - Slice 5 implemented offline SOFTWARE CurrentVersion + bounds-checked ntdll.dll PE-header capture into manifest target_metadata (portable checks green); no licensed Windows 11 image or Windows DISM/hive runtime is available to observe real-image values or enforce target-build applicability.",
-  "done_when": [
-   "Capture actual selected-index DISM metadata and offline SOFTWARE build/UBR/language evidence on a disposable Windows host",
-   "Record target-build applicability and refuse unsupported target when evidence permits; never infer from preview index alone",
-   "Run Windows parser/fixture and real-image validation; preserve source/copy hashes"
-  ],
-  "evidence": [
-   "Slice 5 added offline target_metadata capture (CurrentVersion values + ntdll.dll PE machine arch) and the 2026-12-15 fix added stream-length/peOffset bounds checks; real DISM/image execution remains gate:human."
-  ]
- },
- {
-  "id": "WS1-DEFAULT-USER-HIVE-001",
-  "title": "Validate default-user hive handling against the offline pipeline requirement",
-  "goal": "G3/G5",
-  "dependencies": [
-   "WS1-REAL-IMAGE-SERVICE-113"
-  ],
-  "status": "blocked",
-  "blocked_reason": "gate:human - Slice 5 implemented Default-User NTUSER.DAT offline load/read-only summary/unload under unique alias (and 2026-12-15 fixes wired DefaultUserHiveLoaded into Dismount-OfflineHive and -HivesUnloaded); no Windows hive fixture/target image exists to execute it.",
-  "done_when": [
-   "Determine whether default-user hive loading is required for selected target and catalogue scope",
-   "Verify unique offline alias load, read-only summary, and cleanup/unload with Windows Pester and real-image evidence; never touch live HKCU",
-   "Run Windows fixture/real image evidence before claiming default-user behavior"
-  ],
-  "evidence": [
-   "Slice 5 added Default-User NTUSER.DAT load/read/unload into manifest default_user_profile and 2026-12-15 wired DefaultUserHiveLoaded into Dismount-OfflineHive and finally -HivesUnloaded; real Windows execution remains gate:human."
-  ]
- }
+  {
+    "id": "SEC-MDM-AUTOENROLL-DIRECTPATH-004",
+    "title": "Resolve direct non-Policies AutoEnrollMDM registry contract and numeric policy encoding",
+    "goal": "G2",
+    "dependencies": [
+      "SEC-MDM-AUTOENROLL-CONTRACT-002"
+    ],
+    "status": "blocked",
+    "done_when": [
+      "Inspect an authoritative Microsoft MDM.admx / Policy CSP artifact for the direct non-Policies AutoEnrollMDM path + numeric value",
+      "Do not implement direct path without exact mapping/applicability evidence",
+      "Run strict state validation and diff check"
+    ],
+    "evidence": [
+      "Evidence exhausted across three source classes (primary Microsoft docs, operator-confirmed 236-file ADMX corpus, bounded GitHub/Learn search). All 236 ADMX define AutoEnrollMDM only under Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\MDM (enabled 1/disabled 0) + DisableRegistration; no direct non-Policies path found. No absence claim; product keeps only the documented GPO/Policies writes.",
+      "2026-12-15 operator directive: block reset for a fresh research round (round 2). New strategies beyond the exhausted round-1 classes: direct-path string searches on Microsoft-owned GitHub repos via web search, Policy CSP DDF/numeric-encoding angle, GPO reference re-verification, and value-semantics (0/1/2) research.",
+      "2026-12-15 round-2 results: claims MS-MDM-DIRECTPATH-R2-056 (search-negative), MS-MDM-ADMX-XML-R2-057 (MDM.admx contract, mirror), MS-MDM-LEARN-DIAGNOSE-R2-058 + MS-MDM-LEARN-TROUBLESHOOT-R2-059 (opened pages, no path named), MS-MDM-SETTINGS-CATALOG-R2-060 (community lead). Observed-behavior class not runnable here (requires Windows + real enrollment)."
+    ],
+    "blocked_reason": "Round-2 research (2026-12-15, operator reset) exhausted four new-strategy attempts: Learn diagnose + troubleshoot pages opened in full, MDM.admx full XML via two GitHub mirrors (Policies-only, clientExtension {7909AD9E-09EE-4247-BAB9-7029D5F0A278}), Settings Catalog/no-CSP-toggle angle, and direct-path + value-semantics searches - no primary source for a direct non-Policies AutoEnrollMDM contract or numeric encoding. Product keeps Policies-only writes; direct path stays unimplementable without exact mapping/applicability evidence (done_when not met).",
+    "reset_by": "operator directive 2026-12-15 (Utilizing the CRSI and the SIM: reset the block on the evidence-exhausted item, then do extensive additional research)"
+  },
+  {
+    "id": "WS2-RUNTIME-VALIDATE-112",
+    "title": "Validate the mounted-image WS2 phase contracts on Windows and record real results",
+    "goal": "WS2",
+    "dependencies": [
+      "WS2-RISKGATE-ENFORCE-076",
+      "WS2-BOOTSTRAP-071"
+    ],
+    "status": "blocked",
+    "done_when": [
+      "Run tests/parse-ws2-powershell51.ps1, tests/ps-analyzer-check.ps1 and authored mounted-image Pester contracts on Windows PowerShell 5.1 and record verbatim output",
+      "Exercise the dot-source guard: dot-source canonical WIM and confirm no banner, elevation check, phase dispatch or filesystem write",
+      "Exercise mounted-image Apply/Verify/Rollback only on an authorized disposable image/hive with backup, plan/inventory binding, cleanup and discard behavior observed",
+      "Replace UNEXECUTED labels only with observed results; keep runtime/real-image claims human-gated where unavailable"
+    ],
+    "evidence": [
+      "T111/T112: the same Windows gates now run green in CI (run 49129663035): R1 parse, R2 PSScriptAnalyzer, R4 Pester (16 tests), R5 preview/discard harness, R5b regipy hive check.",
+      "What remains is lab execution against a real image and a lab tenant: DISM mount/commit/discard on a real WIM, boot/OOBE, and live Apply/Verify/Rollback. That is gate:human.",
+      "2026-12-13 reconciliation: local capability probe confirms Linux x86_64 and no powershell.exe/powershell/pwsh/Pester/PSScriptAnalyzer/DISM/reg.exe; no current-branch CI run was dispatched. Human gate only; no runtime result inferred.",
+      "2026-12-14: current PR CI R4 detected an invalid WhatIf fixture (missing offline SYSTEM hive); test-only fixture corrected to represent mounted-image hive paths and snapshot them before/after. No real image was accessed.",
+      "Current-branch CI run 49537740759 passed Windows PowerShell 5.1 parse, PSScriptAnalyzer, authored Pester, WhatIf/discard and R5b fixture tests. This does not test a real mounted WIM or actual WS1 servicing.",
+      "Current branch head 6f72270 passed run 49539069381 (duplicate 49539080667 also green): Windows parser, PSScriptAnalyzer, Pester, preview/discard, R5b fixture, portable tests and state validation. Real-image Apply/Verify/Rollback remains gate:human.",
+      "2026-12-15 PR #16 product commit aaae6e8 passed Actions run 49657621552: state, portable-tests, r5b, and parse (R1 parse + neg controls, R2 PSScriptAnalyzer, hardened R4 Pester incl. FirstBootPayload/WS2/DotSource, and R5 synthetic preview). Real-image Apply/Verify/Rollback remains gate:human."
+    ],
+    "blocked_reason": "gate:human - product commit aaae6e8 (run 49657621552) passed all Windows CI synthetic parse/analyzer/Pester/preview and R5b fixture gates; remaining item requires an authorized disposable real mounted image/hive to observe servicing and Apply/Verify/Rollback cleanup."
+  },
+  {
+    "id": "WS1-REAL-IMAGE-SERVICE-113",
+    "title": "Service a real Windows image and validate boot/OOBE behaviour",
+    "goal": "G7",
+    "dependencies": [
+      "WS1-WS2-SINGLE-FILE-MIGRATION-103"
+    ],
+    "status": "blocked",
+    "done_when": [
+      "Run against a verified working copy of a real Windows 11 image on an elevated Windows host",
+      "Record source/working-copy/output SHA-256 and confirm clean mount + hive unload",
+      "Boot the serviced image and confirm every catalogue value present at runtime",
+      "Record unsupported or ineffective settings honestly rather than assuming success"
+    ],
+    "evidence": [
+      "Only a synthetic DISM-captured fixture exists in CI; no real WIM can be serviced here (no Windows host, no image, no tenant)."
+    ],
+    "blocked_reason": "gate:human - requires an elevated Windows host, a licensed Windows image, and boot/OOBE observation that no sandbox can provide."
+  },
+  {
+    "id": "WS1-CATALOGUE-RUNTIME-EXEC-114",
+    "title": "Execute Get-PolicyCatalog's documented-row contract on a real Windows PowerShell 5.1 host",
+    "goal": "G5",
+    "dependencies": [
+      "WS1-CATALOGUE-ROW-DOCUMENTATION-113"
+    ],
+    "status": "blocked",
+    "done_when": [
+      "Get-PolicyCatalog runs on PS 5.1 and returns 94 default effective entries (90 sourced static plus 4 parameter rows) with applicability and provenance",
+      "A mutated catalogue (missing documented field, bad goal, missing source mapping for SOURCED rows, malformed claim id) throws with the row id",
+      "-WhatIf prints W1-0157 only when explicitly opted in; unsourced rows remain opt-in",
+      "Evidence manifest includes catalogue_id, claims, evidence_label, applicability and provenance_role on setting lines"
+    ],
+    "evidence": [
+      "Blocked on a Windows PowerShell 5.1 host: the new loader checks use PSObject.Properties, ConvertFrom-Json and $setting.$field dispatch, which are only statically reviewed here (UNEXECUTED)",
+      "2026-12-13 reconciliation: capability probe found no Windows PowerShell runtime locally; gate remains human and behavior UNEXECUTED."
+    ],
+    "gate": "human",
+    "blocked_reason": "gate:human - execution specifically requires Windows PowerShell 5.1; portable static checks cannot establish PSObject.Properties, ConvertFrom-Json, or dynamic-property runtime behavior."
+  },
+  {
+    "id": "WS1-TARGET-METADATA-001",
+    "title": "Capture and validate actual image edition/architecture/build/UBR/languages/index",
+    "goal": "G6/G7",
+    "dependencies": [
+      "WS1-REAL-IMAGE-SERVICE-113"
+    ],
+    "status": "blocked",
+    "blocked_reason": "gate:human - Slice 5 implemented offline SOFTWARE CurrentVersion + bounds-checked ntdll.dll PE-header capture into manifest target_metadata (portable checks green); no licensed Windows 11 image or Windows DISM/hive runtime is available to observe real-image values or enforce target-build applicability.",
+    "done_when": [
+      "Capture actual selected-index DISM metadata and offline SOFTWARE build/UBR/language evidence on a disposable Windows host",
+      "Record target-build applicability and refuse unsupported target when evidence permits; never infer from preview index alone",
+      "Run Windows parser/fixture and real-image validation; preserve source/copy hashes"
+    ],
+    "evidence": [
+      "Slice 5 added offline target_metadata capture (CurrentVersion values + ntdll.dll PE machine arch) and the 2026-12-15 fix added stream-length/peOffset bounds checks; real DISM/image execution remains gate:human."
+    ]
+  },
+  {
+    "id": "WS1-DEFAULT-USER-HIVE-001",
+    "title": "Validate default-user hive handling against the offline pipeline requirement",
+    "goal": "G3/G5",
+    "dependencies": [
+      "WS1-REAL-IMAGE-SERVICE-113"
+    ],
+    "status": "blocked",
+    "blocked_reason": "gate:human - Slice 5 implemented Default-User NTUSER.DAT offline load/read-only summary/unload under unique alias (and 2026-12-15 fixes wired DefaultUserHiveLoaded into Dismount-OfflineHive and -HivesUnloaded); no Windows hive fixture/target image exists to execute it.",
+    "done_when": [
+      "Determine whether default-user hive loading is required for selected target and catalogue scope",
+      "Verify unique offline alias load, read-only summary, and cleanup/unload with Windows Pester and real-image evidence; never touch live HKCU",
+      "Run Windows fixture/real image evidence before claiming default-user behavior"
+    ],
+    "evidence": [
+      "Slice 5 added Default-User NTUSER.DAT load/read/unload into manifest default_user_profile and 2026-12-15 wired DefaultUserHiveLoaded into Dismount-OfflineHive and finally -HivesUnloaded; real Windows execution remains gate:human."
+    ]
+  }
 ]
