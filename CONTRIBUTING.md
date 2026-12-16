@@ -14,6 +14,17 @@
   label Windows/image/firmware/tenant items as `UNEXECUTED` or `gate:human` unless
   observed directly.
 
+## New session? Resume first
+
+Every session starts from the repository, never from chat memory:
+
+```bash
+python3 tools/resume_brief.py --full   # intake brief; exit 1 = fix before acting
+python3 tools/export_context.py        # compile state/CONTEXT_PACK.md (gitignored)
+```
+
+Then read `AGENTS.md` (entry point for any agent) and `state/HANDOFF.md`.
+
 ## Local Portable Checks (R0 / R3)
 
 Run these on Linux, macOS, or Windows before pushing:

@@ -514,6 +514,29 @@ class TestCRSILoop(unittest.TestCase):
             ws = root / "ws"
             ws.mkdir()
             (ws / "harness.txt").write_text("BASE\n", encoding="utf-8")
+            # Seed durable state so the repo-lessons prompt path is exercised
+            # end-to-end. The LEDGER row deliberately cites the held-out ID:
+            # prompts must carry the lessons block AND scrub the ID.
+            (ws / "state").mkdir()
+            (ws / "state" / "GUARDS.md").write_text(
+                "# GUARDS\n\n- G-E2E-LESSONS [contract]: loop invariant must hold.\n",
+                encoding="utf-8",
+            )
+            (ws / "state" / "LEDGER.jsonl").write_text(
+                json.dumps(
+                    {
+                        "id": "E2E-LESSONS-1",
+                        "date": "2026-12-15",
+                        "category": "test",
+                        "status": "fixed",
+                        "fp": "0123456789ab",
+                        "root_cause": "ledger cites held-out HO-UNIQUE-77 (scrub probe)",
+                        "guard": "scrub held-out IDs before any prompt",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
             out = root / "run"
 
             dom = _ToyDomain(evo_tasks=["e1", "e2"], held_tasks=["HO-UNIQUE-77"])
@@ -569,9 +592,18 @@ class TestCRSILoop(unittest.TestCase):
             self.assertIn("Missed (unresolved): ['e2']", seen_proposer_prompts[1])
             self.assertIn("Missed (unresolved): ['e2']", seen_selector_prompts[1])
 
-            # Held-out task IDs MUST NEVER leak into proposer or selector prompts.
+            # Held-out task IDs MUST NEVER leak into proposer or selector prompts —
+            # including via the seeded ledger citation (scrub path, not just the
+            # no-state path this test used to exercise).
             for prompt in seen_proposer_prompts + seen_selector_prompts:
                 self.assertNotIn("HO-UNIQUE-77", prompt)
+
+            # The repo-lessons block must actually reach BOTH prompts, with the
+            # held-out ID replaced by the scrub marker.
+            for prompt in seen_proposer_prompts + seen_selector_prompts:
+                self.assertIn("Repository lessons", prompt)
+                self.assertIn("G-E2E-LESSONS", prompt)
+            self.assertIn("<held-out-id>", "\n".join(seen_proposer_prompts + seen_selector_prompts))
 
             # Verify STOP sentinel halts cleanly before running round 0.
             out_stop = root / "stopped"

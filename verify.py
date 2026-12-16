@@ -47,6 +47,13 @@ REQUIRED_FILES = [
     "docs/antimdm-scope.md",
     "docs/live-lab-validation-plan.md",
     "docs/residual-risk.md",
+    # Resume protocol entry points (thread-/LLM-agnostic intake): deleting any
+    # of these silently breaks "resume per AGENTS.md" while verify stays green.
+    "AGENTS.md",
+    "tools/resume_brief.py",
+    "tools/export_context.py",
+    "state/HANDOFF.md",
+    "state/GUARDS.md",
 ]
 
 failures: list[str] = []

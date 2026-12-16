@@ -215,3 +215,18 @@
 - README gained `## How this repository was made (full disclosure)` (before the ToC, plus ToC entry): candid human-voiced statement that the repo was built with arena.ai Agent Mode (AI-written under human direction, per-session orchestrator, operator-only merges); that `optimizer/` is the CRSI+SIM implementation of arXiv:2611.18856v2 ("the full SIM") with cross-run/cross-model memory; and a plain verified/not-verified split (machine-verified portable suite + Windows CI vs. gate:human runtime, no real image/endpoint/firmware/tenant touched) with provenance pointers to state/LEDGER, HANDOFF, AGENTS.md, docs/thread-agnostic-resume.md.
 - Deliberately no test-count or run-ID literals in the disclosure (count pins stay single-sourced in the R0 row).
 - Verified: 491 tests OK (README pins intact: count, IR warning verbatim, source-image strings, catalogue reference); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; resume_brief PASS. Docs-only change; product .ps1 untouched.
+
+
+## 2026-12-15 — Second repository review pass (7 findings, all fixed)
+
+- INTAKE: head f216a09, PR #19 MERGEABLE, 491 tests green.
+- FINDINGS FIXED:
+  1. **P1** `tools/resume_brief.py` hardcoded PR #19 — now discovers the open PR by head branch (`gh pr list --head <branch> --state open`), so another branch or reopened PR is never misreported; reports "no OPEN PR" when absent.
+  2. **P2** Lessons-in-prompt wiring had no end-to-end coverage (cross-model e2e used a bare workspace, so `_repo_lessons_block` returned ""). Test now seeds `ws/state/` with GUARDS + a LEDGER row deliberately citing held-out `HO-UNIQUE-77`; asserts BOTH proposer and selector prompts carry `Repository lessons` + `G-E2E-LESSONS` and the ID appears only as `<held-out-id>` (existing leak assertion now exercises the real scrub path).
+  3. **P2** `docs/crsi-sim-optimizer.md` didn't document the repo-lessons prompt block — added a "Prompt composition" bullet (prefix + SIM + bounded lessons, scrubbing, empty-without-state) and a Design Mapping row linking `optimizer/loop.py::_repo_lessons_block` + thread-agnostic-resume doc.
+  4. **P2** `verify.py` REQUIRED_FILES missed the resume-protocol entry points — added `AGENTS.md`, `tools/resume_brief.py`, `tools/export_context.py`, `state/HANDOFF.md`, `state/GUARDS.md` (same check; still 20 pass/1 skip), so deleting any of them now fails verify instead of silently breaking "resume per AGENTS.md".
+  5. **P3** README repository layout omitted `AGENTS.md`, `tools/`, `optimizer/` — added (discoverability for humans and agents).
+  6. **P3** CONTRIBUTING had no resume pointer — added a "New session? Resume first" section with the two commands + AGENTS.md/HANDOFF pointers.
+  7. **P3** `PROGRESS.md` read like current progress but is the frozen M1 probe — added a status note pointing to state/TURNLOG.md + state/HANDOFF.md + resume_brief (anti-thrash rule cites PROGRESS.md, so agents must not treat it as live).
+- Verified: 491 tests OK (no new methods; e2e extended); verify.py 20+1 (deliverables list extended); validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer `--suite all` evolve 100.0 + held_out 100.0, problems 0.
+- WS2: no change; product .ps1 untouched; docs/tools/tests/verify only.

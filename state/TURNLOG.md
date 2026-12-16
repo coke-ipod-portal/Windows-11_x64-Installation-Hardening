@@ -207,3 +207,9 @@
 
 - Added `## How this repository was made (full disclosure)` + ToC entry: arena.ai provenance, full SIM origin (arXiv:2611.18856v2), verified/not-verified split, provenance pointers. No count/run-ID literals (pins stay in the R0 row).
 - VERIFIED: 491 OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; resume_brief PASS. Docs-only; .ps1 untouched.
+
+
+## 2026-12-15 — Review pass #2 (PR discovery, lessons e2e, docs/deliverables/DX)
+
+- FIXED: resume_brief hardcoded PR #19 -> discover by head branch (P1); cross-model e2e seeds state/ so lessons-block wiring + held-out scrubbing run end-to-end on BOTH prompts (P2); crsi-sim-optimizer.md documents prompt composition (P2); verify.py required files include AGENTS.md/resume tools/HANDOFF/GUARDS (P2); README layout + CONTRIBUTING resume pointer (P3); PROGRESS.md marked historical (P3).
+- VERIFIED: 491 OK; verify.py 20+1; validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer all 100/100 both curves problems 0. UNEXECUTED: R1/R2/R4/R5/R5b (CI), R7 human gates. .ps1 untouched.

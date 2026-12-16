@@ -153,11 +153,19 @@ def run_brief(*, full: bool, use_gh: bool) -> tuple[int, list[str]]:
 
     # --- GitHub (best-effort; skipped offline) -----------------------------
     if use_gh:
-        pr = _gh_json("pr", "view", "19", "--json", "state,headRefOid,mergeable,mergeStateStatus")
-        if pr is None:
+        # Discover the PR by HEAD BRANCH (never hardcode a PR number: another
+        # branch or a reopened PR must not be reported as #19).
+        prs = None
+        if branch:
+            prs = _gh_json("pr", "list", "--head", branch, "--state", "open",
+                           "--json", "number,state,headRefOid,mergeable,mergeStateStatus")
+        if not isinstance(prs, list):
             soft("pr", "gh unavailable or PR lookup failed (skipped)")
+        elif not prs:
+            soft("pr", f"no OPEN PR for branch {branch or '?'} (open one before closeout)")
         else:
-            soft("pr", f"#19 {pr.get('state')} head {str(pr.get('headRefOid', ''))[:7]} "
+            pr = prs[0]
+            soft("pr", f"#{pr.get('number')} {pr.get('state')} head {str(pr.get('headRefOid', ''))[:7]} "
                        f"{pr.get('mergeable')} {pr.get('mergeStateStatus')}")
         if head:
             runs = _gh_json(

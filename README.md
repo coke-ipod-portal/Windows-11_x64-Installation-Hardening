@@ -142,7 +142,10 @@ into the generated `state/CONTEXT_PACK.md`.
 WIM-Servicer-0.1.0.ps1        Canonical WS1 + mounted-image-only nested WS2 implementation
                               (single production file; all shared helpers are functions inside it)
 WIM-Servicer-Catalogue.json   WS1 static offline-policy catalogue (164 rows, data-driven; see below)
+AGENTS.md                     Entry point for AI coding agents: resume + turn protocol, rules
 tests/                        Portable Python contract tests + Windows PowerShell parse/Pester harnesses
+tools/                        Resume brief, context-pack export, state validators (R0 gates)
+optimizer/                    LLM-agnostic CRSI+SIM optimizer (arXiv:2611.18856v2)
 docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
 state/                        Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
 ```
