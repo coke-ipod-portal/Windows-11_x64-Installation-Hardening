@@ -8,7 +8,7 @@
 - CONTRACTS: every pinned README assertion preserved — IR-warning blockquote verbatim (normalized match vs SPEC_WS2, mutation-tested), CI strings `49537740759`/`ac84538`/`6f72270` + "Future changes still require their own check", `RUN — 404 tests pass`, "Every commit requires `-WorkingCopyPath`" and "in-place source-image commits are refused" (kept contiguous after one line-wrap fix), `WIM-Servicer-Catalogue.json`/`159`/`EnableUnverifiedWpbtValue`/`-Force`, nested tiered mapping tokens (7 result codes, W1-W3, Authenticode, pinned); both forbidden phrases absent.
 - VERIFIED (local): 404/404 unittest; validate_state OK; verify.py 19 pass / 1 PS skip (incl. state mutation negative controls); optimizer `run --suite all` 17/17 evolve + 16/16 held_out at final score 100.0 (output redirected to `/tmp/crsi-out`); git diff --check clean. UNEXECUTED: R1/R2/R4/R5/R5b (windows-latest CI only), R7 human gate. Product `WIM-Servicer-0.1.0.ps1` untouched.
 - HOUSEKEEPING: removed stale untracked `.crsi-runs/` (914 MB of recursive incumbent copies; it broke `optimizer run` with ENAMETOOLONG). Never tracked; run artifacts now written outside the workspace.
-- Next: push slice -> watch CI -> record run id; a fresh PR to main only if the user asks.
+- CI R6 GREEN: push of head `df30c97` -> Actions run `49707913818` conclusion `success` (jobs `state`, `parse` = R1/R2/R4/R5 on windows-latest, `portable-tests` with 404 tests, `r5b`; 4/4). Annotations upstream only. A fresh PR to main only if the user asks.
 
 ## 2026-12-15 turn 2 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
 

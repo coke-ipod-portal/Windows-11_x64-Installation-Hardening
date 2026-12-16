@@ -20,5 +20,5 @@ Housekeeping: stale untracked .crsi-runs/ (914 MB recursive copies, ENAMETOOLONG
 output redirected to /tmp/crsi-out so the workspace stays clean.
 Guards unchanged (20/20); queue 6 blocked (5 gate:human, 1 evidence-exhausted). R1/R2/R4/R5/R5b =
 windows-latest CI only; R7 = gate:human. Product WIM-Servicer-0.1.0.ps1 untouched.
-Next: push README slice -> watch CI -> record run id; then operator reviews and decides on a
-follow-up PR / executes docs/human-validation-checklist.md (R7).
+CI GREEN: run 49707913818 on head df30c97 — state, parse (R1/R2/R4/R5), portable-tests (404), r5b 4/4.
+Next: operator reviews the README slice and decides on a follow-up PR to main; R7 = docs/human-validation-checklist.md.
