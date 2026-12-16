@@ -1,24 +1,24 @@
 # HANDOFF (<=25 lines) — current slice
 Branch: arena/9db1fc72-windows-11-x64-installation-ha; base f99e4da (merge of PR #16 into main).
-Sandbox re-cloned this turn (reflog clone at f99e4da with prior patchset as working-tree mods);
-tree was byte-identical to pushed da83b9d (git diff empty) and was reconciled via mixed reset —
-no operator edit discarded. PR #17 OPEN (main <- this branch, head b02d249) per explicit
-user request; PR-head CI green on both heads so far (run 49703285675 @ b02d249,
-run 49703696959 @ 52e1098; 4/4 jobs each).
-Slice: claims recheck_by freshness guard (section 5) + promoted README count-drift test +
-autonomous CRSI campaign. Product WIM-Servicer-0.1.0.ps1 untouched.
-Guards: validate_state recheck rules (valid ISO recheck_by after access/date anchor; time-sensitive
-labels SOURCED/SOURCED-THIRD-PARTY/UNVERIFIED* require recheck_by; VERIFIED-LOCAL/CONFIRMED/INFERRED
-exempt with rationale); turn_check --mutate gained 2 claims controls (4 total); expiry-vs-default-on
-enforced by contract test + optimizer task prompt-claims-recheck-freshness (independent scan).
-Promotion: README count-drift family (3 prior, fp 0fbc8d2ef6f9, not reproducible — own fp recorded)
-now has a core unittest with nested discovery; README count 394 -> 404.
-Campaign: optimizer continue-chain structural -> safety_docs -> prompt_compliance -> deep_correctness
-(all 100/100, SIM carried_from camp-prompt -> camp-deep) + all 17/17 evolve, 16/16 held_out.
-Local: verify.py 19 pass / 1 PS skip; 404/404 unittest; validate_state OK; 4 mutation controls OK;
-diff --check clean. R1/R2/R4/R5/R5b = windows-latest CI only; R7 = gate:human.
-CI GREEN: run 49691157906 on head 82e1cdf — state, parse (R1/R2/R4/R5 on windows-latest),
-portable-tests (404 incl. count-promotion test), r5b all success; annotations upstream only.
-Open items: 6 blocked (5 gate:human, 1 evidence-exhausted SEC-MDM-AUTOENROLL-DIRECTPATH-004).
-PR: https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/pull/17 (open; not merged).
-Next: operator reviews/merges PR #17, then executes docs/human-validation-checklist.md (R7).
+PR #17 (head 4d26205) MERGED into main — operator action observed this slice via `gh pr view 17`;
+the harness branch stays active for follow-up work. Reaching main again needs a fresh PR only if
+the user asks; merge/close remains operator-only.
+Slice: complete README.md rework (388 -> 944 lines) — security-researcher voice, plain-language
+purpose + does/does-not scope, TOC, prerequisites, execution order, exhaustive parameter reference
+for both parameter sets (OfflineImage 32 params, OfflineRemediation 14, plus common LogPath/WhatIf/
+Confirm/Force), 30 numbered usage examples covering every switch and combination class (skip matrix,
+tunables, four opt-ins, staging matrix, all five WS2 phases + risk-gate override, payload
+emit/audit/restore), new backup/recovery/rollback section. Structure adapted from high-star
+security READMEs (gitleaks 31.8k, nuclei 33.8k, trivy 40.3k stars; fetched 2026-12-15).
+All test-pinned README contracts preserved: verbatim IR-warning blockquote (mutation-tested),
+CI strings 49537740759/ac84538/6f72270 + Future-changes sentence, R0 row RUN — 404 tests pass,
+WorkingCopyPath + in-place-refusal phrases (contiguous), catalogue/159/EnableUnverifiedWpbtValue/
+-Force, nested tiered mapping tokens (7 codes, W1-W3, Authenticode, pinned); forbidden phrases absent.
+Battery: 404/404 unittest; validate_state OK; verify.py 19 pass / 1 PS skip (incl. mutation
+controls); optimizer run --suite all 17/17 evolve + 16/16 held_out at 100.0; diff --check clean.
+Housekeeping: stale untracked .crsi-runs/ (914 MB recursive copies, ENAMETOOLONG) removed; optimizer
+output redirected to /tmp/crsi-out so the workspace stays clean.
+Guards unchanged (20/20); queue 6 blocked (5 gate:human, 1 evidence-exhausted). R1/R2/R4/R5/R5b =
+windows-latest CI only; R7 = gate:human. Product WIM-Servicer-0.1.0.ps1 untouched.
+Next: push README slice -> watch CI -> record run id; then operator reviews and decides on a
+follow-up PR / executes docs/human-validation-checklist.md (R7).
