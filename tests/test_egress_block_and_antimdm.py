@@ -194,5 +194,50 @@ class EgressBlockSourceContract(unittest.TestCase):
             self.assertIn(init, self.text)
 
 
+    def test_ci_fixes_hold(self):
+        """Guards for the four R4 CI failures (run 49730457617).
+
+        IPAddress::TryParse with a [ref] out parameter threw 'Argument types do
+        not match' for valid literals; a [string]-typed ExistingValue coerced the
+        $null no-value signal to '' so page-hide judged fresh machines Conflict;
+        direct $rule.evidence access blew up under StrictMode; the 65-rule
+        fixture passed one argument to a two-placeholder -f string.
+        """
+        func = self.text[
+            self.text.index("function Test-EgressBlockAddress") :
+            self.text.index("function Get-EgressBlockRulesFromList")
+        ]
+        func_code = "\n".join(
+            line for line in func.splitlines() if not line.strip().startswith("#")
+        )
+        self.assertNotIn("[ref]", func_code, "Test-EgressBlockAddress must not use [ref] out params")
+        self.assertNotIn("TryParse", func_code, "manual parsing replaces TryParse here")
+        self.assertIn("[int]::Parse($octet) -gt 255", func)
+
+        hide = self.text[
+            self.text.index("function Get-WorkplacePageHideDecision") :
+            self.text.index("function Get-WS2ReEnrollmentPolicyRows")
+        ]
+        self.assertIn("[object] $ExistingValue", hide)
+        self.assertNotIn("[string] $ExistingValue", hide)
+        self.assertIn("if ($null -eq $ExistingValue) { return 'Write' }", hide)
+
+        parser = self.text[
+            self.text.index("function Get-EgressBlockRulesFromList") :
+            self.text.index("function Get-EgressFirewallRuleKey")
+        ]
+        self.assertIn("$rule.PSObject.Properties['evidence']", parser)
+        self.assertIn("$rule.PSObject.Properties['remote_addresses']", parser)
+        self.assertIn("$rule.PSObject.Properties['id']", parser)
+        self.assertNotIn("[string]$rule.evidence", parser)
+
+        tests_text = (ROOT / "tests" / "WS2.Remediation.Tests.ps1").read_text(
+            encoding="utf-8-sig"
+        )
+        self.assertIn("198.51.100.{1}", tests_text)
+        self.assertIn("-f $_, $_", tests_text)
+        self.assertNotIn("198.51.100.{0}\"]", tests_text)
+
+
 if __name__ == "__main__":
     unittest.main()

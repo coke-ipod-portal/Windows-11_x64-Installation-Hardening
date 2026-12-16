@@ -3769,19 +3769,26 @@ function Test-EgressBlockAddress {
     param([Parameter(Mandatory = $true)][string] $Address)
     # Bare addresses only: no CIDR, no hostnames, no keywords. A slash, space or
     # other stray character is refused so nothing outside RA4/RA6 literals can be
-    # emitted; colons are allowed because IPv6 literals need them.
+    # emitted; colons are allowed because IPv6 literals need them. Parsing is
+    # done by hand: IPAddress::TryParse with a [ref] out parameter throws
+    # "Argument types do not match" under the strict parser context, and the
+    # manual checks stay stricter (four decimal octets, hex-and-colon groups).
     if ($Address -match '[/\\*?\"<>|\s]') { return $false }
     if ($Address -match '^\d{1,3}(\.\d{1,3}){3}$') {
-        $parsed = $null
-        if (-not [System.Net.IPAddress]::TryParse($Address, [ref]$parsed)) { return $false }
-        if ($parsed.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) { return $false }
+        foreach ($octet in $Address.Split('.')) {
+            if ([int]::Parse($octet) -gt 255) { return $false }
+        }
         return $true
     }
-    if ($Address -match ':') {
-        $parsedV6 = $null
-        if (-not [System.Net.IPAddress]::TryParse($Address, [ref]$parsedV6)) { return $false }
-        if ($parsedV6.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetworkV6) { return $false }
-        if ($parsedV6.IsIPv4MappedToIPv6) { return $false }
+    if ($Address.IndexOf(':') -ge 0) {
+        if ($Address.Length -gt 45) { return $false }
+        if ($Address -notmatch '^[0-9A-Fa-f:]+$') { return $false }
+        if ($Address -notmatch '[0-9A-Fa-f]') { return $false }
+        $firstDouble = $Address.IndexOf('::')
+        if ($firstDouble -ge 0 -and $Address.IndexOf('::', $firstDouble + 1) -ge 0) { return $false }
+        foreach ($group in $Address.Split(':')) {
+            if ($group.Length -gt 4) { return $false }
+        }
         return $true
     }
     return $false
@@ -3793,10 +3800,15 @@ function Get-EgressBlockRulesFromList {
     if ([string]::IsNullOrWhiteSpace($ListPath)) { throw 'EgressBlockListPath is empty.' }
     if (-not (Test-Path -LiteralPath $ListPath -PathType Leaf)) { throw "Egress block list not found: '$ListPath'." }
     $raw = Get-Content -LiteralPath $ListPath -Raw -ErrorAction Stop
-    try { $parsed = $raw | ConvertFrom-Json -ErrorAction Stop }
+    try { $parsed = ConvertFrom-Json -InputObject $raw -ErrorAction Stop }
     catch { throw "Egress block list is not valid JSON: $($_.Exception.Message)" }
     $ruleList = $null
     if ($parsed -is [System.Array]) { $ruleList = @($parsed) }
+    elseif ($parsed.PSObject.Properties['id'] -and $parsed.PSObject.Properties['remote_addresses']) {
+        # PS 5.1 can hand back a single-element top-level rule array unwrapped;
+        # a lone rule object is accepted as a one-rule list and still fully validated.
+        $ruleList = @($parsed)
+    }
     elseif ($parsed.PSObject.Properties['schema'] -or $parsed.PSObject.Properties['rules']) {
         if ($parsed.PSObject.Properties['schema'] -and [string]$parsed.schema -ne 'wimservicer-egressblock-v1') {
             throw "Egress block list schema must be 'wimservicer-egressblock-v1'."
@@ -3813,11 +3825,15 @@ function Get-EgressBlockRulesFromList {
     foreach ($rule in $ruleList) {
         $index++
         if ($null -eq $rule) { throw "Egress rule $index is null." }
-        $id = [string]$rule.id
+        # StrictMode forbids direct access to absent properties, so every
+        # optional field goes through the PSObject property bag first.
+        $idProp = $rule.PSObject.Properties['id']
+        $id = if ($null -ne $idProp) { [string]$idProp.Value } else { '' }
         if ($id -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$') { throw "Egress rule $index has an invalid id '$id' (allowed: letters, digits, dot, underscore, dash; max 64)." }
         if ($seenIds.ContainsKey($id)) { throw "Egress rule id '$id' appears more than once." }
         $seenIds[$id] = $true
-        $addresses = @($rule.remote_addresses)
+        $addressProp = $rule.PSObject.Properties['remote_addresses']
+        $addresses = if ($null -ne $addressProp) { @($addressProp.Value) } else { @() }
         if ($addresses.Count -lt 1 -or $addresses.Count -gt 16) { throw "Egress rule '$id' must list 1 to 16 remote_addresses." }
         foreach ($address in $addresses) {
             $addressText = [string]$address
@@ -3825,7 +3841,8 @@ function Get-EgressBlockRulesFromList {
                 throw "Egress rule '$id' remote address '$addressText' is not a bare IPv4 or IPv6 literal; hostnames, CIDR ranges and keywords are refused offline."
             }
         }
-        $evidence = [string]$rule.evidence
+        $evidenceProp = $rule.PSObject.Properties['evidence']
+        $evidence = if ($null -ne $evidenceProp) { [string]$evidenceProp.Value } else { '' }
         if ([string]::IsNullOrWhiteSpace($evidence)) { throw "Egress rule '$id' is missing the required evidence field (local evidence or authoritative intelligence reference)." }
         if ($evidence.Length -gt 512) { throw "Egress rule '$id' evidence exceeds 512 characters." }
         $description = ''
@@ -4091,7 +4108,9 @@ function Get-OfflineTaskEnabledState {
 
 function Get-WorkplacePageHideDecision {
     [CmdletBinding()]
-    param([AllowNull()][AllowEmptyString()][string] $ExistingValue)
+    # Untyped on purpose: a [string] parameter would coerce the $null "no value
+    # yet" signal to '' and every fresh machine would be judged a Conflict.
+    param([AllowNull()][AllowEmptyString()][object] $ExistingValue)
     if ($null -eq $ExistingValue) { return 'Write' }
     if ($ExistingValue -match 'hide:ms-settings:workplace') { return 'AlreadyPresent' }
     return 'Conflict'

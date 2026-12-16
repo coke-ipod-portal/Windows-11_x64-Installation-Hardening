@@ -308,7 +308,10 @@ Describe 'Egress block list, Automatic-Device-Join task, and page-hide decisions
             @'
 { "schema": "wimservicer-egressblock-v1", "rules": [ { "id": "c2-a", "remote_addresses": ["198.51.100.10", "2001:db8::1"], "evidence": "inventory residue ip-1", "description": "lab c2" } ] }
 '@ | Set-Content -LiteralPath $list -Encoding UTF8
-            $rules = @(Get-EgressBlockRulesFromList -ListPath $list)
+            $diag = $null
+            try { $rules = @(Get-EgressBlockRulesFromList -ListPath $list) }
+            catch { $diag = "EXCEPTION: $($_.Exception.Message) | FQID: $($_.FullyQualifiedErrorId) | STACK: $($_.ScriptStackTrace) | POS: $($_.InvocationInfo.PositionMessage)" }
+            $diag | Should -BeNullOrEmpty
             $rules.Count | Should -Be 1
             $rules[0].id | Should -Be 'c2-a'
             @($rules[0].remote_addresses).Count | Should -Be 2
@@ -319,7 +322,10 @@ Describe 'Egress block list, Automatic-Device-Join task, and page-hide decisions
         It 'accepts a bare JSON array form' {
             $list = Join-Path $TestDrive 'egress-array.json'
             '[ { "id": "b1", "remote_addresses": ["203.0.113.7"], "evidence": "tip" } ]' | Set-Content -LiteralPath $list -Encoding UTF8
-            $rules = @(Get-EgressBlockRulesFromList -ListPath $list)
+            $diag = $null
+            try { $rules = @(Get-EgressBlockRulesFromList -ListPath $list) }
+            catch { $diag = "EXCEPTION: $($_.Exception.Message) | FQID: $($_.FullyQualifiedErrorId) | STACK: $($_.ScriptStackTrace) | POS: $($_.InvocationInfo.PositionMessage)" }
+            $diag | Should -BeNullOrEmpty
             $rules.Count | Should -Be 1
             $rules[0].id | Should -Be 'b1'
         }
@@ -350,7 +356,7 @@ Describe 'Egress block list, Automatic-Device-Join task, and page-hide decisions
         }
 
         It 'refuses more than 64 rules' {
-            $items = 0..64 | ForEach-Object { '{ "id": "r{0}", "remote_addresses": ["198.51.100.{0}"], "evidence": "x" }' -f $_ }
+            $items = 0..64 | ForEach-Object { '{ "id": "r{0}", "remote_addresses": ["198.51.100.{1}"], "evidence": "x" }' -f $_, $_ }
             $list = Join-Path $TestDrive 'egress-many.json'
             ('[' + ($items -join ',') + ']') | Set-Content -LiteralPath $list -Encoding UTF8
             { Get-EgressBlockRulesFromList -ListPath $list } | Should -Throw '*the limit is 64*'
