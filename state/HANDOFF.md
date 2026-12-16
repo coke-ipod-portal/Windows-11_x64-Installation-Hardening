@@ -1,25 +1,13 @@
-# HANDOFF (<=25 lines) — current slice
-Branch: arena/9db1fc72-windows-11-x64-installation-ha; base f99e4da (merge of PR #16 into main).
-PR #19 OPEN per explicit user request: https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/pull/19
-(base main a2990d7, MERGEABLE/CLEAN; PR-head CI green 4/4 on heads 3162de9, 31992c2, 34f2e2b, 4746913,
-4794b81, dd9bacf; runs 49741115268, 49743950896, 49744466026, 49749254867, 49749972855, 49761854054).
-PR #18 MERGED by operator (head c76e64d, merged as a2990d7); PR #17 earlier MERGED. Merge/close stays operator-only.
-ENV NOTE: sandbox was re-cloned mid-session; local branch had re-anchored to base f99e4da with the full
-worktree as uncommitted changes — recovered via fetch + reset --soft FETCH_HEAD + reset (tree byte-equal
-to origin tip 4794b81; verified before reset). Future checkouts: compare worktree to origin before acting.
-Slice: Autopilot device preparation ("Autopilot v2") integration — new Get-OfflineAutopilotInventory
-(presence/count, no names/values: EnrollmentStatusTracking, Provisioning\AutopilotSettings,
-Provisioning\Diagnostics\AutoPilot + AutopilotDevicePrepHint value-name presence), WS1 log/context +
-WS2 hashed inventory wiring, 3 shape probes, fixed inert AutopilotSettings probe path
-(Microsoft\Windows\Provisioning\ -> Microsoft\Provisioning\, 3 sources); DeviceLink four-var NVRAM
-coverage confirmed complete vs Microsoft's list (no further Autopilot NVRAM vars documented).
-Evidence: claims APDP-ASSOC-PERSIST-009, APDP-LOCAL-ARTIFACTS-010, APDP-LOCAL-THIRD-PARTY-011 (recheck
-2027-03-15); CLAIMS.csv 120 rows; docs: artifact-matrix Autopilot rewrite + association row,
-antimdm-scope APv2 terminology/persistence, residual-risk re-association bullet + delete-SOURCED truth-up,
-research-matrix +2 rows.
-Tests: 458/458 unittest (test_autopilot_dp.py 18); README pin 458; optimizer prompt_compliance check
-strengthened (NVRAM-DELETE-DOC-008) after stale required phrase restored truthfully via WPBT label.
-CI GREEN: run 49761854054 on dd9bacf — state, portable-tests (458), parse (R1/R2/R4/R5), r5b 4/4.
-Optimizer: `run --suite all` 100.0/100.0 round 0 early stop; validate_state VS_OK; turn_check --mutate OK.
-Guards 20/20 = LIMIT; queue 6 blocked (5 gate:human, 1 evidence-exhausted). R7 = gate:human.
-Next: operator reviews/merges PR #19; then executes docs/human-validation-checklist.md (R7). Queue items stay human-gated.
+# HANDOFF — residual-risk overhaul slice (specialize staging + surface inventories)
+
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 head `e2506a9` MERGEABLE/CLEAN; tree clean; base `f99e4da`.
+- Slice commits: `c0ba196` (product+docs+tests, +1284/−19) + `e2506a9` (emission idempotence fix, +20/−5); CI `49774786391` + `49774804067` both GREEN 4/4 (state, portable-tests **474**, parse R1/R2/R4, r5b).
+- Verification: 474 tests OK; optimizer `run --suite all` **100.0** early stop; `turn_check --mutate` OK; `validate_state` OK; `git diff --check` clean; BOM + LF-only.
+- Spec §12 specialize window IMPLEMENTED: `New-SpecializeRunSynchronousEntry` create-or-merges `Windows\Panther\unattend.xml` (ADK schema claim `RUNSYNC-ADK-001`), validates parse/root/element-count/pass/Path invariants, backs up `.bak.<sha12>`, hash-verifies readback, returns `DeferredBlocked` with NO write on any refusal, guards 259-char Path / Order 1..500; config records stable `Staged` label (byte-stable), manifest carries the per-run outcome; no-op actions excluded from material `Result`.
+- CI-only lesson: R4 Pester idempotence caught config byte-drift (StagedSpecialize vs AlreadyStaged across re-emissions) — dynamic per-run values belong only in the always-rewritten manifest; local battery cannot run Pester.
+- New read-only inventories (WS1 + WS2 bundle + classifier): `Get-OfflineProgramDataProvisioningInventory` (ProgramData\Microsoft\Provisioning, one bounded level, redacted), `Get-OfflineTokenBrokerInventory` (TokenBroker/OneAuth/IdentityCache/AAD.BrokerPlugin/CloudAPCache, presence/count only), `Get-OfflineEventLogInventory` (5 Learn-sourced winevt channel files, presence only).
+- Research packaged: `TASKCACHE-STRUCT-001` (offline TaskCache registration stays DeferredBlocked — blob formats undocumented), `WPBT-PAPER-001` + DisableWpbtExecution primary-doc search (C-0012 label unchanged), `COPILOT-POLICY-001`, `EVENTLOG-PATH-001`, `TOKENBROKER-PATH-001`; CLAIMS **126 rows**.
+- Docs: residual-risk (W3/specialize/WPBT bullets), ws2-artifact-matrix rows 9/10/11/15, offline-inventory-coverage +3 rows, research-matrix +6 rows, checklist B9, README pin **474**.
+- Tests: `tests/test_specialize_unattend.py` (7), `tests/test_offline_surface_inventories.py` (9), contract updates in test_first_boot_payload / test_image_shape / test_crsi_optimizer (cur_bot anchor).
+- Inherently non-fixable (unchanged): R7 no real image, policy≠enforcement, NVRAM enum undocumented, APDP UEFI Tier C, signing-vs-hash, egress runtime pickup; QUEUE 6 blocked (1 evidence-exhausted + 5 gate:human); H (direct AutoEnrollMDM) NOT re-researched.
+- Next: continue holistically addressing any remaining technically-feasible residual risks; recheck gate 2027-03-13/15; merge/close PR #19 operator-only.
