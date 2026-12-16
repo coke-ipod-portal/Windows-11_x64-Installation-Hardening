@@ -1,7 +1,8 @@
 # HANDOFF (<=25 lines) — current slice
 Branch: arena/9db1fc72-windows-11-x64-installation-ha; base f99e4da (merge of PR #16 into main).
 PR #19 OPEN per explicit user request: https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/pull/19
-(base main a2990d7, head 794c122 + state receipt, 14 files +1291/-55, MERGEABLE; PR-head CI run 49739707859 pending).
+(base main a2990d7, 14 files +1294/-55, MERGEABLE/CLEAN; PR-head CI green 4/4, runs 49739889347 and
+49739898895 on head 83fef4b).
 PR #18 MERGED by operator (head c76e64d, merged as a2990d7); PR #17 earlier MERGED. Merge/close stays operator-only.
 Slice: optimizer directive — researched anti-MDM provisions + WS2 firewall egress blocks + full regression before/after/between.
 Delivered: `-EgressBlockListPath` on both param sets (bare-IP evidence-bearing list, plan-bound, pre-write
