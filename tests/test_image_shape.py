@@ -70,6 +70,9 @@ class TestImageShapeClassification(unittest.TestCase):
             "autopilot-diagnostics-present",
             "autopilot-tsm-present",
             "cloud-domain-joininfo-present",
+            "programdata-provisioning-package-present",
+            "tokenbroker-surface-present",
+            "mdm-eventlog-channel-present",
         ):
             with self.subTest(token=tok):
                 self.assertIn(tok, self.fn)

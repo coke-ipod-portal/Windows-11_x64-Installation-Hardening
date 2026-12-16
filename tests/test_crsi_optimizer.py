@@ -516,6 +516,16 @@ class TestCRSILoop(unittest.TestCase):
             ps_txt = ps_path.read_bytes().decode("utf-8-sig")
             cur_bot = (
                 "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
+                "        # Specialize window (spec section 12): stage or refuse via the validated\n"
+                "        # create-or-merge helper; the config and manifest record the real outcome.\n"
+                "        $specializeCommand = 'powershell.exe -NonInteractive -ExecutionPolicy Bypass -File \"%SystemRoot%\\Setup\\Scripts\\WimServicer\\WimServicer-FirstBoot.ps1\" -RunId \"' + $RunId + '\" -Config \"%SystemRoot%\\Setup\\Scripts\\WimServicer\\WimServicer-Config.json\"'\n"
+                "        $specializeOutcome = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand\n"
+                "        $preOobeResult = [string]$specializeOutcome.Result\n"
+                "        $preOobeReason = [string]$specializeOutcome.Reason\n"
+                "        if ($preOobeResult -eq 'StagedSpecialize') { $actions += 'staged-specialize-entry' }\n"
+                "        elseif ($preOobeResult -eq 'AlreadyStaged') { $actions += 'specialize-already-staged' }\n"
+                "        else { $actions += 'specialize-deferred' }\n"
+                "        $configObject['windows']['specialize_run_synchronous'] = $preOobeResult\n"
                 "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
                 "        $configSha = Get-Sha256StringHex -Text $configText\n"
                 "        $configAction = 'Create'\n"

@@ -21,8 +21,13 @@ the runbook, and the research matrix. It does not certify production readiness.
   and `finally -HivesUnloaded`). Neither path has been executed against a real Windows
   image or hive fixture in this sandbox; both remain `gate:human` (R7).
 - **WPBT is opt-in and `UNVERIFIED (community-consistent)`.** `DisableWpbtExecution=1` (via `-EnableUnverifiedWpbtValue`)
-  is a community-consistent recipe (claim `C-0012`). Readback proves only that the DWORD was written; it
-  does not prove WPBT suppression, and it cannot remove firmware, ESP, SPI, or
+  is a community-consistent recipe (claim `C-0012`). A primary-document search on 2026-12-15
+  found no Microsoft documentation of the value (GRC and other sources explicitly call it
+  undocumented), so the label stands unchanged. Microsoft's own WPBT paper (recovered via
+  third-party verbatim preservation, claim `WPBT-PAPER-001`) defines the table as
+  firmware-supplied persistence that survives OS reinstallation and recommends WDAC for
+  WPBT binaries - not this registry value. Readback proves only that the DWORD was written;
+  it does not prove WPBT suppression, and it cannot remove firmware, ESP, SPI, or
   already-executed payloads. Default runs leave the value unchanged.
 - **Policy presence is not policy enforcement.** A registry value can be ignored,
   overridden by higher-precedence configuration, or differ by build/SKU/role. The
@@ -77,8 +82,24 @@ the runbook, and the research matrix. It does not certify production readiness.
 - **W3 first-logon task is opt-in and unverified (`OFFLINE-TASK-REGISTRATION-UNVERIFIED`).**
   `-StageFirstLogonTask` places a plain task XML file and standalone marker script
   without calling `Register-ScheduledTask`; `TaskCache` registration and first-logon
-  execution remain unverified until observed on a real boot. Specialize `RunSynchronous`
-  merge validation is not implemented (`DeferredBlocked`).
+  execution remain unverified until observed on a real boot. The TaskCache *structure*
+  is researched (claim `TASKCACHE-STRUCT-001`, SOURCED-THIRD-PARTY): `Tree\<path>`
+  carries `Id`/`Index`/`SD` (the `SD` gates Task Scheduler visibility) and
+  `Tasks\{GUID}` carries `Path` plus binary `Actions`/`Triggers`/`DynamicInfo` blobs
+  whose layouts are undocumented reverse-engineered formats - offline registration
+  cannot be built without inventing them, so spec section 12 keeps `DeferredBlocked`
+  as the correct outcome rather than guessing.
+- **Specialize `RunSynchronous` staging is implemented as validated create-or-merge
+  (spec section 12 second window; claim `RUNSYNC-ADK-001`, SOURCED).**
+  `New-SpecializeRunSynchronousEntry` creates `Windows\Panther\unattend.xml` when
+  absent or merges a `Microsoft-Windows-Deployment\RunSynchronous` command into an
+  existing answer file only after parse, root/namespace, element-count,
+  pass-preservation and Path-preservation invariants all hold; any refusal records
+  `DeferredBlocked` with no write (backups as `unattend.xml.bak.<sha12>`, readback
+  hash verification on every write). What cannot be proven offline remains: the
+  specialize pass never runs in this environment (R7), so the merged file's effect
+  on a real OOBE is unobserved, and the entry's Path length/order guards (259/500)
+  follow the Learn string-type limits rather than an executed constraint test.
 - **NVRAM enumeration uses an undocumented API (`NVRAM-ENUM-NT-001`, SOURCED-THIRD-PARTY).**
   `NtEnumerateSystemEnvironmentValuesEx` (plural `ValuesEx`; prompt text references
   singular `NtEnumerateSystemEnvironmentValueEx`) is undocumented and gated behind a

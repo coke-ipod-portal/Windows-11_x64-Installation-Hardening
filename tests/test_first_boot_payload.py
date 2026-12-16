@@ -133,8 +133,10 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
     def test_deferred_windows_are_recorded_not_guessed(self):
         self.assertIn("w3_first_logon", self.fn_text)
         # W3 is an opt-in: default state records no task (no guessing), the opt-in
-        # path carries the UNVERIFIED registration label, and specialize stays
-        # DeferredBlocked because merge validation is not implemented.
+        # path carries the UNVERIFIED registration label. The specialize window
+        # (spec section 12 second window) is staged only through the validated
+        # create-or-merge helper; every refusal records DeferredBlocked and the
+        # emission body itself never embeds an answer-file path.
         self.assertIn("$w3Result = 'NotApplicable'", self.fn_text)
         self.assertIn("operator did not request first-logon task staging", self.fn_text)
         self.assertIn("OFFLINE-TASK-REGISTRATION-UNVERIFIED", self.fn_text)
@@ -142,10 +144,15 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         self.assertIn("$actions += 'w3-not-requested'", self.fn_text)
         self.assertIn("$preOobeResult = 'DeferredBlocked'", self.fn_text)
         self.assertIn("specialize_run_synchronous", self.fn_text)
-        # No first-logon task or unattend merge is fabricated while unproven:
+        # No first-logon task is fabricated while unproven:
         # W3 stages a plain task XML file (never Register-ScheduledTask).
         self.assertNotIn("Register-ScheduledTask", self.fn_text)
-        self.assertNotIn("unattend.xml", self.fn_text.replace("specialize RunSynchronous merge validation is not implemented", ""))
+        # Staging goes through the helper; its validation/refusal contract is
+        # asserted in test_specialize_unattend.py.
+        self.assertNotIn("unattend.xml", self.fn_text)
+        self.assertNotIn("merge validation is not implemented", self.fn_text)
+        self.assertIn("New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir", self.fn_text)
+        self.assertIn("$configObject['windows']['specialize_run_synchronous'] = $preOobeResult", self.fn_text)
 
     def test_whatif_returns_before_any_write(self):
         # Scope the ordering check to the emission-side code (after the payload

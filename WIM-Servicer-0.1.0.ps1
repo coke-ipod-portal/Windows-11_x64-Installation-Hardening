@@ -2399,6 +2399,347 @@ function Get-OfflineProvisioningPackageInventory {
     return $results.ToArray()
 }
 
+function Get-OfflineProgramDataProvisioningInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 256
+    )
+
+    # Conventional ProgramData provisioning root (INFERRED from the Windows\
+    # Provisioning convention, not a target-build contract). Immediate entries plus
+    # one bounded subdirectory level for .ppkg metadata only: never traverse links,
+    # open package contents, parse a package, execute it, or infer enrollment
+    # attribution from its presence. Missing/limit is not clean.
+    $components = @('ProgramData', 'Microsoft', 'Provisioning')
+    $relative = $components -join '\'
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $current = $ImageRoot
+    $relativeCursor = '.'
+    try {
+        $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
+        if ($null -eq $item -or $item.PSProvider.Name -ne 'FileSystem' -or -not $item.PSIsContainer) {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Mounted image root must be a normal FileSystem directory.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Image root not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+    }
+    catch {
+        $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed.'; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+
+    foreach ($component in $components) {
+        $current = Join-Path $current $component
+        if ($relativeCursor -eq '.') { $relativeCursor = $component } else { $relativeCursor = "$relativeCursor\$component" }
+        try { $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if ($null -eq $item -or $item.PSProvider.Name -ne 'FileSystem' -or -not $item.PSIsContainer) {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+    }
+
+    $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'FolderPresent'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+    try {
+        $children = @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+    }
+    catch {
+        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+    if ($children.Count -eq 0) {
+        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EmptyDirectory'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+
+    $inspected = 0
+    $packageEntries = 0
+    $limitReached = $false
+    foreach ($child in $children) {
+        if ($inspected -ge $MaximumEntries) {
+            $limitReached = $true
+            $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries directory entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            break
+        }
+        $inspected++
+        $locator = $relative + '\' + (Get-RedactedIdentifierValue -Value $child.Name -Kind 'Id')
+        if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = if ($child.PSIsContainer) { 'Directory' } else { 'File' }; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Entry not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        $extension = [System.IO.Path]::GetExtension($child.Name)
+        if ($extension -ieq '.ppkg') {
+            if ($child.PSIsContainer) {
+                $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = '.ppkg'; Length = $null; Status = 'UnexpectedType'; Error = 'A directory named .ppkg is not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+                continue
+            }
+            $packageEntries++
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.ppkg'; Length = $child.Length; Status = 'PackagePresent'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        if ($child.PSIsContainer) {
+            # One bounded subdirectory level: provisioning containers commonly hold
+            # the package one level down. Nothing deeper is walked.
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SubdirectoryPresent'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+            try {
+                $grandchildren = @(Get-ChildItem -LiteralPath (Join-Path $current $child.Name) -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+            }
+            catch {
+                $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+                continue
+            }
+            foreach ($grandchild in $grandchildren) {
+                if ($inspected -ge $MaximumEntries) {
+                    $limitReached = $true
+                    $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries directory entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+                    break
+                }
+                $inspected++
+                if ([System.IO.Path]::GetExtension($grandchild.Name) -ine '.ppkg') { continue }
+                if (($grandchild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    $results.Add([pscustomobject]@{ Locator = $locator + '\' + (Get-RedactedIdentifierValue -Value $grandchild.Name -Kind 'Id'); ItemType = if ($grandchild.PSIsContainer) { 'Directory' } else { 'File' }; Extension = '.ppkg'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Package link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
+                    continue
+                }
+                if ($grandchild.PSIsContainer) {
+                    $results.Add([pscustomobject]@{ Locator = $locator + '\' + (Get-RedactedIdentifierValue -Value $grandchild.Name -Kind 'Id'); ItemType = 'Directory'; Extension = '.ppkg'; Length = $null; Status = 'UnexpectedType'; Error = 'A directory named .ppkg is not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+                    continue
+                }
+                $packageEntries++
+                $results.Add([pscustomobject]@{ Locator = $locator + '\' + (Get-RedactedIdentifierValue -Value $grandchild.Name -Kind 'Id'); ItemType = 'File'; Extension = '.ppkg'; Length = $grandchild.Length; Status = 'PackagePresent'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+            }
+        }
+    }
+    if (-not $limitReached -and $packageEntries -eq 0) {
+        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoPackageEntries'; Error = 'No .ppkg entry was observed at this root or one level below; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
+    }
+    return $results.ToArray()
+}
+
+function Get-OfflineTokenBrokerInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 512,
+        [ValidateRange(1, 256)][int] $MaximumProfiles = 64
+    )
+
+    # Presence/count metadata only for WAM/token-broker surfaces (SOURCED-THIRD-PARTY
+    # claim TOKENBROKER-PATH-001): per-user TokenBroker\Cache *.tbres, OneAuth,
+    # IdentityCache and Microsoft.AAD.BrokerPlugin_* package folders, plus the machine
+    # systemprofile CloudAPCache. Token files are never opened, read, hashed or copied;
+    # profile and entry names are redacted to stable IDs. Missing/limit is not clean.
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $usersRoot = Join-Path $ImageRoot 'Users'
+    $profiles = @()
+    try {
+        if (-not (Test-Path -LiteralPath $usersRoot -PathType Container)) {
+            $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed.'; Attribution = 'unknown'; ContentsRead = $false })
+        }
+        else {
+            $usersItem = Get-Item -LiteralPath $usersRoot -Force -ErrorAction Stop
+            if (($usersItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Users root not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            }
+            else {
+                $profiles = @(Get-ChildItem -LiteralPath $usersRoot -Force -Directory -ErrorAction Stop | Where-Object { (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) } | Select-Object -First $MaximumProfiles)
+                if ($profiles.Count -eq 0) {
+                    $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoProfileDirectories'; Error = 'No immediate Users profile directory was observed; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
+                }
+            }
+        }
+    }
+    catch {
+        $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = ''; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+    }
+
+    $inspected = 0
+    $limitReached = $false
+    $perUserSurfaces = @(
+        @{ Relative = 'AppData\Local\Microsoft\TokenBroker\Cache'; Kind = 'Cache' },
+        @{ Relative = 'AppData\Local\Microsoft\OneAuth'; Kind = 'Directory' },
+        @{ Relative = 'AppData\Local\Microsoft\IdentityCache'; Kind = 'Directory' },
+        @{ Relative = 'AppData\Local\Packages\Microsoft.AAD.BrokerPlugin'; Kind = 'PackagePrefix' }
+    )
+    $surfaceHits = @{}
+    foreach ($surface in $perUserSurfaces) { $surfaceHits[[string]$surface.Relative] = 0 }
+
+    foreach ($profile in $profiles) {
+        if ($inspected -ge $MaximumEntries) {
+            $limitReached = $true
+            $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries profile/surface inspections; remaining surfaces were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            break
+        }
+        $inspected++
+        $redactedProfile = Get-RedactedIdentifierValue -Value $profile.Name -Kind 'Id'
+        foreach ($surface in $perUserSurfaces) {
+            $surfaceRelative = [string]$surface.Relative
+            $surfaceLocator = 'Users\' + $redactedProfile + '\' + $surfaceRelative
+            if ([string]$surface.Kind -eq 'PackagePrefix') {
+                $packagesRoot = Join-Path (Join-Path $ImageRoot 'Users') (Join-Path $profile.Name 'AppData\Local\Packages')
+                try {
+                    if (-not (Test-Path -LiteralPath $packagesRoot -PathType Container)) { continue }
+                    $packageDirs = @(Get-ChildItem -LiteralPath $packagesRoot -Force -Directory -ErrorAction Stop | Where-Object { $_.Name -like 'Microsoft.AAD.BrokerPlugin_*' -and (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) } | Select-Object -First 17)
+                    if ($packageDirs.Count -gt 0) {
+                        $surfaceHits[$surfaceRelative] = [int]$surfaceHits[$surfaceRelative] + $packageDirs.Count
+                        $results.Add([pscustomobject]@{ Locator = $surfaceLocator + '*'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $packageDirs.Count })
+                    }
+                }
+                catch {
+                    $results.Add([pscustomobject]@{ Locator = $surfaceLocator + '*'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+                }
+                continue
+            }
+            $concrete = Join-Path (Join-Path $ImageRoot 'Users') (Join-Path $profile.Name ($surfaceRelative -replace '/', '\'))
+            if (-not (Test-Path -LiteralPath $concrete -PathType Container)) { continue }
+            try {
+                $surfaceItem = Get-Item -LiteralPath $concrete -Force -ErrorAction Stop
+            }
+            catch {
+                $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+                continue
+            }
+            if (($surfaceItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+                continue
+            }
+            if ([string]$surface.Kind -eq 'Cache') {
+                try {
+                    $tbres = @(Get-ChildItem -LiteralPath $concrete -Force -File -Filter '*.tbres' -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+                }
+                catch {
+                    $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+                    continue
+                }
+                if ($tbres.Count -eq 0) { continue }
+                if ($tbres.Count -gt $MaximumEntries) {
+                    $limitReached = $true
+                    $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries .tbres entries; remaining entries were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+                    break
+                }
+                $totalLength = 0
+                foreach ($entry in $tbres) { $totalLength += $entry.Length }
+                $surfaceHits[$surfaceRelative] = [int]$surfaceHits[$surfaceRelative] + $tbres.Count
+                $results.Add([pscustomobject]@{ Locator = $surfaceLocator + '\*.tbres'; ItemType = 'File'; Extension = '.tbres'; Length = $totalLength; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $tbres.Count })
+            }
+            else {
+                $surfaceHits[$surfaceRelative] = [int]$surfaceHits[$surfaceRelative] + 1
+                $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = 1 })
+            }
+        }
+    }
+    foreach ($surface in $perUserSurfaces) {
+        $surfaceRelative = [string]$surface.Relative
+        if (-not $limitReached -and [int]$surfaceHits[$surfaceRelative] -eq 0) {
+            $results.Add([pscustomobject]@{ Locator = 'Users\<redacted id>\' + $surfaceRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoPresentEntries'; Error = 'Surface not observed in any inspected profile; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
+        }
+    }
+
+    $machineRelative = 'Windows\System32\config\systemprofile\AppData\Local\Microsoft\Windows\CloudAPCache'
+    $machineCurrent = $ImageRoot
+    $machineMissing = $false
+    $machineReparse = $false
+    foreach ($component in @('Windows', 'System32', 'config', 'systemprofile', 'AppData', 'Local', 'Microsoft', 'Windows', 'CloudAPCache')) {
+        $machineCurrent = Join-Path $machineCurrent $component
+        try { $machineItem = Get-Item -LiteralPath $machineCurrent -Force -ErrorAction Stop }
+        catch {
+            $machineMissing = $true
+            break
+        }
+        if ($null -eq $machineItem -or -not $machineItem.PSIsContainer) { $machineMissing = $true; break }
+        if (($machineItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $machineReparse = $true; break }
+    }
+    if ($machineReparse) {
+        $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+    }
+    elseif ($machineMissing) {
+        $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
+    }
+    else {
+        try {
+            $machineChildren = @(Get-ChildItem -LiteralPath $machineCurrent -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+            $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $machineChildren.Count })
+        }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+        }
+    }
+    return $results.ToArray()
+}
+
+function Get-OfflineEventLogInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot,
+        [ValidateRange(1, 64)][int] $MaximumChannels = 16
+    )
+
+    # File-presence inventory for documented MDM/AAD/device-preparation event
+    # channels (SOURCED claim EVENTLOG-PATH-001, Microsoft Learn ESP troubleshooting
+    # lists the exact winevt\Logs file names). Presence and file metadata only:
+    # channels are never opened, parsed, exported or copied, and an absent file is
+    # not proof the channel is disabled or empty.
+    $channelNames = @(
+        'Microsoft-Windows-AAD%4Operational.evtx',
+        'Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Admin.evtx',
+        'Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Operational.evtx',
+        'Microsoft-Windows-Provisioning-Diagnostics-Provider%4Admin.evtx',
+        'Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Autopilot.evtx'
+    )
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $logsRelative = 'Windows\System32\winevt\Logs'
+    $logsDir = $ImageRoot
+    foreach ($component in @('Windows', 'System32', 'winevt', 'Logs')) {
+        $logsDir = Join-Path $logsDir $component
+        try { $item = Get-Item -LiteralPath $logsDir -Force -ErrorAction Stop }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $logsRelative; ItemType = ''; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed; channel presence was not evaluated.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if ($null -eq $item -or -not $item.PSIsContainer) {
+            $results.Add([pscustomobject]@{ Locator = $logsRelative; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $logsRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            return $results.ToArray()
+        }
+    }
+
+    $channels = @($channelNames | Select-Object -First $MaximumChannels)
+    foreach ($channel in $channels) {
+        $locator = $logsRelative + '\' + $channel
+        $channelPath = Join-Path $logsDir $channel
+        if (-not (Test-Path -LiteralPath $channelPath -PathType Leaf)) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Channel file not found; this is not proof the channel is disabled or empty.'; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        try {
+            $channelItem = Get-Item -LiteralPath $channelPath -Force -ErrorAction Stop
+        }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        if (($channelItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
+            continue
+        }
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $channelItem.Length; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; LastWriteUtc = $channelItem.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ') })
+    }
+    return $results.ToArray()
+}
+
 function Get-OfflineStartupFolderInventory {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $ImageRoot)
@@ -4264,6 +4605,9 @@ function Get-OfflineImageShapeClassification {
         [object[]] $EnrollmentInventory = @(),
         [object[]] $ScheduledTaskInventory = @(),
         [object[]] $ProvisioningPackageInventory = @(),
+        [object[]] $ProgramDataProvisioningInventory = @(),
+        [object[]] $TokenBrokerInventory = @(),
+        [object[]] $EventLogInventory = @(),
         [string] $SoftwareHiveName = '',
         [string] $SystemHiveName = '',
         [string] $ControlSet = '',
@@ -4291,6 +4635,42 @@ function Get-OfflineImageShapeClassification {
         if ($st -eq 'PackagePresent') {
             if (-not $evidence.Contains('provisioning-package-present')) {
                 $evidence.Add('provisioning-package-present')
+            }
+        }
+    }
+
+    foreach ($row in @($ProgramDataProvisioningInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -in @('EnumerationError', 'ReadError')) { $readWarnings++; continue }
+        if ($st -eq 'PackagePresent') {
+            if (-not $evidence.Contains('programdata-provisioning-package-present')) {
+                $evidence.Add('programdata-provisioning-package-present')
+            }
+        }
+    }
+
+    foreach ($row in @($TokenBrokerInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -in @('EnumerationError', 'ReadError')) { $readWarnings++; continue }
+        if ($st -eq 'Present') {
+            if (-not $evidence.Contains('tokenbroker-surface-present')) {
+                $evidence.Add('tokenbroker-surface-present')
+            }
+        }
+    }
+
+    foreach ($row in @($EventLogInventory)) {
+        if ($null -eq $row) { continue }
+        $stProp = $row.PSObject.Properties['Status']
+        $st = if ($null -ne $stProp) { [string]$stProp.Value } else { '' }
+        if ($st -in @('EnumerationError', 'ReadError')) { $readWarnings++; continue }
+        if ($st -eq 'Present') {
+            if (-not $evidence.Contains('mdm-eventlog-channel-present')) {
+                $evidence.Add('mdm-eventlog-channel-present')
             }
         }
     }
@@ -4721,6 +5101,9 @@ function Invoke-WS2OfflineRemediation {
                 Lsa = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
                 PrintMonitors = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
                 TimeProviders = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+                ProgramDataProvisioning = @(Get-OfflineProgramDataProvisioningInventory -ImageRoot $ImageRoot)
+                TokenBroker = @(Get-OfflineTokenBrokerInventory -ImageRoot $ImageRoot)
+                EventLogs = @(Get-OfflineEventLogInventory -ImageRoot $ImageRoot)
             }
 
             $invObj = [pscustomobject]$inventory
@@ -4728,6 +5111,9 @@ function Invoke-WS2OfflineRemediation {
                 -EnrollmentInventory @($inventory.Enrollment) `
                 -ScheduledTaskInventory @($inventory.ScheduledTasks) `
                 -ProvisioningPackageInventory @($inventory.ProvisioningPackages) `
+                -ProgramDataProvisioningInventory @($inventory.ProgramDataProvisioning) `
+                -TokenBrokerInventory @($inventory.TokenBroker) `
+                -EventLogInventory @($inventory.EventLogs) `
                 -SoftwareHiveName $script:SoftwareHiveName `
                 -SystemHiveName $script:SystemHiveName `
                 -ControlSet $controlSet `
@@ -4976,6 +5362,424 @@ function Invoke-WS2OfflineRemediation {
 # Primary staged window: W2 (SetupComplete.cmd, SYSTEM, before first logon; SOURCED
 # SETUPCOMPLETE-RUNTIME-004). W3 first-logon task and specialize RunSynchronous staging are
 # recorded as DeferredBlocked with reasons until their offline paths are implemented/proven.
+# Stage the specialize-pass RunSynchronous entry for the first-boot payload
+# (spec section 12 second window; SetupComplete.cmd stays primary W2). The
+# entry re-invokes the same payload with the same RunId, so the endpoint
+# marker de-duplicates whichever window runs first (rule 24). The Panther
+# answer file is created when absent; an existing answer file is merged ONLY
+# after parse, root/namespace, content-model and element-count validation
+# proves the merge safe - otherwise the outcome is DeferredBlocked and
+# nothing is written. Schema from the Microsoft Learn ADK unattend docs
+# (SOURCED): pass="specialize", Microsoft-Windows-Deployment\RunSynchronous\
+# RunSynchronousCommand with Description, Order (1..500) and Path (string
+# type limited to 259 characters); Microsoft's own Path samples use
+# %SystemRoot%-style environment references. Existing files are backed up as
+# unattend.xml.bak.<sha12> before modification (same convention as the
+# payload/config backups) and the written bytes are hash-verified on readback.
+function New-SpecializeRunSynchronousEntry {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $WindowsDir,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Command
+    )
+
+    $nsUnattend = 'urn:schemas-microsoft-com:unattend'
+    $nsWcm = 'http://schemas.microsoft.com/WMIConfig/2002/State'
+    $nsXsi = 'http://www.w3.org/2001/XMLSchema-instance'
+    $nsXmlns = 'http://www.w3.org/2000/xmlns/'
+    $description = 'WimServicer first-boot payload (specialize window)'
+    $unattendPath = [System.IO.Path]::Combine($WindowsDir, 'Panther', 'unattend.xml')
+    $pantherDir = [System.IO.Path]::Combine($WindowsDir, 'Panther')
+    $commandPathXPath = '/u:unattend/u:settings[@pass="specialize"]/u:component[@name="Microsoft-Windows-Deployment"]/u:RunSynchronous/u:RunSynchronousCommand'
+
+    if ($Command.Length -gt 259) {
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'specialize Path length ' + $Command.Length + ' exceeds the 259-character RunSynchronousCommand Path limit; entry not staged'
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+
+    $escapedCommand = [System.Security.SecurityElement]::Escape($Command)
+    $escapedDescription = [System.Security.SecurityElement]::Escape($description)
+    $commandFragment = {
+        param($order)
+        '<RunSynchronousCommand wcm:action="add">' +
+        '<Description>' + $escapedDescription + '</Description>' +
+        '<Order>' + [string]$order + '</Order>' +
+        '<Path>' + $escapedCommand + '</Path>' +
+        '</RunSynchronousCommand>'
+    }
+
+    $shaAlgo = [System.Security.Cryptography.SHA256]::Create()
+    $writeVerified = {
+        param($bytes)
+        [System.IO.File]::WriteAllBytes($unattendPath, $bytes)
+        $expected = ([System.BitConverter]::ToString($shaAlgo.ComputeHash($bytes)) -replace '-', '').ToLowerInvariant()
+        $actual = Get-Sha256FileHex -Path $unattendPath
+        return ($expected -eq $actual)
+    }
+
+    if (Test-Path -LiteralPath $unattendPath -PathType Leaf) {
+        # Existing answer file: validate before any mutation, merge in memory,
+        # re-validate the serialized result, back up, then write and read back.
+        $oldBytes = [System.IO.File]::ReadAllBytes($unattendPath)
+        $oldSha = Get-Sha256FileHex -Path $unattendPath
+        try {
+            $answerText = [System.IO.File]::ReadAllText($unattendPath)
+            $doc = New-Object System.Xml.XmlDocument
+            $doc.PreserveWhitespace = $false
+            $doc.LoadXml($answerText)
+        }
+        catch {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'existing answer file could not be parsed as XML; merge refused: ' + $_.Exception.Message
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        if ($doc.DocumentElement.LocalName -ne 'unattend' -or $doc.DocumentElement.NamespaceURI -ne $nsUnattend) {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'existing answer file root is not {urn:schemas-microsoft-com:unattend}unattend; merge refused'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        $nsMgr = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
+        $nsMgr.AddNamespace('u', $nsUnattend)
+
+        $baselineElements = $doc.SelectNodes('//*').Count
+        $baselinePassCounts = @{}
+        foreach ($s in $doc.SelectNodes('/u:unattend/u:settings', $nsMgr)) {
+            $passName = [string]$s.GetAttribute('pass')
+            if ($baselinePassCounts.ContainsKey($passName)) { $baselinePassCounts[$passName] = [int]$baselinePassCounts[$passName] + 1 }
+            else { $baselinePassCounts[$passName] = 1 }
+        }
+        $baselineForeignPaths = @()
+        $baselineOurs = @()
+        $maxOrder = 0
+        foreach ($c in $doc.SelectNodes($commandPathXPath, $nsMgr)) {
+            $d = $c.SelectSingleNode('u:Description', $nsMgr)
+            $p = $c.SelectSingleNode('u:Path', $nsMgr)
+            if ($null -ne $d -and [string]$d.InnerText -eq $description) { $baselineOurs += $c }
+            elseif ($null -ne $p) { $baselineForeignPaths += [string]$p.InnerText }
+            $o = $c.SelectSingleNode('u:Order', $nsMgr)
+            if ($null -ne $o) {
+                $parsedOrder = 0
+                if ([int]::TryParse([string]$o.InnerText, [ref]$parsedOrder) -and $parsedOrder -gt $maxOrder) { $maxOrder = $parsedOrder }
+            }
+        }
+
+        $settings = $doc.SelectSingleNode('/u:unattend/u:settings[@pass="specialize"]', $nsMgr)
+        $component = $null
+        $runSync = $null
+        if ($null -ne $settings) {
+            $component = $settings.SelectSingleNode('u:component[@name="Microsoft-Windows-Deployment"]', $nsMgr)
+        }
+        if ($null -ne $component) {
+            foreach ($child in $component.ChildNodes) {
+                if ($child.NodeType -eq [System.Xml.XmlNodeType]::Element -and $child.LocalName -ne 'RunSynchronous') {
+                    return [pscustomobject]@{
+                        Result = 'DeferredBlocked'
+                        Reason = 'existing Microsoft-Windows-Deployment specialize component contains "' + $child.LocalName + '" beyond RunSynchronous; merge refused'
+                        Path   = $unattendPath
+                        Action = 'None'
+                    }
+                }
+            }
+            $runSync = $component.SelectSingleNode('u:RunSynchronous', $nsMgr)
+        }
+
+        $createdSettings = $false
+        $createdComponent = $false
+        $createdRunSync = $false
+        $appendedCommand = $false
+        $refreshedCommand = $false
+
+        if ($baselineOurs.Count -gt 0) {
+            # Idempotence: one WimServicer entry per answer file; a changed RunId
+            # refreshes the Path of the existing entry instead of appending.
+            $target = $baselineOurs[0]
+            $pathNode = $target.SelectSingleNode('u:Path', $nsMgr)
+            if ($null -ne $pathNode -and [string]$pathNode.InnerText -eq $Command) {
+                return [pscustomobject]@{
+                    Result = 'AlreadyStaged'
+                    Reason = 'specialize RunSynchronous entry already staged for this invocation; no change'
+                    Path   = $unattendPath
+                    Action = 'None'
+                }
+            }
+            if ($null -eq $pathNode) {
+                $pathNode = $doc.CreateElement('Path', $nsUnattend)
+                $target.AppendChild($pathNode) | Out-Null
+            }
+            $pathNode.InnerText = $Command
+            $refreshedCommand = $true
+        }
+        else {
+            $nextOrder = $maxOrder + 1
+            if ($nextOrder -gt 500) {
+                return [pscustomobject]@{
+                    Result = 'DeferredBlocked'
+                    Reason = 'existing specialize RunSynchronous Orders reach ' + $maxOrder + '; the documented 1..500 range is exhausted; merge refused'
+                    Path   = $unattendPath
+                    Action = 'None'
+                }
+            }
+            if ($null -eq $settings) {
+                $settings = $doc.CreateElement('settings', $nsUnattend)
+                $settings.SetAttribute('pass', 'specialize')
+                $doc.DocumentElement.AppendChild($settings) | Out-Null
+                $createdSettings = $true
+            }
+            if ($null -eq $component) {
+                $component = $doc.CreateElement('component', $nsUnattend)
+                $component.SetAttribute('name', 'Microsoft-Windows-Deployment')
+                $component.SetAttribute('processorArchitecture', 'amd64')
+                $component.SetAttribute('publicKeyToken', '31bf3856ad364e35')
+                $component.SetAttribute('language', 'neutral')
+                $component.SetAttribute('versionScope', 'nonSxS')
+                $attrWcm = $doc.CreateAttribute('xmlns', 'wcm', $nsXmlns)
+                $attrWcm.Value = $nsWcm
+                $component.SetAttributeNode($attrWcm) | Out-Null
+                $attrXsi = $doc.CreateAttribute('xmlns', 'xsi', $nsXmlns)
+                $attrXsi.Value = $nsXsi
+                $component.SetAttributeNode($attrXsi) | Out-Null
+                $settings.AppendChild($component) | Out-Null
+                $createdComponent = $true
+            }
+            if ($null -eq $runSync) {
+                $runSync = $doc.CreateElement('RunSynchronous', $nsUnattend)
+                $component.AppendChild($runSync) | Out-Null
+                $createdRunSync = $true
+            }
+            $fragDoc = New-Object System.Xml.XmlDocument
+            $fragDoc.LoadXml('<RunSynchronous xmlns:wcm="' + $nsWcm + '">' + (& $commandFragment $nextOrder) + '</RunSynchronous>')
+            $imported = $doc.ImportNode($fragDoc.DocumentElement.FirstChild, $true)
+            $runSync.AppendChild($imported) | Out-Null
+            $appendedCommand = $true
+        }
+
+        $addedElements = 0
+        if ($createdSettings) { $addedElements++ }
+        if ($createdComponent) { $addedElements++ }
+        if ($createdRunSync) { $addedElements++ }
+        if ($appendedCommand) { $addedElements++ }
+
+        # Normalize the declaration to utf-8 so the on-disk bytes match it.
+        $declNode = $doc.FirstChild
+        if ($null -ne $declNode -and $declNode.NodeType -eq [System.Xml.XmlNodeType]::XmlDeclaration) {
+            ([System.Xml.XmlDeclaration]$declNode).Encoding = 'utf-8'
+        }
+
+        $ms = New-Object System.IO.MemoryStream
+        $writerSettings = New-Object System.Xml.XmlWriterSettings
+        $writerSettings.Encoding = New-Object System.Text.UTF8Encoding($false)
+        $writerSettings.Indent = $true
+        $writerSettings.NewLineChars = "`r`n"
+        $writer = [System.Xml.XmlWriter]::Create($ms, $writerSettings)
+        $doc.Save($writer)
+        $writer.Flush()
+        $writer.Dispose()
+        $newBytes = $ms.ToArray()
+        $ms.Dispose()
+
+        $mergedText = [System.Text.Encoding]::UTF8.GetString($newBytes)
+        try {
+            $verifyDoc = New-Object System.Xml.XmlDocument
+            $verifyDoc.LoadXml($mergedText)
+        }
+        catch {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'merged answer file failed post-merge XML validation; nothing written: ' + $_.Exception.Message
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        if ($verifyDoc.DocumentElement.LocalName -ne 'unattend' -or $verifyDoc.DocumentElement.NamespaceURI -ne $nsUnattend) {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'merged answer file root check failed; nothing written'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        $vns = New-Object System.Xml.XmlNamespaceManager($verifyDoc.NameTable)
+        $vns.AddNamespace('u', $nsUnattend)
+        $newElementCount = $verifyDoc.SelectNodes('//*').Count
+        if ($newElementCount -ne ($baselineElements + $addedElements)) {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'element-count invariant failed after merge (expected ' + ($baselineElements + $addedElements) + ', got ' + $newElementCount + '); nothing written'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        $newPassCounts = @{}
+        foreach ($s in $verifyDoc.SelectNodes('/u:unattend/u:settings', $vns)) {
+            $passName = [string]$s.GetAttribute('pass')
+            if ($newPassCounts.ContainsKey($passName)) { $newPassCounts[$passName] = [int]$newPassCounts[$passName] + 1 }
+            else { $newPassCounts[$passName] = 1 }
+        }
+        foreach ($passName in $baselinePassCounts.Keys) {
+            $expectedPassCount = [int]$baselinePassCounts[$passName]
+            if ($passName -eq 'specialize' -and $createdSettings) { $expectedPassCount++ }
+            $actualPassCount = 0
+            if ($newPassCounts.ContainsKey($passName)) { $actualPassCount = [int]$newPassCounts[$passName] }
+            if ($actualPassCount -ne $expectedPassCount) {
+                return [pscustomobject]@{
+                    Result = 'DeferredBlocked'
+                    Reason = 'settings pass "' + $passName + '" count changed unexpectedly during merge; nothing written'
+                    Path   = $unattendPath
+                    Action = 'None'
+                }
+            }
+        }
+        $newPathTexts = @()
+        foreach ($c in $verifyDoc.SelectNodes($commandPathXPath, $vns)) {
+            $p = $c.SelectSingleNode('u:Path', $vns)
+            if ($null -ne $p) { $newPathTexts += [string]$p.InnerText }
+        }
+        foreach ($foreignPath in $baselineForeignPaths) {
+            if ($newPathTexts -notcontains $foreignPath) {
+                return [pscustomobject]@{
+                    Result = 'DeferredBlocked'
+                    Reason = 'pre-existing RunSynchronousCommand Path was lost during merge; nothing written'
+                    Path   = $unattendPath
+                    Action = 'None'
+                }
+            }
+        }
+        $expectedOurs = $baselineOurs.Count
+        if ($appendedCommand) { $expectedOurs++ }
+        $newOurs = 0
+        $newOursWithPath = $false
+        foreach ($c in $verifyDoc.SelectNodes($commandPathXPath, $vns)) {
+            $d = $c.SelectSingleNode('u:Description', $vns)
+            if ($null -ne $d -and [string]$d.InnerText -eq $description) {
+                $newOurs++
+                $p = $c.SelectSingleNode('u:Path', $vns)
+                if ($null -ne $p -and [string]$p.InnerText -eq $Command) { $newOursWithPath = $true }
+            }
+        }
+        if ($newOurs -ne $expectedOurs -or -not $newOursWithPath) {
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'staged-entry invariant failed after merge (expected ' + $expectedOurs + ' WimServicer command(s) with the current Path); nothing written'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+
+        if (-not (Test-Path -LiteralPath $pantherDir -PathType Container)) {
+            New-Item -ItemType Directory -Path $pantherDir -Force | Out-Null
+        }
+        $backupPath = $unattendPath + '.bak.' + $oldSha.Substring(0, 12)
+        if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) {
+            Copy-Item -LiteralPath $unattendPath -Destination $backupPath -Force
+        }
+        $writeOk = & $writeVerified $newBytes
+        if (-not $writeOk) {
+            [System.IO.File]::WriteAllBytes($unattendPath, $oldBytes)
+            return [pscustomobject]@{
+                Result = 'DeferredBlocked'
+                Reason = 'post-write readback hash mismatch; original answer file restored; entry not staged'
+                Path   = $unattendPath
+                Action = 'None'
+            }
+        }
+        if ($refreshedCommand) {
+            $stageReason = 'existing WimServicer specialize RunSynchronous entry refreshed in place for this RunId; backup ' + [System.IO.Path]::GetFileName($backupPath)
+        }
+        else {
+            $stageReason = 'specialize RunSynchronous entry appended to the existing answer file (merge validated: parse, root namespace, element-count, pass-preservation and Path-preservation invariants); backup ' + [System.IO.Path]::GetFileName($backupPath)
+        }
+        return [pscustomobject]@{
+            Result = 'StagedSpecialize'
+            Reason = $stageReason
+            Path   = $unattendPath
+            Action = $(if ($refreshedCommand) { 'Refreshed' } else { 'Appended' })
+        }
+    }
+
+    # No answer file: create a minimal specialize-only file with a single entry.
+    $createdLines = @(
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<unattend xmlns="' + $nsUnattend + '">',
+        '  <settings pass="specialize">',
+        '    <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="' + $nsWcm + '" xmlns:xsi="' + $nsXsi + '">',
+        '      <RunSynchronous>',
+        '        ' + (& $commandFragment 1),
+        '      </RunSynchronous>',
+        '    </component>',
+        '  </settings>',
+        '</unattend>'
+    )
+    $createdText = ($createdLines -join "`r`n") + "`r`n"
+    try {
+        $checkDoc = New-Object System.Xml.XmlDocument
+        $checkDoc.LoadXml($createdText)
+    }
+    catch {
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'generated answer file failed self-validation; nothing written: ' + $_.Exception.Message
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+    if ($checkDoc.DocumentElement.LocalName -ne 'unattend' -or $checkDoc.DocumentElement.NamespaceURI -ne $nsUnattend) {
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'generated answer file root check failed; nothing written'
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+    $checkNs = New-Object System.Xml.XmlNamespaceManager($checkDoc.NameTable)
+    $checkNs.AddNamespace('u', $nsUnattend)
+    $checkCmds = $checkDoc.SelectNodes($commandPathXPath, $checkNs)
+    if ($checkCmds.Count -ne 1) {
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'generated answer file does not contain exactly one specialize RunSynchronous entry; nothing written'
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+    $createdBytes = [System.Text.Encoding]::UTF8.GetBytes($createdText)
+    if (-not (Test-Path -LiteralPath $pantherDir -PathType Container)) {
+        New-Item -ItemType Directory -Path $pantherDir -Force | Out-Null
+    }
+    $createOk = & $writeVerified $createdBytes
+    if (-not $createOk) {
+        if (Test-Path -LiteralPath $unattendPath -PathType Leaf) {
+            Remove-Item -LiteralPath $unattendPath -Force
+        }
+        return [pscustomobject]@{
+            Result = 'DeferredBlocked'
+            Reason = 'post-write readback hash mismatch; created answer file removed; entry not staged'
+            Path   = $unattendPath
+            Action = 'None'
+        }
+    }
+    return [pscustomobject]@{
+        Result = 'StagedSpecialize'
+        Reason = 'created the Panther answer file with a specialize RunSynchronous entry for the first-boot payload (Order 1, Path verified by self-validation and readback hash)'
+        Path   = $unattendPath
+        Action = 'Created'
+    }
+}
+
 function New-WimServicerFirstBootPayload {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
@@ -6237,7 +7041,7 @@ exit 0
     $setupCmdPath = Join-Path $scriptsDir 'SetupComplete.cmd'
     $manifestPath = Join-Path $payloadDir 'WimServicer-Emission.json'
     $preOobeResult = 'DeferredBlocked'
-    $preOobeReason = 'specialize RunSynchronous merge validation is not implemented; SetupComplete.cmd is the primary W2 window and an unvalidated specialize entry risks blocking OOBE.'
+    $preOobeReason = 'specialize RunSynchronous staging has not run yet; the emission records StagedSpecialize, AlreadyStaged or DeferredBlocked (refusal whenever the existing answer file cannot be validated)'
 
     if ($WhatIfPreference) {
         Write-Host 'First-boot payload emission plan (WhatIf; no writes, no directory creation):'
@@ -6249,7 +7053,7 @@ exit 0
         Write-Host "  NVRAM mode:          $NvramMode"
         Write-Host "  Verify values:       $($verifyRows.Count)"
         Write-Host "  W3 first-logon:      $w3Result"
-        Write-Host "  Specialize RunSynchronous: DeferredBlocked (merge validation not implemented)"
+        Write-Host "  Specialize RunSynchronous: create-or-merge the Panther answer file (validated merge; unsafe files stay DeferredBlocked)"
         return [pscustomobject]@{
             Result                     = 'Planned'
             ImageRoot                  = $root
@@ -6460,6 +7264,16 @@ exit 0
             $actions += 'w3-not-requested'
         }
         $configObject['windows']['w3_first_logon'] = $w3Result
+        # Specialize window (spec section 12): stage or refuse via the validated
+        # create-or-merge helper; the config and manifest record the real outcome.
+        $specializeCommand = 'powershell.exe -NonInteractive -ExecutionPolicy Bypass -File "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1" -RunId "' + $RunId + '" -Config "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-Config.json"'
+        $specializeOutcome = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand
+        $preOobeResult = [string]$specializeOutcome.Result
+        $preOobeReason = [string]$specializeOutcome.Reason
+        if ($preOobeResult -eq 'StagedSpecialize') { $actions += 'staged-specialize-entry' }
+        elseif ($preOobeResult -eq 'AlreadyStaged') { $actions += 'specialize-already-staged' }
+        else { $actions += 'specialize-deferred' }
+        $configObject['windows']['specialize_run_synchronous'] = $preOobeResult
         $configText = ($configObject | ConvertTo-Json -Depth 8)
         $configSha = Get-Sha256StringHex -Text $configText
         $configAction = 'Create'
@@ -6525,7 +7339,7 @@ exit 0
             specialize_run_synchronous = $preOobeResult
             specialize_reason          = $preOobeReason
             limitations                = @(
-                'SetupComplete.cmd is disabled on OEM-keyed images except Enterprise/Server editions (SOURCED SETUPCOMPLETE-RUNTIME-004).',
+                'SetupComplete.cmd is disabled on OEM-keyed images except Enterprise/Server editions (SOURCED SETUPCOMPLETE-RUNTIME-004); the specialize RunSynchronous window (spec section 12 second window) is staged only when the existing answer file validates.',
                 'NVRAM enumeration uses the undocumented NtEnumerateSystemEnvironmentValuesEx (SOURCED-THIRD-PARTY NVRAM-ENUM-NT-001); absence claims require successful enumeration or per-name probe.',
                 'Deletion uses zero-length SetFirmwareEnvironmentVariableEx (UNVERIFIED community-consistent NVRAM-DELETE-ZERO-005) and is only reported after readback proves absence.',
                 'Tier B staging never embeds device IDs, UPNs, enrollment IDs or per-device hashes.'
@@ -7051,6 +7865,45 @@ try {
         }
         catch {
             Write-StatusLog "Provisioning-package inventory failed; no package was opened or changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only ProgramData provisioning-package metadata; never opened or removed ---
+        try {
+            $programDataProvisioningInventory = @(Get-OfflineProgramDataProvisioningInventory -ImageRoot $script:MountDirPath)
+            $programDataProvisioningReview = @($programDataProvisioningInventory | Where-Object { $_.Status -notin @('FolderPresent', 'EmptyDirectory', 'NoPackageEntries', 'PackagePresent', 'SubdirectoryPresent') })
+            Write-StatusLog "Offline ProgramData provisioning inventory: $($programDataProvisioningInventory.Count) record(s); $($programDataProvisioningReview.Count) need review. Immediate .ppkg metadata only; no package contents were opened and no package was changed. Attribution remains unknown."
+            foreach ($programDataProvisioningRecord in $programDataProvisioningInventory) {
+                Write-StatusLog ("ProgramData provisioning inventory record: " + ($programDataProvisioningRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "ProgramData provisioning inventory failed; no package was opened or changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only WAM/token-broker presence inventory; token files never opened ---
+        try {
+            $tokenBrokerInventory = @(Get-OfflineTokenBrokerInventory -ImageRoot $script:MountDirPath)
+            $tokenBrokerReview = @($tokenBrokerInventory | Where-Object { $_.Status -notin @('Present', 'MissingOrInaccessible', 'NoPresentEntries', 'NoProfileDirectories') })
+            Write-StatusLog "Offline token-broker inventory: $($tokenBrokerInventory.Count) record(s); $($tokenBrokerReview.Count) need review. Presence/count metadata only; token files were never opened, read, hashed or copied and profile names are redacted."
+            foreach ($tokenBrokerRecord in $tokenBrokerInventory) {
+                Write-StatusLog ("Token-broker inventory record: " + ($tokenBrokerRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Token-broker inventory failed; no token material was read: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only event-channel file-presence inventory; channels never opened ---
+        try {
+            $eventLogInventory = @(Get-OfflineEventLogInventory -ImageRoot $script:MountDirPath)
+            $eventLogReview = @($eventLogInventory | Where-Object { $_.Status -notin @('Present', 'MissingOrInaccessible') })
+            Write-StatusLog "Offline event-channel inventory: $($eventLogInventory.Count) record(s); $($eventLogReview.Count) need review. File presence and metadata only; .evtx channels were never opened, parsed, exported or copied."
+            foreach ($eventLogRecord in $eventLogInventory) {
+                Write-StatusLog ("Event-channel inventory record: " + ($eventLogRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Event-channel inventory failed; no channel was opened: $($_.Exception.Message)" -Level Warning
         }
 
         # --- Default-profile hive candidate metadata only; never loaded ---
@@ -7642,6 +8495,9 @@ try {
         $script:SourceRecoveryVerified = $nestedRecoveryOk
         $ws1TaskInv = Get-Variable -Name taskInventory -ValueOnly -ErrorAction SilentlyContinue
         $ws1ProvInv = Get-Variable -Name provisioningInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1PdProvInv = Get-Variable -Name programDataProvisioningInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1TokenInv = Get-Variable -Name tokenBrokerInventory -ValueOnly -ErrorAction SilentlyContinue
+        $ws1EventInv = Get-Variable -Name eventLogInventory -ValueOnly -ErrorAction SilentlyContinue
         $ws1SubKeyReader = {
             param($HiveName, $KeyPath, $MaximumSubKeys)
             Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
@@ -7650,6 +8506,9 @@ try {
             -EnrollmentInventory @($enrollmentInventory) `
             -ScheduledTaskInventory $(if ($null -ne $ws1TaskInv) { @($ws1TaskInv) } else { @() }) `
             -ProvisioningPackageInventory $(if ($null -ne $ws1ProvInv) { @($ws1ProvInv) } else { @() }) `
+            -ProgramDataProvisioningInventory $(if ($null -ne $ws1PdProvInv) { @($ws1PdProvInv) } else { @() }) `
+            -TokenBrokerInventory $(if ($null -ne $ws1TokenInv) { @($ws1TokenInv) } else { @() }) `
+            -EventLogInventory $(if ($null -ne $ws1EventInv) { @($ws1EventInv) } else { @() }) `
             -SoftwareHiveName $script:SoftwareHiveName `
             -SystemHiveName $script:SystemHiveName `
             -ControlSet $controlSet `
