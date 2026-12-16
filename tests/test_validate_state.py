@@ -1,4 +1,5 @@
 import csv
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,11 +10,30 @@ from tools.validate_state import (
     MAX_OPEN_QUEUE_ITEMS,
     validate,
     validate_document_limits,
+    validate_ledger,
     validate_queue,
 )
 
 
 class ValidateStateTests(unittest.TestCase):
+    @staticmethod
+    def ledger_row(row_id="L-1", **overrides):
+        row = {"id": row_id, "date": "2026-12-10", "category": "tool",
+               "fp": "0123456789ab", "status": "fixed"}
+        row.update(overrides)
+        return row
+
+    def write_ledger(self, root: Path, rows) -> Path:
+        path = root / "state" / "LEDGER.jsonl"
+        path.write_text(
+            "".join(
+                json.dumps(row, separators=(",", ":")) + "\n"
+                for row in rows
+            ),
+            encoding="utf-8",
+        )
+        return path
+
     def make_state(self, root: Path, claim_rows):
         state = root / "state"
         state.mkdir()
@@ -21,6 +41,10 @@ class ValidateStateTests(unittest.TestCase):
         (state / "INTENT.json").write_text("{}", encoding="utf-8")
         (state / "HANDOFF.md").write_text("# HANDOFF\n\n- line\n", encoding="utf-8")
         (state / "GUARDS.md").write_text("# GUARDS\n\n- G-ONE: line\n", encoding="utf-8")
+        (state / "LEDGER.jsonl").write_text(
+            json.dumps(self.ledger_row(), separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
         with (state / "CLAIMS.csv").open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow([
@@ -138,6 +162,190 @@ class ValidateStateTests(unittest.TestCase):
             (root / "state" / "GUARDS.md").unlink()
             with self.assertRaisesRegex(ValueError, "GUARDS.md is missing"):
                 validate_document_limits(root)
+
+    # --- LEDGER.jsonl row contract (append-only; corrections supersede, never edit) ---
+
+    def test_ledger_accepts_fail_then_superseding_fix_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_ledger(root, [
+                self.ledger_row("FAIL-1", fp="aaaaaaaaaaaa", status="open"),
+                self.ledger_row("FIX-1", fp="bbbbbbbbbbbb", status="fixed",
+                                supersedes="FAIL-1"),
+            ])
+            validate_ledger(root)
+            validate(root)
+
+    def test_ledger_rejects_short_fp_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_ledger(root, [self.ledger_row(fp="4cc02f3b8e1")])
+            with self.assertRaisesRegex(ValueError, "fp must be 12 lowercase hex characters"):
+                validate_ledger(root)
+
+    def test_ledger_rejects_slug_fp_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_ledger(
+                root, [self.ledger_row(fp="explicit-phase-validate-early-refusal")]
+            )
+            with self.assertRaisesRegex(ValueError, "fp must be 12 lowercase hex characters"):
+                validate_ledger(root)
+
+    def test_ledger_allows_legacy_bad_fp_only_when_superseded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            legacy = self.ledger_row("LEGACY-1", fp="not-a-fingerprint", status="open")
+            self.write_ledger(root, [legacy])
+            with self.assertRaisesRegex(ValueError, "fp must be 12 lowercase hex characters"):
+                validate_ledger(root)
+            self.write_ledger(root, [
+                legacy,
+                self.ledger_row("CORRECTION-1", fp="cccccccccccc",
+                                status="supersedes incorrect fingerprint",
+                                supersedes="LEGACY-1"),
+            ])
+            validate_ledger(root)
+
+    def test_ledger_rejects_fp_without_status_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            row = self.ledger_row()
+            del row["status"]
+            self.write_ledger(root, [row])
+            with self.assertRaisesRegex(ValueError, "carries fp but no status"):
+                validate_ledger(root)
+
+    def test_ledger_rejects_duplicate_id_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_ledger(root, [
+                self.ledger_row("DUP"),
+                self.ledger_row("DUP", fp="dddddddddddd"),
+            ])
+            with self.assertRaisesRegex(ValueError, "duplicate id"):
+                validate_ledger(root)
+
+    def test_ledger_rejects_dangling_supersedes_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_ledger(
+                root, [self.ledger_row(supersedes="NO-SUCH-ROW")]
+            )
+            with self.assertRaisesRegex(ValueError, "does not appear earlier"):
+                validate_ledger(root)
+
+    def test_ledger_rejects_forward_supersedes_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_ledger(root, [
+                self.ledger_row("FIRST", supersedes="SECOND"),
+                self.ledger_row("SECOND"),
+            ])
+            with self.assertRaisesRegex(ValueError, "does not appear earlier"):
+                validate_ledger(root)
+
+    def test_ledger_rejects_cr_line_endings_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            path = self.write_ledger(root, [self.ledger_row()])
+            path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+            with self.assertRaisesRegex(ValueError, "must use LF line endings"):
+                validate_ledger(root)
+
+    def test_ledger_rejects_missing_file_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            (root / "state" / "LEDGER.jsonl").unlink()
+            with self.assertRaisesRegex(ValueError, "LEDGER.jsonl is missing"):
+                validate(root)
+
+    def test_ledger_rejects_non_iso_date_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_ledger(root, [self.ledger_row(date="2026-13-99")])
+            with self.assertRaisesRegex(ValueError, "non-ISO date"):
+                validate_ledger(root)
+
+    # --- CLAIMS.csv recheck_by contract (section 5: time-sensitive claims) ---
+
+    @staticmethod
+    def claim_row(label="VERIFIED-LOCAL", recheck_by="", accessed="2026-12-10",
+                  claim_date="2026-12-10", claim_id="C-1"):
+        return [claim_id, claim_date, label, "claim text", "", "", "", accessed,
+                "excerpt", "limits", recheck_by]
+
+    def test_claims_accepts_time_sensitive_row_with_future_recheck(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [self.claim_row(label="SOURCED", recheck_by="2027-03-10")])
+            validate(root)
+
+    def test_claims_reject_invalid_recheck_date_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [self.claim_row(recheck_by="2027-13-45")])
+            with self.assertRaisesRegex(ValueError, "invalid recheck_by"):
+                validate(root)
+
+    def test_claims_reject_malformed_recheck_shape_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [self.claim_row(recheck_by="03/13/2027")])
+            with self.assertRaisesRegex(ValueError, "invalid recheck_by"):
+                validate(root)
+
+    def test_claims_reject_time_sensitive_label_without_recheck_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [self.claim_row(label="SOURCED", recheck_by="")])
+            with self.assertRaisesRegex(ValueError, "time-sensitive .* requires recheck_by"):
+                validate(root)
+
+    def test_claims_reject_parenthesized_unverified_without_recheck_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(
+                root, [self.claim_row(label="UNVERIFIED (community-consistent)", recheck_by="")]
+            )
+            with self.assertRaisesRegex(ValueError, "time-sensitive .* requires recheck_by"):
+                validate(root)
+
+    def test_claims_reject_recheck_not_after_anchor_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(
+                root,
+                [self.claim_row(label="SOURCED", recheck_by="2026-12-09",
+                                accessed="2026-12-10")],
+            )
+            with self.assertRaisesRegex(ValueError, "not after its anchor date"):
+                validate(root)
+
+    def test_claims_local_labels_exempt_from_recheck_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(
+                root,
+                [
+                    self.claim_row(label="VERIFIED-LOCAL", recheck_by="", claim_id="C-LOCAL"),
+                    self.claim_row(label="CONFIRMED (operator assumption)", recheck_by="",
+                                   claim_id="C-CONF"),
+                    self.claim_row(label="INFERRED", recheck_by="", claim_id="C-INFER"),
+                ],
+            )
+            validate(root)
 
 
 if __name__ == "__main__":

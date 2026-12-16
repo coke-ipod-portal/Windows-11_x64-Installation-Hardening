@@ -1,5 +1,27 @@
 # STATE (digest, overwrite each turn)
 
+## 2026-12-15 turn 2 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
+
+- INTAKE: sandbox re-cloned to base `f99e4da` with the prior patchset as working-tree mods; `git diff da83b9d` empty -> mixed reset to `da83b9d` (no content lost, no operator edit discarded); remote head confirmed `da83b9d`.
+- DELIVERED: section 5 claims `recheck_by` freshness guard — `validate_state` (valid ISO date strictly after access/date anchor; time-sensitive base labels SOURCED/SOURCED-THIRD-PARTY/UNVERIFIED* must carry recheck_by; VERIFIED-LOCAL/CONFIRMED/INFERRED exempt with documented rationale), `turn_check --mutate` claims controls (4 total), 7 unittests, catalogue-contract expiry gate (`expired_default_on_claim_refs`, real-clock test + synthetic negative control), optimizer task `prompt-claims-recheck-freshness` (prompt_compliance, independent rescan). Product runtime does not read CLAIMS.csv by documented design; expiry gating is repository/CI-level (residual gap noted in PLATFORM).
+- PROMOTION (section 18): README count-drift family (3 prior occurrences, fp `0fbc8d2ef6f9` not reproducible — own fp `9a716155c192` recorded) enforced one level up: core unittest `test_readme_test_count_matches_discovery` with nested discovery; README count 394 -> 404.
+- CAMPAIGN: autonomous deterministic CRSI continue-chain structural -> safety_docs -> prompt_compliance -> deep_correctness all 100/100 with SIM `carried_from` intact; final `all` 17/17 evolve + 16/16 held_out.
+- VERIFIED (local): 404/404 unittest; validate_state OK; turn_check --mutate 4/4; verify.py 19 pass / 1 PS skip; optimizer all 100/100; git diff --check clean. CI R6 GREEN: run `49691157906` on head `82e1cdf` — state, parse (R1/R2/R4/R5), portable-tests, r5b all success. UNEXECUTED: R7 human gate. Product .ps1 untouched; no image/endpoint/tenant/firmware access.
+- PR #17 OPEN (main <- arena/9db1fc72, head b02d249) per explicit user request; PR-head CI run 49703285675 green (4/4). Not merged — merge/close remains operator-only.
+- Prior sections below are historical and retain their own branch attribution.
+
+## 2026-12-15 current branch (`arena/9db1fc72-windows-11-x64-installation-ha`, base `f99e4da`)
+
+- INTAKE: PR #16 merged (main tip `f99e4da`, CI run 49671069942 success); prior HANDOFF/BLOCKERS/INTENT/STATE still named the merged branch — reconciled this slice. Fresh branch had no commits; tree was clean.
+- Optimizer baseline first: `python3 -m optimizer run --suite all --rounds 1` → 100.00 evolve (15/15) + 100.00 held_out (16/16), early stop "all evolve-set tasks passed" — existing suites had nothing to find.
+- Gap audit vs the operating prompt found one unguarded contract: `state/LEDGER.jsonl` (section-18 failure-learning ledger) had no executable validation anywhere, and 2 rows violated the 12-hex `fp` rule (`4cc02f3b8e1` 11-hex; `explicit-phase-validate-early-refusal` slug).
+- DELIVERED: `validate_ledger()` in `tools/validate_state.py` (unique id, ISO+calendar date, non-empty category/status, ordered `supersedes`, int `recurrence_count`, 12-hex `fp` with fp->status, LF-only + trailing newline; legacy malformed fp tolerated ONLY when a later appended row supersedes it); `ledger_mutation_check()` wired into `turn_check --mutate` (bad fp + dangling supersedes controls); 11 new unittests with negative controls; optimizer `safety_docs` evolve task `repo-ledger-contract` (independent rescan that does not import the validator); GUARDS G-STATE-LIMITS recompiled; README R0 row + test count 383→394.
+- DATA: the 2 violating rows were NOT edited — appended `...-FP-CORRECTION-2026-12-15` supersede rows (append-only honored), plus `LEDGER-CONTRACT-GUARD-2026-12-15` and 2 failure/fix rows for real failures hit this slice (calendar-date weakness; safety_docs start-baseline 33.33→50.0 shift).
+- VERIFIED (local): `python3 -m unittest discover -s tests` → 394 OK; `validate_state.py` OK; `turn_check --mutate` 3/3 controls; `verify.py` → 19 pass / 1 PowerShell-runtime skip; optimizer `all` → 16/16 + 16/16; `safety_docs` → 100/100; `git diff --check` clean. Product `.ps1` untouched (no BOM surface).
+- Arena docs: `https://arena.ai/agent` fetched 2026-12-15 — generic homepage body, no tool/capability detail → capabilities UNVERIFIED from docs; `https://arena.ai/help` 404; source class exhausted (2 attempts). Capability truth = tools exposed this session.
+- CI R6 GREEN: push of head `73ee60d` -> Actions run `49675435026` conclusion `success` (jobs `state`, `parse` = R1/R2/R4/R5 on windows-latest, `portable-tests`, `r5b`); annotations are upstream `actions/checkout@v4` Node-20 deprecation only. UNEXECUTED: R7 human gate. No image, endpoint, tenant, firmware, or live registry touched.
+- Prior branch sections below are historical and retain their own branch attribution.
+
 ## 2026-12-15 current branch (`arena/e7f94b1b-windows-11-x64-installation-ha`, base `e3ef3ea`)
 
 - Added zero-dependency LLM-agnostic CRSI + SIM recursive optimizer package (`optimizer/`), documentation (`docs/crsi-sim-optimizer.md`), contributor guide (`CONTRIBUTING.md`), and regression tests (`tests/test_crsi_optimizer.py`, `tests/test_audit_fixes.py`).
