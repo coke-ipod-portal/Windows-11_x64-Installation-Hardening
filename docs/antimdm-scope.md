@@ -17,7 +17,16 @@ Microsoft separately documents **Disable MDM Enrollment** at the same MDM GPO lo
 
 ## Workplace Join and live-policy boundary
 
-The Microsoft Entra FAQ documents `BlockAADWorkplaceJoin=1` under `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` to prevent additional corporate work accounts on corporate joined devices. The catalogue W1-0146 is `SOURCED` (`C-0017`/`WS2-WPJ-005`) and is default-on; it is not a universal enrollment block. W1-0157 (`autoWorkplaceJoin=0`) is a separate `UNVERIFIED` opt-in: the supplied template establishes an exact legacy mapping but not current behavior or target applicability. The mounted-image `OfflineRemediation` path (and the guarded live reduction helper) writes only the three sourced local Policies values with explicit authorization, snapshots and readback; it does not leave a tenant or delete `MS-Organization-Access`.
+The Microsoft Entra FAQ documents `BlockAADWorkplaceJoin=1` under `HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin` to prevent additional corporate work accounts on corporate joined devices. The catalogue W1-0146 is `SOURCED` (`C-0017`/`WS2-WPJ-005`) and is default-on; it is not a universal enrollment block. W1-0157 (`autoWorkplaceJoin=0`) is a separate `UNVERIFIED` opt-in: the supplied template establishes an exact legacy mapping but not current behavior or target applicability. The mounted-image `OfflineRemediation` path (and the guarded live reduction helper) writes the three sourced local Policies values with explicit authorization, snapshots and readback; it does not leave a tenant or delete `MS-Organization-Access`.
+
+## Built-in task and Settings-page provisions (added 2026-12-15)
+
+Two further local provisions ship beside those policy rows.
+
+**Automatic-Device-Join task disable (default-on, `-SkipAntiMDM` skips it).** Microsoft Learn documents that the scheduled task under `Task Scheduler Library > Microsoft > Windows > Workplace Join > Automatic-Device-Join` is what reinitiates device registration after a leave (`C-0019`), and the schtasks documentation states that a disabled task cannot run (`C-0020`, corroborated by `SCHED_S_TASK_DISABLED`). The servicer flips exactly the first `Settings/Enabled` element to `false` in the mounted task XML, after copying the original bytes to `Automatic-Device-Join.xml.bak-<hash12>` beside the evidence manifest or log. Readback proves `Enabled=false` bytes plus a reparse; runtime non-execution on the target build is an R7 observation. A missing file is `NotApplicable`, an XML without a `Settings/Enabled` element is `Blocked` rather than a guess, and no evidence directory means `Blocked` with the reason recorded. Community reports of disabled tasks still running exist; the traced Microsoft Q&A case was a re-enablement, so the doubt is noted here rather than buried.
+
+**Settings page hide (opt-in, `-EnableWorkplacePageHide`).** Community answers on Microsoft Q&A list `hide:ms-settings:workplace` for the Access work or school page through the `Settings Page Visibility` policy string under `Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer` (`C-0023`, `SOURCED-THIRD-PARTY`). The token is not first-party documented, so the write happens only when no `SettingsPageVisibility` value exists at all; existing content is never merged or overwritten, and a conflict is recorded as `Conflict` without a write. This is UI-only: it hides the page, it does not disable any enrollment mechanism, and the underlying paths stay covered by the policy rows above.
+
 
 ## Numeric mapping and non-GPO path limits
 

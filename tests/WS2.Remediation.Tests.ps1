@@ -296,3 +296,179 @@ Describe 'WS2 shared helper functions' {
         $shape.ReadWarningCount | Should -BeGreaterThan 0
     }
 }
+
+Describe 'Egress block list, Automatic-Device-Join task, and page-hide decisions' {
+    BeforeAll {
+        . $global:WS2ProductScript
+    }
+
+    Context 'Get-EgressBlockRulesFromList validation' {
+        It 'accepts a minimal v1 rule list and keeps its fields' {
+            $list = Join-Path $TestDrive 'egress-ok.json'
+            @'
+{ "schema": "wimservicer-egressblock-v1", "rules": [ { "id": "c2-a", "remote_addresses": ["198.51.100.10", "2001:db8::1"], "evidence": "inventory residue ip-1", "description": "lab c2" } ] }
+'@ | Set-Content -LiteralPath $list -Encoding UTF8
+            $rules = @(Get-EgressBlockRulesFromList -ListPath $list)
+            $rules.Count | Should -Be 1
+            $rules[0].id | Should -Be 'c2-a'
+            @($rules[0].remote_addresses).Count | Should -Be 2
+            $rules[0].evidence | Should -Be 'inventory residue ip-1'
+            $rules[0].description | Should -Be 'lab c2'
+        }
+
+        It 'accepts a bare JSON array form' {
+            $list = Join-Path $TestDrive 'egress-array.json'
+            '[ { "id": "b1", "remote_addresses": ["203.0.113.7"], "evidence": "tip" } ]' | Set-Content -LiteralPath $list -Encoding UTF8
+            $rules = @(Get-EgressBlockRulesFromList -ListPath $list)
+            $rules.Count | Should -Be 1
+            $rules[0].id | Should -Be 'b1'
+        }
+
+        It 'refuses hostnames instead of emitting them (negative control)' {
+            $list = Join-Path $TestDrive 'egress-host.json'
+            '[ { "id": "h1", "remote_addresses": ["evil.example.com"], "evidence": "tip" } ]' | Set-Content -LiteralPath $list -Encoding UTF8
+            { Get-EgressBlockRulesFromList -ListPath $list } | Should -Throw '*hostnames, CIDR ranges and keywords are refused offline*'
+        }
+
+        It 'refuses CIDR ranges' {
+            $list = Join-Path $TestDrive 'egress-cidr.json'
+            '[ { "id": "c1", "remote_addresses": ["198.51.100.0/24"], "evidence": "tip" } ]' | Set-Content -LiteralPath $list -Encoding UTF8
+            { Get-EgressBlockRulesFromList -ListPath $list } | Should -Throw '*hostnames, CIDR ranges and keywords are refused offline*'
+        }
+
+        It 'refuses a rule without an evidence field' {
+            $list = Join-Path $TestDrive 'egress-noev.json'
+            '[ { "id": "n1", "remote_addresses": ["198.51.100.10"] } ]' | Set-Content -LiteralPath $list -Encoding UTF8
+            { Get-EgressBlockRulesFromList -ListPath $list } | Should -Throw '*missing the required evidence field*'
+        }
+
+        It 'refuses duplicate rule ids' {
+            $dup = '{ "id": "d1", "remote_addresses": ["198.51.100.10"], "evidence": "x" }'
+            $list = Join-Path $TestDrive 'egress-dup.json'
+            ('[' + $dup + ',' + $dup + ']') | Set-Content -LiteralPath $list -Encoding UTF8
+            { Get-EgressBlockRulesFromList -ListPath $list } | Should -Throw '*appears more than once*'
+        }
+
+        It 'refuses more than 64 rules' {
+            $items = 0..64 | ForEach-Object { '{ "id": "r{0}", "remote_addresses": ["198.51.100.{0}"], "evidence": "x" }' -f $_ }
+            $list = Join-Path $TestDrive 'egress-many.json'
+            ('[' + ($items -join ',') + ']') | Set-Content -LiteralPath $list -Encoding UTF8
+            { Get-EgressBlockRulesFromList -ListPath $list } | Should -Throw '*the limit is 64*'
+        }
+
+        It 'refuses an unknown schema version' {
+            $list = Join-Path $TestDrive 'egress-schema.json'
+            '{ "schema": "other-v9", "rules": [ { "id": "s1", "remote_addresses": ["198.51.100.10"], "evidence": "x" } ] }' | Set-Content -LiteralPath $list -Encoding UTF8
+            { Get-EgressBlockRulesFromList -ListPath $list } | Should -Throw "*schema must be 'wimservicer-egressblock-v1'*"
+        }
+
+        It 'refuses a missing file' {
+            { Get-EgressBlockRulesFromList -ListPath (Join-Path $TestDrive 'absent.json') } | Should -Throw '*Egress block list not found*'
+        }
+    }
+
+    Context 'rule rendering and deterministic value names' {
+        It 'renders the v2.30 outbound block shape byte for byte' {
+            $rule = [ordered]@{ id = 't1'; remote_addresses = @('198.51.100.10'); evidence = 'fixture'; description = 'lab' }
+            $run = '0123456789abcdef0123456789abcdef'
+            $rendered = ConvertTo-EgressFirewallRuleString -Rule $rule -RunId $run
+            $expected = 'v2.30|Action=Block|Active=TRUE|Dir=Out|Profile=Domain|Profile=Private|Profile=Public|RA4=198.51.100.10|Name=WimServicer egress block t1|Desc=WimServicer egress block; lab; evidence=fixture; run=0123456789abcdef0123456789abcdef|EmbedCtxt=WimServicer'
+            $rendered | Should -BeExactly $expected
+        }
+
+        It 'routes v6 targets to RA6 and keeps value names deterministic' {
+            $rule = [ordered]@{ id = 't6'; remote_addresses = @('2001:db8::1'); evidence = 'fixture'; description = '' }
+            $rendered = ConvertTo-EgressFirewallRuleString -Rule $rule -RunId ('a' * 32)
+            $rendered | Should -Match 'RA6=2001:db8::1'
+            $rendered | Should -Not -Match 'RA4='
+            $nameA = Get-EgressFirewallValueName -Rule $rule
+            $nameB = Get-EgressFirewallValueName -Rule $rule
+            $nameA | Should -BeExactly $nameB
+            $nameA | Should -Match '^\{[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\}$'
+            $other = [ordered]@{ id = 't6'; remote_addresses = @('2001:db8::2'); evidence = 'fixture'; description = '' }
+            (Get-EgressFirewallValueName -Rule $other) | Should -Not -BeExactly $nameA
+        }
+
+        It 'strips pipe characters out of evidence so the record cannot break the format' {
+            $rule = [ordered]@{ id = 'p1'; remote_addresses = @('198.51.100.10'); evidence = 'a|b'; description = 'x|y' }
+            $rendered = ConvertTo-EgressFirewallRuleString -Rule $rule -RunId ('b' * 32)
+            $rendered | Should -Not -Match 'a\|b'
+            $rendered | Should -Not -Match 'x\|y'
+        }
+    }
+
+    Context 'Disable-OfflineDeviceJoinTask against a fixture image' {
+        It 'disables an enabled UTF-16 task, preserves the BOM, backs up, and is idempotent' {
+            $img = Join-Path $TestDrive 'img-utf16'
+            $rel = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+            $taskPath = Join-Path $img $rel
+            New-Item -ItemType Directory -Path (Split-Path -Parent $taskPath) -Force | Out-Null
+            $xml = '<?xml version="1.0" encoding="UTF-16"?><Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><RegistrationInfo><URI>\Microsoft\Windows\Workplace Join\Automatic-Device-Join</URI></RegistrationInfo><Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers><Principals><Principal id="Author"><GroupId>S-1-5-18</GroupId></Principal></Principals><Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><Enabled>true</Enabled></Settings><Actions Context="Author"><Exec><Command>dsregcmd.exe</Command></Exec></Actions></Task>'
+            [System.IO.File]::WriteAllText($taskPath, $xml, [System.Text.Encoding]::Unicode)
+            $ev = Join-Path $TestDrive 'ev-utf16'
+            New-Item -ItemType Directory -Path $ev -Force | Out-Null
+            $run = 'f' * 32
+            $first = Disable-OfflineDeviceJoinTask -ImageRoot $img -RunId $run -EvidenceDirectory $ev -TaskRelativePath $rel -Confirm:$false
+            $first.result | Should -Be 'AppliedOffline'
+            $first.passed | Should -BeTrue
+            $first.run_id | Should -Be $run
+            (Get-OfflineTaskEnabledState -TaskFile $taskPath) | Should -Be 'false'
+            $bytes = [System.IO.File]::ReadAllBytes($taskPath)
+            $bytes[0] | Should -Be 0xFF
+            $bytes[1] | Should -Be 0xFE
+            Test-Path -LiteralPath $first.backup_path | Should -BeTrue
+            $backupText = [System.IO.File]::ReadAllText($first.backup_path, [System.Text.Encoding]::Unicode)
+            $backupText | Should -Match '<Enabled>true</Enabled>'
+            $second = Disable-OfflineDeviceJoinTask -ImageRoot $img -RunId $run -EvidenceDirectory $ev -TaskRelativePath $rel -Confirm:$false
+            $second.result | Should -Be 'NotApplicable'
+            $second.passed | Should -BeTrue
+        }
+
+        It 'refuses to write when no evidence directory exists (negative control)' {
+            $img = Join-Path $TestDrive 'img-noev'
+            $rel = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+            $taskPath = Join-Path $img $rel
+            New-Item -ItemType Directory -Path (Split-Path -Parent $taskPath) -Force | Out-Null
+            $xml = '<?xml version="1.0" encoding="UTF-16"?><Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Settings><Enabled>true</Enabled></Settings></Task>'
+            [System.IO.File]::WriteAllText($taskPath, $xml, [System.Text.Encoding]::Unicode)
+            $result = Disable-OfflineDeviceJoinTask -ImageRoot $img -RunId ('e' * 32) -EvidenceDirectory $null -TaskRelativePath $rel -Confirm:$false
+            $result.result | Should -Be 'Blocked'
+            $result.backup_path | Should -BeNullOrEmpty
+            (Get-OfflineTaskEnabledState -TaskFile $taskPath) | Should -Be 'true'
+        }
+
+        It 'refuses task XML without a Settings/Enabled element (negative control)' {
+            $img = Join-Path $TestDrive 'img-badxml'
+            $rel = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+            $taskPath = Join-Path $img $rel
+            New-Item -ItemType Directory -Path (Split-Path -Parent $taskPath) -Force | Out-Null
+            $xml = '<?xml version="1.0" encoding="UTF-16"?><Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><RegistrationInfo><URI>x</URI></RegistrationInfo></Task>'
+            [System.IO.File]::WriteAllText($taskPath, $xml, [System.Text.Encoding]::Unicode)
+            $result = Disable-OfflineDeviceJoinTask -ImageRoot $img -RunId ('d' * 32) -EvidenceDirectory $TestDrive -TaskRelativePath $rel -Confirm:$false
+            $result.result | Should -Be 'Blocked'
+            $result.reason | Should -Match 'refusing to guess'
+        }
+
+        It 'reports an absent task file as NotApplicable' {
+            $img = Join-Path $TestDrive 'img-empty'
+            New-Item -ItemType Directory -Path $img -Force | Out-Null
+            $result = Disable-OfflineDeviceJoinTask -ImageRoot $img -RunId ('c' * 32) -EvidenceDirectory $TestDrive -TaskRelativePath 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join' -Confirm:$false
+            $result.result | Should -Be 'NotApplicable'
+        }
+    }
+
+    Context 'Get-WorkplacePageHideDecision' {
+        It 'writes only when no SettingsPageVisibility value exists' {
+            Get-WorkplacePageHideDecision -ExistingValue $null | Should -Be 'Write'
+        }
+
+        It 'treats an existing workplace token as already present' {
+            Get-WorkplacePageHideDecision -ExistingValue 'hide:ms-settings:workplace' | Should -Be 'AlreadyPresent'
+        }
+
+        It 'refuses to merge or overwrite other content (negative control)' {
+            Get-WorkplacePageHideDecision -ExistingValue 'showonly:display' | Should -Be 'Conflict'
+            Get-WorkplacePageHideDecision -ExistingValue '' | Should -Be 'Conflict'
+        }
+    }
+}
