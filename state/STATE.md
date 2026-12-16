@@ -254,3 +254,10 @@
 - FIX: resume_brief now discovers PRs by head SHA when detached (`gh pr list --state open` filtered on `headRefOid` prefix) and lists CI runs with `--commit <full head>` instead of `--branch ""`; branch-path behavior byte-identical to before. Test made checkout-agnostic (asserts lookup runs in both shapes, `--head` filter only when a branch exists). Doc diagram notes both discovery modes.
 - VERIFIED BOTH CONTEXTS: branch checkout 494 OK; detached merge-ref (/tmp/prsim) 494 OK (was 2 failures). Full battery: verify 20+1, validate, mutate 4/4, resume_brief PASS, diff clean, BOM once/LF-only, optimizer all 100/100 problems 0.
 - LESSON (recorded): a test that shells into repo tooling can be green locally and on push yet red on the PR merge-ref checkout — always repro a CI red in BOTH checkout shapes before calling it flake.
+
+
+## 2026-16/15 — PR #19 merged by operator; detached-HEAD fix rides follow-up PR
+
+- PR #19 MERGED at head `063b96a` (main `6bb4971`) while its pull_request run (49852445612) was red on the detached-HEAD intake bug fixed in `88c49dc`; the merge deleted the remote branch, so the fix push recreated it (expected, not an incident).
+- Tree check: `git diff origin/main HEAD` = exactly the 6 fix files (resume_brief detached PR/CI lookup, checkout-agnostic test, doc diagram, state receipts) — follow-up PR diff is clean.
+- Follow-up PR opened from the same branch; its pull_request run is the real-world validation (merge-ref checkout was the failing shape).
