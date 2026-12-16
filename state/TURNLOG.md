@@ -1,16 +1,8 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice (2026-12-15): spec-18 ledger for the session's two real CI failures + guard amendments
-- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), intake head `1b97da5` -> code head `a21d94d` (this turn's RECORD commit becomes branch head after push; verify with `gh pr view 19`), MERGEABLE/CLEAN.
-- DIRECTIVE: run the optimizer as driver; read the full spec; keep advancing both workstreams every turn with no user questions.
-- INTAKE: HANDOFF verified (only stale field = RECORD self-reference head, convention now stated explicitly above); tree clean; QUEUE 6 items ALL blocked (1 evidence-exhausted B-DIRECT-PATH + 5 gate:human); no finishable queue item remained, so SELECT targeted a spec-compliance evidence gap found during intake.
-- FINDING: this session produced two REAL CI failures (R4 idempotence config drift on `c0ba196`; R1 double-BOM parse on `ab238fb`) that had executable guards but NO `state/LEDGER.jsonl` rows — spec section 18 requires a fingerprinted row after any real verifier/CI failure.
-- IMPLEMENT: appended `R4-SPECIALIZE-CONFIG-DRIFT-2026-12-15` (fp `eb8b9b8b7220`, category model, phase r4-pester-idempotence, status fixed) and `R1-DOUBLE-BOM-PARSE-2026-12-15` (fp `a09abbcf6b18`, category model, phase r1-powershell-parse, status fixed), each with trigger/observed/root_cause/guard/enforcement/scope + the exact `category|phase|normalized_error` fp inputs stored in-row; LEDGER now **145 rows**.
-- GUARDS (amended in place, still **20 non-blank** at the cap): `G-BOM` now forbids the `read_text('utf-8')`+prepend pattern and requires an exactly-once BOM; `G-EVIDENCE-PROVENANCE` now pins emission-config byte-stability (dynamic per-run values only in the manifest; no-op actions never in material Result) with both ledger ids.
-- Stale field fixed: roadmap re-verification said "477 portable tests" -> **482**.
-- Verified: **482/482** unittest; optimizer `all` 100.0 early stop problems=0; `turn_check --mutate` 4/4; `validate_state` OK (LEDGER contract incl. new fps); `verify.py` 20 pass/1 skip; `git diff --check` clean; product BOM once + LF-only. CI on `a21d94d`: runs `49795437810` + `49795450122` green 4/4 (state, portable-tests 482, parse R1/R2/R4, r5b).
-- Prior slices on the same PR: ADMX utilization (`928e608`), review pass (`ab238fb`/`045dbbb`/`733e6a4`), residual-risk overhaul (`c0ba196`/`e2506a9`/`47e271b`); CLAIMS 127; QUEUE 6 blocked; recheck gate 2027-03-13/15.
-- No image, live registry, endpoint, tenant, or firmware was touched. R1/R2/R4/R5/R5b ran only in Windows CI. R7 remains gate:human.
+## Superseded digest — see state/STATE.md
+
+The overwrite-each-turn digest lives in `state/STATE.md`. Sections below are historical (last current-slice entry: 2026-12-15 spec-18 ledger; this file no longer carries a current claim).
 
 ## 2026-12-15 vendored ADMX utilization slice (recorded at 928e608)
 - Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 OPEN (operator merge-only), head `928e608`, MERGEABLE/CLEAN.

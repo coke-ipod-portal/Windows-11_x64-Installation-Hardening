@@ -484,6 +484,29 @@ this switch.**
   -Confirm
 ```
 
+**17b. The opt-in half of example 17 in one flag.** `-KitchenSink` enables exactly
+`-Backup`, every `Enable*` opt-in, `-StageFirstBootPayload`, and `-StageFirstLogonTask`
+— and nothing else. It never sets `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`,
+never escalates `-NvramMode` (stays `EnrollmentOnly`), and never invents
+operator-supplied paths such as `-EgressBlockListPath` (full rules in the parameter
+table). Category skips stay individual flags; any `Skip*` you pass yourself still wins
+at catalogue-filter time, and an explicit `-<name>:$false` opts one enabled flag back
+out. Preview first:
+
+```powershell
+.\WIM-Servicer-0.1.0.ps1 `
+  -ImageFile C:\images\install.wim `
+  -Index 1 `
+  -WorkingCopyPath C:\work\serviced.wim `
+  -CataloguePath C:\work\catalogue.json `
+  -MountDir C:\mount\wim -ScratchDir C:\scratch\dism `
+  -ReferenceSha256 <64-hex> `
+  -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl `
+  -KitchenSink `                            # Backup + all Enable* opt-ins + both Stage* switches
+  -LogPath C:\logs\ws1-run.log `
+  -Confirm
+```
+
 ### WS2 examples
 
 There's three gates before Apply will run. Plan hash, authorization switches,
@@ -948,7 +971,7 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 508 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 509 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI run 49537740759** (product commit `ac84538`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 164 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |

@@ -141,6 +141,8 @@ class KitchenSinkContract(unittest.TestCase):
     def test_help_and_readme_document_the_switch_exclusions_and_opt_out(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("`-KitchenSink`", readme)
+        self.assertIn("**17b.", readme)
+        self.assertIn("# Backup + all Enable* opt-ins + both Stage* switches", readme)
         self.assertIn("opts that one out", readme)
         self.assertIn("operator-supplied `Skip*` still wins", readme)
         self.assertIn("commit-time `-Backup` requirement", readme)

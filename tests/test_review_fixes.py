@@ -217,6 +217,28 @@ class ReviewFixGuards(unittest.TestCase):
             self.assertNotIn(stale, handoff)
             self.assertNotIn(stale, blockers)
 
+    def test_state_digest_open_pr_matches_handoff(self):
+        """The overwrite-each-turn STATE digest must claim the same OPEN PR as
+        HANDOFF (stale-digest guard, mutation negative control inside)."""
+        handoff = read(ROOT / "state" / "HANDOFF.md")
+        state = read(ROOT / "state" / "STATE.md")
+        match = re.search(r"## Current slice.*?(?=\n## |\Z)", state, re.S)
+        self.assertIsNotNone(match, "STATE.md current-slice section missing")
+        current = match.group(0)
+        state_open = re.findall(r"PR #(\d+) OPEN", current)
+        handoff_open = re.findall(r"PR #(\d+) OPEN", handoff)
+        self.assertEqual(
+            state_open, handoff_open,
+            "STATE.md current digest and HANDOFF disagree about the OPEN PR "
+            "(stale digest: refresh the state/STATE.md current-slice section)",
+        )
+        # Negative control: a digest claiming a different OPEN PR must be flagged.
+        if handoff_open:
+            mutated = current.replace("PR #%s OPEN" % handoff_open[0], "PR #999 OPEN", 1)
+        else:
+            mutated = current.replace("## Current slice", "## Current slice\n- PR #999 OPEN", 1)
+        self.assertNotEqual(re.findall(r"PR #(\d+) OPEN", mutated), handoff_open)
+
     def test_certificate_provenance_no_longer_points_at_missing_document(self):
         text = read(PRODUCT)
         self.assertNotIn("docs/certificate-inventory.md", text)
