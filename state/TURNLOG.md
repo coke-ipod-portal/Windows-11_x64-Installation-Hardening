@@ -201,3 +201,9 @@
 - TESTS: +7 test_resume_protocol (AGENTS wiring, brief PASS on current tree, brief FAIL on empty root, pack sections+scrub, pack CLI+gitignore, lessons block marked/bounded/scrubbed, empty-state no-op) -> **491**; pins moved (README/roadmap/INTENT).
 - VERIFIED: 491 OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer 5 suites 100/100 both curves problems 0; resume_brief RESULT: PASS.
 - UNEXECUTED: R1/R2/R4/R5/R5b (windows-latest CI only), R7 human gates. Product .ps1 untouched.
+
+
+## 2026-12-15 — README full-disclosure section
+
+- Added `## How this repository was made (full disclosure)` + ToC entry: arena.ai provenance, full SIM origin (arXiv:2611.18856v2), verified/not-verified split, provenance pointers. No count/run-ID literals (pins stay in the R0 row).
+- VERIFIED: 491 OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; resume_brief PASS. Docs-only; .ps1 untouched.

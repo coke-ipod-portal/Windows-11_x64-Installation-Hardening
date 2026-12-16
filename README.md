@@ -66,8 +66,51 @@ What it doesn't do, and this part matters:
 - Doesn't silently write anything questionable. `UNVERIFIED` rows are excluded by
   default. You opt in per row, by name. Blocked rows stay blocked.
 
+## How this repository was made (full disclosure)
+
+**This project was built with [arena.ai](https://arena.ai) Agent Mode.** A human
+operator set the direction, reviewed the work, and approved every external
+action; an AI coding agent did most of the actual writing of code, tests, and
+documentation across many sessions against this GitHub repository. The specific
+model is not fixed — Arena assigns an orchestrator per session — so treat every
+line here as machine-written under human direction, not as the work of a single
+human author. Work ships through pull requests; merging is operator-only.
+
+**The automation layer is the "full SIM."** The `optimizer/` directory implements
+Continual Recursive Self-Improvement (CRSI) and Self-Improvement Memory (SIM) as
+described in:
+
+> Xin Yu et al., *Self-Improvement Memory Enables Continual Recursive
+> Self-Improvement*, arXiv:2611.18856v2 (2026).
+
+That optimizer proposes harness edits, screens them with anti-gaming guards,
+scores them on disjoint evolve/held-out splits using any LLM backend (or a
+deterministic offline mode), and records root causes, rationales, predicted and
+observed outcomes in a memory that carries across runs and across models. This
+is what makes the work thread- and LLM-agnostic: a brand-new session on any
+model can resume exactly where the previous one stopped, because the durable
+memory lives in this repository (`state/`), not in any chat. The paper's
+Appendix D.2 memory-playbook rules are compiled into every optimizer prompt and
+into the generated `state/CONTEXT_PACK.md`.
+
+**What was verified, and what was not — stated plainly:**
+
+- **Machine-verified:** the portable test suite, the malformed-state negative
+  controls, and both GitHub Actions runs on every push (Windows PowerShell 5.1
+  parser, PSScriptAnalyzer, Pester contracts, preview harness, hive-fixture
+  checks) — see [Tests and verification status](#tests-and-verification-status).
+- **Not verified:** these sessions never serviced a real Windows image, touched
+  an endpoint, firmware, or a tenant. Runtime behavior remains `gate:human` per
+  `docs/human-validation-checklist.md`; every claim's evidence label in
+  `state/CLAIMS.csv` says exactly what it rests on.
+- **Provenance:** every correction, decision, and lesson is append-only in
+  `state/LEDGER.jsonl` and summarized in `state/HANDOFF.md`; `AGENTS.md` and
+  `docs/thread-agnostic-resume.md` document how any agent or thread picks the
+  work up from this repository alone.
+
 ## Table of contents
 
+- [How this repository was made (full disclosure)](#how-this-repository-was-made-full-disclosure)
 - [Repository layout](#repository-layout)
 - [Prerequisites](#prerequisites)
 - [Execution order](#execution-order)

@@ -1,6 +1,6 @@
 # HANDOFF — resume toolchain landed: AGENTS.md + intake + context pack + optimizer lessons
 
-- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 intake head `2c9b22f` -> this RECORD lands as head; verify `gh pr view 19`, MERGEABLE/CLEAN; base `f99e4da`.
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #19 intake head `0e44f0c` -> this RECORD lands as head; verify `gh pr view 19`, MERGEABLE/CLEAN; base `f99e4da`. README now carries the arena.ai + full-SIM disclosure section.
 - **New session? Start here:** `python3 tools/resume_brief.py --full` (exit 1 = fix first), then `python3 tools/export_context.py` -> `state/CONTEXT_PACK.md` (generated, gitignored — never commit), then read this file + the pack. Root `AGENTS.md` documents the full protocol for any agent/LLM.
 - Optimizer: proposer+selector system prompts now carry a bounded repo-lessons block (state/GUARDS.md + newest LEDGER rows, 9 KB cap, held-out IDs scrubbed) alongside SIM — repo-scoped memory per arXiv:2611.18856v2 App. D.2 (playbook also compiled into the pack). Design/research: `docs/thread-agnostic-resume.md`.
 - Isolation: LEDGER historically cites 3 held-out task IDs; both exporters scrub them (regression-tested).

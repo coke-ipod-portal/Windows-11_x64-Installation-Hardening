@@ -208,3 +208,10 @@
 - TESTS: +7 (`tests/test_resume_protocol.py`) -> **491**; README/roadmap/INTENT pins moved together.
 - Verification: 491 tests OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer all 5 suites 100.0 BOTH curves, problems 0 (with lessons block wired); resume_brief PASS on current tree.
 - WS2: no change; product .ps1 untouched; no image/endpoint/tenant/firmware access.
+
+
+## 2026-12-15 — README disclosure section (provenance: arena.ai + full SIM)
+
+- README gained `## How this repository was made (full disclosure)` (before the ToC, plus ToC entry): candid human-voiced statement that the repo was built with arena.ai Agent Mode (AI-written under human direction, per-session orchestrator, operator-only merges); that `optimizer/` is the CRSI+SIM implementation of arXiv:2611.18856v2 ("the full SIM") with cross-run/cross-model memory; and a plain verified/not-verified split (machine-verified portable suite + Windows CI vs. gate:human runtime, no real image/endpoint/firmware/tenant touched) with provenance pointers to state/LEDGER, HANDOFF, AGENTS.md, docs/thread-agnostic-resume.md.
+- Deliberately no test-count or run-ID literals in the disclosure (count pins stay single-sourced in the R0 row).
+- Verified: 491 tests OK (README pins intact: count, IR warning verbatim, source-image strings, catalogue reference); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; resume_brief PASS. Docs-only change; product .ps1 untouched.
