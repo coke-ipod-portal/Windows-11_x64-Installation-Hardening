@@ -192,3 +192,12 @@
 - TESTS: +2 (TestGuards.write_op baseline screening incl. lying-old_text mask attempt + fail-closed no-baseline case; TestFeedbackAggregation partial-policy attribution) -> **484**; README/roadmap/INTENT pins moved together.
 - VERIFIED: 484 OK; validate_state OK (LEDGER 148); turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer suites structural 4+3 / safety_docs 4+6 / prompt_compliance 6+5 / deep_correctness 3+2 / all 17+16 all 100.0 both curves, problems 0.
 - UNEXECUTED: R1/R2/R4/R5/R5b (windows-latest CI only), R7 human gates. Product `WIM-Servicer-0.1.0.ps1` untouched; no image/endpoint/tenant/firmware access.
+
+
+## 2026-12-15 — Resume/AGENTS.md slice (research + export toolchain; no product change)
+
+- RESEARCH: whitepaper D.2/D.3 + Arena Agent Mode ephemerality (compaction lossy, no cross-session transfer, model can switch, push window ends at merge) + AGENTS.md standard -> repo must be the memory; documented in docs/thread-agnostic-resume.md.
+- BUILT: AGENTS.md entry; tools/resume_brief.py (executable intake, exit 1 on broken state); tools/export_context.py (generated gitignored state/CONTEXT_PACK.md); optimizer loop injects bounded repo-lessons (GUARDS+LEDGER, held-out scrubbed) into proposer+selector prompts; .gitignore pack entry.
+- TESTS: +7 test_resume_protocol (AGENTS wiring, brief PASS on current tree, brief FAIL on empty root, pack sections+scrub, pack CLI+gitignore, lessons block marked/bounded/scrubbed, empty-state no-op) -> **491**; pins moved (README/roadmap/INTENT).
+- VERIFIED: 491 OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer 5 suites 100/100 both curves problems 0; resume_brief RESULT: PASS.
+- UNEXECUTED: R1/R2/R4/R5/R5b (windows-latest CI only), R7 human gates. Product .ps1 untouched.

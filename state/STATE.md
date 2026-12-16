@@ -192,3 +192,19 @@
 - Tests: 482 -> **484** (guard write-screening test + aggregation attribution test); README/roadmap/INTENT pins moved together (G-CATALOGUE-equivalent count discipline).
 - Verification: 484 tests OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer all 5 suites 100.0 on BOTH curves, problems 0.
 - WS2: no change (review touched optimizer/state/docs/CI only; product .ps1 untouched).
+
+
+## 2026-12-15 — Thread-/LLM-agnostic resume: AGENTS.md + context pack + optimizer lessons
+
+- INTAKE: HANDOFF matched (head 2c9b22f, CI 49840028363+49840047301 green); battery green at 484.
+- RESEARCH: (1) whitepaper arXiv:2611.18856v2 re-read (SIM record Eq.2, four transfer conditions, App. D.2 eight-rule memory playbook, App. D.3 record contents) — mapped every concept to repo code in docs/thread-agnostic-resume.md; (2) Arena Agent Mode help-center: lossy in-session compaction, NO cross-session context transfer, random per-session orchestrator model, GitHub push window ends when the PR merges -> the repository is the only durable transfer medium; (3) AGENTS.md open standard (Agentic AI Foundation/Linux Foundation, 20+ agents read it, plain Markdown, guidance-not-enforcement).
+- BUILT:
+  1. `AGENTS.md` (root) — standard entry: resume protocol, turn protocol, verification recipe, Always/Ask-first/Never tiers, key-file map.
+  2. `tools/resume_brief.py` — executable intake: identity, state-file presence, validate_state, HANDOFF/ledger/claims/guards counts, queue summary, README count pin (verified with --full), best-effort PR/CI via gh; exit 1 on any hard FAIL (offline-safe, --no-gh).
+  3. `tools/export_context.py` — compiles `state/CONTEXT_PACK.md` (GENERATED banner, gitignored via .gitignore): resume steps, turn protocol, acceptance, verification recipe, D.2 playbook, GUARDS full, last-12 ledger lessons, open queue, blockers, handoff snapshot; held-out IDs scrubbed.
+  4. `optimizer/loop.py::_repo_lessons_block` — bounded (9 KB) GUARDS+LEDGER lessons block appended to proposer AND selector system prompts next to SIM (paper Eq.3 repo-scoped memory); held-out IDs scrubbed via `_held_out_task_ids()`; empty when state/ absent (toy domains unaffected).
+  5. `docs/thread-agnostic-resume.md` — the research + architecture + how-to-start-a-new-thread.
+- ISOLATION NOTE: state/LEDGER.jsonl historically contains 3 held-out task IDs (docs-readme-test-count, prompt-catalogue-tier-window, repo-verify-py) — both exporters scrub them; regression-tested.
+- TESTS: +7 (`tests/test_resume_protocol.py`) -> **491**; README/roadmap/INTENT pins moved together.
+- Verification: 491 tests OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer all 5 suites 100.0 BOTH curves, problems 0 (with lessons block wired); resume_brief PASS on current tree.
+- WS2: no change; product .ps1 untouched; no image/endpoint/tenant/firmware access.

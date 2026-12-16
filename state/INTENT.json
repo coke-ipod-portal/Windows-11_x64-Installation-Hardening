@@ -1,10 +1,10 @@
 {
  "schema": "intent/1",
  "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
- "current_slice": "Repository review + fixes (optimizer as autonomous reviewer): found and fixed a real anti-reward-hacking guard hole (optimizer/guards.py: `write` op overwrote test files without assertion/skip screening; now screened against the incumbent baseline with fail-closed TEST_WRITE_UNVERIFIABLE), a latent policy-misattribution bug in loop._aggregate_feedbacks, an overstated fp-derivation claim in validate_state's docstring, stale B-CI current-head evidence in BLOCKERS.md; DX: CONTRIBUTING now lists turn_check gates, README gained a CI badge, CI pins actions/checkout to the verified v4.4.0 SHA. Two regression tests added (484 total). PR #19 is the merge vehicle.",
+ "current_slice": "Thread-/LLM-agnostic resume (optimizer memory export): root AGENTS.md entry point (open standard) wiring any agent to tools/resume_brief.py (executable intake, exit 1 on broken state) and tools/export_context.py (generated gitignored state/CONTEXT_PACK.md: turn protocol, acceptance, verification recipe, arXiv:2611.18856v2 App. D.2 memory playbook, GUARDS, ledger lessons, queue, blockers, handoff). optimizer/loop.py now appends a bounded repo-lessons block (GUARDS + newest LEDGER rows, held-out IDs scrubbed) to proposer AND selector system prompts alongside SIM. docs/thread-agnostic-resume.md records the research (Arena Agent Mode ephemerality + AGENTS.md standard + whitepaper mapping). 7 new tests -> 491; pins moved together. PR #19 is the merge vehicle.",
  "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
  "acceptance_checks": [
-  "python3 -m unittest discover -s tests passes (484 tests, incl. README count == discovery).",
+  "python3 -m unittest discover -s tests passes (491 tests, incl. README count == discovery).",
   "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",
   "python3 tools/validate_state.py exits 0 including ledger (147 rows) and claims (131 rows) rules.",
   "python3 tools/turn_check.py --mutate passes all four negative controls.",
