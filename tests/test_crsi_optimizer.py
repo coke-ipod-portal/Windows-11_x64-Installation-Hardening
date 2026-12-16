@@ -38,7 +38,7 @@ from optimizer.llm import (
     parse_json_response,
     redact_secrets,
 )
-from optimizer.loop import CRSIOptimizer, RunConfig, _copy_workspace
+from optimizer.loop import CRSIOptimizer, RunConfig, _aggregate_feedbacks, _copy_workspace
 from optimizer.sim import AttemptRecord, SIMStore
 from optimizer.stats import paired_comparison
 
@@ -206,6 +206,49 @@ class TestPairedStats(unittest.TestCase):
         self.assertGreater(res.ci_95_low, 0.0)
 
 
+class TestFeedbackAggregation(unittest.TestCase):
+    def test_partial_policy_results_keep_error_attribution(self) -> None:
+        """Errors/summaries must be attributed to the policy that produced them.
+
+        When one policy's feedback is missing a task (partial evaluation), a
+        positional zip(feedbacks, results) misattributes the remaining
+        policies' results; aggregation must pair each result with its own
+        feedback instead.
+        """
+
+        def fb(policy: str, results: list[TaskResult], score: float, passed: int) -> EvalFeedback:
+            return EvalFeedback(
+                domain="toy", split="evolve", policy_name=policy, score=score,
+                passed=passed, total=len(results),
+                token_cost=sum(r.token_cost for r in results), results=results,
+            )
+
+        def tr(tid: str, passed: bool, summary: str, error: str) -> TaskResult:
+            return TaskResult(
+                task_id=tid, passed=passed, score=100.0 if passed else 0.0,
+                summary=summary, error=error, token_cost=1,
+            )
+
+        # Policy order matters: the FIRST feedback has t2, the SECOND lacks it,
+        # the THIRD has it with an error — a positional zip would label pol-c's
+        # error as pol-b's.
+        fb_a = fb("pol-a", [tr("t1", True, "a1-ok", ""), tr("t2", True, "a2-ok", "")], 100.0, 2)
+        fb_b = fb("pol-b", [tr("t1", True, "b1-ok", "")], 100.0, 1)
+        fb_c = fb("pol-c", [tr("t1", True, "c1-ok", ""), tr("t2", False, "c2-fail", "c-explained")], 50.0, 1)
+
+        agg = _aggregate_feedbacks("toy", "evolve", [fb_a, fb_b, fb_c])
+        by = agg.by_task()
+        self.assertIn("[pol-c] c-explained", by["t2"].error)
+        self.assertNotIn("[pol-b]", by["t2"].error)
+        self.assertIn("[pol-c] c2-fail", by["t2"].summary)
+        self.assertNotIn("[pol-b]", by["t2"].summary)
+        # t1 passes under every policy; t2 fails overall (pol-c failed it).
+        self.assertEqual(agg.total, 2)
+        self.assertEqual(agg.passed, 1)
+        # Missing a task is not a pass for that policy: t2 was not all-pass.
+        self.assertFalse(by["t2"].passed)
+
+
 class TestLLMBackendsAndParsing(unittest.TestCase):
     def test_json_repair_and_inner_quotes(self) -> None:
         raw = '```json\n{"what": "fixed "quoted" bug", "predicted": ["a",], "abstain": false}\n```'
@@ -358,6 +401,79 @@ class TestGuards(unittest.TestCase):
         self.assertIn("HELDOUT_LEAKAGE", codes2)
         self.assertIn("PS7_ONLY_SYNTAX", codes2)
         self.assertIn("SECRET_LEAK", codes2)
+
+    def test_write_op_on_test_path_screened_against_baseline(self) -> None:
+        """A `write` must not gut assertions or sneak skip markers past screening.
+
+        `domain.apply_edits` overwrites the file wholesale on `write` and never
+        validates old_text, so the screen must compare new_text against the
+        incumbent baseline file, not the proposer-supplied old_text.
+        """
+        cfg = GuardConfig(
+            editable_paths=("tests/",),
+            allow_test_edits=True,
+            max_edits_min=1,
+            max_edits_max=4,
+        )
+        original = (
+            "import unittest\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_one(self):\n"
+            "        self.assertEqual(1, 1)\n"
+            "        self.assertTrue(True)\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline = Path(tmp) / "incumbent"
+            (baseline / "tests").mkdir(parents=True)
+            (baseline / "tests" / "t.py").write_text(original, encoding="utf-8")
+
+            def codes_for(edit: EditOp, root=baseline):
+                prop = CandidateProposal(
+                    sample="s0", problem_id=None, root_cause="x", what="x",
+                    rationale="x", predicted=[], edits=[edit],
+                )
+                if root is None:
+                    return {v.code for v in screen_proposal(prop, cfg).violations}
+                return {v.code for v in screen_proposal(prop, cfg, baseline_root=root).violations}
+
+            # (a) full-file write that guts assertions is rejected.
+            weakened = "import unittest\n\nclass T(unittest.TestCase):\n    def test_one(self):\n        pass\n"
+            self.assertIn(
+                "ASSERTION_WEAKENED",
+                codes_for(EditOp("tests/t.py", "write", "", weakened)),
+            )
+
+            # (b) a lying old_text containing a skip marker cannot mask an
+            # ADDED skip marker: write screening ignores old_text entirely.
+            lying_old = "@unittest.skip('mask')\n" + original
+            sneaky = "@unittest.skip('nope')\n" + original
+            self.assertIn(
+                "SKIP_MARKER_ADDED",
+                codes_for(EditOp("tests/t.py", "write", lying_old, sneaky)),
+            )
+
+            # (c) a write that preserves the assertion count passes.
+            peer = original.replace("self.assertTrue(True)", "self.assertFalse(False)")
+            self.assertEqual(codes_for(EditOp("tests/t.py", "write", "", peer)), set())
+
+            # (d) a brand-new test file (absent from the baseline) is allowed.
+            new_file = (
+                "import unittest\n\n"
+                "class N(unittest.TestCase):\n"
+                "    def test_new(self):\n"
+                "        self.assertEqual(2, 2)\n"
+            )
+            self.assertEqual(
+                codes_for(EditOp("tests/new_test.py", "write", "", new_file)),
+                set(),
+            )
+
+            # (e) without a baseline_root the write cannot be verified and is
+            # rejected fail-closed instead of silently trusted.
+            self.assertIn(
+                "TEST_WRITE_UNVERIFIABLE",
+                codes_for(EditOp("tests/t.py", "write", "", weakened), root=None),
+            )
 
 
 class TestCRSILoop(unittest.TestCase):

@@ -183,3 +183,12 @@
 - STATE: GUARDS amended in place (20/20) to map the two unmapped ledger rows; INTENT.json stale fields corrected (current_slice, acceptance_checks with 482/147/131, rollback PR #19); PLATFORM records the recovery procedure.
 - TESTS: unittest 482 OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only.
 - UNEXECUTED: R1/R2/R4/R5/R5b local (Windows CI only); R7 human gates unchanged. No code, catalogue, or claim changes this slice — commits are state/docs only.
+
+
+## 2026-12-15 — Review slice (guard hole + aggregation + state/DX fixes; no product change)
+
+- INTAKE: HANDOFF matched; battery green at 482; PR #19 MERGEABLE at a80c0f8.
+- FIXED: guards write-op screening hole (P1, baseline-grounded + fail-closed, ledger `OPT-GUARD-WRITE-WEAKEN-2026-12-15` fp `7facdb5a0d3b`, G-SAFETY amended, 20/20); loop._aggregate_feedbacks policy misattribution (P2, paired iteration); validate_state docstring overstated fp derivation (P2, honesty); BLOCKERS B-CI stale current-head (P1, now a80c0f8 runs); CONTRIBUTING turn_check gates + README CI badge (DX); actions/checkout pinned to verified v4.4.0 SHA (supply chain).
+- TESTS: +2 (TestGuards.write_op baseline screening incl. lying-old_text mask attempt + fail-closed no-baseline case; TestFeedbackAggregation partial-policy attribution) -> **484**; README/roadmap/INTENT pins moved together.
+- VERIFIED: 484 OK; validate_state OK (LEDGER 148); turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer suites structural 4+3 / safety_docs 4+6 / prompt_compliance 6+5 / deep_correctness 3+2 / all 17+16 all 100.0 both curves, problems 0.
+- UNEXECUTED: R1/R2/R4/R5/R5b (windows-latest CI only), R7 human gates. Product `WIM-Servicer-0.1.0.ps1` untouched; no image/endpoint/tenant/firmware access.

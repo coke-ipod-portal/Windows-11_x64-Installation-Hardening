@@ -22,8 +22,14 @@ Run these on Linux, macOS, or Windows before pushing:
 python3 verify.py
 python3 -m unittest discover -s tests -q
 python3 tools/validate_state.py
+python3 tools/turn_check.py --fast    # state gate + full suite (run before closeout)
+python3 tools/turn_check.py --mutate  # malformed-state negative controls
 git diff --check
 ```
+
+`turn_check.py --mutate` proves the state guards actually reject corrupted
+input (bad CSV row, dangling ledger supersedes, expired claim dates, multiple
+active queue items); a guard without a demonstrated rejection is a suggestion.
 
 `verify.py` reports Windows PowerShell 5.1 checks (R1 parser, R2 PSScriptAnalyzer,
 R4 Pester) as `SKIP` when no PowerShell runtime is installed.

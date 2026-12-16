@@ -175,3 +175,20 @@
 - STATE HYGIENE: `state/GUARDS.md` recompiled per spec-18 — `G-CATALOGUE-EQUIV` now maps `R4-CATALOGUE-PIN-DRIFT-2026-12-15` (row-count changes move DotSource pins 164/98 + EXPECTED_STATIC_ROWS + README 'N static' together) and `G-CI-VISIBLE` maps `OPT-HELDOUT-PIN-DRIFT-2026-12-15` (receipts cite both curves; domain pins derive from EXPECTED_STATIC_ROWS) — still exactly 20 non-blank lines. `state/INTENT.json` refreshed from the stale egress-slice entry (404 tests / PR #17) to current slice facts (482 tests / PR #19 / 147 ledger / 131 claims).
 - WS2: no tier-mapping change — five research rows remain Tier A/W1 offline values; `Assert-NotWs1Parameters` already carries `EnableNetworkProtection`.
 - Verification: 482 tests OK; validate_state valid; turn_check --mutate 4/4; verify.py 20 pass/1 skip; git diff --check clean; product BOM exactly once + LF-only; QUEUE 6 all blocked (1 evidence-exhausted, 5 gate:human); no finishable non-blocked item remains.
+
+
+## 2026-12-15 — Repository review slice: guard hole, aggregation bug, state/DX fixes
+
+- INTAKE: branch/HEAD/PR matched HANDOFF (a80c0f8, PR #19 OPEN/MERGEABLE); full battery green before edits (482 tests, all suites 100/100).
+- REVIEW (optimizer as autonomous reviewer): sampled llm/loop/guards/stats/sim/domain + state tooling + workflow + docs for bugs, risky code, missing tests, doc gaps, DX.
+- FINDINGS FIXED:
+  1. **P1 optimizer integrity** — `guards.screen_proposal` never screened `write` ops for assertion loss (`domain.apply_edits` overwrites wholesale and ignores `old_text`, so proposer old_text was untrustworthy for skip/secret/PS7 counts too). Fix: `_baseline_effective_old` reads the incumbent baseline; write ops ignore `old_text`; test-path writes without a readable baseline are rejected `TEST_WRITE_UNVERIFIABLE` (fail-closed); `ASSERTION_WEAKENED` now covers `write`. loop passes `baseline_root=incumbent_dir`.
+  2. **P2 latent bug** — `loop._aggregate_feedbacks` paired `zip(feedbacks, rs)` after filtering, misattributing errors/summaries to the wrong policy when a feedback was missing a task; `by_task()` was rebuilt per task. Fixed with per-feedback maps + explicit pairing. Regression: `TestFeedbackAggregation.test_partial_policy_results_keep_error_attribution`.
+  3. **P2 honesty** — `validate_state.validate_ledger` docstring claimed fp = SHA256(category|phase|normalized_error) was part of the contract; only shape/status/supersedes are enforced and ledger data does not follow that derivation. Docstring now states exactly what is enforced and points to SPEC_STANDARDS for the creation convention.
+  4. **P1 state** — `state/BLOCKERS.md` B-CI ("Current-branch CI/R6") cited head `82e1cdf`/404 tests; updated to `a80c0f8` runs `49829616527`+`49829593790` (482 tests) with prior green heads retained.
+  5. **DX** — CONTRIBUTING local-check list now includes `turn_check.py --fast` (G-STATE closeout gate) and `--mutate` with a note on why negative controls matter; README gained a workflow status badge.
+  6. **Supply chain** — `.github/workflows/windows-powershell51-parse.yml` pins `actions/checkout` to the verified `v4` tag commit `11d5960a...` (v4.4.0) at all 4 sites; tag resolved via `gh api .../git/ref/tags/v4`.
+- LEDGER `OPT-GUARD-WRITE-WEAKEN-2026-12-15` (fp `7facdb5a0d3b`) -> LEDGER **148 rows**; GUARDS `G-SAFETY` amended (still **20/20**); INTENT acceptance/counts moved to 484.
+- Tests: 482 -> **484** (guard write-screening test + aggregation attribution test); README/roadmap/INTENT pins moved together (G-CATALOGUE-equivalent count discipline).
+- Verification: 484 tests OK; validate_state OK; turn_check --mutate 4/4; verify.py 20+1; diff-check clean; BOM once/LF-only; optimizer all 5 suites 100.0 on BOTH curves, problems 0.
+- WS2: no change (review touched optimizer/state/docs/CI only; product .ps1 untouched).

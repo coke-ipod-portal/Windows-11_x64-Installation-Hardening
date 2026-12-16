@@ -198,16 +198,21 @@ def _aggregate_feedbacks(
     mean_score = sum(f.score for f in feedbacks) / n
     total_cost = sum(f.token_cost for f in feedbacks)
     task_ids = [r.task_id for r in feedbacks[0].results]
+    # One by_task() map per feedback; policies are paired with THEIR OWN result
+    # when a feedback is missing a task, so errors/summaries can never be
+    # attributed to the wrong policy by a positional zip.
+    by_policy = [(f, f.by_task()) for f in feedbacks]
     agg_results: list[TaskResult] = []
     passed_count = 0
     for tid in task_ids:
-        rs = [f.by_task()[tid] for f in feedbacks if tid in f.by_task()]
+        present = [(f, m[tid]) for f, m in by_policy if tid in m]
+        rs = [r for _, r in present]
         all_pass = all(r.passed for r in rs)
         if all_pass:
             passed_count += 1
         avg_s = sum(r.score for r in rs) / len(rs)
-        errs = [f"[{f.policy_name}] {r.error}" for f, r in zip(feedbacks, rs) if r.error]
-        summaries = [f"[{f.policy_name}] {r.summary}" for f, r in zip(feedbacks, rs) if r.summary]
+        errs = [f"[{f.policy_name}] {r.error}" for f, r in present if r.error]
+        summaries = [f"[{f.policy_name}] {r.summary}" for f, r in present if r.summary]
         hints: list[str] = []
         for r in rs:
             for h in r.files_hint:
@@ -705,6 +710,7 @@ class CRSIOptimizer:
                         guard_cfg,
                         round_idx=round_idx,
                         total_rounds=self.config.rounds,
+                        baseline_root=self.incumbent_dir,
                     )
                     if not report.passed:
                         screened_out[prop.sample] = report.reasons
