@@ -20,8 +20,8 @@ the runbook, and the research matrix. It does not certify production readiness.
   `default_user_profile` (`DefaultUserHiveLoaded` is wired into `Dismount-OfflineHive`
   and `finally -HivesUnloaded`). Neither path has been executed against a real Windows
   image or hive fixture in this sandbox; both remain `gate:human` (R7).
-- **WPBT is opt-in and unverified.** `DisableWpbtExecution=1` (via `-EnableUnverifiedWpbtValue`)
-  is a community-consistent recipe. Readback proves only that the DWORD was written; it
+- **WPBT is opt-in and `UNVERIFIED (community-consistent)`.** `DisableWpbtExecution=1` (via `-EnableUnverifiedWpbtValue`)
+  is a community-consistent recipe (claim `C-0012`). Readback proves only that the DWORD was written; it
   does not prove WPBT suppression, and it cannot remove firmware, ESP, SPI, or
   already-executed payloads. Default runs leave the value unchanged.
 - **Policy presence is not policy enforcement.** A registry value can be ignored,
@@ -85,13 +85,23 @@ the runbook, and the research matrix. It does not certify production readiness.
   curated candidate-list + `bcdedit /enum firmware` fallback. Absence claims require
   successful enumeration or a per-name probe; otherwise absence is
   `blocked(unfalsifiable-by-available-artifacts)`.
-- **Zero-length NVRAM deletion is `UNVERIFIED (community-consistent)` (`NVRAM-DELETE-ZERO-005`).**
-  `SetFirmwareEnvironmentVariableEx` with `nSize=0` and a null buffer has no located
-  primary Microsoft documentation for deletion semantics. It ships only inside the
-  first-boot payload after mandatory dump-before-delete; success is reported only after
-  readback returns `ERROR_ENVVAR_NOT_FOUND`. Firmware-locked variables are reported
-  `Blocked` verbatim. Server-side enrollment records, TPM state, and tenant device
-  objects are never changed.
+- **Zero-length NVRAM deletion mechanism is `SOURCED` (`NVRAM-DELETE-DOC-008`, upgrading
+  `NVRAM-DELETE-ZERO-005`); the safety posture is unchanged.** HP's `Set-HPUEFIVariable`
+  documentation states a NULL value deletes the variable, and the phnt
+  `NtSetSystemEnvironmentValueEx` doc-comment states a zero parameter deletes it. The
+  payload still deletes only inside the first-boot payload after mandatory
+  dump-before-delete; success is reported only after readback returns
+  `ERROR_ENVVAR_NOT_FOUND`. Firmware-locked variables are reported `Blocked` verbatim.
+  Server-side enrollment records, TPM state, and tenant device objects are never changed.
+- **Autopilot device preparation association outlives local cleanup (added 2026-12-15,
+  `APDP-ASSOC-PERSIST-009`, SOURCED).** Device association stores tenant affinity in the
+  Device Link UEFI namespace `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` (four variables),
+  and Microsoft documents that the affinity persists across a Windows reset, OS
+  reinstallation, and removal of enrollment. The payload removes all four at
+  `EnrollmentOnly` with dump + readback proof, but that clears only the local
+  association: deleting the Intune device record is Tier C, and a device that remains
+  MDM-enrolled can be re-associated by the provider on its next check-in. Absence of the
+  four variables is provable only by endpoint enumeration at runtime.
 - **Signing vs pinned hash.** The emitted first-boot payload is **not** Authenticode-signed
   by this repository. Its integrity is pinned by SHA-256 in `WimServicer-Emission.json`
   and logged in the WS1 evidence manifest and every payload evidence record (`self_hash`).

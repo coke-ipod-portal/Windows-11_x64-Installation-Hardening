@@ -1676,6 +1676,125 @@ function Get-OfflineEnrollmentInventory {
     }
 }
 
+function Get-OfflineAutopilotInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [scriptblock] $KeyReader = $null,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 256
+    )
+
+    # Read-only presence/count metadata for researched Windows Autopilot and
+    # Windows Autopilot device preparation ("Autopilot v2") local surfaces
+    # (claims APDP-LOCAL-ARTIFACTS-010 and APDP-LOCAL-THIRD-PARTY-011):
+    # - EnrollmentStatusTracking (incl. the DevicePreparation subkey tree) is
+    #   documented by Microsoft for ESP/device-preparation troubleshooting.
+    # - Provisioning\AutopilotSettings is the classic profile staging key.
+    # - Provisioning\Diagnostics\AutoPilot holds local Autopilot diagnostics
+    #   (third-party observed value names; only presence/count is read here).
+    # Subkey names are never emitted: EnrollmentStatusTracking can contain a
+    # user SID and AutopilotSettings subkeys can carry per-device data. This is
+    # inventory, not cleanup, and says nothing about service-side registration,
+    # device association, or tenant assignment (Tier C for those).
+    $keyPaths = @(
+        'Microsoft\Windows\Autopilot\EnrollmentStatusTracking',
+        'Microsoft\Provisioning\AutopilotSettings',
+        'Microsoft\Provisioning\Diagnostics\AutoPilot'
+    )
+    $records = @()
+    foreach ($keyPath in $keyPaths) {
+        try {
+            $snapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumSubKeys $MaximumEntries)
+        }
+        catch {
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $null
+                Status = 'ReadError'; Error = $_.Exception.Message
+            }
+            continue
+        }
+        if ($snapshots.Count -eq 0) {
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $null
+                Status = 'NoSnapshot'; Error = 'Subkey reader returned no record.'
+            }
+            continue
+        }
+        $readCount = @($snapshots | Where-Object { $_.Status -eq 'Read' }).Count
+        $limitRecord = @($snapshots | Where-Object { $_.Status -eq 'LimitReached' } | Select-Object -First 1)
+        $errorRecord = @($snapshots | Where-Object { $_.Status -notin @('Read', 'LimitReached') } | Select-Object -First 1)
+        if ($errorRecord.Count -gt 0 -and $readCount -eq 0) {
+            $status = [string]$errorRecord[0].Status
+            $count = $null
+            if ($status -eq 'KeyEmpty') { $count = 0 }
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $count
+                Status = $status; Error = [string]$errorRecord[0].Error
+            }
+            continue
+        }
+        if ($limitRecord.Count -gt 0) {
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+                Status = 'LimitReached'; Error = [string]$limitRecord[0].Error
+            }
+            continue
+        }
+        if ($errorRecord.Count -gt 0) {
+            $records += [pscustomobject]@{
+                HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+                Status = [string]$errorRecord[0].Status; Error = [string]$errorRecord[0].Error
+            }
+            continue
+        }
+        $records += [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EntryCount = $readCount
+            Status = 'Read'; Error = ''
+        }
+    }
+
+    # APv2 (Windows Autopilot device preparation) mode marker: the Intune
+    # Management Extension detects "Autopilot v2" mode by the presence of the
+    # AutopilotDevicePrepHint value under AutopilotSettings (third-party
+    # reverse engineering, claim APDP-LOCAL-THIRD-PARTY-011). Only value-name
+    # presence is recorded; value data is never copied into the record.
+    if ($null -ne $KeyReader) {
+        $hintPresent = $null
+        $hintStatus = 'ReadError'
+        $hintError = 'Value probe failed before it started.'
+        try {
+            $valueRecords = @(& $KeyReader -HiveName $HiveName -KeyPath 'Microsoft\Provisioning\AutopilotSettings' -MaximumValues 4096)
+            $badValueRecord = @($valueRecords | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'LimitReached') } | Select-Object -First 1)
+            if ($badValueRecord.Count -gt 0) {
+                $hintStatus = [string]$badValueRecord[0].Status
+                $hintError = [string]$badValueRecord[0].Error
+            }
+            else {
+                $hintStatus = 'Read'
+                $hintError = ''
+                $hintPresent = 0
+                foreach ($valueRecord in $valueRecords) {
+                    $nameProp = $valueRecord.PSObject.Properties['ValueName']
+                    if ($null -ne $nameProp -and [string]$nameProp.Value -eq 'AutopilotDevicePrepHint') {
+                        $hintPresent = 1
+                        break
+                    }
+                }
+            }
+        }
+        catch {
+            $hintStatus = 'ReadError'
+            $hintError = $_.Exception.Message
+        }
+        $records += [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = 'Microsoft\Provisioning\AutopilotSettings#AutopilotDevicePrepHint'
+            EntryCount = $hintPresent; Status = $hintStatus; Error = $hintError
+        }
+    }
+    return ,$records
+}
+
 function Get-OfflineAutoLogonInventory {
     [CmdletBinding()]
     param(
@@ -4195,7 +4314,10 @@ function Get-OfflineImageShapeClassification {
             $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\CurrentVersion\CDJ\AAD'; Label = 'cdj-aad-subkeys-present' })
             $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\CurrentVersion\WorkplaceJoin'; Label = 'workplacejoin-subkeys-present' })
             $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Provisioning\OMADM\Accounts'; Label = 'omadm-accounts-subkeys-present' })
-            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Provisioning\AutopilotSettings'; Label = 'autopilot-settings-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Provisioning\AutopilotSettings'; Label = 'autopilot-settings-subkeys-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Windows\Autopilot\EnrollmentStatusTracking'; Label = 'autopilot-esp-tracking-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Provisioning\Diagnostics\AutoPilot'; Label = 'autopilot-diagnostics-present' })
+            $probeTargets.Add(@{ Hive = $SoftwareHiveName; Key = 'Microsoft\Provisioning\AutopilotSettings\TSM'; Label = 'autopilot-tsm-present' })
         }
         if (-not [string]::IsNullOrWhiteSpace($SystemHiveName) -and -not [string]::IsNullOrWhiteSpace($ControlSet)) {
             $probeTargets.Add(@{ Hive = $SystemHiveName; Key = ($ControlSet + '\Control\CloudDomainJoin\JoinInfo'); Label = 'cloud-domain-joininfo-present' })
@@ -4588,6 +4710,7 @@ function Invoke-WS2OfflineRemediation {
         if ($Phase -in @('Inventory', 'Plan', 'Apply')) {
             $inventory = [ordered]@{
                 Enrollment = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader)
+                Autopilot = @(Get-OfflineAutopilotInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader -KeyReader $keyReader)
                 Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
                 ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
                 ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
@@ -5152,6 +5275,14 @@ function Get-NvramClassification {
         return 'unknown'
     }
     if ($g -eq '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}') {
+        # Windows Autopilot device preparation device association ("Autopilot v2"):
+        # Microsoft's remove-association page lists exactly these four Device Link
+        # variables as the tenant affinity stored in UEFI (claims NVRAM-DEVICELINK-002,
+        # APDP-ASSOC-PERSIST-009). The affinity persists across Windows reset,
+        # OS reinstallation, and removal of enrollment, so these four are the
+        # endpoint-local expression of the association and stay deletion candidates
+        # under EnrollmentOnly; clearing them never unenrolls the service-side
+        # device record (Tier C) and a still-enrolled MDM provider can re-associate.
         $deviceLink = @('DeviceLinkId', 'DeviceLinkJwtCompressed', 'DeviceLinkJwtLastWrite', 'DeviceLinkCreationTimeUtc')
         if ($deviceLink -contains $Name) { return 'enrollment-candidate' }
         return 'unknown'
@@ -7229,6 +7360,21 @@ try {
             Write-StatusLog ("Enrollment inventory record: " + ($enrollmentRecord | ConvertTo-Json -Compress -Depth 5))
         }
 
+        # Read-only Autopilot / Autopilot device preparation local surfaces
+        # (presence/count only; subkey names and values are never emitted).
+        $autopilotInventory = @(Get-OfflineAutopilotInventory -HiveName $script:SoftwareHiveName -SubKeyReader {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+        } -KeyReader {
+            param($HiveName, $KeyPath, $MaximumValues)
+            Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+        })
+        $autopilotReview = @($autopilotInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'MissingOrInaccessible') })
+        Write-StatusLog "Offline Autopilot/device-preparation inventory: $($autopilotInventory.Count) record(s); $($autopilotReview.Count) need review. Presence/count metadata only; subkey names and values are not emitted, no Autopilot or association state was changed. Service-side registration, device association, and tenant assignment remain Tier C."
+        foreach ($autopilotRecord in $autopilotInventory) {
+            Write-StatusLog ("Autopilot inventory record: " + ($autopilotRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
         # --- Read-only AppInit-related value inventory before policy writes ---
         $appInitKeyPath = 'Microsoft\Windows NT\CurrentVersion\Windows'
         $appInitInventory = @(Get-OfflineRegistryValueInventory -HiveName $script:SoftwareHiveName -KeyPath $appInitKeyPath -KeyReader {
@@ -7522,6 +7668,7 @@ try {
             VerifyFailed                = [int]$script:VerifyFailed
             EvidenceRows                = $script:EvidenceRows
             EnrollmentInventoryCount    = @($enrollmentInventory).Count
+            AutopilotInventoryCount     = @($autopilotInventory).Count
             CertificateInventoryCount   = @($certificateInventory).Count
             ScheduledTaskInventoryCount = $nestedTaskCount
             ProvisioningPackageCount    = $nestedProvCount

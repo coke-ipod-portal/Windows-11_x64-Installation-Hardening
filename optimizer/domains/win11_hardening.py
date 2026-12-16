@@ -696,6 +696,7 @@ def _check_residual_risk_fresh(harness_dir: Path) -> TaskResult:
             issues.append(f"stale phrase present: {stale!r}")
     for required in (
         "NVRAM-DELETE-ZERO-005",
+        "NVRAM-DELETE-DOC-008",
         "UNVERIFIED (community-consistent)",
         "OFFLINE-TASK-REGISTRATION-UNVERIFIED",
         "SETUPCOMPLETE-RUNTIME-004",

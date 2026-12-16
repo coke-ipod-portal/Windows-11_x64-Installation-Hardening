@@ -48,6 +48,25 @@ Microsoft documents classic Windows Autopilot as requiring service-side registra
 
 An offline WIM registry edit cannot be treated as deregistration, deletion of a tenant/device object, removal of a tenant association, or a universal enrollment block. The opened Microsoft sources do not identify an offline registry control that disables either service-side Autopilot registration or device preparation. Do not add such a write or claim those effects without a supported, authoritative contract. See `state/CLAIMS.csv` claims `MS-AUTOPILOT-REG-018` and `MS-AUTOPILOT-PREP-019` for source scope and limits.
 
+Terminology note: the operator directive's "Autopilot v2" is treated as Windows Autopilot
+device preparation and its device-association feature (INFERRED mapping; community and IME
+research call this mode APv2). Device association stores tenant affinity in the Device Link
+UEFI namespace `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` — exactly `DeviceLinkId`,
+`DeviceLinkJwtCompressed`, `DeviceLinkJwtLastWrite`, `DeviceLinkCreationTimeUtc` — and
+Microsoft documents that the affinity persists across a Windows reset, OS reinstallation,
+and removal of enrollment; an associated device then runs device preparation in preference
+to classic Autopilot registration; clearing the four variables removes only the local
+association (no TPM reset, no unenrollment, no Entra/Intune record deletion), and a device
+that remains MDM-enrolled can be re-associated on the provider's next check-in (claim
+`APDP-ASSOC-PERSIST-009`). The payload classifies all four as `enrollment-candidate`,
+dumps their raw contents before any delete, and removes them at `EnrollmentOnly` with
+readback proof; Intune device-record deletion stays Tier C. Locally, device preparation
+records state under `SOFTWARE\Microsoft\Windows\Autopilot\EnrollmentStatusTracking`
+(claim `APDP-LOCAL-ARTIFACTS-010`) and under `SOFTWARE\Microsoft\Provisioning\AutopilotSettings`
+including the third-party-observed APv2 marker value `AutopilotDevicePrepHint` (claim
+`APDP-LOCAL-THIRD-PARTY-011`); `Get-OfflineAutopilotInventory` reads all of these
+presence/count only and never emits subkey names or value data.
+
 ## Operational boundary
 
 Offline registry writes do not establish that every MDM enrollment route is blocked, that an already enrolled device is unenrolled, or that tenant-side Autopilot or enrollment configuration is changed. The `AutoEnrollMDM` setting is scoped to the documented Group Policy auto-enrollment mechanism. Do not describe it as universal enrollment prevention.
