@@ -1,4 +1,5 @@
 {
+  "_readme": "Keys starting with '_' are INERT examples \u2014 the loader never reads them. To activate an example, move its spec into policy_backend / proposer_backend / selector_backend, or list extra policies for equal-weight multi-policy synthesis (arXiv:2611.18856v2 section 4.3.3) in the top-level array key 'extra_policy_backends': [ {\"provider\": ..., ...}, ... ]. '_alternative_backends' below shows the spec shapes for gemini, ollama, command, and callable backends.",
   "suite": "structural",
   "mode": "full_sim",
   "rounds": 5,
@@ -42,7 +43,10 @@
     "cli_wrapper_example": {
       "provider": "command",
       "model": "local-cli-agent",
-      "command": ["my-llm-wrapper", "--json"]
+      "command": [
+        "my-llm-wrapper",
+        "--json"
+      ]
     },
     "python_callable_example": {
       "provider": "callable",

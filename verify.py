@@ -211,11 +211,20 @@ def broken_relative_links(text, source_path):
 
 
 def check_docs() -> None:
+    # docs/ plus ROOT and state/ markdown: AGENTS.md, README, CONTRIBUTING and
+    # SPEC files are entry points too — a broken link there strands readers.
     broken = []
-    for path in sorted((ROOT / "docs").glob("*.md")):
+    targets = (
+        sorted((ROOT / "docs").glob("*.md"))
+        + sorted(ROOT.glob("*.md"))
+        + sorted((ROOT / "state").glob("*.md"))
+    )
+    for path in targets:
+        if path.name == "CONTEXT_PACK.md":
+            continue  # generated, gitignored; regenerated at intake
         text = path.read_text(encoding="utf-8")
         broken.extend(broken_relative_links(text, path))
-    ok(not broken, "relative Markdown links in docs resolve")
+    ok(not broken, "relative Markdown links in docs, root, and state resolve")
     if broken:
         print("[FAIL] broken docs links: " + "; ".join(broken[:10]))
 

@@ -262,6 +262,27 @@ class TestLLMBackendsAndParsing(unittest.TestCase):
         self.assertFalse(parsed2["abstain"])
         self.assertIn("closed-truncated-delimiters", notes2)
 
+    def test_config_example_parses_and_documents_inert_keys(self) -> None:
+        """The copy-paste example must parse and say which keys are inert.
+
+        `_`-prefixed keys are reference-only (the loader never reads them);
+        without a `_readme` a reader can reasonably assume `_alternative_backends`
+        does something. The real multi-policy key is `extra_policy_backends`.
+        """
+        cfg = json.loads((REPO_ROOT / "optimizer" / "config.example.json").read_text(encoding="utf-8"))
+        for key in ("suite", "mode", "rounds", "candidates_per_round",
+                    "policy_backend", "proposer_backend", "selector_backend"):
+            self.assertIn(key, cfg)
+        inert = [k for k in cfg if k.startswith("_")]
+        self.assertTrue(inert, "expected documented inert example keys")
+        readme = str(cfg.get("_readme", ""))
+        self.assertIn("extra_policy_backends", readme)
+        for key in inert:
+            if key == "_readme":
+                continue
+            with self.subTest(inert_key=key):
+                self.assertIn(key, readme, f"inert key {key!r} not explained by _readme")
+
     def test_secret_redaction(self) -> None:
         fake_sk = "sk-" + "A1b2C3d4E5f6G7h8I9j0"
         fake_gh = "ghp_" + "Z9y8X7w6V5u4T3s2R1q0P9"

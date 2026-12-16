@@ -47,6 +47,39 @@ class TestResumeBrief(unittest.TestCase):
         self.assertIn("RESULT: PASS", proc.stdout)
         self.assertIn("[info] branch:", proc.stdout)
 
+    def test_pr_lookup_discovers_by_branch_not_number(self) -> None:
+        """Intake must report the PR for THIS head branch (never a hardcoded #19)."""
+        calls: list[tuple] = []
+
+        def fake_gh(*args: str):
+            calls.append(args)
+            if args[:2] == ("pr", "list"):
+                return [{"number": 42, "state": "OPEN", "headRefOid": "abc1234def",
+                         "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN"}]
+            return None
+
+        original = resume_brief._gh_json
+        try:
+            resume_brief._gh_json = fake_gh
+            code, lines = resume_brief.run_brief(full=False, use_gh=True)
+        finally:
+            resume_brief._gh_json = original
+        self.assertEqual(code, 0)
+        joined = "\n".join(lines)
+        self.assertIn("#42", joined)
+        self.assertTrue(any(a[:2] == ("pr", "list") and "--head" in a for a in calls),
+                        "PR lookup must filter by head branch")
+
+        def fake_gh_empty(*args: str):
+            return [] if args[:2] == ("pr", "list") else None
+
+        try:
+            resume_brief._gh_json = fake_gh_empty
+            _, lines2 = resume_brief.run_brief(full=False, use_gh=True)
+        finally:
+            resume_brief._gh_json = original
+        self.assertIn("no OPEN PR", "\n".join(lines2))
+
     def test_fails_loudly_on_broken_state(self) -> None:
         """A fresh session must never start from missing durable state."""
         with tempfile.TemporaryDirectory() as tmp:

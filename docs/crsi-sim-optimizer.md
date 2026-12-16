@@ -90,7 +90,10 @@ python3 -m optimizer continue \
 
 Run with external LLM backends via JSON config (copy
 [optimizer/config.example.json](../optimizer/config.example.json) and export the
-referenced API key environment variables):
+referenced API key environment variables). Keys prefixed `_` in the example are
+inert reference shapes; to run extra policies for equal-weight multi-policy
+synthesis (§4.3.3 S2), list their specs under the top-level
+`extra_policy_backends` array:
 
 ```bash
 python3 -m optimizer run --config /tmp/my-crsi-config.json --output-dir /tmp/crsi-llm

@@ -302,6 +302,34 @@ def inline_powershell_issues(text):
     return issues
 
 
+class TestActionPinning(unittest.TestCase):
+    def test_every_action_use_is_sha_pinned(self) -> None:
+        """Supply-chain guard: floating action tags (e.g. @v4) are forbidden.
+
+        The checkout pin (verified v4.4.0 = 11d5960a...) is load-bearing: a
+        revert to a mutable tag would pass every other CI check silently.
+        Every `uses:` in every workflow must reference a full 40-hex commit SHA.
+        """
+        uses_re = re.compile(r"uses:\s*([^\s#]+)")
+        sha_re = re.compile(r"^[0-9a-f]{40}$")
+        checked = 0
+        for wf in sorted(WORKFLOWS_DIR.glob("*.yml")) + sorted(WORKFLOWS_DIR.glob("*.yaml")):
+            for line_no, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+                m = uses_re.search(line)
+                if not m:
+                    continue
+                ref = m.group(1)
+                with self.subTest(workflow=wf.name, line=line_no, ref=ref):
+                    self.assertIn("@", ref, f"{wf.name}:{line_no} uses without a ref: {ref!r}")
+                    sha = ref.rsplit("@", 1)[1]
+                    self.assertRegex(
+                        sha, sha_re,
+                        f"{wf.name}:{line_no} action {ref!r} is not pinned to a full commit SHA",
+                    )
+                checked += 1
+        self.assertGreater(checked, 0, "no `uses:` lines found — scanner is broken")
+
+
 class TestInlinePowerShellValidity(unittest.TestCase):
     def test_no_invalid_for_loop_init(self):
         text = (WORKFLOWS_DIR / "windows-powershell51-parse.yml").read_text(encoding="utf-8")

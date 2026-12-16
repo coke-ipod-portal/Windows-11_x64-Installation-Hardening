@@ -230,3 +230,18 @@
   7. **P3** `PROGRESS.md` read like current progress but is the frozen M1 probe — added a status note pointing to state/TURNLOG.md + state/HANDOFF.md + resume_brief (anti-thrash rule cites PROGRESS.md, so agents must not treat it as live).
 - Verified: 491 tests OK (no new methods; e2e extended); verify.py 20+1 (deliverables list extended); validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer `--suite all` evolve 100.0 + held_out 100.0, problems 0.
 - WS2: no change; product .ps1 untouched; docs/tools/tests/verify only.
+
+
+## 2026-12-15 — Third repository review pass (4 findings, all fixed)
+
+- INTAKE: head 505e96d, PR #19 MERGEABLE, 491 tests green; claims recheck scan clean (0 expired of 131); repo-wide relative-link scan clean (0 broken across 29 md files).
+- FINDINGS FIXED:
+  1. **P2 missing guard** — nothing enforced the SHA-pinned `actions/checkout` (a revert to floating `@v4` would pass CI silently). Added `TestActionPinning.test_every_action_use_is_sha_pinned` in `tests/test_workflow_structure.py`: every `uses:` in every workflow must be a full 40-hex commit SHA.
+  2. **P3 gate scope** — `verify.py::check_docs` only scanned `docs/*.md`; README/AGENTS.md/CONTRIBUTING/SPEC root links and `state/*.md` were ungated. Extended to root + state (CONTEXT_PACK excluded as generated); same check, still 20 pass/1 skip.
+  3. **P3 DX** — `optimizer/config.example.json` `_alternative_backends` looked active but the loader only reads `extra_policy_backends` (never named in the example). Added a `_readme` key declaring `_`-keys inert, naming `extra_policy_backends`, and explaining the shapes; `docs/crsi-sim-optimizer.md` config section now documents the key too. Guarded by `test_config_example_parses_and_documents_inert_keys`.
+  4. **P3 stale-prone state** — `state/BLOCKERS.md` B-CI implied a timeless "current head" (had already drifted 4 heads back). Rewrote it: source of truth = `gh run list` at intake, dated last-verified snapshot (`505e96d` runs 49850200422+49850220592, 491 tests), explicit re-verify instruction, full green-head history retained.
+  5. (+P3 test) `resume_brief` PR discovery now unit-tested via monkeypatched `_gh_json` (`#42` reported, `--head` filter asserted, empty list -> "no OPEN PR").
+- TESTS: +3 -> **494**; README/roadmap/INTENT pins moved together.
+- Verified: 494 tests OK; verify.py 20+1 (link gate PASS over docs+root+state); validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer `--suite all` 100.0 both curves, problems 0.
+- Also probed clean: config example keys consumed by `_cmd_run`, analyzer/Pester versions pinned in CI (1.25.0/5.6.1), mock-server coverage of all 4 HTTP backends, checkpoint writes atomic (`_atomic_write_json` fsync+replace), JSON-repair paths tested.
+- WS2: no change; product .ps1 untouched.

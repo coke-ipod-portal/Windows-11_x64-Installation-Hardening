@@ -213,3 +213,10 @@
 
 - FIXED: resume_brief hardcoded PR #19 -> discover by head branch (P1); cross-model e2e seeds state/ so lessons-block wiring + held-out scrubbing run end-to-end on BOTH prompts (P2); crsi-sim-optimizer.md documents prompt composition (P2); verify.py required files include AGENTS.md/resume tools/HANDOFF/GUARDS (P2); README layout + CONTRIBUTING resume pointer (P3); PROGRESS.md marked historical (P3).
 - VERIFIED: 491 OK; verify.py 20+1; validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer all 100/100 both curves problems 0. UNEXECUTED: R1/R2/R4/R5/R5b (CI), R7 human gates. .ps1 untouched.
+
+
+## 2026-12-15 — Review pass #3 (SHA-pin guard, link-gate scope, config DX, stale-proof B-CI)
+
+- FIXED: TestActionPinning guards all workflow `uses:` as full SHAs (P2); verify.py link gate extended to root+state markdown (P3); config.example.json `_readme` documents inert `_` keys + `extra_policy_backends`, doc updated, test added (P3); BLOCKERS B-CI rewritten to be stale-proof (gh run list = source of truth, dated snapshot) (P3); resume_brief PR-discovery unit test (monkeypatched gh).
+- TESTS: +3 -> **494**; pins moved (README/roadmap/INTENT).
+- VERIFIED: 494 OK; verify.py 20+1; validate_state OK; turn_check --mutate 4/4; resume_brief PASS; diff-check clean; BOM once/LF-only; optimizer all 100/100 both curves problems 0. Probes clean: 0 expired claims, 0 broken md links, atomic checkpoints, CI version pins. UNEXECUTED: R1/R2/R4/R5/R5b (CI), R7 human gates. .ps1 untouched.
