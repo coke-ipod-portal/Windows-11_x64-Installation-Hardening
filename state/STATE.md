@@ -14,8 +14,8 @@
 
 **Self-inflicted failure (LEDGER `DOCSWEEP-DOC-TOKEN-2026-12-15`, fp `8eecac30c953`):** new checklist pin asserted "no emitted identifiers…" while the row text said "zero emitted identifiers…" → token aligned; README count pin moved as designed (mechanism working, not a defect).
 
-**Receipts (pre-commit):** 622 tests OK(5); validate_state OK (LEDGER **152**, CLAIMS 151); suite green. Battery (turn_check --mutate / verify.py / optimizer both curves / resume / BOM / diff-check) runs before commit; **PR #24 OPEN** carries this branch; CI + rung repoint + PR body follow the push.
+**Receipts (final):** 622 tests OK(5); validate_state OK (LEDGER **152** `DOCSWEEP-DOC-TOKEN-2026-12-15`, CLAIMS 151); turn_check --mutate 4/4; verify.py 20+1 PASS; optimizer BOTH curves final 100.0 (missed 0, regressed 0); resume PASS; BOM exactly once + LF-only; diff-check clean. **PR #24 OPEN** carries this branch; CI **ALL-FIVE-GREEN ×2** on content head `12deedc` (runs `50029424458` + `50029433072`) and on repoint head `54a39dc` (runs `50030379268` + `50030391759`); rung table + HANDOFF CI line + pin test repointed jointly to the `12deedc` pair (prior `41f771d` pair retained as R6 prior + HANDOFF history; `85847b1`/`49998507445`/`49998514518` added to the stale set).
 
-**Next (19th):** full battery → commit → push → watch 5-job CI on this head → joint rung-table repoint (README R1/R6 + HANDOFF CI line + `tests/test_review_fixes.py:192-213` expected pair together) → STATE/HANDOFF receipts commit → PR #24 body CI-receipt PATCH → final resume PASS + export_context. Queue unchanged (1 evidence-exhausted + 5 gate:human).
+**Next (19th):** PR #24 body CI-receipt PATCH (append the 18th rows: `12deedc` + `54a39dc` pairs, five-jobs green) → final resume PASS + export_context → queue unchanged (1 evidence-exhausted + 5 gate:human); merge/close operator-only.
 
 **Human Validation (18th):** (a) review PR #24 diff for the seven updated docs (the nine-row research table is the highest-scrutiny edit — every row must trace to CLAIMS QN-067..075); (b) confirm five CI jobs green; (c) merge PR #24 when satisfied.
