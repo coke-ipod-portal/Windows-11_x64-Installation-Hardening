@@ -119,8 +119,13 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
             "ADMX class %r != source_mapping.class %r" % (pol_class, sm.get("class")))
     scope = (setting.get("scope") or "").lower()
     claimed = (sm.get("class") or "").lower()
+    # The catalogue's canonical user-scope token is "default-user" (the
+    # default-user NTUSER.DAT template); ADMX class spells it "user". Accept
+    # the canonical token as the exact equivalent - never a looser match.
     if claimed == "both":
-        scope_ok = scope in ("machine", "user")
+        scope_ok = scope in ("machine", "user", "default-user")
+    elif claimed == "user":
+        scope_ok = scope in ("user", "default-user")
     else:
         scope_ok = claimed == scope
     if not scope_ok:

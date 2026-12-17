@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.3.0.ps1"
 # Single-file architecture: no separate production entry points or modules.
 # These paths must NOT exist; all production logic lives in PRODUCT.
 RETIRED_SHIMS = (ROOT / "Invoke-EnrollmentRemediation.ps1", ROOT / "src/HardeningHelpers.psm1", ROOT / "src/RegistryStateAdapter.psm1")

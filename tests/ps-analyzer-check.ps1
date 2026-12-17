@@ -3,7 +3,7 @@
 .SYNOPSIS
     R2 (PSScriptAnalyzer) gate for the Windows PowerShell 5.1 product script.
 .DESCRIPTION
-    Analyses WIM-Servicer-0.1.0.ps1 (the single permitted production script) and the
+    Analyses WIM-Servicer-0.3.0.ps1 (the single permitted production script) and the
     .ps1 harnesses in tests/ against the repo settings (PSScriptAnalyzerSettings.psd1).
 
     The gate fails the build on ANY R2 finding on the product and test files. Findings are
@@ -36,7 +36,7 @@ if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
 }
 
 $productFiles = @(
-    (Join-Path $root 'WIM-Servicer-0.1.0.ps1')
+    (Join-Path $root 'WIM-Servicer-0.3.0.ps1')
 )
 $testsDir = Join-Path $root 'tests'
 $testsPs1 = @(Get-ChildItem -LiteralPath $testsDir -Filter '*.ps1' -File | ForEach-Object { $_.FullName })

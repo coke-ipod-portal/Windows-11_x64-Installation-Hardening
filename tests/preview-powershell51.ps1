@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$scriptPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\WIM-Servicer-0.1.0.ps1'))
+$scriptPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\WIM-Servicer-0.3.0.ps1'))
 if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
     throw "Product script not found: $scriptPath"
 }
@@ -355,6 +355,9 @@ try {
         'opt-in write of unverified DisableWpbtExecution value',
         'Would stage the first-boot payload into',
         'Would disable remote management services',
+        'Would write OOBE unattend answers',
+        'Would disable EnterpriseMgmt enrollment task XML files',
+        'Would export the committed servicing result',
         'Store AutoDownload=2 is planned',
         'Network Protection block mode (EnableNetworkProtection=1) is planned',
         'backup=True'

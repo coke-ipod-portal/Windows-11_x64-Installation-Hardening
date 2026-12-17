@@ -53,9 +53,12 @@ class DefaultRunTable(unittest.TestCase):
         self.assertIn(SECTION_HEADING, self.readme)
         self.assertIn("[What a default run changes](#what-a-default-run-changes)", self.readme)
 
-    def test_default_on_count_is_79(self):
-        # P3 flipped 15 surprise default-on rows to default-off (79 = 94 - 15).
-        self.assertEqual(len(self.rows), 79)
+    def test_default_on_count_is_92(self):
+        # P3 flipped 15 surprise default-on rows to default-off (79 = 94 - 15);
+        # the 21st increment added three default-on CloudContent rows (82 = 79 + 3);
+        # the 22nd increment added ten default-on rows (92 = 82 + 10): OOBE and
+        # ShareSheet machine rows plus eight default-user Spotlight/consumer rows.
+        self.assertEqual(len(self.rows), 92)
 
     def test_readme_contains_generated_table(self):
         self.assertIn(self.table, self.readme,

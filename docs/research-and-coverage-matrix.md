@@ -12,7 +12,7 @@ from cited facts. Static code presence is not runtime behavior.
 
 | ID | Goal | Implementation (file / function) | Tests | Label | Residual gap |
 |----|------|----------------------------------|-------|-------|--------------|
-| G1 | WPBT execution control (offline) | `WIM-Servicer-0.1.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
+| G1 | WPBT execution control (offline) | `WIM-Servicer-0.3.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
 | G2 | MDM / Entra / Workplace Join enrollment controls | Three sourced values: `AutoEnrollMDM=0`, `DisableRegistration=1` under MDM Policies; `BlockAADWorkplaceJoin=1` under WorkplaceJoin Policies; plus the built-in `Automatic-Device-Join` task disable (default-on behind `-SkipAntiMDM`, backup + readback), the opt-in `hide:ms-settings:workplace` page hide (`-EnableWorkplacePageHide`, absent-only), and the read-only `Get-OfflineMdmPolicyValueInventory` presence probe for all four researched MDM value names (elements detected, never written: claim `QN-MDM-ELEMENTS-075`) | catalogue/convergence tests + source contract + preview harness + Pester task fixtures | SOURCED mappings; SOURCED task role/disabled-state (C-0019/C-0020); SOURCED-THIRD-PARTY page token (C-0023) | Offline edit cannot guarantee non-enrollment; tenant/user/GPO/provisioning/firmware/online workflows may enable it. Task runtime non-execution and the Settings page token stay R7 observations. |
 | G3 | Persistence inventory (offline, read-only) | `Get-Offline*Inventory` finite file/hive surfaces including bounded provisioning-package metadata, plus the five QuickNote detection surfaces (MDM value-name presence, `EnrollmentState`/`ProviderID` aggregates, Autopilot diagnostics/profile file, hosts watchlist flags, `Registry.pol` presence) | source-contract ordering + negative controls; provisioning fixture authored, Windows execution gated; `tests/test_quicknote_coverage.py` redaction contracts + negative controls | VERIFIED-LOCAL code presence; INFERRED conventional package path | Not exhaustive; offline hive/files only. Package names redacted; content, attribution, and deletion out of scope. Detection proves presence/counts, never removal, containment, or enforcement. |
 | G4 | Network containment | Opt-in only: `-EgressBlockListPath` validates a bare-IP evidence-bearing list, embeds it in the WS2 plan, writes run-tagged `v2.30` outbound `Block` values under `FirewallPolicy\FirewallRules` after a full pre-write snapshot, and rereads every value; no default rules and still no generic or multi-tenant block list | source contract + Pester list/render fixtures + preview lines; BFE parse and enforcement are R7 | SOURCED precedence (C-0021); SOURCED-THIRD-PARTY string format (C-0022) | Shared Microsoft endpoints and bypasses still prevent a safe generic block list; format has no first-party contract, so runtime effect is observed only on a real boot. |
@@ -36,7 +36,7 @@ from cited facts. Static code presence is not runtime behavior.
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
 The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
 parameter sets. The legacy `Invoke-EnrollmentRemediation.ps1` compatibility shim was retired on
-2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.1.0.ps1` is the only WS2
+2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.3.0.ps1` is the only WS2
 entry point. Generic artifact removal remains `Blocked`; an image cannot
 establish incident-enrollment linkage or live state.
 
@@ -90,6 +90,21 @@ none was promoted to SOURCED by a search snippet alone.
 ## Remote-management service sources (added 2026-12-15)
 
 Research backing `-DisableRemoteManagementServices` (anti-MDM, opt-in, default
+
+## 21st increment sources (opened 2026-12-15)
+
+| Claim | Source | URL |
+|---|---|---|
+| `C-0028` OOBE unattend children + `ProtectYourPC` example 3; `HideLocalAccountScreen` Server-only | Microsoft Learn (ADK unattend OOBE) | https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe |
+| `C-0029` policy-based inbox app removal (Enabled + list; EDU/ENT 24H2+; default list empty) | Microsoft Learn | https://learn.microsoft.com/en-us/windows/client-management/mdm/configuration/policy-based-inbox-app-removal |
+| `C-0030` auto-enrollment task under `Microsoft\Windows\EnterpriseMgmt` (5-min cadence, one day) | Microsoft Learn (Intune auto-enrollment troubleshooting) | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-auto-enrollment |
+| `C-0031` DISM offline `/Image` Appx + capability get/add/remove options; provisioned = every new profile | Microsoft Learn (DISM app package servicing) | https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/dism-app-package--appx-or-appxbundle--servicing-command-line-options |
+
+Row-level ADMX mappings for `W1-0165`–`W1-0167` come from the vendored corpus
+(`vendor/admx/staging_CloudContent.admx.txt`); the 22nd increment's `W1-0168`–`W1-0177`
+rows add `staging_OOBE.admx.txt`, `staging_Sharing.admx.txt` and the same CloudContent
+corpus (eight rows written to the default-user template). The full per-artifact
+disposition record is [`antimdm-artifact-dossier.md`](antimdm-artifact-dossier.md).
 off). Claim IDs live in `state/CLAIMS.csv`; every item below is a search-result
 snippet, recorded as a lead and never promoted to SOURCED by a snippet alone.
 
@@ -104,7 +119,7 @@ snippet, recorded as a lead and never promoted to SOURCED by a snippet alone.
 ## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
 
 Research backing the first-boot emission (`New-WimServicerFirstBootPayload` in
-`WIM-Servicer-0.1.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
+`WIM-Servicer-0.3.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
 
 | Source title | Publisher | URL | Published / accessed | Exact claim used | Implementation location | Tests | Evidence label | Residual gaps |
 |---|---|---|---|---|---|---|---|---|

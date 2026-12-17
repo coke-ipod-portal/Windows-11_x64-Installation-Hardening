@@ -85,6 +85,39 @@ Offline registry writes do not establish that every MDM enrollment route is bloc
 ## Remote-management services (opt-in, added 2026-12-15)
 
 `-DisableRemoteManagementServices` (OfflineImage set, default off, included by
+
+## 21st increment: gap-closure additions
+
+- **OOBE unattend answers (`-SetOobeUnattendAnswers`, claim `C-0028`).** Writes the
+  documented `oobeSystem` `Microsoft-Windows-Shell-Setup\OOBE` children
+  (`HideEULAPage`, `HideOEMRegistrationScreen`, `HideOnlineAccountScreens`,
+  `HideWirelessSetupInOOBE` = true, `ProtectYourPC` = 3) into
+  `Windows\Panther\unattend.xml`; create-or-merge with backup, validation and hash
+  readback; existing values are never overwritten; `HideLocalAccountScreen` is
+  Server-only and never written. Local-account creation remains an operator
+  `UserAccounts` step; on 25H2+ images where `oobe\bypassnro` is gone the unattend
+  answers are the offline path (runtime screens are an R7 observation).
+- **EnterpriseMgmt enrollment-task disable (`-DisableEnrollmentTasks`, claim `C-0030`).**
+  Presence-guarded per-file `Settings/Enabled=false` under
+  `Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt`; per-file backup +
+  readback; any `Blocked` file refuses the commit. Learn documents the auto-enroll
+  task path; PushLaunch/PushRenewal names are maintainer-corroborated (lead).
+- **Read-only Appx/capability inventories (claim `C-0031`).** Every non-WhatIf run logs
+  `DISM /Image /Get-ProvisionedAppxPackages` names and `/Get-Capabilities`
+  identity/state records. The script never invokes `/Remove-*` or `/Add-*` for either
+  (contract-tested). Policy-based inbox-app removal (`RemoveDefaultMicrosoftStorePackages`,
+  claim `C-0029`) is a **manual SET** (EDU/ENT 24H2+, Enabled + curated list; the
+  default list is empty so Enabled alone removes nothing).
+- **Compressed export (`-ExportCompressedCopy`).** Post-commit
+  `DISM /Export-Image /Compress:Max /CheckIntegrity` to a sibling `*-compressed.wim`
+  with SHA-256; additive only; destination collision refused.
+- **User-class exclusion.** The seven CloudContent User-class policies and
+  `TurnOffWindowsCopilot` are User scope; the shipped write machinery has no
+  default-user `NTUSER.DAT` path, so they are recorded LEAVE in
+  [`antimdm-artifact-dossier.md`](antimdm-artifact-dossier.md) rather than written.
+- **Dossier.** Every artifact class from the specification enumeration carries a
+  REMOVE/DISABLE/SET/LEAVE record in
+  [`antimdm-artifact-dossier.md`](antimdm-artifact-dossier.md) (`.json`/`.csv` twins).
 `-KitchenSink`) sets `Start = 4` (REG_DWORD) under `SYSTEM\<CS>\Services\<name>`
 in the offline SYSTEM hive for exactly five presence-guarded targets. This
 follows the **WPBT R3-exception pattern** above: the servicing catalogue is

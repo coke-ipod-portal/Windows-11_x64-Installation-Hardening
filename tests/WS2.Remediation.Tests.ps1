@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    Pester tests for the WS2 shared helper functions in WIM-Servicer-0.1.0.ps1.
+    Pester tests for the WS2 shared helper functions in WIM-Servicer-0.3.0.ps1.
 
 .DESCRIPTION
     R4 (Pester): this file covers the pure helpers and mocked adapter behavior defined in
-    the single production script (WIM-Servicer-0.1.0.ps1); destructive operations are not
+    the single production script (WIM-Servicer-0.3.0.ps1); destructive operations are not
     executed here. The separate WIM-Servicer.DotSource.Tests.ps1 covers mocked rollback,
     discovery and offline phase outcomes. Windows runtime and real endpoint/image coverage
     remain an R7 gate.
@@ -32,7 +32,7 @@ else { $global:WS2TestRepoRoot = (Get-Location).Path }
 # Note: Pester 5 discards functions defined during Discovery (file scope) before
 # executing Describe/It (Run scope). Each Describe block dot-sources the script
 # inside its own BeforeAll so functions and Mock targets share the Run scope.
-$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-0.1.0.ps1'
+$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-0.3.0.ps1'
 if (-not (Test-Path -LiteralPath $global:WS2ProductScript -PathType Leaf)) {
     throw ('WS2 product script not found: {0}' -f $global:WS2ProductScript)
 }
@@ -48,7 +48,7 @@ Describe 'WS2 product script dot-source' {
             'New-HardeningRunId', 'Get-Sha256FileHex', 'Get-Sha256StringHex', 'Add-FileLine',
             'Write-JsonEventLogLine', 'Write-HumanTranscriptLine', 'Export-EvidenceManifest',
             'Import-SettingsCatalogue', 'ConvertTo-RegistryValueSnapshot', 'Get-RegistryValueRestorePlan',
-            # adapter surface defined in WIM-Servicer-0.1.0.ps1
+            # adapter surface defined in WIM-Servicer-0.3.0.ps1
             'Assert-AllowListedPolicyValue', 'Read-RegistryPolicyValueState',
             'Save-RegistryPolicyValueSnapshot', 'Set-RegistryPolicyValueState',
             'Remove-RegistryPolicyValueState', 'Remove-NewEmptyRegistryPolicyKey',
@@ -490,13 +490,13 @@ Describe 'Get-PolicyCatalog default-off gates (review P3, P4-14)' {
         }
     }
 
-    It 'excludes every review default-off group on a default run (79 static on + 4 param rows)' {
+    It 'excludes every review default-off group on a default run (92 static on + 4 param rows)' {
         $ids = Get-TestCatalogueIds
         foreach ($excluded in @('W1-0095', 'W1-0149', 'W1-0057', 'W1-0002', 'W1-0131',
                                 'W1-0134', 'W1-0135', 'W1-0144', 'W1-0139')) {
             $ids | Should -Not -Contain $excluded
         }
-        $ids.Count | Should -Be 83
+        $ids.Count | Should -Be 96
     }
 
     It 'table-driven: each -Enable* switch brings back exactly its own group' {

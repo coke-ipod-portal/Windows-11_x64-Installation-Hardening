@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 0.1.0
+.VERSION 0.3.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -29,7 +29,8 @@ PSScriptInfo
     -KitchenSink enables every non-mutually-exclusive explicit opt-in in one
     flag: the reversible capability switches (-Backup, -EnableWorkplacePageHide,
     -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection,
-    -DisableRemoteManagementServices), the default-off
+    -DisableRemoteManagementServices, -SetOobeUnattendAnswers,
+    -DisableEnrollmentTasks, -ExportCompressedCopy), the default-off
     catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
     the unverified options (-EnableUnverifiedWpbtValue,
@@ -47,13 +48,13 @@ PSScriptInfo
     out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
-    .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -151,6 +152,15 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling remote-management services (WinRM, RemoteRegistry, PushToInstall, CcmExec, IntuneManagementExtension) by setting Start=4 REG_DWORD under the offline SYSTEM hive - anti-MDM framing, 20th increment. Presence-guarded: services absent from the image are recorded NotApplicable and never error. Default off: WinRM/ConfigMgr/Intune remote tooling stops working after reboot, and Microsoft server guidance says do not disable these services (server/client divergence recorded in docs/antimdm-scope.md). Readback proves Start bytes only, not runtime non-start. Included by -KitchenSink; an explicit -DisableRemoteManagementServices:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $DisableRemoteManagementServices,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing OOBE unattend answers (Microsoft-Windows-Shell-Setup OOBE: HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - anti-MDM/anti-consumer OOBE, 21st increment (claim C-0028 SOURCED, Microsoft Learn ADK unattend docs). Creates the answer file when absent; merges only missing children into a validated existing file (existing values are never overwritten; unsafe files are refused). Default off: OOBE skips those pages, including the online-account prompt; local-account creation and the 25H2 bypassnro replacement are operator steps documented in docs/antimdm-scope.md. Included by -KitchenSink; an explicit -SetOobeUnattendAnswers:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $SetOobeUnattendAnswers,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling scheduled-task XML files under Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt (MDM enrollment-client tasks: auto-enrollment schedule, PushLaunch/PushRenewal and Schedule #N under each EnrollmentID) in the mounted image - anti-MDM, 21st increment (claim C-0030 SOURCED, Microsoft Learn Intune auto-enrollment troubleshooting). Presence-guarded: images without enrollment tasks record NotApplicable; each task XML is backed up, Settings/Enabled set to false, and readback-verified or the run refuses to commit. Default off: enrollment-management tasks stop running (re-enrollment diagnostics and repair flows are affected); restore = the per-task XML backup. Included by -KitchenSink; an explicit -DisableEnrollmentTasks:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $DisableEnrollmentTasks,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to exporting the committed servicing result to a sibling *-compressed.wim with DISM /Export-Image /Compress:Max /CheckIntegrity and reporting its SHA-256 (spec section 3 step 12), 21st increment. Additive only: the committed working copy is never modified; an existing destination is refused, never overwritten; a failed export leaves the committed copy intact. Default off: no extra compressed copy is produced (disk-cost opt-in). Included by -KitchenSink; an explicit -ExportCompressedCopy:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $ExportCompressedCopy,
+
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing NoAutoRebootWithLoggedOnUsers=1 (W1-0131). Default off since the repository review.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableNoAutoReboot,
 
@@ -215,7 +225,9 @@ param(
     # capability switches (-Backup, -EnableWorkplacePageHide,
     # -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection,
     # DisableRemoteManagementServices - anti-MDM service disable, Start=4,
-    # presence-guarded), the
+    # presence-guarded; SetOobeUnattendAnswers - OOBE unattend answers;
+    # DisableEnrollmentTasks - EnterpriseMgmt task disable;
+    # ExportCompressedCopy - post-commit /Compress:Max export), the
     # default-off catalogue gates (EnableBlockNtlm, EnableCompatibilityPolicies,
     # EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot),
     # the unverified options (EnableUnverifiedWpbtValue,
@@ -234,7 +246,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -349,6 +361,8 @@ $script:RemoteManagementServiceTargets = @(
     @{ Name = 'IntuneManagementExtension'; Claim = 'C-0027' }
 )
 $script:RemoteManagementServicesEvidence = @()
+$script:OobeAnswersResult = $null
+$script:EnrollmentTaskResults = @()
 $script:WorkplacePageHideEvidence = $null
 # Rows whose catalogue label is UNVERIFIED. Populated by Get-PolicyCatalog and
 # disclosed in the plan/preview, the log and the evidence envelope so an operator
@@ -943,6 +957,54 @@ function Write-EvidenceManifest {
             evidence_label = 'UNVERIFIED'
             goal        = 'G5'
             runtime_validation = 'R7 human gate: readback proves Start bytes only; runtime service non-start after reboot is unproven here.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:OobeAnswersResult) {
+        $oobeRec = $script:OobeAnswersResult
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'FILE'
+            path        = 'Windows\Panther\unattend.xml'
+            name        = 'OOBE answers'
+            type        = 'XML-children'
+            desired     = 'HideEULAPage/HideOEMRegistrationScreen/HideOnlineAccountScreens/HideWirelessSetupInOOBE=true; ProtectYourPC=3'
+            before      = $oobeRec.before_sha256
+            after       = $oobeRec.after_sha256
+            passed      = $oobeRec.passed
+            note        = [string]$oobeRec.reason
+            result      = [string]$oobeRec.result
+            added       = @($oobeRec.added)
+            catalogue_id = 'UNATTEND-OOBE-ANSWERS'
+            claims      = @('C-0028')
+            evidence_label = 'SOURCED'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: answer-file bytes verified; OOBE screen suppression and local-account flow must be observed on a disposable boot.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+    foreach ($enrollRec in @($script:EnrollmentTaskResults)) {
+        if ($null -eq $enrollRec) { continue }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'FILE'
+            path        = [string]$enrollRec.task
+            name        = 'Settings/Enabled'
+            type        = 'XML-boolean'
+            desired     = 'false'
+            before      = $enrollRec.before_sha256
+            after       = $enrollRec.after_sha256
+            passed      = $enrollRec.passed
+            note        = [string]$enrollRec.reason
+            result      = [string]$enrollRec.result
+            catalogue_id = 'ENTERPRISEMGMT-TASK-DISABLE'
+            claims      = @('C-0030')
+            evidence_label = 'SOURCED'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: task-file bytes verified; runtime non-execution after boot is unproven here.'
             still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -3590,7 +3652,7 @@ function Add-OfflinePolicyValue {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param([Parameter(Mandatory = $true)][string] $HiveName,
           [Parameter(Mandatory = $true)][hashtable] $Policy)
-    if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName) { throw 'WS1 refuses live registry writes; only its unique offline hive aliases are permitted.' }
+    if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName -and $HiveName -ne $script:DefaultUserHiveName) { throw 'WS1 refuses live registry writes; only its unique offline hive aliases are permitted.' }
     if (-not $PSCmdlet.ShouldProcess("$HiveName\$($Policy.Path)\$($Policy.Name)", 'Write a policy into a script-owned offline hive')) { return }
     $path = "$HiveName\$($Policy.Path)"
     $key = $null
@@ -3768,7 +3830,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.1.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.3.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -3997,8 +4059,18 @@ function Get-PolicyCatalog {
         if (-not (Test-CatalogueRegistryPath -Path $path)) {
             throw "Offline-policy catalogue row '$([string]$setting.id)' has an unsafe registry path '$path'."
         }
-        if ([string]$setting.hive -ne 'SOFTWARE') {
-            throw "Offline-policy catalogue row '$([string]$setting.id)' targets unsupported hive '$([string]$setting.hive)'."
+        $rowHive = [string]$setting.hive
+        if ($rowHive -notin @('SOFTWARE', 'HKCU')) {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' targets unsupported hive '$rowHive'."
+        }
+        # Hive and scope are one decision: SOFTWARE rows are machine-scope; HKCU rows
+        # target the default-user NTUSER.DAT template (the user-scope write path).
+        $rowScope = [string]$setting.scope
+        if ($rowHive -eq 'SOFTWARE' -and $rowScope -ne 'machine') {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' pairs hive SOFTWARE with scope '$rowScope'; expected 'machine'."
+        }
+        if ($rowHive -eq 'HKCU' -and $rowScope -ne 'default-user') {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' pairs hive HKCU with scope '$rowScope'; expected 'default-user'."
         }
         if ($type -notin @('REG_DWORD', 'REG_SZ')) {
             throw "Offline-policy catalogue row '$([string]$setting.id)' has unsupported type '$type'."
@@ -4650,11 +4722,11 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'EnableNoAutoReboot', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.1.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.3.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -6001,6 +6073,432 @@ function Invoke-WS2OfflineRemediation {
 # %SystemRoot%-style environment references. Existing files are backed up as
 # unattend.xml.bak.<sha12> before modification (same convention as the
 # payload/config backups) and the written bytes are hash-verified on readback.
+# OOBE unattend answers (opt-in -SetOobeUnattendAnswers; 21st increment). Evidence:
+# Microsoft Learn ADK unattend OOBE documentation (SOURCED, claim C-0028): the
+# oobeSystem pass Microsoft-Windows-Shell-Setup\OOBE element documents
+# HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens,
+# HideWirelessSetupInOOBE (boolean) and ProtectYourPC (hides the
+# Help-protect-your-computer page; the documented example uses 3).
+# HideLocalAccountScreen is documented Server-only on the same page and is
+# deliberately NOT written. The answer file is created when absent; an existing
+# file is merged only after parse/namespace/root validation, only with MISSING
+# children (existing values are never overwritten), and the original bytes are
+# backed up as unattend.xml.bak.<sha12> first. Readback hash-verifies the
+# written bytes; it proves file content only, not OOBE runtime behaviour (R7).
+function Add-OfflineOobeUnattendAnswers {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Mandatory = $true)][string] $WindowsDir,
+        [Parameter(Mandatory = $true)][string] $RunId,
+        [AllowNull()][string] $EvidenceDirectory
+    )
+    $nsUnattend = 'urn:schemas-microsoft-com:unattend'
+    $nsWcm = 'http://schemas.microsoft.com/WMIConfig/2002/State'
+    $nsXsi = 'http://www.w3.org/2001/XMLSchema-instance'
+    $nsXmlns = 'http://www.w3.org/2000/xmlns/'
+    $pantherDir = Join-Path $WindowsDir 'Panther'
+    $unattendPath = Join-Path $pantherDir 'unattend.xml'
+    $result = [ordered]@{
+        action = 'oobe-unattend-answers'
+        claim = 'C-0028'
+        run_id = $RunId
+        path = $unattendPath
+        result = ''
+        reason = ''
+        added = @()
+        before_sha256 = $null
+        after_sha256 = $null
+        backup_path = $null
+        passed = $null
+    }
+    $desired = [ordered]@{
+        HideEULAPage = 'true'
+        HideOEMRegistrationScreen = 'true'
+        HideOnlineAccountScreens = 'true'
+        HideWirelessSetupInOOBE = 'true'
+        ProtectYourPC = '3'
+    }
+    $serialize = {
+        param($doc)
+        $declNode = $doc.FirstChild
+        if ($null -ne $declNode -and $declNode.NodeType -eq [System.Xml.XmlNodeType]::XmlDeclaration) {
+            ([System.Xml.XmlDeclaration]$declNode).Encoding = 'utf-8'
+        }
+        $ms = New-Object System.IO.MemoryStream
+        $writerSettings = New-Object System.Xml.XmlWriterSettings
+        $writerSettings.Encoding = New-Object System.Text.UTF8Encoding($false)
+        $writerSettings.Indent = $true
+        $writerSettings.NewLineChars = "`r`n"
+        $writer = [System.Xml.XmlWriter]::Create($ms, $writerSettings)
+        $doc.Save($writer)
+        $writer.Flush()
+        $writer.Dispose()
+        $bytes = $ms.ToArray()
+        $ms.Dispose()
+        return $bytes
+    }
+    $buildFresh = {
+        $text = '<unattend xmlns="' + $nsUnattend + '">' +
+            '<settings pass="oobeSystem">' +
+            '<component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="' + $nsWcm + '" xmlns:xsi="' + $nsXsi + '">' +
+            '<OOBE>' +
+            '<HideEULAPage>true</HideEULAPage>' +
+            '<HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>' +
+            '<HideOnlineAccountScreens>true</HideOnlineAccountScreens>' +
+            '<HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>' +
+            '<ProtectYourPC>3</ProtectYourPC>' +
+            '</OOBE>' +
+            '</component>' +
+            '</settings>' +
+            '</unattend>'
+        $fresh = New-Object System.Xml.XmlDocument
+        $fresh.LoadXml($text)
+        return $fresh
+    }
+    if (-not (Test-Path -LiteralPath $pantherDir -PathType Container)) {
+        if ($WhatIfPreference) {
+            $result['result'] = 'Planned'
+            $result['reason'] = 'WhatIf preview; Panther directory and answer file not created.'
+            return [pscustomobject]$result
+        }
+        New-Item -ItemType Directory -Path $pantherDir -Force | Out-Null
+    }
+    if (Test-Path -LiteralPath $unattendPath -PathType Leaf) {
+        $oldBytes = [System.IO.File]::ReadAllBytes($unattendPath)
+        $oldSha = Get-Sha256FileHex -Path $unattendPath
+        $result['before_sha256'] = $oldSha
+        try {
+            $answerText = [System.IO.File]::ReadAllText($unattendPath)
+            $doc = New-Object System.Xml.XmlDocument
+            $doc.PreserveWhitespace = $false
+            $doc.LoadXml($answerText)
+        }
+        catch {
+            $result['result'] = 'Blocked'
+            $result['reason'] = 'existing answer file could not be parsed as XML; merge refused: ' + $_.Exception.Message
+            return [pscustomobject]$result
+        }
+        if ($doc.DocumentElement.LocalName -ne 'unattend' -or $doc.DocumentElement.NamespaceURI -ne $nsUnattend) {
+            $result['result'] = 'Blocked'
+            $result['reason'] = 'existing answer file root is not {urn:schemas-microsoft-com:unattend}unattend; merge refused'
+            return [pscustomobject]$result
+        }
+        $nsMgr = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
+        $nsMgr.AddNamespace('u', $nsUnattend)
+        $settings = $doc.SelectSingleNode('/u:unattend/u:settings[@pass="oobeSystem"]', $nsMgr)
+        $component = $null
+        $oobe = $null
+        if ($null -ne $settings) {
+            $component = $settings.SelectSingleNode('u:component[@name="Microsoft-Windows-Shell-Setup"]', $nsMgr)
+        }
+        if ($null -ne $component) {
+            foreach ($child in $component.ChildNodes) {
+                if ($child.NodeType -eq [System.Xml.XmlNodeType]::Element -and $child.LocalName -ne 'OOBE') {
+                    $result['result'] = 'Blocked'
+                    $result['reason'] = 'existing oobeSystem Microsoft-Windows-Shell-Setup component contains "' + $child.LocalName + '" beyond OOBE; merge refused'
+                    return [pscustomobject]$result
+                }
+            }
+            $oobe = $component.SelectSingleNode('u:OOBE', $nsMgr)
+        }
+        $added = @()
+        if ($null -eq $settings) {
+            $settings = $doc.CreateElement('settings', $nsUnattend)
+            $settings.SetAttribute('pass', 'oobeSystem')
+            $doc.DocumentElement.AppendChild($settings) | Out-Null
+            $added += 'settings[oobeSystem]'
+        }
+        if ($null -eq $component) {
+            $component = $doc.CreateElement('component', $nsUnattend)
+            $component.SetAttribute('name', 'Microsoft-Windows-Shell-Setup')
+            $component.SetAttribute('processorArchitecture', 'amd64')
+            $component.SetAttribute('publicKeyToken', '31bf3856ad364e35')
+            $component.SetAttribute('language', 'neutral')
+            $component.SetAttribute('versionScope', 'nonSxS')
+            $attrWcm = $doc.CreateAttribute('xmlns', 'wcm', $nsXmlns)
+            $attrWcm.Value = $nsWcm
+            $component.SetAttributeNode($attrWcm) | Out-Null
+            $attrXsi = $doc.CreateAttribute('xmlns', 'xsi', $nsXmlns)
+            $attrXsi.Value = $nsXsi
+            $component.SetAttributeNode($attrXsi) | Out-Null
+            $settings.AppendChild($component) | Out-Null
+            $added += 'component[Microsoft-Windows-Shell-Setup]'
+        }
+        if ($null -eq $oobe) {
+            $oobe = $doc.CreateElement('OOBE', $nsUnattend)
+            $component.AppendChild($oobe) | Out-Null
+            $added += 'OOBE'
+        }
+        foreach ($key in $desired.Keys) {
+            $existing = $oobe.SelectSingleNode('u:' + $key, $nsMgr)
+            if ($null -eq $existing) {
+                $node = $doc.CreateElement($key, $nsUnattend)
+                $node.InnerText = [string]$desired[$key]
+                $oobe.AppendChild($node) | Out-Null
+                $added += $key
+            }
+        }
+        if ($added.Count -eq 0) {
+            $result['result'] = 'NoChange'
+            $result['reason'] = 'all OOBE answer children already present with existing values; nothing written (existing values are never overwritten)'
+            $result['after_sha256'] = $oldSha
+            $result['passed'] = $true
+            return [pscustomobject]$result
+        }
+        $newBytes = & $serialize $doc
+        $mergedText = [System.Text.Encoding]::UTF8.GetString($newBytes)
+        try {
+            $recheck = New-Object System.Xml.XmlDocument
+            $recheck.LoadXml($mergedText)
+        }
+        catch {
+            $result['result'] = 'Blocked'
+            $result['reason'] = 'merged answer file failed re-validation; nothing written: ' + $_.Exception.Message
+            return [pscustomobject]$result
+        }
+        if ($recheck.DocumentElement.LocalName -ne 'unattend' -or $recheck.DocumentElement.NamespaceURI -ne $nsUnattend) {
+            $result['result'] = 'Blocked'
+            $result['reason'] = 'merged answer file root/namespace mismatch; nothing written'
+            return [pscustomobject]$result
+        }
+        if ([string]::IsNullOrWhiteSpace($EvidenceDirectory)) {
+            $result['result'] = 'Blocked'
+            $result['reason'] = 'No evidence directory: set -EvidenceManifestPath or -LogPath so the original unattend.xml can be backed up before it is changed.'
+            return [pscustomobject]$result
+        }
+        if (-not (Test-Path -LiteralPath $EvidenceDirectory -PathType Container)) {
+            $result['result'] = 'Blocked'
+            $result['reason'] = "Evidence directory does not exist: '$EvidenceDirectory'."
+            return [pscustomobject]$result
+        }
+        $backupName = 'unattend.xml.bak-' + $oldSha.Substring(0, 12)
+        $backupPath = Join-Path $EvidenceDirectory $backupName
+        if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+            $existingBackupHash = Get-Sha256FileHex -Path $backupPath
+            if ($existingBackupHash -ne $oldSha) {
+                $result['result'] = 'Blocked'
+                $result['reason'] = "Backup '$backupPath' exists with different content; refusing to overwrite evidence."
+                return [pscustomobject]$result
+            }
+        }
+        elseif ($PSCmdlet.ShouldProcess($unattendPath, 'Back up the original unattend.xml, then add missing OOBE answer children')) {
+            [System.IO.File]::WriteAllBytes($backupPath, $oldBytes)
+        }
+        else {
+            $result['result'] = 'NotApplicable'
+            $result['reason'] = 'Backup declined by ShouldProcess; answer file left unchanged.'
+            return [pscustomobject]$result
+        }
+        $result['backup_path'] = $backupPath
+        if ($WhatIfPreference) {
+            $result['result'] = 'Planned'
+            $result['reason'] = 'WhatIf preview; merged answers computed but not written.'
+            return [pscustomobject]$result
+        }
+        [System.IO.File]::WriteAllBytes($unattendPath, $newBytes)
+        $afterSha = Get-Sha256FileHex -Path $unattendPath
+        $result['after_sha256'] = $afterSha
+        $shaCheck = [System.Security.Cryptography.SHA256]::Create()
+        try { $expectedSha = ([System.BitConverter]::ToString($shaCheck.ComputeHash($newBytes)) -replace '-', '').ToLowerInvariant() }
+        finally { $shaCheck.Dispose() }
+        $result['passed'] = ($afterSha -eq $expectedSha)
+        $result['added'] = $added
+        if ($result['passed']) {
+            $result['result'] = 'AppliedOffline'
+            $result['reason'] = 'missing OOBE answer children added; original answer file backed up beside the evidence manifest; readback hash-verified (file bytes only, not OOBE behaviour).'
+        }
+        else {
+            $result['result'] = 'Blocked'
+            $result['reason'] = 'unattend.xml readback hash mismatch after write; image must not commit on this state.'
+        }
+        return [pscustomobject]$result
+    }
+    # No existing answer file: create one containing only the OOBE answers.
+    if ($WhatIfPreference) {
+        $result['result'] = 'Planned'
+        $result['reason'] = 'WhatIf preview; answer file not created.'
+        return [pscustomobject]$result
+    }
+    $freshDoc = & $buildFresh
+    $newBytes = & $serialize $freshDoc
+    [System.IO.File]::WriteAllBytes($unattendPath, $newBytes)
+    $afterSha = Get-Sha256FileHex -Path $unattendPath
+    $result['after_sha256'] = $afterSha
+    $shaCheck2 = [System.Security.Cryptography.SHA256]::Create()
+    try { $expectedSha = ([System.BitConverter]::ToString($shaCheck2.ComputeHash($newBytes)) -replace '-', '').ToLowerInvariant() }
+    finally { $shaCheck2.Dispose() }
+    $result['passed'] = ($afterSha -eq $expectedSha)
+    $result['added'] = @('new unattend.xml', 'settings[oobeSystem]', 'component[Microsoft-Windows-Shell-Setup]', 'OOBE') + @($desired.Keys)
+    if ($result['passed']) {
+        $result['result'] = 'AppliedOffline'
+        $result['reason'] = 'new unattend.xml created with the OOBE answer children; readback hash-verified (file bytes only, not OOBE behaviour).'
+    }
+    else {
+        $result['result'] = 'Blocked'
+        $result['reason'] = 'unattend.xml readback hash mismatch after create; image must not commit on this state.'
+    }
+    return [pscustomobject]$result
+}
+
+# EnterpriseMgmt enrollment-task disable (opt-in -DisableEnrollmentTasks; 21st
+# increment). Evidence: Microsoft Learn Intune auto-enrollment troubleshooting
+# (SOURCED, claim C-0030) documents the auto-enrollment task "Schedule created by
+# enrollment client for automatically enrolling in MDM from Microsoft Entra ID"
+# under Microsoft\Windows\EnterpriseMgmt; PushLaunch/PushRenewal/Schedule #N tasks
+# under each EnrollmentID folder are corroborated by maintainer documentation
+# (lead). Same mechanics as Disable-OfflineDeviceJoinTask: BOM-preserving
+# Settings/Enabled flip to false, single-element refusal, XML re-validation
+# before write, per-file backup into the evidence directory, and readback that
+# must show Enabled=false or the run refuses to commit. Presence-guarded: a
+# missing task file is NotApplicable, never an error. Runtime non-execution is an
+# R7 observation.
+function Disable-OfflineEnrollmentTask {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Mandatory = $true)][string] $ImageRoot,
+        [Parameter(Mandatory = $true)][string] $RunId,
+        [AllowNull()][string] $EvidenceDirectory,
+        [Parameter(Mandatory = $true)][string] $TaskRelativePath
+    )
+    $taskFile = Join-Path $ImageRoot $TaskRelativePath
+    $safeLeaf = [System.IO.Path]::GetFileName($TaskRelativePath) -replace '[^A-Za-z0-9._-]', '_'
+    $result = [ordered]@{
+        task = $TaskRelativePath
+        claim = 'C-0030'
+        run_id = $RunId
+        file = $taskFile
+        result = ''
+        reason = ''
+        before_sha256 = $null
+        after_sha256 = $null
+        backup_path = $null
+        passed = $null
+    }
+    if (-not (Test-Path -LiteralPath $taskFile -PathType Leaf)) {
+        $result['result'] = 'NotApplicable'
+        $result['reason'] = 'Enrollment task file is not present in this image.'
+        return [pscustomobject]$result
+    }
+    $originalBytes = [System.IO.File]::ReadAllBytes($taskFile)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $beforeHash = ([System.BitConverter]::ToString($sha.ComputeHash($originalBytes)) -replace '-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    $result['before_sha256'] = $beforeHash
+    $bomPrefix = @()
+    if ($originalBytes.Length -ge 2 -and $originalBytes[0] -eq 0xFF -and $originalBytes[1] -eq 0xFE) {
+        $encoding = [System.Text.Encoding]::Unicode
+        $bomPrefix = @(0xFF, 0xFE)
+    }
+    elseif ($originalBytes.Length -ge 3 -and $originalBytes[0] -eq 0xEF -and $originalBytes[1] -eq 0xBB -and $originalBytes[2] -eq 0xBF) {
+        $encoding = New-Object System.Text.UTF8Encoding($false)
+        $bomPrefix = @(0xEF, 0xBB, 0xBF)
+    }
+    else { $encoding = New-Object System.Text.UTF8Encoding($false) }
+    $xmlText = $encoding.GetString($originalBytes)
+    if ($bomPrefix.Count -gt 0) { $xmlText = $xmlText.Substring(1) }
+    $settingsPattern = '(?s)(<Settings>[\s\S]*?<Enabled>)(true|false)(</Enabled>)'
+    $matchesFound = [regex]::Matches($xmlText, $settingsPattern)
+    if ($matchesFound.Count -lt 1) {
+        $result['result'] = 'Blocked'
+        $result['reason'] = 'Task XML has no Settings/Enabled element; refusing to guess where a disabled state belongs.'
+        return [pscustomobject]$result
+    }
+    if ($matchesFound.Count -gt 1) {
+        $result['result'] = 'Blocked'
+        $result['reason'] = "Task XML has $($matchesFound.Count) Settings/Enabled elements; expected exactly one."
+        return [pscustomobject]$result
+    }
+    if ($matchesFound[0].Groups[2].Value -eq 'false') {
+        $result['result'] = 'NotApplicable'
+        $result['reason'] = 'Enrollment task is already disabled in this image.'
+        $result['after_sha256'] = $beforeHash
+        $result['passed'] = $true
+        return [pscustomobject]$result
+    }
+    $newText = [regex]::Replace($xmlText, $settingsPattern, '$1false$3')
+    $bodyBytes = $encoding.GetBytes($newText)
+    $probeBytes = New-Object byte[] ($bomPrefix.Count + $bodyBytes.Length)
+    for ($bomIndex = 0; $bomIndex -lt $bomPrefix.Count; $bomIndex++) {
+        $probeBytes[$bomIndex] = [byte]$bomPrefix[$bomIndex]
+    }
+    [Array]::Copy($bodyBytes, 0, $probeBytes, $bomPrefix.Count, $bodyBytes.Length)
+    try {
+        $xmlSettings = New-Object System.Xml.XmlReaderSettings
+        $xmlSettings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+        $xmlSettings.XmlResolver = $null
+        $memory = New-Object System.IO.MemoryStream(,$probeBytes)
+        try {
+            $reader = [System.Xml.XmlReader]::Create($memory, $xmlSettings)
+            $document = New-Object System.Xml.XmlDocument
+            $document.XmlResolver = $null
+            $document.Load($reader)
+            if ($null -eq $document.DocumentElement -or $document.DocumentElement.LocalName -ne 'Task') { throw 'XML document root is not a Task element.' }
+        }
+        finally { $memory.Dispose() }
+    }
+    catch {
+        $result['result'] = 'Blocked'
+        $result['reason'] = "Edited task XML failed validation: $($_.Exception.Message)"
+        return [pscustomobject]$result
+    }
+    if ($WhatIfPreference) {
+        $result['result'] = 'Planned'
+        $result['reason'] = 'WhatIf preview; task file not modified.'
+        return [pscustomobject]$result
+    }
+    if ([string]::IsNullOrWhiteSpace($EvidenceDirectory)) {
+        $result['result'] = 'Blocked'
+        $result['reason'] = 'No evidence directory: set -EvidenceManifestPath or -LogPath so the original enrollment task XML can be backed up before it is changed.'
+        return [pscustomobject]$result
+    }
+    if (-not (Test-Path -LiteralPath $EvidenceDirectory -PathType Container)) {
+        $result['result'] = 'Blocked'
+        $result['reason'] = "Evidence directory does not exist: '$EvidenceDirectory'."
+        return [pscustomobject]$result
+    }
+    $backupName = 'EnrollmentTask-' + $safeLeaf + '.xml.bak-' + $beforeHash.Substring(0, 12)
+    $backupPath = Join-Path $EvidenceDirectory $backupName
+    if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+        $existingBackup = [System.IO.File]::ReadAllBytes($backupPath)
+        $shaB = [System.Security.Cryptography.SHA256]::Create()
+        try { $existingHash = ([System.BitConverter]::ToString($shaB.ComputeHash($existingBackup)) -replace '-', '').ToLowerInvariant() }
+        finally { $shaB.Dispose() }
+        if ($existingHash -ne $beforeHash) {
+            $result['result'] = 'Blocked'
+            $result['reason'] = "Backup '$backupPath' exists with different content; refusing to overwrite evidence."
+            return [pscustomobject]$result
+        }
+    }
+    elseif ($PSCmdlet.ShouldProcess($taskFile, 'Back up the original enrollment task XML, then set Settings/Enabled to false')) {
+        [System.IO.File]::WriteAllBytes($backupPath, $originalBytes)
+    }
+    else {
+        $result['result'] = 'NotApplicable'
+        $result['reason'] = 'Backup declined by ShouldProcess; task file left unchanged.'
+        return [pscustomobject]$result
+    }
+    $result['backup_path'] = $backupPath
+    [System.IO.File]::WriteAllBytes($taskFile, $probeBytes)
+    $verifyBytes = [System.IO.File]::ReadAllBytes($taskFile)
+    $shaV = [System.Security.Cryptography.SHA256]::Create()
+    try { $afterHash = ([System.BitConverter]::ToString($shaV.ComputeHash($verifyBytes)) -replace '-', '').ToLowerInvariant() }
+    finally { $shaV.Dispose() }
+    $result['after_sha256'] = $afterHash
+    $verifyText = $encoding.GetString($verifyBytes)
+    if ($bomPrefix.Count -gt 0) { $verifyText = $verifyText.Substring(1) }
+    $verifyMatch = [regex]::Match($verifyText, $settingsPattern)
+    $result['passed'] = ($verifyMatch.Success -and $verifyMatch.Groups[2].Value -eq 'false')
+    if ($result['passed']) {
+        $result['result'] = 'AppliedOffline'
+        $result['reason'] = 'Settings/Enabled flipped to false; original enrollment task XML backed up beside the evidence manifest or log.'
+    }
+    else {
+        $result['result'] = 'Blocked'
+        $result['reason'] = 'Task XML readback does not show Settings/Enabled=false; image must not commit on this state.'
+    }
+    return [pscustomobject]$result
+}
+
 function New-SpecializeRunSynchronousEntry {
     [CmdletBinding()]
     param(
@@ -6475,7 +6973,7 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.1.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.3.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
     Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
     Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
@@ -6504,7 +7002,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '0.1.0'
+$script:PayloadVersion = '0.3.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -7752,7 +8250,7 @@ exit 0
     }
     $configObject = [ordered]@{
         schema                 = 'wimservicer-firstboot-config/1'
-        payload_version        = '0.1.0'
+        payload_version        = '0.3.0'
         servicer_sha256        = $ServicerSha256
         run_id                 = $RunId
         nvram_mode             = $NvramMode
@@ -8037,7 +8535,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.1.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.3.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -8222,6 +8720,9 @@ try {
         if (-not $PSBoundParameters.ContainsKey('EnableRemoteManagementWinRM')) { $EnableRemoteManagementWinRM = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableNoAutoReboot')) { $EnableNoAutoReboot = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableRemoteManagementServices')) { $DisableRemoteManagementServices = $true }
+        if (-not $PSBoundParameters.ContainsKey('SetOobeUnattendAnswers')) { $SetOobeUnattendAnswers = $true }
+        if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentTasks')) { $DisableEnrollmentTasks = $true }
+        if (-not $PSBoundParameters.ContainsKey('ExportCompressedCopy')) { $ExportCompressedCopy = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableUnverifiedWpbtValue')) { $EnableUnverifiedWpbtValue = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableUnverifiedWorkplaceJoinValue')) { $EnableUnverifiedWorkplaceJoinValue = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableUnsourcedCatalogueRows')) { $EnableUnsourcedCatalogueRows = $true }
@@ -8229,9 +8730,9 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
         if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-0.1.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-0.3.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"
@@ -8374,7 +8875,7 @@ try {
     $plannedImage = $ImageFile
     if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) { $plannedImage = $script:WorkingCopyPathResolved }
     $wpbtPlan = if ($EnableUnverifiedWpbtValue) { 'opt-in write of unverified DisableWpbtExecution value' } else { 'WPBT value unchanged (opt-in not selected)' }
-    Write-StatusLog "Plan: source '$ImageFile'; servicing target '$plannedImage', index $resolvedIndex; $wpbtPlan; $($catalog.Count) SOFTWARE values; discard=$Discard; backup=$Backup; backup overwrite=never; verification=$(-not $SkipVerification)."
+    Write-StatusLog "Plan: source '$ImageFile'; servicing target '$plannedImage', index $resolvedIndex; $wpbtPlan; $($catalog.Count) policy values (SOFTWARE + default-user); discard=$Discard; backup=$Backup; backup overwrite=never; verification=$(-not $SkipVerification)."
     $plannedMount = if ([string]::IsNullOrEmpty($MountDir)) { '<automatic path under system temporary directory, chosen after approval>' } else { $MountDir }
     $plannedScratch = if ([string]::IsNullOrEmpty($ScratchDir)) { '<DISM default>' } else { $ScratchDir }
     $plannedLog = if ([string]::IsNullOrEmpty($LogPath)) { '<none>' } else { $LogPath }
@@ -8403,7 +8904,8 @@ try {
         }
         foreach ($item in $catalog) {
             $unverifiedSuffix = if ([string]$item.Label -like 'UNVERIFIED*') { ' [UNVERIFIED: ' + [string]$item.CatalogueId + ']' } else { '' }
-            Write-StatusLog "Would set HKLM\SOFTWARE\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]$unverifiedSuffix"
+            $itemHivePrefix = if ([string]$item.Hive -eq 'HKCU') { 'HKCU (default-user template)' } else { 'HKLM\SOFTWARE' }
+            Write-StatusLog "Would set $itemHivePrefix\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]$unverifiedSuffix"
         }
         if ($script:EgressRules.Count -gt 0) {
             foreach ($egressRule in $script:EgressRules) {
@@ -8436,6 +8938,16 @@ try {
         if ($DisableRemoteManagementServices) {
             $svcPlanNames = (@($script:RemoteManagementServiceTargets | ForEach-Object { $_.Name })) -join ', '
             Write-StatusLog "Would disable remote management services (set Start=4 under the offline SYSTEM hive; presence-guarded, absent services stay NotApplicable): $svcPlanNames. Opt-in not executed under -WhatIf." -Level Warning
+        }
+        if ($SetOobeUnattendAnswers) {
+            Write-StatusLog 'Would write OOBE unattend answers (HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - create-or-merge with backup, validation and readback; opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($DisableEnrollmentTasks) {
+            Write-StatusLog 'Would disable EnterpriseMgmt enrollment task XML files under Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt (presence-guarded; per-file backup, Settings/Enabled=false, readback); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        Write-StatusLog 'Would inventory provisioned Appx packages and capabilities (read-only DISM /Image /Get-ProvisionedAppxPackages and /Get-Capabilities; nothing removed).' -Level Warning
+        if ($ExportCompressedCopy) {
+            Write-StatusLog 'Would export the committed servicing result to a sibling *-compressed.wim (DISM /Export-Image /Compress:Max /CheckIntegrity) with SHA-256 report after commit; opt-in, not executed under -WhatIf.' -Level Warning
         }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
@@ -8878,6 +9390,46 @@ try {
             Write-StatusLog "Time-provider inventory failed; no time-provider configuration was changed: $($_.Exception.Message)" -Level Warning
         }
 
+        # --- Read-only provisioned Appx + capability inventories (21st increment;
+        # SOURCED DISM app-package servicing docs, claim C-0031: /Get-ProvisionedAppxPackages
+        # and /Get-Capabilities are documented for offline /Image servicing). Read-only:
+        # presence/state records only. No package or capability is added, removed or
+        # classified here; removals are operator-scope with curated lists (dossier:
+        # docs/antimdm-artifact-dossier.md).
+        try {
+            $appxLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (read-only inventory)')
+            $appxNames = @($appxLines | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\s*Package Name\s*:' } | ForEach-Object { ($_ -replace '^\s*Package Name\s*:\s*', '').Trim() })
+            Write-StatusLog "Offline provisioned-Appx inventory: $($appxNames.Count) package(s); names only, no classification or removal (read-only)."
+            foreach ($appxName in $appxNames) {
+                Write-StatusLog ('ProvisionedAppx record: ' + (ConvertTo-Json -Compress -Depth 3 -InputObject @{ package = $appxName; status = 'Inventoried' }))
+            }
+        }
+        catch {
+            Write-StatusLog "Provisioned-Appx inventory failed; nothing was removed: $($_.Exception.Message)" -Level Warning
+        }
+        try {
+            $capLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/Get-Capabilities') -Description 'DISM /Get-Capabilities (read-only inventory)')
+            $capRecords = @()
+            $currentCap = $null
+            foreach ($capLine in ($capLines | ForEach-Object { [string]$_ })) {
+                if ($capLine -match '^\s*Capability Identity\s*:\s*(.+)\s*$') {
+                    if ($null -ne $currentCap) { $capRecords += $currentCap }
+                    $currentCap = @{ capability = $Matches[1].Trim(); state = 'unknown' }
+                }
+                elseif ($null -ne $currentCap -and $capLine -match '^\s*State\s*:\s*(.+)\s*$') {
+                    $currentCap['state'] = $Matches[1].Trim()
+                }
+            }
+            if ($null -ne $currentCap) { $capRecords += $currentCap }
+            Write-StatusLog "Offline capability inventory: $($capRecords.Count) capability record(s); identity/state only, no add or remove (read-only)."
+            foreach ($capRecord in $capRecords) {
+                Write-StatusLog ('Capability record: ' + (ConvertTo-Json -Compress -Depth 3 -InputObject @{ capability = [string]$capRecord.capability; state = [string]$capRecord.state; status = 'Inventoried' }))
+            }
+        }
+        catch {
+            Write-StatusLog "Capability inventory failed; nothing was changed: $($_.Exception.Message)" -Level Warning
+        }
+
         # UNVERIFIED C-0012: community recipe, not a supported behavior contract.
         # See docs/live-lab-validation-plan.md and docs/antimdm-scope.md. Readback proves
         # bytes, not WPBT suppression;
@@ -8953,6 +9505,80 @@ try {
                 Write-StatusLog ("Automatic-Device-Join task action failed: " + [string]$taskAction.reason) -Level Error
                 throw ("Automatic-Device-Join task readback failed after a write: " + [string]$taskAction.reason)
             }
+        }
+
+        # --- Anti-MDM: OOBE unattend answers (opt-in -SetOobeUnattendAnswers, 21st
+        # increment; claim C-0028 SOURCED, Microsoft Learn ADK unattend OOBE docs).
+        # Create-or-merge with backup, validation and hash readback; existing answer
+        # values are never overwritten; unsafe files record Blocked and nothing is
+        # written. Default off; -WhatIf discloses the plan only.
+        $script:OobeAnswersResult = $null
+        if ($SetOobeUnattendAnswers) {
+            $oobeEvidenceDir = Get-Ws1EvidenceDirectory
+            $oobeAction = Add-OfflineOobeUnattendAnswers -WindowsDir (Join-Path $script:MountDirPath 'Windows') -RunId $runId -EvidenceDirectory $oobeEvidenceDir -Confirm:$false
+            $script:OobeAnswersResult = $oobeAction
+            if ([string]$oobeAction.result -eq 'AppliedOffline') {
+                Write-StatusLog ("OOBE unattend answers applied (added: " + (@($oobeAction.added) -join ', ') + "); original backed up at '" + [string]$oobeAction.backup_path + "'.") -Level Success
+            }
+            elseif ([string]$oobeAction.result -eq 'NoChange') {
+                Write-StatusLog ("OOBE unattend answers: " + [string]$oobeAction.reason)
+            }
+            elseif ([string]$oobeAction.result -eq 'Blocked') {
+                Write-StatusLog ("OOBE unattend answers NOT changed (recorded as Blocked): " + [string]$oobeAction.reason) -Level Warning
+            }
+            else {
+                Write-StatusLog ("OOBE unattend answers action: " + [string]$oobeAction.result + ' - ' + [string]$oobeAction.reason)
+            }
+        }
+        else {
+            Write-StatusLog 'OOBE unattend answers skipped: opt-in switch not selected; answer file unchanged.'
+        }
+
+        # --- Anti-MDM: EnterpriseMgmt enrollment-task disable (opt-in
+        # -DisableEnrollmentTasks, 21st increment; claim C-0030 SOURCED, Microsoft
+        # Learn Intune auto-enrollment troubleshooting). Presence-guarded per file:
+        # no EnterpriseMgmt tree -> NotApplicable; per-file backup + Settings/Enabled
+        # flip + readback; any Blocked file refuses the commit at the aggregate gate.
+        # Default off; -WhatIf discloses the plan only.
+        $script:EnrollmentTaskResults = @()
+        if ($DisableEnrollmentTasks) {
+            $enrollTaskRoot = Join-Path $script:MountDirPath 'Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt'
+            $enrollTaskEvidenceDir = Get-Ws1EvidenceDirectory
+            if (-not (Test-Path -LiteralPath $enrollTaskRoot -PathType Container)) {
+                $script:EnrollmentTaskResults += [pscustomobject]@{ task = 'Microsoft\Windows\EnterpriseMgmt'; claim = 'C-0030'; result = 'NotApplicable'; reason = 'No EnterpriseMgmt task directory in this image (no enrollment tasks present).'; passed = $true }
+                Write-StatusLog 'EnterpriseMgmt enrollment tasks: no task directory in this image (NotApplicable; no write).'
+            }
+            else {
+                $enrollTaskFiles = @(Get-ChildItem -LiteralPath $enrollTaskRoot -Recurse -File -ErrorAction Stop)
+                if ($enrollTaskFiles.Count -eq 0) {
+                    $script:EnrollmentTaskResults += [pscustomobject]@{ task = 'Microsoft\Windows\EnterpriseMgmt'; claim = 'C-0030'; result = 'NotApplicable'; reason = 'EnterpriseMgmt directory exists but contains no task files.'; passed = $true }
+                    Write-StatusLog 'EnterpriseMgmt enrollment tasks: directory empty (NotApplicable; no write).'
+                }
+                else {
+                    $enrollApplied = 0
+                    $enrollNoChange = 0
+                    $enrollNotApplicable = 0
+                    $enrollBlocked = 0
+                    foreach ($enrollTaskFile in $enrollTaskFiles) {
+                        $enrollRel = $enrollTaskFile.FullName.Substring($script:MountDirPath.Length).TrimStart('\')
+                        $enrollAction = Disable-OfflineEnrollmentTask -ImageRoot $script:MountDirPath -RunId $runId -EvidenceDirectory $enrollTaskEvidenceDir -TaskRelativePath $enrollRel -Confirm:$false
+                        $script:EnrollmentTaskResults += $enrollAction
+                        $enrollState = [string]$enrollAction.result
+                        if ($enrollState -eq 'AppliedOffline') { $enrollApplied++ }
+                        elseif ($enrollState -eq 'NotApplicable') { $enrollNotApplicable++ }
+                        elseif ($enrollState -eq 'Blocked') { $enrollBlocked++ }
+                        else { $enrollNoChange++ }
+                        Write-StatusLog ("Enrollment task " + $enrollRel + ': ' + $enrollState + ' - ' + [string]$enrollAction.reason)
+                    }
+                    Write-StatusLog ("EnterpriseMgmt enrollment-task disable summary: applied=" + $enrollApplied + ', already-disabled/other=' + $enrollNoChange + ', not-present=' + $enrollNotApplicable + ', blocked=' + $enrollBlocked + ' (of ' + $enrollTaskFiles.Count + ' file(s)).')
+                    if ($enrollBlocked -gt 0) {
+                        throw ("$enrollBlocked EnterpriseMgmt enrollment task file(s) recorded Blocked (see log); refusing to commit on an unverified task state.")
+                    }
+                }
+            }
+        }
+        else {
+            Write-StatusLog 'EnterpriseMgmt enrollment-task disable skipped: opt-in switch not selected; task files unchanged.'
         }
 
         # --- Anti-MDM: disable remote-management services (opt-in
@@ -9071,7 +9697,15 @@ try {
         # --- SOFTWARE hive: policy catalog ---
         Write-StatusLog '--- SOFTWARE hive: policy registry values ---'
         $catalog = @(Get-PolicyCatalog -Snapshot $script:CatalogueSnapshot)
-        Write-StatusLog "Policy catalog contains $($catalog.Count) values after -Skip* filtering."
+        # Split user-scope rows (hive HKCU) from machine-scope rows: the machine
+        # loop below writes only SOFTWARE-hive rows; user rows are written against
+        # the default-user NTUSER.DAT template after the profile inventory.
+        $userCatalog = @($catalog | Where-Object { [string]$_.Hive -eq 'HKCU' })
+        $catalog = @($catalog | Where-Object { [string]$_.Hive -ne 'HKCU' })
+        Write-StatusLog "Policy catalog contains $($catalog.Count) machine-scope values after -Skip* filtering."
+        if ($userCatalog.Count -gt 0) {
+            Write-StatusLog "User-scope policy rows: $($userCatalog.Count) (default-user NTUSER.DAT template; written on a real apply only, read back before unload)."
+        }
         if ($catalog.Count -eq 0) {
             Write-StatusLog 'Catalog is empty after filtering (all categories skipped). Nothing to write to SOFTWARE hive.' -Level Warning
         }
@@ -9439,6 +10073,69 @@ try {
             $script:DefaultUserProfileSummary = [ordered]@{ status = 'absent'; hive = 'Users\Default\NTUSER.DAT'; note = 'no Default-User NTUSER.DAT present in the mounted image' }
         }
 
+        # --- Default-User policy catalog: user-scope catalogue rows ----------------
+        # The default-user template is the only profile namespace an offline image can
+        # express: these writes affect profiles created after servicing. The hive is
+        # mounted under the run-unique alias, every value is read back before unload,
+        # and a failed unload surfaces through the run's cleanup path (same contract
+        # as the SOFTWARE hive). An absent NTUSER.DAT refuses instead of skipping.
+        if ($userCatalog.Count -gt 0) {
+            Write-StatusLog "--- Default-User hive: user-scope policy registry values ($($userCatalog.Count)) ---"
+            if (-not (Test-Path -LiteralPath $defaultUserHiveFile -PathType Leaf)) {
+                throw "User-scope catalogue rows are selected but 'Users\Default\NTUSER.DAT' is missing from the mounted image; refusing to continue so default-on user-scope writes are never silently skipped."
+            }
+            Mount-OfflineHive -HiveName $script:DefaultUserHiveName -HiveFile $defaultUserHiveFile -Confirm:$false
+            foreach ($policy in $userCatalog) {
+                $before = Test-OfflinePolicyValue -HiveName $script:DefaultUserHiveName -Policy $policy
+                $row = @{
+                    Hive = 'HKCU'; Path = $policy.Path; Name = $policy.Name; Type = $policy.Type; Category = $policy.Category
+                    Desired = $policy.Data; Before = $before.Actual; BeforeKind = $before.ActualKind
+                    After = $null; AfterKind = $null; Passed = $null
+                    CatalogueId = $policy.CatalogueId; Claims = @($policy.Claims); Label = $policy.Label
+                    Goal = $policy.Goal; RuntimeValidation = $policy.RuntimeValidation; Applicability = $policy.Applicability
+                }
+                $null = $script:EvidenceRows.Add($row)
+                Add-OfflinePolicyValue -HiveName $script:DefaultUserHiveName -Policy $policy -Confirm:$false
+            }
+            Write-StatusLog "Writes complete: $($script:WriteSuccess) succeeded, $($script:WriteFailed) failed (cumulative across all hives)." -Level Success
+            if (-not $SkipVerification -and -not $WhatIfPreference) {
+                Write-StatusLog 'Verifying default-user values with typed registry readback ...'
+                $verifyFailures = @()
+                $userIdx = -1
+                foreach ($policy in $userCatalog) {
+                    $userIdx++
+                    $check = Test-OfflinePolicyValue -HiveName $script:DefaultUserHiveName -Policy $policy
+                    if ($check.Passed) {
+                        $script:VerifyPassed++
+                    }
+                    else {
+                        $script:VerifyFailed++
+                        $verifyFailures += "$($policy.Path)\$($policy.Name) (expected $($policy.Data) [$($policy.Type)], actual $($check.Actual) [$($check.ActualKind)])"
+                    }
+                    $row = $script:EvidenceRows[$catalog.Count + $userIdx]
+                    $row.After = $check.Actual
+                    $row.AfterKind = $check.ActualKind
+                    $row.Passed = $check.Passed
+                }
+                if ($verifyFailures.Count -gt 0) {
+                    Write-StatusLog "Default-user verification failures ($($verifyFailures.Count)):" -Level Error
+                    foreach ($failure in $verifyFailures) {
+                        Write-StatusLog "  $failure" -Level Error
+                    }
+                    throw "Default-user verification failed for $($verifyFailures.Count) value(s). Refusing to commit a partially-written image."
+                }
+                Write-StatusLog "Registry readback passed for all $($userCatalog.Count) default-user values." -Level Success
+            }
+            elseif ($WhatIfPreference) {
+                Write-StatusLog 'WhatIf: default-user verification skipped (no writes performed).' -Level Warning
+            }
+            else {
+                Write-StatusLog 'Default-user verification skipped via -SkipVerification (not recommended).' -Level Warning
+            }
+            Dismount-OfflineHive -HiveName $script:DefaultUserHiveName -Confirm:$false
+            $script:DefaultUserHiveLoaded = $false
+        }
+
         # --- Nested WS2 phases + optional Tier B staging while the mount is live ---
         # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded
         # here (Inventoried/Planned/AppliedOffline/StagedFirstBoot/NotApplicable/
@@ -9574,6 +10271,37 @@ try {
         }
         catch {
             Write-StatusLog "Could not compute final image SHA-256: $($_.Exception.Message)" -Level Warning
+        }
+    }
+
+    # --- Opt-in compressed export (spec section 3 step 12): after a successful
+    # commit, export the serviced image to a sibling *-compressed.wim with
+    # /Compress:Max /CheckIntegrity and report its SHA-256 and size. Additive
+    # only: the committed image is never modified; an existing destination is
+    # refused (never overwritten); a failed export leaves the committed copy
+    # intact. Default off (disk-cost opt-in); -WhatIf discloses the plan above.
+    if ($ExportCompressedCopy -and -not $WhatIfPreference) {
+        if (-not $script:Committed) {
+            Write-StatusLog 'Compressed export skipped: no committed image in this run (commit path required).' -Level Warning
+        }
+        else {
+            $exportBase = [System.IO.Path]::GetFileNameWithoutExtension($ImageFile)
+            $exportDir = Split-Path -Parent $ImageFile
+            $exportPath = Join-Path $exportDir ($exportBase + '-compressed.wim')
+            if (Test-Path -LiteralPath $exportPath -PathType Leaf) {
+                Write-StatusLog "Compressed export refused: destination '$exportPath' already exists; never overwriting an existing file." -Level Warning
+            }
+            else {
+                try {
+                    Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Export-Image', "/ImageFile:`"$ImageFile`"", "/SourceIndex:$resolvedIndex", "/DestinationImageFile:`"$exportPath`"", '/Compress:Max', '/CheckIntegrity') -Description 'DISM /Export-Image /Compress:Max /CheckIntegrity (opt-in compressed copy)'
+                    $exportSha = Get-ServicerFileHash -Path $exportPath
+                    $exportSize = (Get-Item -LiteralPath $exportPath).Length
+                    Write-StatusLog "Compressed copy exported: '$exportPath' ($exportSize bytes); SHA-256: $exportSha" -Level Success
+                }
+                catch {
+                    Write-StatusLog "Compressed export failed (the committed image is unaffected): $($_.Exception.Message)" -Level Warning
+                }
+            }
         }
     }
 
@@ -9713,7 +10441,7 @@ finally {
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
-                    script_version            = '0.1.0'
+                    script_version            = '0.3.0'
                     script_path               = $PSCommandPath
                     script_sha256             = $scriptHash
                     started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')

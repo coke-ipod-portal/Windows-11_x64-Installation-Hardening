@@ -1,7 +1,7 @@
 """Portable source-contract checks for WS1 format/source-hash validation (Part 11 steps 1-2).
 
 These tests do NOT execute PowerShell. They assert, against the shipped
-WIM-Servicer-0.1.0.ps1 source, that the by-inspection format detection and the
+WIM-Servicer-0.3.0.ps1 source, that the by-inspection format detection and the
 source SHA-256 / reference-hash recording are present and correctly wired, and
 that the documented WIM-family magic (0x4D 0x53 0x57 0x49 0x4D 0x00 0x00 0x00)
 is the constant used (negative control: a wrong magic is not used).
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.3.0.ps1"
 PREVIEW_HARNESS = ROOT / "tests" / "preview-powershell51.ps1"
 
 # SOURCED magic per WS1-FORMAT-INSPECT-001 (Microsoft _WIMHEADER_V1_PACKED ImageTag[8]).
@@ -264,7 +264,7 @@ class FormatValidationSourceContract(unittest.TestCase):
     def test_script_help_describes_working_copy_and_uses_current_filename(self):
         self.assertIn("A commit requires -WorkingCopyPath naming a new WIM destination", self.text)
         self.assertIn("In-place source-image commits are refused", self.text)
-        self.assertIn(".\\WIM-Servicer-0.1.0.ps1 -ImageFile", self.text)
+        self.assertIn(".\\WIM-Servicer-0.3.0.ps1 -ImageFile", self.text)
         self.assertNotIn("Disable-WpbtExecution_via_WIM_MDM_v4.ps1", self.text)
 
     def test_working_copy_free_space_preflight_precedes_approval_and_copy(self):
