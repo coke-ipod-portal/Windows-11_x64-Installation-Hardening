@@ -37,10 +37,14 @@ function Invoke-SmokeCase {
         [Parameter(Mandatory = $true)][string[]] $Argv,
         [Parameter(Mandatory = $true)][int[]] $Expected
     )
-    $null = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @Argv 2>&1
+    $captured = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @Argv 2>&1 | Out-String)
     $code = $LASTEXITCODE
     if ($Expected -notcontains [int]$code) {
-        $script:failures.Add(('FAIL {0}: expected exit [{1}] got {2}' -f $Name, ($Expected -join ','), $code))
+        # Include the child's tail so the CI annotation shows the real refusal
+        # message (which class marker it carried, or that it carried none).
+        $tail = $captured -replace '\s+', ' '
+        if ($tail.Length -gt 600) { $tail = $tail.Substring($tail.Length - 600) }
+        $script:failures.Add(('FAIL {0}: expected exit [{1}] got {2}; child output tail: {3}' -f $Name, ($Expected -join ','), $code, $tail))
         Write-Host ("SMOKE FAIL {0}: exit {1} (expected {2})" -f $Name, $code, ($Expected -join ',')) -ForegroundColor Red
     }
     else {
