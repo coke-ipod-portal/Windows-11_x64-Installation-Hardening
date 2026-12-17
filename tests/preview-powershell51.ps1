@@ -350,7 +350,9 @@ try {
     }
     foreach ($token in @(
         '-KitchenSink enabled explicit opt-ins',
-        'opt-in write of unverified DisableWpbtExecution value',
+        # KitchenSink no longer implies the UNVERIFIED WPBT opt-in (review P3-9
+        # shrunk it to four switches); the plan must disclose it as unchanged.
+        'WPBT value unchanged (opt-in not selected)',
         'Store AutoDownload=2 is planned',
         'Network Protection block mode (EnableNetworkProtection=1) is planned',
         'backup=True'
