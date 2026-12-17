@@ -7550,13 +7550,13 @@ exit 0
             ('rem expected payload sha256: ' + $payloadSha),
             ('rem expected config sha256: ' + $configSha),
             'set "WIMSERVICER_PAYLOAD_HASH="',
-            r'for /f "skip=1 tokens=1" %%A in (''certutil -hashfile "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1" SHA256'') do if not defined WIMSERVICER_PAYLOAD_HASH set "WIMSERVICER_PAYLOAD_HASH=%%A"',
+            'for /f "skip=1 tokens=1" %%A in (''certutil -hashfile "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1" SHA256'') do if not defined WIMSERVICER_PAYLOAD_HASH set "WIMSERVICER_PAYLOAD_HASH=%%A"',
             ('if /i not "%WIMSERVICER_PAYLOAD_HASH%"=="' + $payloadSha + '" set "WIMSERVICER_PAYLOAD_GATE=fail"'),
             'set "WIMSERVICER_CONFIG_HASH="',
-            r'for /f "skip=1 tokens=1" %%A in (''certutil -hashfile "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-Config.json" SHA256'') do if not defined WIMSERVICER_CONFIG_HASH set "WIMSERVICER_CONFIG_HASH=%%A"',
+            'for /f "skip=1 tokens=1" %%A in (''certutil -hashfile "%SystemRoot%\Setup\Scripts\WimServicer\WimServicer-Config.json" SHA256'') do if not defined WIMSERVICER_CONFIG_HASH set "WIMSERVICER_CONFIG_HASH=%%A"',
             ('if /i not "%WIMSERVICER_CONFIG_HASH%"=="' + $configSha + '" set "WIMSERVICER_CONFIG_GATE=fail"'),
-            r'if "%WIMSERVICER_PAYLOAD_GATE%"=="fail" >>"%SystemRoot%\Setup\Scripts\WimServicer\entrypoint-gate.log" echo [%date% %time%] WimServicer entry gate: payload SHA-256 mismatch; payload not run.',
-            r'if "%WIMSERVICER_CONFIG_GATE%"=="fail" >>"%SystemRoot%\Setup\Scripts\WimServicer\entrypoint-gate.log" echo [%date% %time%] WimServicer entry gate: config SHA-256 mismatch; payload not run.'
+            'if "%WIMSERVICER_PAYLOAD_GATE%"=="fail" >>"%SystemRoot%\Setup\Scripts\WimServicer\entrypoint-gate.log" echo [%date% %time%] WimServicer entry gate: payload SHA-256 mismatch; payload not run.',
+            'if "%WIMSERVICER_CONFIG_GATE%"=="fail" >>"%SystemRoot%\Setup\Scripts\WimServicer\entrypoint-gate.log" echo [%date% %time%] WimServicer entry gate: config SHA-256 mismatch; payload not run.'
         )
         if (-not [string]::IsNullOrEmpty($preservedName)) {
             $chainLines += ('rem preserved: ' + $preservedName)
