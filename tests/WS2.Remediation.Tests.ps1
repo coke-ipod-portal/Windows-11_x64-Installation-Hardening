@@ -505,7 +505,7 @@ Describe 'Get-PolicyCatalog default-off gates (review P3, P4-14)' {
             @{ Switch = 'EnableCompatibilityPolicies'; In = @('W1-0149', 'W1-0057'); Out = @('W1-0095', 'W1-0131') },
             @{ Switch = 'EnableBiometricPolicy';       In = @('W1-0002');             Out = @('W1-0095', 'W1-0131') },
             @{ Switch = 'EnableNoAutoReboot';          In = @('W1-0131');             Out = @('W1-0002', 'W1-0095') },
-            @{ Switch = 'EnableRemoteManagementWinRM'; In = @('W1-0134', 'W1-0144'); Out = @('W1-0139', 'W1-0095') }
+            @{ Switch = 'EnableRemoteManagementWinRM'; In = @('W1-0134', 'W1-0144', 'W1-0139'); Out = @('W1-0095', 'W1-0002') }
         )
         foreach ($case in $cases) {
             Set-Variable -Name $case.Switch -Value $true
