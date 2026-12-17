@@ -8382,6 +8382,14 @@ try {
         else {
             Write-StatusLog 'AntiMDM skipped; the Automatic-Device-Join task would stay unchanged.'
         }
+        if ($StageFirstBootPayload) {
+            $previewAggressiveAck = [bool]($NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion)
+            $previewW3 = if ($StageFirstLogonTask) { 'requested (task XML would be staged; TaskCache registration and first-logon execution stay UNVERIFIED until observed)' } else { 'not requested (-StageFirstLogonTask not set)' }
+            Write-StatusLog "Would stage the first-boot payload into <mount>\Windows\Setup\Scripts\WimServicer\ (payload, config, manifest, SetupComplete.cmd create/chain/refresh) with NvramMode=$NvramMode and nvram_aggressive_ack=$previewAggressiveAck; W3 first-logon: $previewW3. Emission runs only on a real (non-WhatIf) apply and prints its full plan then; preview creates no directory."
+        }
+        else {
+            Write-StatusLog 'First-boot payload staging not requested; no payload, config, or SetupComplete.cmd would be written.'
+        }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
     }

@@ -187,6 +187,36 @@ class KitchenSinkContract(unittest.TestCase):
         self.assertIn("$NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion", SRC)
         self.assertIn("$script:NvramModeEffective -eq 'Aggressive' -and -not $script:AggressiveAck", SRC)
 
+    def test_preview_harness_tokens_are_preview_reachable(self):
+        """CI-19th failure class (fp recorded in LEDGER): a harness token that
+        names output from a code path the preview never reaches (the nested
+        emission plan runs only on real applies) fails the PS5.1 preview step
+        with no local pwsh to catch it first. Every KitchenSink-preview token
+        must appear in the preview-reachable slice of the servicer: from the
+        expansion block through the WhatIf block's terminal return."""
+        harness = (ROOT / "tests" / "preview-powershell51.ps1").read_text(encoding="utf-8")
+        start = SRC.find("if ($KitchenSink) {")
+        end = SRC.find("Preview only: no log, backup, directory, mount or registry writes.")
+        self.assertGreater(start, 0)
+        self.assertGreater(end, start)
+        slice_src = SRC[start:end]
+        # Both token arrays in the harness (main KitchenSink preview + opt-out run).
+        arrays = re.findall(r"foreach \(\$token in @\((.*?)\)\) \{", harness, re.DOTALL)
+        self.assertGreaterEqual(len(arrays), 2)
+        checked = 0
+        for arr in arrays[:2]:
+            for token in re.findall(r"'([^']+)'", arr):
+                if token.startswith("backup="):
+                    # Runtime-rendered from the Plan line's backup=$Backup.
+                    needle = "backup=$Backup"
+                else:
+                    needle = token
+                with self.subTest(token=token):
+                    self.assertIn(needle, slice_src,
+                                  "preview-harness token not reachable in the preview path: " + token)
+                checked += 1
+        self.assertGreaterEqual(checked, 8)
+
     def test_help_and_readme_document_the_switch_exclusions_and_opt_out(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("`-KitchenSink`", readme)

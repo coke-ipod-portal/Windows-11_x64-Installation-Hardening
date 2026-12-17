@@ -275,3 +275,9 @@ The overwrite-each-turn digest lives in `state/STATE.md`. Sections below are his
 - docs: README parameter row + example 17b + NvramMode/Confirm rows; runbook §5 KitchenSink preview disclosure; human checklist B preamble disclosure check. Not impacted (no KitchenSink references): research matrix, residual-risk, ws2 matrix, inventory coverage, livelab plan, roadmap (historical), AGENTS/CONTRIBUTING.
 - verified: 622 OK(5) after all edits; battery/CI follow.
 - next: battery; commit; push; watch CI; repoint; PR body 19th section.
+
+## 19th increment addendum — parse-CI red on 8de03a8, fixed
+- observed: parse job failed at "Verify preview leaves synthetic fixture unchanged" (other 4 jobs green, both runs); annotation = KitchenSink preview missing token 'First-boot payload emission plan (WhatIf...)'.
+- root cause: token targeted New-WimServicerFirstBootPayload output; the WhatIf block returns before Invoke-Ws1NestedWs2Phases, so preview never reaches emission (model class; no local pwsh to pre-run the harness).
+- fixed: truthful 'Would stage the first-boot payload ... NvramMode=... nvram_aggressive_ack=...' disclosure added to the WhatIf block (also closes a pre-existing honesty gap: staging was previously undisclosed in preview); harness token retargeted; guard test_preview_harness_tokens_are_preview_reachable (+1 -> 623, README pin moved); LEDGER KITCHENSINK-PREVIEW-TOKEN-2026-12-15 fp cb895344ee14 folded into GUARDS G-PS-HARNESS (line budget full).
+- verified: 623 OK(5); battery green; re-push + CI follow.

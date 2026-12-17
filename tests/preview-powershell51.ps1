@@ -353,7 +353,7 @@ try {
         # 19th-increment maximum-scope KitchenSink implies the UNVERIFIED WPBT
         # opt-in and payload staging; the plan must disclose both as planned.
         'opt-in write of unverified DisableWpbtExecution value',
-        'First-boot payload emission plan (WhatIf; no writes, no directory creation)',
+        'Would stage the first-boot payload into',
         'Store AutoDownload=2 is planned',
         'Network Protection block mode (EnableNetworkProtection=1) is planned',
         'backup=True'
