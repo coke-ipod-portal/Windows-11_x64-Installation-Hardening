@@ -412,3 +412,130 @@ class TestPayloadStepContracts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWeakFunctionDepthContracts(unittest.TestCase):
+    """Depth contracts (round 2) for functions whose corpus mention count was
+    exactly 1 and which had no dedicated assertions: each test pins the
+    guards, cleanup, and outcome vocabulary of one function body."""
+
+    def setUp(self):
+        self.product = PRODUCT.read_text(encoding="utf-8-sig")
+
+    def test_add_offline_egress_block_rule_guards_and_shouldprocess(self):
+        body = function_body(self.product, "Add-OfflineEgressBlockRule")
+        self.assertIn("WS1 refuses live registry writes; egress rules target only the script-owned offline SYSTEM hive alias.", body)
+        self.assertIn("'^ControlSet(?!000)[0-9]{3}$'", body)
+        self.assertIn("FirewallPolicy\FirewallRules", body)
+        self.assertIn("$PSCmdlet.ShouldProcess", body)
+        self.assertIn("Write an outbound egress block rule into the offline SYSTEM hive", body)
+        self.assertIn("Cannot open HKLM\$keyPath for writing.", body)
+        self.assertIn("[Microsoft.Win32.RegistryValueKind]::String", body)
+        self.assertIn("$key.Dispose()", body)
+        self.assertIn("return $false", body)
+
+    def test_convert_from_snapshot_document_integrity_chain(self):
+        body = function_body(self.product, "ConvertFrom-SnapshotDocument")
+        self.assertIn("Registry snapshot file is missing.", body)
+        self.assertIn("$algorithm.ComputeHash($bytes)", body)
+        self.assertIn("Registry snapshot hash mismatch; refusing restore.", body)
+        self.assertIn("Registry snapshot schema must be an integer.", body)
+        self.assertIn("Unsupported registry snapshot schema.", body)
+        self.assertIn("Registry snapshot document is missing required fields.", body)
+        self.assertIn("Assert-AllowListedPolicyValue -Path ([string]$doc.path) -Name ([string]$doc.name)", body)
+        self.assertIn("Registry snapshot state is missing required schema fields.", body)
+        self.assertIn("Registry snapshot existence fields must be JSON booleans.", body)
+        self.assertIn("Registry snapshot contains an unsupported policy value kind.", body)
+        self.assertIn("Unsupported registry value state schema.", body)
+        self.assertIn("return @{ Document = $doc; State = $state }", body)
+
+    def test_ensure_payload_directory_idempotent_create(self):
+        body = function_body(self.product, "Ensure-PayloadDirectory")
+        self.assertIn("Test-Path -LiteralPath $Path -PathType Container", body)
+        self.assertIn("New-Item -ItemType Directory -Path $Path -Force -ErrorAction Stop", body)
+
+    def test_get_filesystem_provider_path_rejects_non_filesystem(self):
+        body = function_body(self.product, "Get-FileSystemProviderPath")
+        self.assertIn("GetUnresolvedProviderPathFromPSPath($Path, [ref]$provider, [ref]$drive)", body)
+        self.assertIn("provider.Name -ne 'FileSystem'", body)
+        self.assertIn("Path must use the FileSystem provider: '$Path'.", body)
+        self.assertIn("return $result", body)
+        self.assertIn("Translation does not resolve physical aliases/reparse points.", body)
+
+    def test_get_value_sha256_hex_null_default_and_disposal(self):
+        body = function_body(self.product, "Get-ValueSha256Hex")
+        self.assertIn("if ($null -eq $Bytes) { $Bytes = New-Object byte[] 0 }", body)
+        self.assertIn("$algo.ComputeHash($Bytes)", body)
+        self.assertIn("Replace('-', '').ToLowerInvariant()", body)
+        self.assertIn("finally { $algo.Dispose() }", body)
+
+    def test_get_ws1_evidence_directory_fallback_chain(self):
+        body = function_body(self.product, "Get-Ws1EvidenceDirectory")
+        self.assertIn("script:ManifestPathResolved", body)
+        self.assertIn("Split-Path -Parent ([string]$script:ManifestPathResolved)", body)
+        self.assertIn("script:LogPathResolved", body)
+        self.assertIn("Split-Path -Parent ([string]$script:LogPathResolved)", body)
+        self.assertIn("return $null", body)
+
+    def test_invoke_boot_repair_step_optional_and_audited(self):
+        body = function_body(self.product, "Invoke-BootRepairStep")
+        self.assertIn("never run unless -RepairBoot was passed explicitly", body)
+        self.assertIn("status = 'blocked'; detail = 'bcdboot-not-present'", body)
+        self.assertIn("audit-planned", body)
+        self.assertIn(r"'System32\bcdboot.exe'", body)
+        self.assertIn("-RedirectStandardOutput $outFile -RedirectStandardError $errFile", body)
+        self.assertIn("'bcdboot exit=' + $proc.ExitCode", body)
+        self.assertIn("$raw.Length -gt 32768", body)
+        self.assertIn("$errRaw.Length -gt 4096", body)
+        self.assertIn("Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue", body)
+
+    def test_invoke_nvram_dump_step_audit_read_only(self):
+        body = function_body(self.product, "Invoke-NvramDumpStep")
+        self.assertIn("detail = 'audit-read-only'", body)
+        self.assertIn("no .bin or dump file is written", body)
+        self.assertIn("summary['dump'] = 'existing-preserved'", body)
+        self.assertIn("detail = 'dump-exists-preserved'", body)
+        self.assertIn("classification = Get-NvramClassification", body)
+        self.assertIn("sha256         = Get-ValueSha256Hex -Bytes $v.value", body)
+        self.assertIn("privilege_enabled = [bool]$enabled", body)
+        self.assertIn("Ensure-PayloadDirectory -Path $script:NvramDir", body)
+
+    def test_invoke_nvram_restore_mode_hash_and_readback_gates(self):
+        body = function_body(self.product, "Invoke-NvramRestoreMode")
+        self.assertIn("restore refused: nvram P/Invoke api unavailable", body)
+        self.assertIn("restore refused: dump not found", body)
+        self.assertIn("restore refused: dump sha256 mismatch", body)
+        self.assertIn("restore proceeding without companion dump hash (unverifiable dump)", body)
+        self.assertIn("restore refused: dump json invalid", body)
+        self.assertIn("restore audit: would restore", body)
+        self.assertIn("restore blocked (no bin_file)", body)
+        self.assertIn("restore blocked (bin missing)", body)
+        self.assertIn("SetFirmwareEnvironmentVariableEx([string]$e.name, [string]$e.guid", body)
+        self.assertIn("GetFirmwareEnvironmentVariableEx([string]$e.name, [string]$e.guid", body)
+
+    def test_invoke_payload_self_cleanup_scope_and_result(self):
+        body = function_body(self.product, "Invoke-PayloadSelfCleanup")
+        self.assertIn("Self-cleanup is limited to the payload script and config", body)
+        self.assertIn("Audit runs never self-clean (re-auditable).", body)
+        self.assertIn("foreach ($path in @($PSCommandPath, $Config))", body)
+        self.assertIn("[System.IO.File]::Delete($path)", body)
+        self.assertIn("'self-cleanup: removed=' + $removed.Count + '; failed=' + $failed.Count", body)
+        self.assertIn("return $failed.Count -eq 0", body)
+
+    def test_remove_nvram_variable_entry_readback_proof(self):
+        body = function_body(self.product, "Remove-NvramVariableEntry")
+        self.assertIn("NVRAM-DELETE-ZERO-005", body)
+        self.assertIn("UNVERIFIED community-consistent mechanism", body)
+        self.assertIn("SetFirmwareEnvironmentVariableEx([string]$Entry.name, [string]$Entry.guid, $null, [uint32]0, $attributes)", body)
+        self.assertIn("if ($readErr -eq 203)", body)
+        self.assertIn("outcome = 'deleted-verified'", body)
+        self.assertIn("outcome = 'blocked'", body)
+        self.assertIn("outcome = 'delete-not-confirmed'", body)
+        self.assertIn("variable still present after delete attempt", body)
+        self.assertIn("post-delete readback", body)
+
+    def test_resolve_registry_sub_path_hklm_only(self):
+        body = function_body(self.product, "Resolve-RegistrySubPath")
+        self.assertIn(r"^HKLM:\\(.+)$", body)
+        self.assertIn("Only HKLM policy paths are permitted.", body)
+        self.assertIn(r"Matches[1].Replace('/', '\')", body)
