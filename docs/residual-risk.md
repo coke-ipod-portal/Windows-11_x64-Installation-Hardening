@@ -65,7 +65,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-0.3.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-0.4.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).
@@ -213,6 +213,44 @@ the runbook, and the research matrix. It does not certify production readiness.
   `PolicyManager\default\Settings\AllowYourAccount` fail the reviewed path allow-list and
   rest on community-consistent evidence only (claim `QN-ACCOUNT-SURFACE-070`); no GPO here
   blocks work-or-school account addition.
+
+## MDM platform surfaces (opt-in, added 2026-12-17)
+
+- **`dmwappushservice` may not stay disabled.** Community reports (KB4023057-era
+  machines) say Windows can revert a disabled `dmwappushservice` to
+  `Manual (Triggered)`, and sysprep/"Getting Ready" flows may require it. The
+  MicrosoftDocs guidance is server-scoped ("OK to disable" on Server; required
+  on client devices for Intune/MDM/UWF). Target-build behaviour is unverified;
+  readback proves `Start` bytes only, and runtime non-start is an R7
+  observation (claims `C-0035`).
+- **`DmEnrollmentSvc` disable is operator-directed.** Microsoft's table says
+  "No guidance" for this service; the disable is the intended anti-MDM effect
+  with the enrollment-activity loss stated, not a recommendation
+  (claim `C-0036`).
+- **`dcsvc` name is third-party-documented.** Microsoft Learn documents the
+  WinDC dual-enrollment contract but not the service name; the name comes from
+  a full third-party article (claim `C-0037`, SOURCED-THIRD-PARTY). Presence is
+  guarded: an absent or renamed service records `NotApplicable`. The
+  EnterpriseMgmt refresh-task name remains maintainer-corroborated (lead).
+- **Company Portal prefix is UNVERIFIED (claim `C-0039`).** The exact
+  `Microsoft.CompanyPortal_*` package-family string is community-consistent
+  (snippets); the Microsoft page documents the package download, not the
+  family name. The match is prefix-scoped and contract-tested to a single
+  invocation, so nothing else can be removed - but a renamed or absent package
+  simply records `NotApplicable`. Removal affects the provisioning record only:
+  existing profiles keep their per-user registration, and Store/LOB
+  reinstallation is possible (claims `C-0038`/`C-0039`).
+- **Deep-link handler observation is Windows 10 1809 third-party evidence
+  (claim `C-0041`).** The exact `HKCR\ms-device-enrollment` registration on a
+  Windows 11 26100 image is presence-guarded, never assumed; a manifest-based
+  registration would not appear as a Classes key and stays unverifiable
+  offline (recorded, never guessed). Settings- and OOBE-based enrollment paths
+  remain open (the `SettingsPageVisibility` hide covers only the Settings
+  page; claims `C-0040`).
+- **Snapshot fidelity.** The URI-handler snapshot records values only (no
+  security descriptors); restore re-creates values, not ACLs. All three
+  writers record bytes/absence only - enrollment sync failure, app absence and
+  deep-link non-resolution are R7 observations on a disposable image.
 
 ## Scope boundaries
 

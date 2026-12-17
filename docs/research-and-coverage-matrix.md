@@ -12,7 +12,7 @@ from cited facts. Static code presence is not runtime behavior.
 
 | ID | Goal | Implementation (file / function) | Tests | Label | Residual gap |
 |----|------|----------------------------------|-------|-------|--------------|
-| G1 | WPBT execution control (offline) | `WIM-Servicer-0.3.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
+| G1 | WPBT execution control (offline) | `WIM-Servicer-0.4.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
 | G2 | MDM / Entra / Workplace Join enrollment controls | Three sourced values: `AutoEnrollMDM=0`, `DisableRegistration=1` under MDM Policies; `BlockAADWorkplaceJoin=1` under WorkplaceJoin Policies; plus the built-in `Automatic-Device-Join` task disable (default-on behind `-SkipAntiMDM`, backup + readback), the opt-in `hide:ms-settings:workplace` page hide (`-EnableWorkplacePageHide`, absent-only), and the read-only `Get-OfflineMdmPolicyValueInventory` presence probe for all four researched MDM value names (elements detected, never written: claim `QN-MDM-ELEMENTS-075`) | catalogue/convergence tests + source contract + preview harness + Pester task fixtures | SOURCED mappings; SOURCED task role/disabled-state (C-0019/C-0020); SOURCED-THIRD-PARTY page token (C-0023) | Offline edit cannot guarantee non-enrollment; tenant/user/GPO/provisioning/firmware/online workflows may enable it. Task runtime non-execution and the Settings page token stay R7 observations. |
 | G3 | Persistence inventory (offline, read-only) | `Get-Offline*Inventory` finite file/hive surfaces including bounded provisioning-package metadata, plus the five QuickNote detection surfaces (MDM value-name presence, `EnrollmentState`/`ProviderID` aggregates, Autopilot diagnostics/profile file, hosts watchlist flags, `Registry.pol` presence) | source-contract ordering + negative controls; provisioning fixture authored, Windows execution gated; `tests/test_quicknote_coverage.py` redaction contracts + negative controls | VERIFIED-LOCAL code presence; INFERRED conventional package path | Not exhaustive; offline hive/files only. Package names redacted; content, attribution, and deletion out of scope. Detection proves presence/counts, never removal, containment, or enforcement. |
 | G4 | Network containment | Opt-in only: `-EgressBlockListPath` validates a bare-IP evidence-bearing list, embeds it in the WS2 plan, writes run-tagged `v2.30` outbound `Block` values under `FirewallPolicy\FirewallRules` after a full pre-write snapshot, and rereads every value; no default rules and still no generic or multi-tenant block list | source contract + Pester list/render fixtures + preview lines; BFE parse and enforcement are R7 | SOURCED precedence (C-0021); SOURCED-THIRD-PARTY string format (C-0022) | Shared Microsoft endpoints and bypasses still prevent a safe generic block list; format has no first-party contract, so runtime effect is observed only on a real boot. |
@@ -36,7 +36,7 @@ from cited facts. Static code presence is not runtime behavior.
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
 The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
 parameter sets. The legacy `Invoke-EnrollmentRemediation.ps1` compatibility shim was retired on
-2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.3.0.ps1` is the only WS2
+2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.4.0.ps1` is the only WS2
 entry point. Generic artifact removal remains `Blocked`; an image cannot
 establish incident-enrollment linkage or live state.
 
@@ -116,10 +116,33 @@ snippet, recorded as a lead and never promoted to SOURCED by a snippet alone.
 | `CcmExec` / `IntuneManagementExtension` | Microsoft Learn client-health snippet; Intune IME documentation summaries | Snippets: agent services exist only with their management clients | `UNVERIFIED` lead (`C-0027`) | absent -> `NotApplicable`, never an error |
 | Server divergence | Microsoft server service-security guidance ("do not disable" RemoteRegistry/WinRM) | Snippet (server scope) | recorded limitation | client images are the target; divergence stated, not resolved silently |
 
+## MDM platform-surface sources (added 2026-12-17)
+
+Research backing the three 23rd-increment opt-ins (`-DisableMdmPlatformServices`,
+`-RemoveCompanyPortalAppx`, `-DisableEnrollmentUriHandler`). Claim IDs live in
+`state/CLAIMS.csv`; every label below was earned by opening the source, never
+promoted to SOURCED by a snippet alone (the one UNVERIFIED row states exactly
+what the snippets do and do not show).
+
+| Claim | Source | URL | Label | Reconciliation |
+|---|---|---|---|---|
+| `C-0035` `dmwappushservice` = WAP push message routing / DM session sync; Manual; "OK to disable"; required on client devices for Intune/MDM/UWF, not needed for Server | MicrosoftDocs system-services guidelines (server table, ms.date 2024-08-22) | https://github.com/MicrosoftDocs/windowsserverdocs/blob/main/WindowsServerDocs/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server.md | SOURCED | opt-in `Start=4`; server-scoped recommendation vs client-role comment recorded as divergence; Windows-reversion caveat documented |
+| `C-0036` `DmEnrollmentSvc` = "Performs Device Enrollment Activities for Device Management"; Manual; No guidance | same MicrosoftDocs table | same URL | SOURCED | opt-in; Microsoft gives no disable guidance, so the write is operator-directed with the loss stated |
+| `C-0037` WinDC requires a second OMA-DM enrollment dependent on the primary; service name `dcsvc` (WinDC service) | Microsoft Learn Declared Configuration (contract) + Patch My PC MMP-C article opened in full (service name) | https://learn.microsoft.com/en-us/windows/client-management/declared-configuration ; https://patchmypc.com/blog/mmp-c-the-future-of-windows-device-management-with-intune/ | SOURCED-THIRD-PARTY | service name is third-party-documented, presence-guarded, opt-in; Microsoft Learn does not name the service |
+| `C-0038` Company Portal is the Microsoft-documented Windows Intune client app (Store/LOB/Autopilot deployment) | Microsoft Learn add-the-Windows-Company-Portal-app | https://learn.microsoft.com/en-us/intune/app-management/deployment/add-company-portal-windows | SOURCED | supports app identity + removal intent; the DISM command itself is `C-0031` |
+| `C-0039` provisioned Company Portal `Package Name` begins `Microsoft.CompanyPortal_` | Microsoft Company Portal package download page + community `Get-AppxPackage` examples (snippets) | https://www.microsoft.com/en-us/download/details.aspx?id=108156 | UNVERIFIED | snippets only: the Microsoft page does not state the family string; prefix match is presence-guarded, contract-tested to a single scoped invocation, and matches nothing else |
+| `C-0040` `ms-device-enrollment:?mode={mode_name}` deep link launches the built-in enrollment app (IE/Edge only) | Microsoft Learn MDM enrollment of Windows devices | https://learn.microsoft.com/en-us/windows/client-management/mdm-enrollment-of-windows-devices | SOURCED | supports the enrollment-path claim; registry shape/removability comes from `C-0041` |
+| `C-0041` `HKCR\ms-device-enrollment` default = `URL:ms-device-enrollment` on a standard Windows 10 1809 image | SySS Tech Blog, "Abusing MS Office Protos", full article opened | https://blog.syss.com/posts/abusing-ms-office-protos/ | SOURCED-THIRD-PARTY | third-party observation, not a Windows 11 26100 contract; offline write is presence-guarded (absent = `NotApplicable`, never guessed) |
+
+Negative results recorded for the increment: no MDM-related DISM optional
+feature/capability; no enrollment protocol beyond `ms-device-enrollment:` and
+`ms-settings:workplace`; no new ADMX policy rows (full 236-file corpus re-parse,
+46 unmapped policies all non-MDM).
+
 ## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
 
 Research backing the first-boot emission (`New-WimServicerFirstBootPayload` in
-`WIM-Servicer-0.3.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
+`WIM-Servicer-0.4.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
 
 | Source title | Publisher | URL | Published / accessed | Exact claim used | Implementation location | Tests | Evidence label | Residual gaps |
 |---|---|---|---|---|---|---|---|---|

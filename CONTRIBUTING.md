@@ -3,7 +3,7 @@
 ## Architecture & Editing Rules
 
 - **Single production file**: all WS1 and mounted-image-only WS2 logic lives in
-  `WIM-Servicer-0.3.0.ps1`. The first-boot payload is emitted from its in-file
+  `WIM-Servicer-0.4.0.ps1`. The first-boot payload is emitted from its in-file
   single-quoted here-string (`@' ... '@`) and never imports the servicer.
 - **Encodings**:
   - `.ps1` files must keep a **UTF-8 BOM** and **LF-only** line endings.

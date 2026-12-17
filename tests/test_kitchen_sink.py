@@ -30,7 +30,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-0.3.0.ps1").read_text(encoding="utf-8")
+SRC = (ROOT / "WIM-Servicer-0.4.0.ps1").read_text(encoding="utf-8")
 
 ENABLED = [
     "Backup",
@@ -45,6 +45,9 @@ ENABLED = [
     "DisableRemoteManagementServices",
     "SetOobeUnattendAnswers",
     "DisableEnrollmentTasks",
+    "DisableMdmPlatformServices",
+    "RemoveCompanyPortalAppx",
+    "DisableEnrollmentUriHandler",
     "ExportCompressedCopy",
     "EnableUnverifiedWpbtValue",
     "EnableUnverifiedWorkplaceJoinValue",

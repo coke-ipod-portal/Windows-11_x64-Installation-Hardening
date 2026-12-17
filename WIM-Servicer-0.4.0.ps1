@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 0.3.0
+.VERSION 0.4.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -30,7 +30,9 @@ PSScriptInfo
     flag: the reversible capability switches (-Backup, -EnableWorkplacePageHide,
     -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection,
     -DisableRemoteManagementServices, -SetOobeUnattendAnswers,
-    -DisableEnrollmentTasks, -ExportCompressedCopy), the default-off
+    -DisableEnrollmentTasks, -DisableMdmPlatformServices,
+    -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler,
+    -ExportCompressedCopy), the default-off
     catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
     the unverified options (-EnableUnverifiedWpbtValue,
@@ -48,13 +50,13 @@ PSScriptInfo
     out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
-    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -158,6 +160,15 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling scheduled-task XML files under Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt (MDM enrollment-client tasks: auto-enrollment schedule, PushLaunch/PushRenewal and Schedule #N under each EnrollmentID) in the mounted image - anti-MDM, 21st increment (claim C-0030 SOURCED, Microsoft Learn Intune auto-enrollment troubleshooting). Presence-guarded: images without enrollment tasks record NotApplicable; each task XML is backed up, Settings/Enabled set to false, and readback-verified or the run refuses to commit. Default off: enrollment-management tasks stop running (re-enrollment diagnostics and repair flows are affected); restore = the per-task XML backup. Included by -KitchenSink; an explicit -DisableEnrollmentTasks:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $DisableEnrollmentTasks,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling MDM platform services (dmwappushservice, DmEnrollmentSvc, dcsvc) by setting Start=4 REG_DWORD under the offline SYSTEM hive - anti-MDM framing, 23rd increment (claims C-0035/C-0036 SOURCED service identity and role from the MicrosoftDocs service-guidelines table; C-0037 SOURCED-THIRD-PARTY service name for dcsvc). Presence-guarded: services absent from the image are recorded NotApplicable and never error. Default off: MDM/Intune push sync and device-enrollment activity stop working after reboot (the intended anti-MDM effect); community reports say Windows may revert a disabled dmwappushservice to Manual(Triggered) and sysprep flows may require it, and Microsoft documents the service as required on client devices (recorded in docs/antimdm-scope.md). Readback proves Start bytes only, not runtime non-start. Included by -KitchenSink; an explicit -DisableMdmPlatformServices:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $DisableMdmPlatformServices,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing provisioned Company Portal app packages (Package Name prefix Microsoft.CompanyPortal_) from the mounted image with DISM /Remove-ProvisionedAppxPackage - anti-MDM framing (Company Portal is the Microsoft-documented Intune client app for Windows), 23rd increment (claims C-0031/C-0038 SOURCED, C-0039 UNVERIFIED community-consistent package-name prefix). Presence-guarded: images without a provisioned Company Portal record NotApplicable; the pre-removal package list is written to evidence, absence is read back with a fresh /Get-ProvisionedAppxPackages, and any failed removal refuses the commit. Default off: Company Portal is unavailable to new users (per-user registrations in existing profiles are not touched; restore = the working copy or re-provision from an operator-retained package source). Requires -EvidenceManifestPath or -LogPath for the evidence directory. Included by -KitchenSink; an explicit -RemoveCompanyPortalAppx:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveCompanyPortalAppx,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing the ms-device-enrollment deep-link protocol handler key (SOFTWARE\Classes\ms-device-enrollment) from the offline SOFTWARE hive - anti-MDM framing (Microsoft Learn documents ms-device-enrollment: deep links as a supported enrollment path), 23rd increment (claims C-0040 SOURCED deep-link contract, C-0041 SOURCED-THIRD-PARTY machine-side Classes registration observed under HKCR). Presence-guarded: the whole key tree is snapshotted to evidence JSON first, then deleted with reg.exe DELETE /f, and key absence is read back; an absent key is NotApplicable (a manifest-based registration would be unverifiable offline and is recorded, never guessed). Default off: deep-link enrollment stops working; Settings-based enrollment paths stay covered by the policy rows. Requires -EvidenceManifestPath or -LogPath for the evidence directory; restore = re-create from the snapshot or the working copy. Included by -KitchenSink; an explicit -DisableEnrollmentUriHandler:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $DisableEnrollmentUriHandler,
+
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to exporting the committed servicing result to a sibling *-compressed.wim with DISM /Export-Image /Compress:Max /CheckIntegrity and reporting its SHA-256 (spec section 3 step 12), 21st increment. Additive only: the committed working copy is never modified; an existing destination is refused, never overwritten; a failed export leaves the committed copy intact. Default off: no extra compressed copy is produced (disk-cost opt-in). Included by -KitchenSink; an explicit -ExportCompressedCopy:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $ExportCompressedCopy,
 
@@ -246,7 +257,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -361,6 +372,20 @@ $script:RemoteManagementServiceTargets = @(
     @{ Name = 'IntuneManagementExtension'; Claim = 'C-0027' }
 )
 $script:RemoteManagementServicesEvidence = @()
+# Anti-MDM MDM platform service targets (23rd increment): presence-guarded
+# Start=4 writes under the offline SYSTEM hive, opt-in via
+# -DisableMdmPlatformServices. Claims C-0035/C-0036 (SOURCED service
+# identity and role, MicrosoftDocs service-guidelines table) and C-0037
+# (SOURCED-THIRD-PARTY dcsvc service name). Boot-critical and
+# never-disable services stay excluded by this explicit name list.
+$script:MdmPlatformServiceTargets = @(
+    @{ Name = 'dmwappushservice'; Claim = 'C-0035'; Label = 'SOURCED' },
+    @{ Name = 'DmEnrollmentSvc'; Claim = 'C-0036'; Label = 'SOURCED' },
+    @{ Name = 'dcsvc'; Claim = 'C-0037'; Label = 'SOURCED-THIRD-PARTY' }
+)
+$script:MdmPlatformServicesEvidence = @()
+$script:CompanyPortalAppxResults = @()
+$script:EnrollmentUriHandlerEvidence = $null
 $script:OobeAnswersResult = $null
 $script:EnrollmentTaskResults = @()
 $script:WorkplacePageHideEvidence = $null
@@ -957,6 +982,76 @@ function Write-EvidenceManifest {
             evidence_label = 'UNVERIFIED'
             goal        = 'G5'
             runtime_validation = 'R7 human gate: readback proves Start bytes only; runtime service non-start after reboot is unproven here.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    foreach ($mdmSvcEv in @($script:MdmPlatformServicesEvidence)) {
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SYSTEM'
+            path        = [string]$mdmSvcEv.path
+            name        = 'Start'
+            type        = 'REG_DWORD'
+            desired     = 4
+            before      = $mdmSvcEv.before
+            after       = $mdmSvcEv.after
+            passed      = ($mdmSvcEv.result -eq 'AppliedOffline')
+            note        = [string]$mdmSvcEv.note
+            result      = [string]$mdmSvcEv.result
+            catalogue_id = 'MDM-PLATFORM-SERVICES-DISABLE'
+            claims      = @([string]$mdmSvcEv.claim)
+            evidence_label = [string]$mdmSvcEv.label
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: readback proves Start bytes only; runtime service non-start after reboot is unproven here.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    foreach ($cpEv in @($script:CompanyPortalAppxResults)) {
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'FILE'
+            path        = 'provisioned-appx:Microsoft.CompanyPortal_*'
+            name        = 'Company Portal provisioned package(s)'
+            type        = 'DISM-PROVISIONED-APPX'
+            desired     = 'removed'
+            before      = (@($cpEv.removed) -join ',')
+            after       = (@($cpEv.after_missing) -join ',')
+            passed      = ($cpEv.result -eq 'AppliedOffline')
+            note        = [string]$cpEv.note
+            result      = [string]$cpEv.result
+            catalogue_id = 'COMPANYPORTAL-APPX-REMOVE'
+            claims      = @('C-0031', 'C-0038', 'C-0039')
+            evidence_label = 'UNVERIFIED'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: confirm the provisioned app is absent for a new profile on a booted image; per-user registrations are untouched by design.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:EnrollmentUriHandlerEvidence) {
+        $uriEv = $script:EnrollmentUriHandlerEvidence
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE'
+            path        = [string]$uriEv.key
+            name        = '(key tree)'
+            type        = 'REG-KEY-TREE'
+            desired     = 'absent'
+            before      = [string]$uriEv.before
+            after       = [string]$uriEv.after
+            passed      = ($uriEv.result -eq 'AppliedOffline')
+            note        = [string]$uriEv.note
+            result      = [string]$uriEv.result
+            catalogue_id = 'ENROLLMENT-URI-HANDLER-DISABLE'
+            claims      = @('C-0040', 'C-0041')
+            evidence_label = 'SOURCED-THIRD-PARTY'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: confirm ms-device-enrollment: links no longer launch the enrollment app on a booted image.'
             still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -3830,7 +3925,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.3.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.4.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -4722,11 +4817,11 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.3.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.4.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -6973,7 +7068,7 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.3.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.4.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
     Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
     Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
@@ -7002,7 +7097,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '0.3.0'
+$script:PayloadVersion = '0.4.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -8250,7 +8345,7 @@ exit 0
     }
     $configObject = [ordered]@{
         schema                 = 'wimservicer-firstboot-config/1'
-        payload_version        = '0.3.0'
+        payload_version        = '0.4.0'
         servicer_sha256        = $ServicerSha256
         run_id                 = $RunId
         nvram_mode             = $NvramMode
@@ -8535,7 +8630,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.3.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.4.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -8720,6 +8815,9 @@ try {
         if (-not $PSBoundParameters.ContainsKey('EnableRemoteManagementWinRM')) { $EnableRemoteManagementWinRM = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableNoAutoReboot')) { $EnableNoAutoReboot = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableRemoteManagementServices')) { $DisableRemoteManagementServices = $true }
+        if (-not $PSBoundParameters.ContainsKey('DisableMdmPlatformServices')) { $DisableMdmPlatformServices = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveCompanyPortalAppx')) { $RemoveCompanyPortalAppx = $true }
+        if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentUriHandler')) { $DisableEnrollmentUriHandler = $true }
         if (-not $PSBoundParameters.ContainsKey('SetOobeUnattendAnswers')) { $SetOobeUnattendAnswers = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentTasks')) { $DisableEnrollmentTasks = $true }
         if (-not $PSBoundParameters.ContainsKey('ExportCompressedCopy')) { $ExportCompressedCopy = $true }
@@ -8730,9 +8828,9 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
         if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-0.3.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-0.4.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"
@@ -8938,6 +9036,16 @@ try {
         if ($DisableRemoteManagementServices) {
             $svcPlanNames = (@($script:RemoteManagementServiceTargets | ForEach-Object { $_.Name })) -join ', '
             Write-StatusLog "Would disable remote management services (set Start=4 under the offline SYSTEM hive; presence-guarded, absent services stay NotApplicable): $svcPlanNames. Opt-in not executed under -WhatIf." -Level Warning
+        }
+        if ($DisableMdmPlatformServices) {
+            $mdmSvcPlanNames = (@($script:MdmPlatformServiceTargets | ForEach-Object { $_.Name })) -join ', '
+            Write-StatusLog "Would disable MDM platform services (set Start=4 under the offline SYSTEM hive; presence-guarded, absent services stay NotApplicable): $mdmSvcPlanNames. Opt-in not executed under -WhatIf." -Level Warning
+        }
+        if ($RemoveCompanyPortalAppx) {
+            Write-StatusLog 'Would remove provisioned Company Portal app packages (DISM /Image /Remove-ProvisionedAppxPackage for Package Name prefix Microsoft.CompanyPortal_; presence-guarded with pre/post inventory evidence and readback); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($DisableEnrollmentUriHandler) {
+            Write-StatusLog 'Would remove the ms-device-enrollment deep-link protocol handler key (SOFTWARE\Classes\ms-device-enrollment; snapshot to evidence JSON first, reg.exe DELETE /f, readback; absent key stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
         }
         if ($SetOobeUnattendAnswers) {
             Write-StatusLog 'Would write OOBE unattend answers (HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - create-or-merge with backup, validation and readback; opt-in, not executed under -WhatIf.' -Level Warning
@@ -9407,6 +9515,61 @@ try {
         catch {
             Write-StatusLog "Provisioned-Appx inventory failed; nothing was removed: $($_.Exception.Message)" -Level Warning
         }
+
+        # --- Opt-in Company Portal provisioned-appx removal (23rd increment,
+        # anti-MDM framing): Company Portal is the Microsoft-documented Intune
+        # client app for Windows (claim C-0038 SOURCED, Microsoft Learn) and
+        # DISM /Remove-ProvisionedAppxPackage is the documented offline
+        # removal (claim C-0031 SOURCED). The package-name prefix match
+        # Microsoft.CompanyPortal_ is UNVERIFIED community-consistent (claim
+        # C-0039), which is why this is opt-in and default-off. Presence-
+        # guarded: only provisioned packages whose Package Name starts with
+        # the prefix are removed; images without Company Portal record
+        # NotApplicable. The pre-removal list is stored in evidence, absence
+        # is read back with a fresh /Get-ProvisionedAppxPackages, and any
+        # failed removal refuses the commit. Per-user registrations in
+        # existing profiles are not touched; restore = the working copy or
+        # re-provision from an operator-retained package source.
+        if ($RemoveCompanyPortalAppx) {
+            $cpEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($cpEvidenceDir)) {
+                throw 'Company Portal removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the pre-removal package snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $cpEvidenceDir -PathType Container)) {
+                throw "Company Portal evidence directory does not exist: '$cpEvidenceDir'."
+            }
+            $cpPreLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (Company Portal pre-removal snapshot)')
+            $cpPreNames = @($cpPreLines | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\s*Package Name\s*:' } | ForEach-Object { ($_ -replace '^\s*Package Name\s*:\s*', '').Trim() })
+            $cpMatches = @($cpPreNames | Where-Object { $_ -like 'Microsoft.CompanyPortal_*' })
+            $cpPrestatePath = Join-Path $cpEvidenceDir ("companyportal-appx-prestate-" + $runId + ".json")
+            $cpPrestateJson = ConvertTo-Json -InputObject @($cpPreNames) -Depth 4
+            $utf8NoBomCp = New-Object System.Text.UTF8Encoding($false)
+            [System.IO.File]::WriteAllText($cpPrestatePath, $cpPrestateJson, $utf8NoBomCp)
+            Write-StatusLog "Company Portal pre-removal provisioned-package snapshot: $(@($cpPreNames).Count) package name(s) stored at '$cpPrestatePath'."
+            if ($cpMatches.Count -eq 0) {
+                $script:CompanyPortalAppxResults += [ordered]@{ removed = @(); before_count = @($cpPreNames).Count; after_missing = @(); result = 'NotApplicable'; note = 'No provisioned package with Package Name prefix Microsoft.CompanyPortal_ in this image; nothing removed.' }
+                Write-StatusLog 'Company Portal provisioned-Appx: no matching package in this image (NotApplicable; no removal attempted).'
+            }
+            else {
+                foreach ($cpName in $cpMatches) {
+                    Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/Remove-ProvisionedAppxPackage', "/PackageName:$cpName") -Description "DISM /Remove-ProvisionedAppxPackage $cpName (Company Portal, opt-in)"
+                    Write-StatusLog "Company Portal provisioned package removed: $cpName"
+                }
+                $cpPostLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (Company Portal readback)')
+                $cpPostNames = @($cpPostLines | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\s*Package Name\s*:' } | ForEach-Object { ($_ -replace '^\s*Package Name\s*:\s*', '').Trim() })
+                $cpStillPresent = @($cpMatches | Where-Object { $cpPostNames -contains $_ })
+                if ($cpStillPresent.Count -gt 0) {
+                    $script:CompanyPortalAppxResults += [ordered]@{ removed = @($cpMatches); before_count = @($cpPreNames).Count; after_missing = @(); result = 'Blocked'; note = 'Package(s) still present after /Remove-ProvisionedAppxPackage readback; refusing to commit.' }
+                    throw "Company Portal removal readback failed: $($cpStillPresent.Count) package(s) still present after /Remove-ProvisionedAppxPackage. Refusing to commit."
+                }
+                $script:VerifyPassed++
+                $script:CompanyPortalAppxResults += [ordered]@{ removed = @($cpMatches); before_count = @($cpPreNames).Count; after_missing = @($cpMatches); result = 'AppliedOffline'; note = 'Provisioned package(s) removed with DISM; fresh /Get-ProvisionedAppxPackages confirms absence (provisioning record only; per-user registrations untouched).' }
+                Write-StatusLog "Company Portal removal readback confirmed: $(@($cpMatches).Count) provisioned package(s) absent after removal." -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Company Portal provisioned-Appx removal skipped: opt-in switch not selected; no package was removed.'
+        }
         try {
             $capLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/Get-Capabilities') -Description 'DISM /Get-Capabilities (read-only inventory)')
             $capRecords = @()
@@ -9634,6 +9797,62 @@ try {
         }
         else {
             Write-StatusLog 'Remote-management service disable skipped: opt-in switch not selected; service configuration unchanged.'
+        }
+
+        # --- Opt-in MDM platform service disable (23rd increment, anti-MDM
+        # framing): dmwappushservice routes WAP push messages and synchronizes
+        # device-management sessions and DmEnrollmentSvc performs device
+        # enrollment activities (both SOURCED from the MicrosoftDocs
+        # service-guidelines table, claims C-0035/C-0036); dcsvc is the
+        # third-party-documented service name for the WinDC/Declared
+        # Configuration engine (claim C-0037 SOURCED-THIRD-PARTY; the WinDC
+        # dual-enrollment contract itself is SOURCED on Microsoft Learn).
+        # Same contract as the remote-management list: presence-guarded
+        # Start=4 under the offline SYSTEM hive, absent key = NotApplicable,
+        # non-numeric Start = Blocked, readback proves bytes only; default
+        # off. Client-divergence, Windows-reversion and sysprep caveats are
+        # recorded in docs/antimdm-scope.md. Boot-critical/never-disable
+        # services are excluded by the explicit target list.
+        if ($DisableMdmPlatformServices) {
+            foreach ($mdmSvcTarget in $script:MdmPlatformServiceTargets) {
+                $mdmSvcName = [string]$mdmSvcTarget.Name
+                $mdmSvcPolicy = @{ Hive = 'SYSTEM'; Path = "$controlSet\Services\$mdmSvcName"; Name = 'Start'; Type = 'REG_DWORD'; Data = 4; Category = 'MdmPlatform'; OriginalLine = 0 }
+                $mdmSvcBefore = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $mdmSvcPolicy
+                if ([string]$mdmSvcBefore.Actual -eq '<missing key>' -or [string]$mdmSvcBefore.Actual -eq '<missing value>') {
+                    $script:MdmPlatformServicesEvidence += [ordered]@{ name = $mdmSvcName; claim = [string]$mdmSvcTarget.Claim; label = [string]$mdmSvcTarget.Label; path = $mdmSvcPolicy.Path; before = $mdmSvcBefore.Actual; after = $mdmSvcBefore.Actual; result = 'NotApplicable'; note = 'Service key or Start value absent in the offline SYSTEM hive; not present on this image; no write attempted.' }
+                    Write-StatusLog "MDM platform service $mdmSvcName : not present on this image (NotApplicable; no write)."
+                    continue
+                }
+                if ([string]$mdmSvcBefore.Actual -notmatch '^\d+$') {
+                    $script:MdmPlatformServicesEvidence += [ordered]@{ name = $mdmSvcName; claim = [string]$mdmSvcTarget.Claim; label = [string]$mdmSvcTarget.Label; path = $mdmSvcPolicy.Path; before = $mdmSvcBefore.Actual; after = $mdmSvcBefore.Actual; result = 'Blocked'; note = 'Existing Start value is not a numeric DWORD; refusing to overwrite without operator review.' }
+                    Write-StatusLog "MDM platform service $mdmSvcName : existing Start value is not numeric; refusing to overwrite (recorded as Blocked)." -Level Warning
+                    continue
+                }
+                if ([int]$mdmSvcBefore.Actual -eq 4) {
+                    $script:MdmPlatformServicesEvidence += [ordered]@{ name = $mdmSvcName; claim = [string]$mdmSvcTarget.Claim; label = [string]$mdmSvcTarget.Label; path = $mdmSvcPolicy.Path; before = $mdmSvcBefore.Actual; after = $mdmSvcBefore.Actual; result = 'NoChange'; note = 'Already Start=4 (Disabled); no write needed.' }
+                    Write-StatusLog "MDM platform service $mdmSvcName : already Start=4 (Disabled); no change."
+                    continue
+                }
+                Add-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $mdmSvcPolicy -Confirm:$false
+                if ($SkipVerification) {
+                    $script:MdmPlatformServicesEvidence += [ordered]@{ name = $mdmSvcName; claim = [string]$mdmSvcTarget.Claim; label = [string]$mdmSvcTarget.Label; path = $mdmSvcPolicy.Path; before = $mdmSvcBefore.Actual; after = '<verification skipped>'; result = 'WriteAttempted'; note = 'Verification skipped; service Start write attempted; disable UNVERIFIED.' }
+                    Write-StatusLog "MDM platform service $mdmSvcName : Start write attempted (verification skipped; UNVERIFIED)." -Level Warning
+                    continue
+                }
+                $mdmSvcCheck = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $mdmSvcPolicy
+                if ($mdmSvcCheck.Passed) {
+                    $script:VerifyPassed++
+                    $script:MdmPlatformServicesEvidence += [ordered]@{ name = $mdmSvcName; claim = [string]$mdmSvcTarget.Claim; label = [string]$mdmSvcTarget.Label; path = $mdmSvcPolicy.Path; before = $mdmSvcBefore.Actual; after = $mdmSvcCheck.Actual; result = 'AppliedOffline'; note = 'Start set to 4 (Disabled); readback confirms bytes only; runtime non-start after reboot is an R7 observation.' }
+                    Write-StatusLog "MDM platform service $mdmSvcName : Start $($mdmSvcBefore.Actual) -> 4 (Disabled); readback confirmed." -Level Success
+                }
+                else {
+                    $script:VerifyFailed++
+                    throw "Registry readback verification failed for MDM platform service $mdmSvcName Start (actual: $($mdmSvcCheck.Actual) [$($mdmSvcCheck.ActualKind)], expected: 4 [REG_DWORD]; value mismatch, not a behavior claim). Refusing to commit."
+                }
+            }
+        }
+        else {
+            Write-StatusLog 'MDM platform service disable skipped: opt-in switch not selected; service configuration unchanged.'
         }
 
         # --- Opt-in egress block rules: outbound FirewallRules values in the offline
@@ -10137,6 +10356,81 @@ try {
         }
 
         # --- Nested WS2 phases + optional Tier B staging while the mount is live ---
+        # --- Opt-in enrollment deep-link handler disable (23rd increment,
+        # anti-MDM framing): Microsoft Learn documents ms-device-enrollment:
+        # deep links as a supported path into the built-in enrollment app
+        # (claim C-0040 SOURCED); the machine-side protocol registration is
+        # observed under HKEY_CLASSES_ROOT\ms-device-enrollment on a standard
+        # image (claim C-0041 SOURCED-THIRD-PARTY), which maps to
+        # SOFTWARE\Classes\ms-device-enrollment in the offline SOFTWARE hive.
+        # Presence-guarded: snapshot the whole key tree to evidence JSON first
+        # (bounded walk), reg.exe DELETE /f, then readback proves key absence;
+        # an absent key is NotApplicable and is never guessed as a
+        # manifest-based registration. Requires an evidence directory. The
+        # snapshot records values only (no security descriptors); restore =
+        # re-create keys/values from the snapshot or the working copy.
+        if ($DisableEnrollmentUriHandler) {
+            $uriEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($uriEvidenceDir)) {
+                throw 'Enrollment URI handler removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the key-tree snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $uriEvidenceDir -PathType Container)) {
+                throw "Enrollment URI handler evidence directory does not exist: '$uriEvidenceDir'."
+            }
+            $uriKeyPath = 'Classes\ms-device-enrollment'
+            $uriTree = New-Object 'System.Collections.Generic.List[object]'
+            $uriQueue = New-Object 'System.Collections.Queue'
+            $uriQueue.Enqueue($uriKeyPath)
+            $uriPresent = $false
+            $uriVisited = 0
+            while ($uriQueue.Count -gt 0 -and $uriVisited -lt 512 -and $uriTree.Count -lt 256) {
+                $uriVisited++
+                $uriCurrent = [string]$uriQueue.Dequeue()
+                $uriValues = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $uriCurrent -MaximumValues 64)
+                foreach ($uriValue in $uriValues) {
+                    if ($uriValue.Status -eq 'Read') {
+                        $uriPresent = $true
+                        $uriTree.Add([ordered]@{ key = $uriCurrent; value = [string]$uriValue.ValueName; kind = [string]$uriValue.Kind; data = $uriValue.Data })
+                    }
+                    elseif ($uriValue.Status -eq 'KeyEmpty') {
+                        $uriPresent = $true
+                    }
+                }
+                $uriSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $uriCurrent -MaximumSubKeys 64)
+                foreach ($uriSub in $uriSubs) {
+                    if ($uriSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$uriSub.SubKeyName)) {
+                        $uriQueue.Enqueue($uriCurrent + '\' + [string]$uriSub.SubKeyName)
+                    }
+                }
+            }
+            if (-not $uriPresent) {
+                $script:EnrollmentUriHandlerEvidence = [ordered]@{ key = $uriKeyPath; before = 'absent'; after = 'absent'; result = 'NotApplicable'; note = 'ms-device-enrollment key absent from the offline SOFTWARE hive (a manifest-based registration, if any, is not offline-verifiable; recorded, never guessed).' }
+                Write-StatusLog 'Enrollment deep-link handler: ms-device-enrollment key absent from the offline SOFTWARE hive (NotApplicable; no write).'
+            }
+            else {
+                $uriPrestatePath = Join-Path $uriEvidenceDir ("enrollment-uri-handler-prestate-" + $runId + ".json")
+                $uriPrestateJson = ConvertTo-Json -InputObject @($uriTree) -Depth 6
+                $utf8NoBomUri = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($uriPrestatePath, $uriPrestateJson, $utf8NoBomUri)
+                Write-StatusLog "Enrollment deep-link handler snapshot: $(@($uriTree).Count) value record(s) stored at '$uriPrestatePath' before any delete."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$($script:SoftwareHiveName)\$uriKeyPath", '/f') -Description 'reg.exe DELETE ms-device-enrollment protocol handler key'
+                $uriAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $uriKeyPath -MaximumValues 8)
+                $uriStillThere = @($uriAfter | Where-Object { $_.Status -eq 'Read' -or $_.Status -eq 'KeyEmpty' }).Count -gt 0
+                if ($uriStillThere) {
+                    $script:EnrollmentUriHandlerEvidence = [ordered]@{ key = $uriKeyPath; before = 'present'; after = 'present'; result = 'Blocked'; note = 'Key still present after reg.exe DELETE readback; refusing to commit.'; snapshot = $uriPrestatePath }
+                    throw "Enrollment deep-link handler readback failed: $uriKeyPath still present after reg.exe DELETE. Refusing to commit."
+                }
+                $script:VerifyPassed++
+                $script:EnrollmentUriHandlerEvidence = [ordered]@{ key = $uriKeyPath; before = 'present'; after = 'absent'; result = 'AppliedOffline'; note = 'Key tree snapshotted to evidence then deleted; readback confirms key absence (bytes only; deep-link non-resolution is an R7 observation).'; snapshot = $uriPrestatePath }
+                Write-StatusLog "Enrollment deep-link handler $uriKeyPath removed; readback confirms key absence (snapshot: $uriPrestatePath)." -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Enrollment deep-link handler removal skipped: opt-in switch not selected; SOFTWARE\Classes\ms-device-enrollment unchanged.'
+        }
+
         # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded
         # here (Inventoried/Planned/AppliedOffline/StagedFirstBoot/NotApplicable/
         # DeferredBlocked/Blocked); nothing is silently skipped.
@@ -10441,7 +10735,7 @@ finally {
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
-                    script_version            = '0.3.0'
+                    script_version            = '0.4.0'
                     script_path               = $PSCommandPath
                     script_sha256             = $scriptHash
                     started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')

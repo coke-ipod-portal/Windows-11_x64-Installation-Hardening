@@ -9,7 +9,7 @@ import pathlib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.3.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.4.0.ps1"
 
 
 class EgressBlockSourceContract(unittest.TestCase):
@@ -21,7 +21,7 @@ class EgressBlockSourceContract(unittest.TestCase):
     def test_product_keeps_utf8_bom_after_this_slice(self):
         self.assertTrue(
             self.raw.startswith(b"\xef\xbb\xbf"),
-            "WIM-Servicer-0.3.0.ps1 must retain UTF-8 BOM (edit tools may strip it)",
+            "WIM-Servicer-0.4.0.ps1 must retain UTF-8 BOM (edit tools may strip it)",
         )
 
     def test_egress_pure_helpers_exist_with_validation_refusals(self):

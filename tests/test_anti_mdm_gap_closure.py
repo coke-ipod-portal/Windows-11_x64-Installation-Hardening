@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "WIM-Servicer-0.3.0.ps1"
+SCRIPT = ROOT / "WIM-Servicer-0.4.0.ps1"
 SRC = SCRIPT.read_text(encoding="utf-8-sig")
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 PREVIEW = ROOT / "tests" / "preview-powershell51.ps1"
@@ -145,9 +145,22 @@ class ReadOnlyInventoryContract(unittest.TestCase):
         self.assertIn("Capability record:", SRC)
 
     def test_no_removal_commands_anywhere(self):
-        # The script must never invoke Appx or capability removal: these are
-        # operator-scope curated actions recorded in the dossier only.
-        self.assertNotIn("/Remove-ProvisionedAppxPackage", SRC)
+        # 23rd-increment operator directive (2026-12-17): Company Portal
+        # provisioned-package removal is now implemented in-script, but only
+        # inside the explicit -RemoveCompanyPortalAppx opt-in block. The
+        # contract that survives: default runs stay inventory-only (the
+        # removal call site exists exactly once and only after the opt-in
+        # gate), and Appx/capability ADD or capability REMOVE never appear
+        # at all (those remain dossier-only curated actions).
+        gate = SRC.find("if ($RemoveCompanyPortalAppx) {")
+        self.assertNotEqual(gate, -1, "opt-in gate block missing")
+        # The only executable form is the quoted ArgumentList element passed to
+        # Invoke-NativeCommand; help/WhatIf/status prose mentions stay allowed.
+        quoted = "'/Remove-ProvisionedAppxPackage'"
+        self.assertEqual(SRC.count(quoted), 1,
+                         "exactly one quoted removal argument in the whole script")
+        self.assertGreater(SRC.find(quoted), gate,
+                           "removal invocation must sit inside the opt-in gate block")
         self.assertNotIn("/Remove-Capability", SRC)
         self.assertNotIn("/Add-ProvisionedAppxPackage", SRC)
         self.assertNotIn("/Add-Capability", SRC)
