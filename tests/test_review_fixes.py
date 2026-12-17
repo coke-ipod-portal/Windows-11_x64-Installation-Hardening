@@ -170,9 +170,9 @@ class ReviewFixGuards(unittest.TestCase):
 
     def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("current-branch Windows CI runs 49924859910 + 49924877161", readme)
-        self.assertIn("head `ecb27c0`", readme)
-        self.assertIn("commit `ecb27c0` passed current-branch CI", readme)
+        self.assertIn("current-branch Windows CI runs 49938132505 + 49938142227", readme)
+        self.assertIn("head `ba4eb0a`", readme)
+        self.assertIn("commit `ba4eb0a` passed current-branch CI", readme)
         self.assertIn("Future changes still require their own check", readme)
         # Drift control: superseded run/commit evidence must leave the rung
         # table when the current-run pointers move (history lives in state/).
@@ -180,12 +180,36 @@ class ReviewFixGuards(unittest.TestCase):
             "49537740759", "49539069381", "ac84538", "6f72270",
             "49907475922", "49907491429", "54e2c8e",
             "d727657", "49906694216", "49906713984",
+            "49924859910", "49924877161", "ecb27c0",
         ):
             self.assertNotIn(stale, readme, "superseded CI evidence still in README: " + stale)
         claims = read(ROOT / "state" / "CLAIMS.csv")
         self.assertIn("T112-CI-GREEN-CORRECTION", claims)
         self.assertIn("not on the current branch", claims)
         self.assertIn("T115-CURRENT-BRANCH-CI", claims)
+
+    def test_ci_pointer_in_readme_matches_handoff(self):
+        """The README rung table and the HANDOFF CI-at-head line must cite the
+        same head SHA and run-ID pair (co-update guard; the recurring
+        rung-table staleness class)."""
+        readme = read(ROOT / "README.md")
+        handoff = read(ROOT / "state" / "HANDOFF.md")
+        h = re.search(r"CI at head: `(\w+)` runs `(\d+)` \+ `(\d+)`", handoff)
+        r = re.search(r"current-branch Windows CI runs (\d+) \+ (\d+)", readme)
+        rs = re.search(r"commit `(\w+)` passed current-branch CI", readme)
+        self.assertIsNotNone(h, "HANDOFF CI-at-head line missing or malformed")
+        self.assertIsNotNone(r, "README rung current-run pointer missing")
+        self.assertIsNotNone(rs, "README R6 current-commit pointer missing")
+        self.assertEqual((r.group(1), r.group(2)), (h.group(2), h.group(3)),
+                         "README rung runs pair differs from HANDOFF CI-at-head pair")
+        self.assertEqual(rs.group(1), h.group(1),
+                         "README R6 commit differs from HANDOFF CI-at-head commit")
+        # Negative control: a mutated README pointer must be flagged by the
+        # same predicate.
+        mutated = readme.replace(r.group(0), r.group(0).replace(r.group(1), "00000000000", 1), 1)
+        m = re.search(r"current-branch Windows CI runs (\d+) \+ (\d+)", mutated)
+        h2 = re.search(r"CI at head: `(\w+)` runs `(\d+)` \+ `(\d+)`", handoff)
+        self.assertNotEqual((m.group(1), m.group(2)), (h2.group(2), h2.group(3)))
 
     def test_readme_test_count_matches_discovery(self):
         """README count-drift family (3 prior ledger occurrences, fp 0fbc8d2ef6f9).
