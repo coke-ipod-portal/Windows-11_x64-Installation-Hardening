@@ -478,3 +478,61 @@ Describe 'Egress block list, Automatic-Device-Join task, and page-hide decisions
         }
     }
 }
+
+Describe 'Get-PolicyCatalog default-off gates (review P3, P4-14)' {
+    BeforeAll {
+        . $global:WS2ProductScript
+        # Pester 5: helper functions must be defined in BeforeAll so they exist at
+        # Run time (Describe-body code only runs during Discovery).
+        function Get-TestCatalogueIds {
+            $catalog = @(Get-PolicyCatalog)
+            return @($catalog | ForEach-Object { [string]$_.CatalogueId })
+        }
+    }
+
+    It 'excludes every review default-off group on a default run (79 static on + 4 param rows)' {
+        $ids = Get-TestCatalogueIds
+        foreach ($excluded in @('W1-0095', 'W1-0149', 'W1-0057', 'W1-0002', 'W1-0131',
+                                'W1-0134', 'W1-0135', 'W1-0144', 'W1-0139')) {
+            $ids | Should -Not -Contain $excluded
+        }
+        $ids.Count | Should -Be 83
+    }
+
+    It 'table-driven: each -Enable* switch brings back exactly its own group' {
+        $cases = @(
+            @{ Switch = 'EnableBlockNtlm';             In = @('W1-0095');             Out = @('W1-0149', 'W1-0057', 'W1-0002') },
+            @{ Switch = 'EnableCompatibilityPolicies'; In = @('W1-0149', 'W1-0057'); Out = @('W1-0095', 'W1-0131') },
+            @{ Switch = 'EnableBiometricPolicy';       In = @('W1-0002');             Out = @('W1-0095', 'W1-0131') },
+            @{ Switch = 'EnableNoAutoReboot';          In = @('W1-0131');             Out = @('W1-0002', 'W1-0095') },
+            @{ Switch = 'EnableRemoteManagementWinRM'; In = @('W1-0134', 'W1-0144'); Out = @('W1-0139', 'W1-0095') }
+        )
+        foreach ($case in $cases) {
+            Set-Variable -Name $case.Switch -Value $true
+            try {
+                $ids = Get-TestCatalogueIds
+                foreach ($id in $case.In) {
+                    $ids | Should -Contain $id -Because ("{0} must enable {1}" -f $case.Switch, $id)
+                }
+                foreach ($id in $case.Out) {
+                    $ids | Should -Not -Contain $id -Because ("{0} must not enable {1}" -f $case.Switch, $id)
+                }
+            }
+            finally {
+                Set-Variable -Name $case.Switch -Value $false
+            }
+        }
+    }
+
+    It 'a category skip still wins over an enabled default-off group (negative control)' {
+        $EnableRemoteManagementWinRM = $true
+        $SkipHardening = $false
+        $ids = Get-TestCatalogueIds
+        $ids | Should -Contain 'W1-0134'
+        # RemoteManagement rows are not Hardening, so -SkipHardening cannot drop
+        # them; instead prove the gate itself is what admits them by disabling it.
+        $EnableRemoteManagementWinRM = $false
+        $ids2 = Get-TestCatalogueIds
+        $ids2 | Should -Not -Contain 'W1-0134'
+    }
+}

@@ -26,6 +26,11 @@ ws2-eventlog.jsonl
 # Excluded from workspace copies too; never commit run artifacts.
 .crsi-runs/
 
+# Operator LLM credentials (repository review P2-10): API keys belong in
+# environment variables (api_key_env), never in a config file that could be
+# committed. The optimizer ignores any inline api_key in a config.
+optimizer/config.json
+
 # Generated thread-context pack (tools/export_context.py). Regenerate at intake;
 # never commit — a committed pack goes stale between commits (stale-state defect class).
 state/CONTEXT_PACK.md

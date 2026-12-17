@@ -234,3 +234,144 @@ Describe 'NVRAM NT enumeration parsing and step wiring' {
         [string]$cfg.nvram_mode | Should -Be 'EnrollmentOnly'
     }
 }
+
+Describe 'payload NVRAM classification/decision tables + restore refusals (P4-14, P4-15)' {
+    BeforeAll {
+        $src = Get-Content -LiteralPath $global:FirstBootProductScript -Raw
+        # Extract only the pure payload functions needed here (same pattern as the
+        # ConvertFrom-NtEnumBuffer extraction above); restore-mode dependencies that
+        # would touch firmware or disk are stubbed below.
+        foreach ($fn in @('Get-Sha256StringHex', 'Get-NvramClassification', 'Get-NvramDeletionDecision', 'Invoke-NvramRestoreMode')) {
+            $m = [regex]::Match($src, ('(?s)function ' + $fn + ' \{.*?\r?\n\}'))
+            if (-not $m.Success) { throw ("payload function not found for extraction: {0}" -f $fn) }
+            Invoke-Expression $m.Value
+        }
+        function Initialize-NvramApi { $true }
+        function Enable-NvramPrivilege { $true }
+        function Disable-NvramPrivilege { }
+        function Get-Win32ErrorName { param($Code) 'STUB' }
+        function Ensure-PayloadDirectory { param($Path) }
+        function Write-JsonFileAtomic { param($Path, $Json) }
+        $global:RestoreEvidence = New-Object System.Collections.Generic.List[string]
+        function Write-PayloadEvidence {
+            param([string] $Level, [string] $Message, [object] $Data = $null)
+            $global:RestoreEvidence.Add(('{0}:{1}' -f $Level, $Message))
+        }
+        $script:RunId = 'RUN-SMOKE'
+        $script:PayloadVersion = '0.1.0'
+        $script:SelfHash = 'smoke'
+        $script:AuditMode = $false
+        $script:LogDir = 'C:\Windows\Logs\WimServicer'
+        $script:ProgramDataDir = 'C:\ProgramData\WimServicer'
+
+        function New-SmokeDump {
+            param([string] $Dir, [string] $Sha, [string] $Classification, [string] $Name)
+            $binName = ($Name + '.bin')
+            $binPath = Join-Path $Dir $binName
+            [System.IO.File]::WriteAllBytes($binPath, [byte[]](1, 2, 3, 4))
+            $binSha = (Get-FileHash -LiteralPath $binPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            $dump = [ordered]@{
+                variables = @(
+                    [ordered]@{
+                        name = $Name; guid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
+                        attributes = 7; size = 4; sha256 = $binSha
+                        classification = $Classification; bin_file = $binName
+                    }
+                )
+            }
+            $dumpPath = Join-Path $Dir 'dump.json'
+            $json = ($dump | ConvertTo-Json -Depth 6)
+            [System.IO.File]::WriteAllBytes($dumpPath, [System.Text.Encoding]::UTF8.GetBytes($json))
+            $dumpSha = (Get-FileHash -LiteralPath $dumpPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            return @{ Dump = $dumpPath; Hash = $(if ($Sha -eq 'MATCH') { $dumpSha } else { $Sha }) }
+        }
+    }
+
+    It 'table-driven classification: boot-critical, secure-boot, enrollment-candidate, unknown' {
+        $globalGuid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
+        $cases = @(
+            @{ Name = 'BootOrder';  Guid = $globalGuid;  Expect = 'boot-critical' },
+            @{ Name = 'Boot0001';   Guid = $globalGuid;  Expect = 'boot-critical' },
+            @{ Name = 'PK';         Guid = $globalGuid;  Expect = 'secure-boot' },
+            @{ Name = 'DeviceLinkId'; Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Expect = 'enrollment-candidate' },
+            @{ Name = 'Whatever';   Guid = $globalGuid;  Expect = 'unknown' }
+        )
+        foreach ($case in $cases) {
+            Get-NvramClassification -Name $case.Name -GuidText $case.Guid |
+                Should -Be $case.Expect -Because ("{0} @ {1}" -f $case.Name, $case.Guid)
+        }
+    }
+
+    It 'table-driven deletion decision: Off/EnrollmentOnly never, Aggressive only for the two classes' {
+        $cases = @(
+            @{ Class = 'enrollment-candidate'; Mode = 'Off';            Expect = $false },
+            @{ Class = 'enrollment-candidate'; Mode = 'EnrollmentOnly'; Expect = $true },
+            @{ Class = 'enrollment-candidate'; Mode = 'Aggressive';     Expect = $true },
+            @{ Class = 'secure-boot';          Mode = 'Off';            Expect = $false },
+            @{ Class = 'secure-boot';          Mode = 'EnrollmentOnly'; Expect = $false },
+            @{ Class = 'secure-boot';          Mode = 'Aggressive';     Expect = $true },
+            @{ Class = 'boot-critical';        Mode = 'Aggressive';     Expect = $false },
+            @{ Class = 'unknown';              Mode = 'Aggressive';     Expect = $false }
+        )
+        foreach ($case in $cases) {
+            Get-NvramDeletionDecision -Classification $case.Class -Mode $case.Mode |
+                Should -Be $case.Expect -Because ("{0}/{1}" -f $case.Class, $case.Mode)
+        }
+    }
+
+    It 'restore refuses without an operator-supplied dump hash (P2-8)' {
+        $global:RestoreEvidence.Clear()
+        $d = New-SmokeDump -Dir $TestDrive -Sha 'MATCH' -Classification 'enrollment-candidate' -Name 'SmokeVar'
+        $RestoreNvram = $d.Dump
+        $RestoreNvramHash = ''
+        $script:AuditMode = $false
+        Invoke-NvramRestoreMode | Should -Be 1
+        ($global:RestoreEvidence -join ' ') | Should -Match 'RestoreNvramHash is required'
+    }
+
+    It 'restore refuses a dump whose hash does not match the operator value (P2-8)' {
+        $global:RestoreEvidence.Clear()
+        $d = New-SmokeDump -Dir $TestDrive -Sha ('ab' * 32) -Classification 'enrollment-candidate' -Name 'SmokeVar2'
+        $RestoreNvram = $d.Dump
+        $RestoreNvramHash = 'cd' * 32
+        $script:AuditMode = $false
+        Invoke-NvramRestoreMode | Should -Be 1
+        ($global:RestoreEvidence -join ' ') | Should -Match 'does not match -RestoreNvramHash'
+    }
+
+    It 'restore refuses boot-critical variables even with a valid hash (P2-8)' {
+        $global:RestoreEvidence.Clear()
+        $d = New-SmokeDump -Dir $TestDrive -Sha 'MATCH' -Classification 'boot-critical' -Name 'BootOrder'
+        $RestoreNvram = $d.Dump
+        $RestoreNvramHash = $d.Hash
+        $script:AuditMode = $false
+        Invoke-NvramRestoreMode | Should -Be 1
+        ($global:RestoreEvidence -join ' ') | Should -Match 'restore refused \(boot-critical variable\)'
+    }
+
+    It 'restore refuses a bin whose bytes do not match the recorded value hash (P1-5)' {
+        $global:RestoreEvidence.Clear()
+        $d = New-SmokeDump -Dir $TestDrive -Sha 'MATCH' -Classification 'enrollment-candidate' -Name 'SmokeVar3'
+        # Corrupt the bin AFTER the dump recorded its hash.
+        $binPath = Join-Path $TestDrive 'SmokeVar3.bin'
+        [System.IO.File]::WriteAllBytes($binPath, [byte[]](9, 9, 9, 9))
+        $RestoreNvram = $d.Dump
+        $RestoreNvramHash = $d.Hash
+        $script:AuditMode = $false
+        Invoke-NvramRestoreMode | Should -Be 1
+        ($global:RestoreEvidence -join ' ') | Should -Match 'bin sha256 mismatch'
+    }
+
+    It 'audit mode runs without an operator hash and never writes (negative control)' {
+        $global:RestoreEvidence.Clear()
+        $d = New-SmokeDump -Dir $TestDrive -Sha 'MATCH' -Classification 'enrollment-candidate' -Name 'SmokeVar4'
+        $RestoreNvram = $d.Dump
+        $RestoreNvramHash = ''
+        $script:AuditMode = $true
+        try {
+            Invoke-NvramRestoreMode | Should -Be 0
+            ($global:RestoreEvidence -join ' ') | Should -Match 'restore audit'
+        }
+        finally { $script:AuditMode = $false }
+    }
+}

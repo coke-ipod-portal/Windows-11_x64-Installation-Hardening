@@ -41,6 +41,19 @@ $productFiles = @(
 $testsDir = Join-Path $root 'tests'
 $testsPs1 = @(Get-ChildItem -LiteralPath $testsDir -Filter '*.ps1' -File | ForEach-Object { $_.FullName })
 $productFiles += $testsPs1
+
+# Repository review P6-20 mitigation (single-file spec prevents a payload module):
+# extract the emitted first-boot payload here-string and analyse it as real code,
+# so the payload body is no longer invisible to R2 just because it ships inside a
+# here-string. The terminator line (^'@) cannot occur inside the payload - the
+# product script itself would not parse if it did.
+$productText = Get-Content -LiteralPath $productFiles[0] -Raw
+$payloadMatch = [regex]::Match($productText, "(?sm)\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@")
+if (-not $payloadMatch.Success) { throw 'R2 payload extraction failed: payloadTemplate here-string not found.' }
+$payloadExtractPath = Join-Path ([System.IO.Path]::GetTempPath()) ('wimservicer-payload-' + [guid]::NewGuid().ToString('N') + '.ps1')
+Set-Content -LiteralPath $payloadExtractPath -Value $payloadMatch.Groups[1].Value -Encoding UTF8
+$productFiles += $payloadExtractPath
+
 foreach ($f in $productFiles) {
     if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "Product file not found: $f" }
 }
@@ -108,4 +121,5 @@ if ($findings.Count -gt 0) {
     $summary = ($findings | ForEach-Object { "$($_.RuleName) $($_.ScriptName):$($_.Line)" }) -join '; '
     throw "R2 failed: $($findings.Count) finding(s): $summary"
 }
-Write-Host 'R2 passed: no findings on product and test files.'
+try { if (Test-Path -LiteralPath $payloadExtractPath) { Remove-Item -LiteralPath $payloadExtractPath -Force -ErrorAction SilentlyContinue } } catch { }
+Write-Host 'R2 passed: no findings on product, payload-extraction and test files.'

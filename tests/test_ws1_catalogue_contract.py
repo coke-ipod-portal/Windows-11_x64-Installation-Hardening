@@ -206,7 +206,7 @@ class TestWs1CatalogueSchema(unittest.TestCase):
                 )
 
     def test_only_expected_categories(self):
-        allowed = {"Hardening", "Privacy", "Edge", "WindowsAI", "WindowsUpdate", "AntiMDM"}
+        allowed = {"Hardening", "Privacy", "Edge", "WindowsAI", "WindowsUpdate", "AntiMDM", "Compatibility", "RemoteManagement"}
         for row in SHIPPED_SETTINGS:
             self.assertIn(row["category"], allowed)
 

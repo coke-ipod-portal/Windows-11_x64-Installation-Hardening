@@ -30,17 +30,29 @@ SRC = (ROOT / "WIM-Servicer-0.1.0.ps1").read_text(encoding="utf-8")
 
 ENABLED = [
     "Backup",
-    "EnableUnverifiedWorkplaceJoinValue",
     "EnableWorkplacePageHide",
-    "EnableUnverifiedWpbtValue",
-    "EnableUnsourcedCatalogueRows",
     "EnableStoreAutoUpdateRestriction",
     "EnableNetworkProtection",
+]
+
+# Review P2-9: -KitchenSink must never imply unverified/staged or unsourced
+# capabilities. These names may appear only in the disclosure text, never as
+# assignments, and the expansion's extras detector (exact-set equality above)
+# fails if any of them is smuggled back in.
+NEVER_IMPLIED = [
+    "EnableUnverifiedWorkplaceJoinValue",
+    "EnableUnverifiedWpbtValue",
+    "EnableUnsourcedCatalogueRows",
     "StageFirstBootPayload",
     "StageFirstLogonTask",
 ]
 
 FORBIDDEN = [
+    "EnableBlockNtlm",
+    "EnableCompatibilityPolicies",
+    "EnableBiometricPolicy",
+    "EnableRemoteManagementWinRM",
+    "EnableNoAutoReboot",
     "SkipEdge",
     "SkipWindowsAI",
     "SkipPrivacy",
@@ -106,6 +118,21 @@ class KitchenSinkContract(unittest.TestCase):
                 self.assertNotIn("$PSBoundParameters['" + name + "']", SRC)
                 self.assertNotIn('$PSBoundParameters["' + name + '"]', SRC)
 
+    def test_expansion_never_implies_staging_or_unsourced_rows(self):
+        body = _expansion(SRC)
+        for name in NEVER_IMPLIED:
+            with self.subTest(name=name):
+                self.assertNotRegex(
+                    body, r"\$" + name + r"\s*=\s*\$true",
+                    "review P2-9: -KitchenSink must not enable " + name,
+                )
+                self.assertNotIn(
+                    "if (-not $PSBoundParameters.ContainsKey('%s')) { $%s = $true }" % (name, name),
+                    body,
+                )
+                # The run log must still disclose the deliberate exclusion.
+                self.assertIn(name, body)
+
     def test_expansion_never_touches_gates_or_paths(self):
         body = _expansion(SRC)
         for name in FORBIDDEN:
@@ -142,14 +169,15 @@ class KitchenSinkContract(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("`-KitchenSink`", readme)
         self.assertIn("**17b.", readme)
-        self.assertIn("# Backup + all Enable* opt-ins + both Stage* switches", readme)
+        self.assertIn("# Backup + reversible Enable* opt-ins only", readme)
         self.assertIn("opts that one out", readme)
         self.assertIn("operator-supplied `Skip*` still wins", readme)
         self.assertIn("commit-time `-Backup` requirement", readme)
         self.assertIn("-KitchenSink -WhatIf", SRC)  # comment-help example
         # The phrases below live in the comment-based help block (a second <#
         # block after the PSScriptInfo header), so assert them directly.
-        self.assertIn("-KitchenSink enables every explicit opt-in", SRC)
+        self.assertIn("-KitchenSink enables the sourced, reversible opt-in capability switches", SRC)
+        self.assertIn("it never stages payloads or unsourced catalogue rows", SRC)
         self.assertIn("no Skip*", SRC)
         self.assertIn("operator-supplied paths are never set", SRC)
         self.assertIn("-<name>:$false alongside -KitchenSink opts that one flag", SRC)

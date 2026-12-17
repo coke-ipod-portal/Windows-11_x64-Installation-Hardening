@@ -1,5 +1,21 @@
 # Windows 11 x64 Installation Hardening
 
+> **Experimental — not yet run against a real image.** This repository has never
+> serviced a real Windows WIM, booted a serviced image, or touched firmware or a
+> tenant. Everything below is machine-verified only at the portable/CI level; real
+> execution stays `gate:human`. Do not use it on production media — start with
+> [`docs/live-lab-validation-plan.md`](docs/live-lab-validation-plan.md).
+
+**Glossary.** *WS1* = offline image servicing (`OfflineImage` parameter set).
+*WS2* = mounted-image inventory → plan → apply → verify → roll back
+(`OfflineRemediation` set). *W1 / W2 / W3* = first-boot pre-OOBE, SetupComplete
+before first logon, and first-logon windows. *Tier A / B / C* = offline byte-level
+writes, staged first-boot payload, and server-side/out-of-reach state. *R0–R7* =
+verification rungs (R0 portable tests … R7 human lab gate). *G1–G9* = the
+catalogue's goals. *CRSI / SIM* = the self-improving optimizer under `optimizer/`.
+*IR* = incident response. *OOBE* = out-of-box experience. *WHIM* = the mounted-image
+artifact set WS2 inventories.
+
 [![Windows PowerShell 5.1 parse](https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/workflows/windows-powershell51-parse.yml/badge.svg)](https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/workflows/windows-powershell51-parse.yml)
 
 Defensive, offline-first hardening for Windows 11 x64 installation images. Think of it
@@ -58,6 +74,7 @@ infrastructure. No tenant IDs, no UPNs, no indicators accepted as parameters. No
 - [Nested tiered phase mapping (WS1 outer, WS2 inner)](#nested-tiered-phase-mapping-ws1-outer-ws2-inner)
 - [WS1 source validation (Part 11 steps 1-2)](#ws1-source-validation-part-11-steps-1-2)
 - [WS1 offline-policy catalogue (data-driven)](#ws1-offline-policy-catalogue-data-driven)
+- [What a default run changes](#what-a-default-run-changes)
 - [Tests and verification status](#tests-and-verification-status)
 - [Honest residual risk](#honest-residual-risk)
 - [Deliverables index](#deliverables-index)
@@ -172,6 +189,21 @@ source markers, and the contract tests — not dangling references.
   Windows-only parse and runtime harnesses.
 - A disposable VM, if you plan to reach the R7 gates. This sandbox and its CI prove
   parsing and contracts, plus synthetic previews. They never prove real-image behavior.
+
+### Windows editions and builds supported
+
+| Target | Status |
+|---|---|
+| Windows 11 x64, IoT Enterprise LTSC 2024 (reference target) | The intended target of every sourced mapping in the catalogue. Still never run against a real image in this repository — R7 gate. |
+| Windows 11 x64, other editions (Pro, Enterprise, Education, Home) | Loadable and serviceable; per-row applicability is `UNVERIFIED` and each row's `applicability` field says so. Edition-specific feature differences are not validated. |
+| Windows 11 x64, any build | No build gate: the script does not parse or enforce the target build. Per-row ADMX `supportedOn` is recorded, not enforced. |
+| Windows 10, Windows Server, ARM64, x86 | Out of scope. Not validated; do not assume. |
+
+The script prints the DISM index details and warns that it does not validate OS
+version, architecture, edition, intended role or policy applicability; it does not
+read the image's edition back through DISM at run time, so this table is a
+documentation gate, not a runtime one. Every catalogue row repeats the edition/build
+caveat in its own `applicability` field.
 
 ## Execution order
 
@@ -294,6 +326,11 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-EnableUnsourcedCatalogueRows` | switch | Opt in to catalogue rows whose exact value has no primary-source mapping. Excluded rows remain blocked. |
 | `-EnableStoreAutoUpdateRestriction` | switch | Opt in to Store `AutoDownload=2`. May prevent Store app security updates. |
 | `-EnableNetworkProtection` | switch | Opt in to Defender Network Protection block mode (`EnableNetworkProtection=1`). May block legitimate destinations; requires Defender active with real-time protection. Default off; `-SkipHardening` still omits it. |
+| `-EnableBlockNtlm` | switch | Opt in to `BlockNTLM=1` (`W1-0095`, category `Compatibility`). **Default off** since the repository review: blocks NTLM on the workstation; confirm nothing you need still uses NTLM. |
+| `-EnableCompatibilityPolicies` | switch | Opt in to the `Compatibility` group: `RestrictRemoteClients=1` (`W1-0149`, RPC) and `DisableUserAuth=1` (`W1-0057`, Microsoft account sign-in). **Default off** since the repository review; validate role and account workflows first. |
+| `-EnableBiometricPolicy` | switch | Opt in to `Enabled=0` under `Policies\Microsoft\Biometrics` (`W1-0002`): disables Windows Hello biometric sign-in. **Default off** since the repository review. |
+| `-EnableRemoteManagementWinRM` | switch | Opt in to the WinRM service hardening group (`W1-0134`–`W1-0144`, category `RemoteManagement`). **Default off** since the repository review; remote-management tooling may stop working. |
+| `-EnableNoAutoReboot` | switch | Opt in to `NoAutoRebootWithLoggedOnUsers=1` (`W1-0131`). **Default off** since the repository review. |
 | `-AllowTelemetryValue <0\|1\|3>` | int, `0` | AllowTelemetry value (ValidateSet 0, 1, 3). |
 | `-DODownloadMode <0\|1\|2\|3\|99\|100>` | int, `0` | Delivery Optimization mode. `0` means HTTP only. |
 | `-DeferFeatureDays <0-365>` | int, `30` | Feature-update deferral in days. |
@@ -302,9 +339,10 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-ReferenceSha256 <64-hex>` | string, none | Expected SHA-256 of the source image. Supply it and a mismatch refuses to service the image. |
 | `-EvidenceManifestPath <path>` | string, none | JSON-lines evidence manifest (Part 11 step 9). Reserved with `CreateNew`, so it is written once and never overwritten. Emitted only on non-`-WhatIf` runs. |
 | `-StageFirstBootPayload` | switch | Stage the Tier B first-boot payload into the mounted image during a real WS1 apply. Default off, so existing runs stay byte-stable. |
-| `-NvramMode <Off\|EnrollmentOnly\|Aggressive>` | string, `EnrollmentOnly` | UEFI NVRAM first-boot mode used with `-StageFirstBootPayload`. Payload-side classification only. WS1 itself never reads or writes firmware variables. |
+| `-NvramMode <Off\|EnrollmentOnly\|Aggressive>` | string, `EnrollmentOnly` | UEFI NVRAM first-boot mode used with `-StageFirstBootPayload`. Payload-side classification only. WS1 itself never reads or writes firmware variables. `Aggressive` additionally requires `-ConfirmNvramAggressiveDeletion`; without it the emitted config sets `nvram_aggressive_ack=false` and the payload runs `EnrollmentOnly`. |
+| `-ConfirmNvramAggressiveDeletion` | switch | The separate, deliberately awkward acknowledgment that `-NvramMode Aggressive` may delete secure-boot/Windows Boot Manager variables at first boot. Selecting the mode never confirms itself. |
 | `-StageFirstLogonTask` | switch | Opt-in W3. Also stages the first-logon task XML and marker along with the payload. Registration and execution stay `UNVERIFIED` until someone observes them on a real boot. |
-| `-KitchenSink` | switch | Convenience meta-switch: enables every explicit opt-in capability in one flag — `-Backup`, `-EnableUnverifiedWorkplaceJoinValue`, `-EnableWorkplacePageHide`, `-EnableUnverifiedWpbtValue`, `-EnableUnsourcedCatalogueRows`, `-EnableStoreAutoUpdateRestriction`, `-EnableNetworkProtection`, `-StageFirstBootPayload`, `-StageFirstLogonTask`. **Never weakens a gate:** no `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`; `-NvramMode` stays `EnrollmentOnly`; WS2 authorizations, risk-gate acknowledgments, and operator-supplied paths (`-EgressBlockListPath`) are never set. The expansion is disclosed in the run log and fills only flags you did not name: an explicit `-<name>:$false` alongside `-KitchenSink` opts that one out, and any operator-supplied `Skip*` still wins at catalogue-filter time. It also satisfies the commit-time `-Backup` requirement. Default off; preview with `-WhatIf` first. |
+| `-KitchenSink` | switch | Convenience meta-switch: enables the sourced, reversible opt-in capabilities in one flag — `-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`, `-EnableNetworkProtection`. It never stages payloads (`-StageFirstBootPayload`/`-StageFirstLogonTask`), never implies unsourced or unverified rows (`EnableUnsourcedCatalogueRows`, `EnableUnverified*`), and never turns on the default-off catalogue gates (`-EnableBlockNtlm`, `-EnableCompatibilityPolicies`, `-EnableBiometricPolicy`, `-EnableRemoteManagementWinRM`, `-EnableNoAutoReboot`). **Never weakens a gate:** no `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`; `-NvramMode` stays `EnrollmentOnly`; WS2 authorizations, risk-gate acknowledgments, and operator-supplied paths (`-EgressBlockListPath`) are never set. The expansion is disclosed in the run log and fills only flags you did not name: an explicit `-<name>:$false` alongside `-KitchenSink` opts that one out, and any operator-supplied `Skip*` still wins at catalogue-filter time. It also satisfies the commit-time `-Backup` requirement. Default off; preview with `-WhatIf` first. |
 | `-SkipVerification` | switch | Skips post-write verification **only in a discard rehearsal**. A commit with this switch is refused. |
 | `-Force` | switch | Rejected, see the common table. |
 
@@ -461,8 +499,9 @@ this switch.**
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload
 # Explicit Off (payload runs but never classifies/deletes NVRAM variables):
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode Off
-# Aggressive mode (payload may delete researched enrollment candidates after dump+readback):
-.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode Aggressive
+# Aggressive mode (payload may delete researched enrollment candidates AND secure-boot
+# variables after dump+readback; requires the separate confirmation switch):
+.\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode Aggressive -ConfirmNvramAggressiveDeletion
 # Opt-in W3 first-logon task XML + marker alongside the payload:
 .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode EnrollmentOnly -StageFirstLogonTask
 # Preview of a staging run: prints the plan, writes nothing:
@@ -492,8 +531,10 @@ this switch.**
 ```
 
 **17b. The opt-in half of example 17 in one flag.** `-KitchenSink` enables exactly
-`-Backup`, every `Enable*` opt-in, `-StageFirstBootPayload`, and `-StageFirstLogonTask`
-— and nothing else. It never sets `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`,
+`-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`, and
+`-EnableNetworkProtection` — and nothing else. It never stages payloads, never
+implies unsourced or unverified rows, never turns on the default-off catalogue
+gates, never sets `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`,
 never escalates `-NvramMode` (stays `EnrollmentOnly`), and never invents
 operator-supplied paths such as `-EgressBlockListPath` (full rules in the parameter
 table). Category skips stay individual flags; any `Skip*` you pass yourself still wins
@@ -509,7 +550,7 @@ out. Preview first:
   -MountDir C:\mount\wim -ScratchDir C:\scratch\dism `
   -ReferenceSha256 <64-hex> `
   -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl `
-  -KitchenSink `                            # Backup + all Enable* opt-ins + both Stage* switches
+  -KitchenSink `                            # Backup + reversible Enable* opt-ins only
   -LogPath C:\logs\ws1-run.log `
   -Confirm
 ```
@@ -691,7 +732,10 @@ C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1 -Audit -Config C:
 
 - Before real Apply or Rollback, the offline risk gate wants
   `-OfflineRecoverySourceAvailable`, your acknowledgment that discard or a verified
-  working-copy recovery source exists. An explicit categorized `-RiskGateOverride`
+  working-copy recovery source exists. **These switches are operator
+  acknowledgments, not verifications**: passing them records your assertion; the
+  script does not check a backup file, a recovery source, or any other fact on your
+  behalf. It never reads or hashes a backup you claim exists. An explicit categorized `-RiskGateOverride`
   with `-RiskGateOverrideReason` works too. None of this assesses live sign-in,
   network, management, or EDR risks. Never pass secrets. The risk summary marks
   those live risks unassessable offline.
@@ -720,7 +764,10 @@ Two paths are special and never take the commit path: `-WhatIf` preview, and an
 operation you decline at the `ShouldProcess` prompt. Both return early, perform no
 writes, and leave the process exit code to the natural script exit (the
 `exit $script:ExitCode` line is bypassed on those paths). Neither commits nor
-modifies any image.
+modifies any image. A `-WhatIf` run that reaches its preview return exits `0`;
+a preview that is refused earlier (bad arguments, missing hive files, missing
+elevation) exits the documented non-zero code (`10`–`18` on WS2, `1` on WS1) —
+preview never means "exit 0 whatever happens".
 
 ### WS2 phases
 
@@ -735,6 +782,12 @@ modifies any image.
 | 15 | Apply failure |
 | 16 | Verify unresolved items |
 | 17 | Rollback failure |
+| 18 | Plan-phase evidence failure (e.g. refusing to overwrite an existing plan file) |
+
+Every class above is produced by mapping the failure-class marker thrown inside
+`Invoke-WS2OfflineRemediation` (`ParamError`, `NotElevated`, `PhaseGate`,
+`PlanHashMismatch`, `InventoryFailed`, `PlanFailed`, `ApplyFailed`,
+`RollbackFailed`) at the WS2 dispatch; an unmarked failure stays `1`.
 
 ## Backup, recovery, and rollback
 
@@ -839,7 +892,10 @@ Byte-stability and PS 5.1 parse of the emitted payload are proved by
 is R7). **Payload signing vs pinned hash:** the emitted payload is **not**
 Authenticode-signed by this repository. Integrity is pinned by SHA-256 in
 `WimServicer-Emission.json`, the WS1 evidence manifest, and every payload log record
-(`self_hash`). If you need signed execution, sign through your approved code-signing
+(`self_hash`), and it is **enforced at run time**: the emitted `SetupComplete.cmd`
+re-hashes the payload and config with `certutil` before invoking them and refuses to
+run edited files (one line appended to `entrypoint-gate.log`, then the usual
+unconditional `exit /b 0`). If you need signed execution, sign through your approved code-signing
 workflow and verify policy without bypassing execution policy.
 
 ## Nested tiered phase mapping (WS1 outer, WS2 inner)
@@ -898,7 +954,13 @@ hive, path, name, type, data, category and original_line values, same order, as 
 operator-authored inline catalogue. Each row carries a source label
 (`VERIFIED-LOCAL` / `SOURCED` / `UNVERIFIED`) and a `claims` array mapping to
 `state/CLAIMS.csv` ids. Default-on rows require exact first-party mappings.
-Unsourced rows are off unless you explicitly opt in. Store `AutoDownload=2` is
+Unsourced rows are off unless you explicitly opt in. Six groups are also
+deliberately default-off behind their own `-Enable*` switches (repository review
+P3): `BlockNTLM` (`-EnableBlockNtlm`), `RestrictRemoteClients` +
+`DisableUserAuth` (`-EnableCompatibilityPolicies`), Windows Hello biometrics
+(`-EnableBiometricPolicy`), the WinRM service set (`-EnableRemoteManagementWinRM`)
+and `NoAutoRebootWithLoggedOnUsers` (`-EnableNoAutoReboot`). The exact set a
+default run writes is tabled in [What a default run changes](#what-a-default-run-changes). Store `AutoDownload=2` is
 separately opt-in. RDP disabling and the Defender-adjacent and Store OS-upgrade rows
 are blocked.
 
@@ -926,7 +988,7 @@ written:
 | `goal` | which goal of the mission the row serves (`G1`–`G9`) |
 | `scope` / `role` / `default_state` | machine vs default-user, policy vs data, and whether the row is written by default (`on` / `off` / `opt-in`) |
 | `purpose` / `mechanism` | what the row is for and which component is expected to read it |
-| `skip_switch` | the `-Skip*` switch that removes it from a run |
+| `skip_switch` | the switch that controls this row: a `-Skip*` category switch, or the `-Enable*` opt-in for the default-off groups |
 | `impact` | the functionality the operator gives up |
 | `uncovered` | the paths the row does **not** cover (per-user policy, tenant-side enforcement, values a build ignores) |
 | `offline_validation` / `runtime_validation` | what readback proves, and what only the R7 human gate on a booted image can confirm |
@@ -985,6 +1047,104 @@ non-`Policies\...` path convention
 silently normalized, see claim `WS1-CATALOGUE-PAINT-001`. Confirm the intended path
 before production use.
 
+## What a default run changes
+
+A default WS1 commit run (no `Skip*`, no `-Enable*` opt-ins) writes exactly the
+rows below: 79 of the catalogue's 164 static rows, generated from
+`WIM-Servicer-Catalogue.json` where `default_state` is `on`. The other 85 rows
+(69 `off`, 1 `opt-in`) stay out unless you ask for them. **The catalogue is not the
+complete list of what any run writes**: the four param-driven values
+(`AllowTelemetry`, `DODownloadMode`, the two deferral tunables), the optional
+release pin, the opt-in WPBT value, and opt-in egress rules live in code and are
+named in the parameter reference above. Groups that used to be default-on and
+surprised operators — `BlockNTLM`, `RestrictRemoteClients`, `DisableUserAuth`,
+Windows Hello biometrics, the WinRM service hardening set, and
+`NoAutoRebootWithLoggedOnUsers` — are now default-off behind their own `-Enable*`
+switches (repository review P3). `tests/test_default_run_table.py` regenerates this
+table and fails if the README drifts from the catalogue.
+
+| ID | Policy (`path\name`) | Data | Category | What you give up (first clause) |
+|---|---|---|---|---|
+| W1-0001 | `Policies\Microsoft\AppV\Client\Enabled` | `0` | Hardening | Disables the App-V client where the policy is honoured |
+| W1-0003 | `Policies\Microsoft\Dsh\AllowNewsAndInterests` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0004 | `Policies\Microsoft\Dsh\DisableWidgetsBoard` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0005 | `Policies\Microsoft\Dsh\DisableWidgetsOnLockScreen` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0054 | `Policies\Microsoft\Edge\SmartScreenEnabled` | `1` | Edge | Edge features tied to these policies (sync, suggestions, some site features) may be unavailable |
+| W1-0055 | `Policies\Microsoft\FindMyDevice\AllowFindMyDevice` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0056 | `Policies\Microsoft\InputPersonalization\AllowInputPersonalization` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0060 | `Microsoft\Windows\CurrentVersion\Policies\Paint\DisableImageCreator` | `1` | WindowsAI | Copilot/AI features unavailable where the policy is honoured |
+| W1-0061 | `Microsoft\Windows\CurrentVersion\Policies\Paint\DisableCocreator` | `1` | WindowsAI | Copilot/AI features unavailable where the policy is honoured |
+| W1-0062 | `Microsoft\Windows\CurrentVersion\Policies\Paint\DisableGenerativeFill` | `1` | WindowsAI | Copilot/AI features unavailable where the policy is honoured |
+| W1-0063 | `Policies\Microsoft\PushToInstall\DisablePushToInstall` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0064 | `Policies\Microsoft\Speech\AllowSpeechModelUpdate` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0065 | `Policies\Microsoft\TabletPC\DisableJournal` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0066 | `Policies\Microsoft\TabletPC\PreventFlicksLearningMode` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0067 | `Policies\Microsoft\TabletPC\PreventFlicks` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0068 | `Policies\Microsoft\Windows\AdvertisingInfo\DisabledByGroupPolicy` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0070 | `Policies\Microsoft\Windows\AppCompat\DisableUAR` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0071 | `Policies\Microsoft\Windows\AppCompat\AITEnable` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0073 | `Policies\Microsoft\Windows\AppPrivacy\LetAppsAccessSystemAIModels` | `2` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0074 | `Policies\Microsoft\Windows\AppPrivacy\LetAppsRunInBackground` | `2` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0075 | `Policies\Microsoft\Windows\AppPrivacy\LetAppsAccessHumanPresence` | `2` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0076 | `Policies\Microsoft\Windows\CloudContent\DisableWindowsConsumerFeatures` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0077 | `Policies\Microsoft\Windows\CloudContent\DisableCloudOptimizedContent` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0078 | `Policies\Microsoft\Windows\CloudContent\DisableConsumerAccountStateContent` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0079 | `Policies\Microsoft\Windows\CredUI\DisablePasswordReveal` | `1` | Hardening | Hides the password-reveal button in credential UI |
+| W1-0080 | `Policies\Microsoft\Windows\CurrentVersion\MDM\AutoEnrollMDM` | `0` | AntiMDM | Automatic MDM enrollment no longer occurs where the policy is honoured |
+| W1-0081 | `Policies\Microsoft\Windows\CurrentVersion\MDM\DisableRegistration` | `1` | AntiMDM | MDM enrollment is refused where honoured |
+| W1-0082 | `Policies\Microsoft\Windows\DataCollection\LimitDiagnosticLogCollection` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0083 | `Policies\Microsoft\Windows\DataCollection\DisableOneSettingsDownloads` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0084 | `Policies\Microsoft\Windows\DataCollection\DoNotShowFeedbackNotifications` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0085 | `Policies\Microsoft\Windows\DataCollection\AllowDeviceNameInTelemetry` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0086 | `Policies\Microsoft\Windows\DataCollection\LimitDumpCollection` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0087 | `Policies\Microsoft\Windows\Device Metadata\PreventDeviceMetadataFromNetwork` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0088 | `Policies\Microsoft\Windows\DeviceGuard\EnableVirtualizationBasedSecurity` | `1` | Hardening | Requests virtualisation-based security where supported |
+| W1-0090 | `Policies\Microsoft\Windows\Explorer\DisableGraphRecentItems` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0092 | `Policies\Microsoft\Windows\HandwritingErrorReports\PreventHandwritingErrorReports` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0093 | `Policies\Microsoft\Windows\HotspotAuthentication\Enabled` | `0` | Hardening | Disables the Wi-Fi hotspot authentication helper where the policy is honoured |
+| W1-0096 | `Policies\Microsoft\Windows\LanmanWorkstation\AllowInsecureGuestAuth` | `0` | Hardening | Refuses insecure SMB guest logons where honoured |
+| W1-0097 | `Policies\Microsoft\Windows\LocationAndSensors\DisableLocation` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0098 | `Policies\Microsoft\Windows\LocationAndSensors\DisableWindowsLocationProvider` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0099 | `Policies\Microsoft\Windows\LocationAndSensors\DisableLocationScripting` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0100 | `Policies\Microsoft\Windows\LocationAndSensors\DisableSensors` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0101 | `Policies\Microsoft\Windows\Maps\AutoDownloadAndUpdateMapData` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0102 | `Policies\Microsoft\Windows\Maps\AllowUntriggeredNetworkTrafficOnSettingsPage` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0103 | `Policies\Microsoft\Windows\Messaging\AllowMessageSync` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0104 | `Policies\Microsoft\Windows\OneDrive\DisableFileSyncNGSC` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0106 | `Policies\Microsoft\Windows\SettingSync\EnableWindowsBackup` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0107 | `Policies\Microsoft\Windows\StorageSense\AllowStorageSenseGlobal` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0108 | `Policies\Microsoft\Windows\System\EnableMmx` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0109 | `Policies\Microsoft\Windows\System\AllowClipboardHistory` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0110 | `Policies\Microsoft\Windows\System\AllowCrossDeviceClipboard` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0111 | `Policies\Microsoft\Windows\System\PublishUserActivities` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0112 | `Policies\Microsoft\Windows\System\EnableActivityFeed` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0113 | `Policies\Microsoft\Windows\System\UploadUserActivities` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0114 | `Policies\Microsoft\Windows\System\EnableFontProviders` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0115 | `Policies\Microsoft\Windows\TabletPC\PreventHandwritingDataSharing` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0116 | `Policies\Microsoft\Windows\Windows Error Reporting\AutoApproveOSDumps` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0117 | `Policies\Microsoft\Windows\Windows Error Reporting\Disabled` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0118 | `Policies\Microsoft\Windows\Windows Error Reporting\DontSendAdditionalData` | `1` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0119 | `Policies\Microsoft\Windows\Windows Feeds\EnableFeeds` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0126 | `Policies\Microsoft\Windows\WindowsAI\AllowRecallEnablement` | `0` | WindowsAI | Copilot/AI features unavailable where the policy is honoured |
+| W1-0127 | `Policies\Microsoft\Windows\WindowsAI\DisableAIDataAnalysis` | `1` | WindowsAI | Copilot/AI features unavailable where the policy is honoured |
+| W1-0128 | `Policies\Microsoft\Windows\WindowsAI\DisableClickToDo` | `1` | WindowsAI | Copilot/AI features unavailable where the policy is honoured |
+| W1-0129 | `Policies\Microsoft\Windows\WindowsAI\DisableSettingsAgent` | `1` | WindowsAI | Copilot/AI features unavailable where the policy is honoured |
+| W1-0130 | `Policies\Microsoft\Windows\WindowsUpdate\SetAllowOptionalContent` | `0` | WindowsUpdate | Update and Store behaviour changes deliberately |
+| W1-0132 | `Policies\Microsoft\Windows\WinRM\Client\AllowBasic` | `0` | Hardening | Disables HTTP Basic authentication for WinRM connections this machine makes |
+| W1-0133 | `Policies\Microsoft\Windows\WinRM\Client\AllowUnencryptedTraffic` | `0` | Hardening | Refuses unencrypted WinRM connections this machine makes |
+| W1-0145 | `Policies\Microsoft\Windows\WorkFolders\AutoProvision` | `0` | AntiMDM | Work Folders auto-provisioning disabled where honoured |
+| W1-0146 | `Policies\Microsoft\Windows\WorkplaceJoin\BlockAADWorkplaceJoin` | `1` | AntiMDM | Users cannot add work accounts through Settings where honoured |
+| W1-0148 | `Policies\Microsoft\Windows NT\DNSClient\EnableNetbios` | `0` | Hardening | Disables NetBIOS over TCP/IP where honoured |
+| W1-0150 | `Policies\Microsoft\Windows NT\Terminal Services\fAllowToGetHelp` | `0` | Hardening | Disables Remote Assistance offers where honoured |
+| W1-0154 | `Policies\Microsoft\WirelessDisplay\EnforcePinBasedPairing` | `1` | Hardening | Requires PIN-based pairing for Wireless Display (Miracast) receivers |
+| W1-0156 | `Policies\Microsoft\SQMClient\Windows\CEIPEnable` | `0` | Privacy | Diagnostic data becomes less useful for support |
+| W1-0158 | `Policies\Microsoft\Windows\WindowsUpdate\DeferFeatureUpdates` | `1` | WindowsUpdate | Update and Store behaviour changes deliberately |
+| W1-0159 | `Policies\Microsoft\Windows\WindowsUpdate\DeferQualityUpdates` | `1` | WindowsUpdate | Update and Store behaviour changes deliberately |
+| W1-0160 | `Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging\EnableScriptBlockLogging` | `1` | Hardening | Event 4104 records script block text locally |
+| W1-0162 | `Policies\Microsoft\Windows Defender\PUAProtection` | `1` | Hardening | Defender quarantines detected PUA items |
+| W1-0163 | `Policies\Microsoft\Windows NT\Terminal Services\UserAuthentication` | `1` | Hardening | RDP clients that cannot supply credentials before session establishment (legacy non-NLA clients) are refused |
+| W1-0164 | `Policies\Microsoft\Windows NT\DNSClient\EnableMulticast` | `0` | Hardening | Single-label names (for example \\fileserver not registered in DNS) stop resolving |
+
 ## Tests and verification status
 
 Run locally (R0):
@@ -1008,7 +1168,7 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 560 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 592 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI runs 49938132505 + 49938142227** (head `ba4eb0a`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI runs 49938132505 + 49938142227** (head `ba4eb0a`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 164 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |
