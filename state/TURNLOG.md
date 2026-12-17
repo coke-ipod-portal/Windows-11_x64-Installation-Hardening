@@ -248,3 +248,11 @@ The overwrite-each-turn digest lives in `state/STATE.md`. Sections below are his
 - verified: full battery (venv + system skip path) and optimizer curves in this commit; CI runs for this head follow - analyzer-pwsh must go green; other 4 jobs already green at 39ca01f.
 - not run: R1/R2/R4 windows legs (CI), R7 human.
 - next: confirm 5/5 jobs green; then PR #20 Evidence update.
+
+## 17th increment (2026-12-15) — QuickNote endpoint-scope implementation
+- intake: re-clone recovery to 2980fad by full hash verification; baseline 592 OK; resume PASS.
+- implemented: 5 read-only inventory functions (EnrollmentState/ProviderID aggregates, MDM four-value-name presence, IsAutopilotDisabled + AutopilotConfigurationFile.json, hosts watchlist, Registry.pol presence) + WS1/WS2 wiring; 25 new contract tests; matrix rows (device-join/MDM/autopilot/policy-tattoo/accounts/firmware/network) + runbook section 12; claims QN-067..075 appended.
+- skipped with reconciliation: payload dsregcmd /leave (staging-block forbidden token), Registry.pol editing, NoConnectedUser/AllowYourAccount writes (path allow-list + community evidence), SMBIOS/TPM, MDMWinsOverGP write, JoinMDM element writes, OOBE endpoint blocking.
+- verified: suite 617 OK(5); validate OK; turn_check --mutate 4/4; verify 20+1; optimizer BOTH curves 100.0 problems 0; BOM once/LF-only; diff-check clean; resume PASS.
+- not run: R1/R2/R4 windows legs (CI), R7 human.
+- next: push; wait for 5 jobs; joint rung-table repoint when green; PR #24 evidence update.

@@ -2314,6 +2314,437 @@ function Get-OfflineFirewallRuleInventory {
     return $results.ToArray()
 }
 
+function Get-OfflineMdmPolicyValueInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader
+    )
+
+    # QuickNote section 1: the researched MDM policy value-name set under
+    # SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM - AutoEnrollMDM and
+    # DisableRegistration (the kill switches the catalogue writes) plus
+    # UseAADCredentialType (1=user/2=device) and MDMApplicationId (REG_SZ), which
+    # the vendored MDM.admx defines as enable-state ELEMENTS of the same
+    # "Enable automatic MDM enrollment using default Azure AD credentials" policy
+    # (ADMX-mapped claim WS1-ADMX-EXACT-MAPPING-001 family). Inventory is
+    # presence-only per value name: element data (including any MDMApplicationId
+    # text) is never read into output, and nothing here writes, deletes, or
+    # changes the policy key. The elements carry no independent disable value, so
+    # the documented disable state remains AutoEnrollMDM=0 (existing row).
+    $keyPath = 'Microsoft\Windows\CurrentVersion\MDM'
+    $researchedNames = @('AutoEnrollMDM', 'DisableRegistration', 'UseAADCredentialType', 'MDMApplicationId')
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $present = @{}
+    $probeStatus = 'ReadError'
+    $probeError = 'Value probe failed before it started.'
+    try {
+        $valueRecords = @(& $KeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumValues 64)
+        $badValueRecord = @($valueRecords | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'LimitReached') } | Select-Object -First 1)
+        if ($badValueRecord.Count -gt 0) {
+            $probeStatus = [string]$badValueRecord[0].Status
+            $probeError = [string]$badValueRecord[0].Error
+        }
+        else {
+            $probeStatus = 'Read'
+            $probeError = ''
+            foreach ($valueRecord in $valueRecords) {
+                $nameProp = $valueRecord.PSObject.Properties['ValueName']
+                if ($null -eq $nameProp) { continue }
+                $probeName = [string]$nameProp.Value
+                if ($probeName -and $researchedNames -contains $probeName) { $present[$probeName] = 1 }
+            }
+        }
+    }
+    catch {
+        $probeStatus = 'ReadError'
+        $probeError = $_.Exception.Message
+    }
+    foreach ($researchedName in $researchedNames) {
+        $flag = $null
+        if ($probeStatus -eq 'Read') {
+            $flag = 0
+            if ($present.ContainsKey($researchedName)) { $flag = 1 }
+        }
+        $results.Add([pscustomobject]@{
+            HiveName = $HiveName; KeyPath = ($keyPath + '\' + $researchedName)
+            ValueName = $researchedName; Present = $flag
+            Status = $probeStatus; Error = $probeError
+        })
+    }
+    return $results.ToArray()
+}
+
+function Get-OfflineEnrollmentStateInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 256
+    )
+
+    # Section 8 endpoint detection (operator research note QuickNote section 8):
+    # per-entry EnrollmentState and ProviderID values are READ for comparison and
+    # reduced to aggregate counts only. Entry names, identity values, and provider
+    # text are never emitted; "MS DM Server" is the documented Microsoft MDM
+    # provider string, compared case-insensitively and reported only as a count.
+    # Detection being partial makes the record partial, not clean, and this
+    # inventory never changes enrollment state.
+    $keyPath = 'Microsoft\Enrollments'
+    $state1 = 0
+    $msDmServer = 0
+    $otherProvider = 0
+    $entriesChecked = 0
+    $entriesFailed = 0
+    $limited = $false
+    try {
+        $snapshots = @(& $SubKeyReader -HiveName $HiveName -KeyPath $keyPath -MaximumSubKeys $MaximumEntries)
+    }
+    catch {
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EnrollmentState1Count = $null
+            MsDmServerCount = $null; OtherProviderCount = $null; EntriesChecked = 0
+            EntriesFailed = 0; DetectionStatus = 'Unavailable'
+            Status = 'ReadError'; Error = $_.Exception.Message
+        }
+    }
+    $readSnapshots = @($snapshots | Where-Object { $null -ne $_ -and [string]$_.Status -eq 'Read' })
+    $limitRecord = @($snapshots | Where-Object { $null -ne $_ -and [string]$_.Status -eq 'LimitReached' } | Select-Object -First 1)
+    if ($limitRecord.Count -gt 0) { $limited = $true }
+    if ($readSnapshots.Count -eq 0) {
+        $errorRecord = @($snapshots | Where-Object { $null -ne $_ -and [string]$_.Status -notin @('Read', 'LimitReached') } | Select-Object -First 1)
+        $status = 'NoSnapshot'
+        $errorText = 'Subkey reader returned no record.'
+        $detectionStatus = 'Unavailable'
+        $stateOut = $null
+        $msOut = $null
+        $otherOut = $null
+        if ($errorRecord.Count -gt 0) {
+            $status = [string]$errorRecord[0].Status
+            $errorText = [string]$errorRecord[0].Error
+            if ($status -eq 'KeyEmpty') {
+                # An empty Enrollments key is a complete clean detection.
+                $detectionStatus = 'Complete'
+                $stateOut = 0
+                $msOut = 0
+                $otherOut = 0
+                $errorText = ''
+            }
+        }
+        elseif ($limited) {
+            $status = 'LimitReached'
+            $errorText = 'Subkey limit reached before any entry could be inspected; detection unavailable.'
+        }
+        return [pscustomobject]@{
+            HiveName = $HiveName; KeyPath = $keyPath; EnrollmentState1Count = $stateOut
+            MsDmServerCount = $msOut; OtherProviderCount = $otherOut; EntriesChecked = 0
+            EntriesFailed = 0; DetectionStatus = $detectionStatus
+            Status = $status; Error = $errorText
+        }
+    }
+    foreach ($snap in $readSnapshots) {
+        $entryName = [string]$snap.SubKeyName
+        if ([string]::IsNullOrEmpty($entryName)) { continue }
+        try {
+            $valueRecords = @(& $KeyReader -HiveName $HiveName -KeyPath ($keyPath + '\' + $entryName) -MaximumValues 128)
+            $entriesChecked++
+            $stateSeen = $null
+            $providerSeen = $null
+            foreach ($valueRecord in $valueRecords) {
+                if ($null -eq $valueRecord -or [string]$valueRecord.Status -ne 'Read') { continue }
+                $valueName = [string]$valueRecord.ValueName
+                if ($valueName -eq 'EnrollmentState') { $stateSeen = $valueRecord.Data }
+                elseif ($valueName -eq 'ProviderID') { $providerSeen = $valueRecord.Data }
+            }
+            if ($null -ne $stateSeen -and ("$stateSeen") -eq '1') { $state1++ }
+            if ($null -ne $providerSeen) {
+                $providerText = "$providerSeen"
+                if (-not [string]::IsNullOrWhiteSpace($providerText)) {
+                    if ($providerText -ieq 'MS DM Server') { $msDmServer++ }
+                    else { $otherProvider++ }
+                }
+            }
+        }
+        catch { $entriesFailed++ }
+    }
+    $detectionStatus = 'Complete'
+    $errorText = ''
+    if ($limited) {
+        $detectionStatus = 'Partial'
+        $errorText = 'Subkey limit reached; entries beyond the limit were not inspected.'
+    }
+    if ($entriesFailed -gt 0) {
+        $detectionStatus = 'Partial'
+        $entryFailure = "$entriesFailed entry read(s) failed; those entries were not inspected."
+        if ($errorText) { $errorText = $errorText + ' ' + $entryFailure } else { $errorText = $entryFailure }
+    }
+    return [pscustomobject]@{
+        HiveName = $HiveName; KeyPath = $keyPath; EnrollmentState1Count = $state1
+        MsDmServerCount = $msDmServer; OtherProviderCount = $otherProvider
+        EntriesChecked = $entriesChecked; EntriesFailed = $entriesFailed
+        DetectionStatus = $detectionStatus; Status = 'Read'; Error = $errorText
+    }
+}
+
+function Get-OfflineAutopilotDiagnosticsInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [Parameter(Mandatory = $false)][string] $ImageRoot = ''
+    )
+
+    # QuickNote appendix sources: the Diagnostics\AutoPilot key holds tenant and
+    # domain material alongside the documented IsAutopilotDisabled diagnostic (a
+    # read result, not a control this tool sets), and the staged profile file must
+    # be exactly AutopilotConfigurationFile.json under Windows\Provisioning\Autopilot.
+    # Emitted: the IsAutopilotDisabled name with 0/1 data only, presence, a count of
+    # other values whose names/data stay inside this function, plus file metadata.
+    # Nothing here changes Autopilot registration, assignment, or association.
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $diagKeyPath = 'Microsoft\Provisioning\Diagnostics\AutoPilot'
+    $presence = $null
+    $value = $null
+    $otherValues = $null
+    $probeStatus = 'ReadError'
+    $probeError = 'Value probe failed before it started.'
+    try {
+        $valueRecords = @(& $KeyReader -HiveName $HiveName -KeyPath $diagKeyPath -MaximumValues 64)
+        $badValueRecord = @($valueRecords | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'LimitReached') } | Select-Object -First 1)
+        if ($badValueRecord.Count -gt 0) {
+            $probeStatus = [string]$badValueRecord[0].Status
+            $probeError = [string]$badValueRecord[0].Error
+        }
+        else {
+            $probeStatus = 'Read'
+            $probeError = ''
+            $presence = 0
+            $otherValues = 0
+            foreach ($valueRecord in $valueRecords) {
+                $nameProp = $valueRecord.PSObject.Properties['ValueName']
+                if ($null -eq $nameProp) { continue }
+                $probeName = [string]$nameProp.Value
+                if ([string]::IsNullOrEmpty($probeName)) { continue }
+                if ($probeName -eq 'IsAutopilotDisabled') {
+                    $presence = 1
+                    $dataText = "$($valueRecord.Data)"
+                    if ($dataText -match '^[01]$') { $value = [int]$dataText }
+                }
+                else { $otherValues++ }
+            }
+        }
+    }
+    catch {
+        $probeStatus = 'ReadError'
+        $probeError = $_.Exception.Message
+    }
+    $results.Add([pscustomobject]@{
+        HiveName = $HiveName; KeyPath = ($diagKeyPath + '#IsAutopilotDisabled')
+        EntryCount = $presence; Value = $value; OtherValueCount = $otherValues
+        Status = $probeStatus; Error = $probeError
+    })
+
+    if ([string]::IsNullOrWhiteSpace($ImageRoot)) { return $results.ToArray() }
+    $locatorDir = 'Windows\Provisioning\Autopilot'
+    $locator = 'Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json'
+    $dirWalkOk = $true
+    $dirPath = $ImageRoot
+    foreach ($component in @('Windows', 'Provisioning', 'Autopilot')) {
+        $dirPath = Join-Path $dirPath $component
+        try { $dirItem = Get-Item -LiteralPath $dirPath -Force -ErrorAction Stop }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $locatorDir; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed; profile-file presence was not evaluated.'; Attribution = 'unknown'; ContentsRead = $false })
+            $dirWalkOk = $false
+            break
+        }
+        if ($null -eq $dirItem -or -not $dirItem.PSIsContainer) {
+            $results.Add([pscustomobject]@{ Locator = $locatorDir; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false })
+            $dirWalkOk = $false
+            break
+        }
+        if (($dirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $locatorDir; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
+            $dirWalkOk = $false
+            break
+        }
+    }
+    if (-not $dirWalkOk) { return $results.ToArray() }
+    $filePath = Join-Path $dirPath 'AutopilotConfigurationFile.json'
+    if (-not (Test-Path -LiteralPath $filePath -PathType Leaf)) {
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.json'; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Exact-name profile file not found; this is not proof that no Autopilot profile was ever staged.'; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+    try {
+        $fileItem = Get-Item -LiteralPath $filePath -Force -ErrorAction Stop
+    }
+    catch {
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.json'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+    if (($fileItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.json'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
+        return $results.ToArray()
+    }
+    $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.json'; Length = $fileItem.Length; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false })
+    return $results.ToArray()
+}
+
+function Get-OfflineHostsFileInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot
+    )
+
+    # Read-only detection of endpoint-side enrollment breakage attempts (QuickNote
+    # section 5): the hosts file is opened read-only and scanned for the researched
+    # registration, enrollment, sign-in, and Autopilot service hostnames; matches
+    # are emitted as one 0/1 flag per watched hostname. The file's other content is
+    # never emitted, copied, or retained, and no line is reproduced. A flag proves
+    # an attempt was staged, never effective blocking: DNS-over-HTTPS, direct-IP
+    # clients, and hard-coded endpoints bypass hosts lookups, and hosts entries can
+    # be commented out or stale.
+    $watchedHosts = @(
+        'enterpriseregistration.windows.net',
+        'enterpriseenrollment.manage.microsoft.com',
+        'login.live.com',
+        'ztd.dds.microsoft.com'
+    )
+    $locator = 'Windows\System32\drivers\etc\hosts'
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $dirPath = $ImageRoot
+    foreach ($component in @('Windows', 'System32', 'drivers', 'etc')) {
+        $dirPath = Join-Path $dirPath $component
+        try { $dirItem = Get-Item -LiteralPath $dirPath -Force -ErrorAction Stop }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $null; WatchedHost = ''; Flagged = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed; hosts flags were not evaluated.'; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
+            return $results.ToArray()
+        }
+        if ($null -eq $dirItem -or -not $dirItem.PSIsContainer) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $null; WatchedHost = ''; Flagged = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
+            return $results.ToArray()
+        }
+        if (($dirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = ''; Length = $null; WatchedHost = ''; Flagged = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
+            return $results.ToArray()
+        }
+    }
+    $hostsPath = Join-Path $dirPath 'hosts'
+    if (-not (Test-Path -LiteralPath $hostsPath -PathType Leaf)) {
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $null; WatchedHost = ''; Flagged = $null; Status = 'MissingOrInaccessible'; Error = 'Hosts file not found; this is not proof that no hosts-based attempt exists elsewhere.'; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
+        return $results.ToArray()
+    }
+    $text = ''
+    $truncated = $false
+    $fileLength = $null
+    try {
+        $hostsItem = Get-Item -LiteralPath $hostsPath -Force -ErrorAction Stop
+        if (($hostsItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $null; WatchedHost = ''; Flagged = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
+            return $results.ToArray()
+        }
+        $fileLength = $hostsItem.Length
+        $buffer = New-Object byte[] 524288
+        $stream = New-Object System.IO.FileStream($hostsPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+        try {
+            $read = $stream.Read($buffer, 0, 524288)
+            if ($stream.Length -gt 524288) { $truncated = $true }
+            $text = [System.Text.Encoding]::ASCII.GetString($buffer, 0, $read)
+        }
+        finally { $stream.Dispose() }
+    }
+    catch {
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $fileLength; WatchedHost = ''; Flagged = $null; Status = 'ReadError'; Error = $_.Exception.Message; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
+        return $results.ToArray()
+    }
+    foreach ($watchedHost in $watchedHosts) {
+        $flagged = 0
+        if ($text.IndexOf($watchedHost, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $flagged = 1 }
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $fileLength; WatchedHost = $watchedHost; Flagged = $flagged; TruncatedRead = $truncated; Status = 'Read'; Error = ''; Attribution = 'unknown'; ContentsRead = $true; ContentEmitted = $false })
+    }
+    return $results.ToArray()
+}
+
+function Get-OfflineGroupPolicyFileInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot
+    )
+
+    # Local Group Policy file store presence (QuickNote section 2): Machine and
+    # User Registry.pol under %WinDir%\System32\GroupPolicy. Presence and metadata
+    # only - the policy file content is never parsed, decoded, edited, or deleted
+    # here, because direct Registry.pol editing is an operator-scope decision
+    # recorded in docs/operator-runbook.md and clearing local policy could strip
+    # deliberate hardening. Absence is not proof that no local policy was ever
+    # applied: the policy engine can rewrite the file, and the file survives
+    # in-place upgrade while Reset removes it.
+    $locators = @(
+        'Windows\System32\GroupPolicy\Machine\Registry.pol',
+        'Windows\System32\GroupPolicy\User\Registry.pol'
+    )
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $commonPath = $ImageRoot
+    foreach ($component in @('Windows', 'System32', 'GroupPolicy')) {
+        $commonPath = Join-Path $commonPath $component
+        try { $commonItem = Get-Item -LiteralPath $commonPath -Force -ErrorAction Stop }
+        catch {
+            foreach ($missingLocator in $locators) {
+                $results.Add([pscustomobject]@{ Locator = $missingLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Not found or access could not be confirmed; policy-file presence was not evaluated.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            }
+            return $results.ToArray()
+        }
+        if ($null -eq $commonItem -or -not $commonItem.PSIsContainer) {
+            foreach ($missingLocator in $locators) {
+                $results.Add([pscustomobject]@{ Locator = $missingLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            }
+            return $results.ToArray()
+        }
+        if (($commonItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            foreach ($missingLocator in $locators) {
+                $results.Add([pscustomobject]@{ Locator = $missingLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            }
+            return $results.ToArray()
+        }
+    }
+    $storeNames = @('Machine', 'User')
+    foreach ($storeName in $storeNames) {
+        $storeLocator = 'Windows\System32\GroupPolicy\' + $storeName + '\Registry.pol'
+        $storePath = Join-Path $commonPath $storeName
+        if (-not (Test-Path -LiteralPath $storePath -PathType Container)) {
+            $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'MissingOrInaccessible'; Error = 'Store directory not present; no policy file exists there in this image.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            continue
+        }
+        try { $storeItem = Get-Item -LiteralPath $storePath -Force -ErrorAction Stop }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            continue
+        }
+        if (($storeItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Directory link not traversed.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            continue
+        }
+        $filePath = Join-Path $storePath 'Registry.pol'
+        if (-not (Test-Path -LiteralPath $filePath -PathType Leaf)) {
+            $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'MissingOrInaccessible'; Error = 'No policy file in this store; absence does not prove no local policy was ever applied.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            continue
+        }
+        try {
+            $fileItem = Get-Item -LiteralPath $filePath -Force -ErrorAction Stop
+        }
+        catch {
+            $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            continue
+        }
+        if (($fileItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+            continue
+        }
+        $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $fileItem.Length; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
+    }
+    return $results.ToArray()
+}
+
 function Get-OfflineDefaultHiveCandidate {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $ImageRoot)
@@ -5222,6 +5653,11 @@ function Invoke-WS2OfflineRemediation {
             $inventory = [ordered]@{
                 Enrollment = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader)
                 Autopilot = @(Get-OfflineAutopilotInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader -KeyReader $keyReader)
+                MdmPolicyValues = @(Get-OfflineMdmPolicyValueInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
+                EnrollmentDetection = @(Get-OfflineEnrollmentStateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader -KeyReader $keyReader)
+                AutopilotDiagnostics = @(Get-OfflineAutopilotDiagnosticsInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader -ImageRoot $ImageRoot)
+                Hosts = @(Get-OfflineHostsFileInventory -ImageRoot $ImageRoot)
+                LocalPolicyFiles = @(Get-OfflineGroupPolicyFileInventory -ImageRoot $ImageRoot)
                 Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
                 ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
                 ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
@@ -8227,6 +8663,32 @@ try {
             Write-StatusLog "Event-channel inventory failed; no channel was opened: $($_.Exception.Message)" -Level Warning
         }
 
+        # --- Read-only hosts-file watchlist flags; other content never emitted ---
+        try {
+            $hostsInventory = @(Get-OfflineHostsFileInventory -ImageRoot $script:MountDirPath)
+            $hostsReview = @($hostsInventory | Where-Object { $_.Status -notin @('Read', 'MissingOrInaccessible') })
+            Write-StatusLog "Offline hosts watchlist inventory: $($hostsInventory.Count) record(s); $($hostsReview.Count) need review. Watched-host flags only; hosts lines were never emitted, and a flag is not proof of effective blocking (DoH/direct-IP bypass hosts lookups). No file was changed."
+            foreach ($hostsRecord in $hostsInventory) {
+                Write-StatusLog ("Hosts watchlist inventory record: " + ($hostsRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Hosts watchlist inventory failed; no hosts file was changed: $($_.Exception.Message)" -Level Warning
+        }
+
+        # --- Read-only local Group Policy file-store presence; never parsed/edited ---
+        try {
+            $groupPolicyFileInventory = @(Get-OfflineGroupPolicyFileInventory -ImageRoot $script:MountDirPath)
+            $groupPolicyFileReview = @($groupPolicyFileInventory | Where-Object { $_.Status -notin @('Present', 'MissingOrInaccessible') })
+            Write-StatusLog "Offline local Group Policy file inventory: $($groupPolicyFileInventory.Count) record(s); $($groupPolicyFileReview.Count) need review. Presence and metadata only; Registry.pol content was never parsed, decoded, edited or deleted (direct Registry.pol editing is out of operator scope). No file was changed."
+            foreach ($groupPolicyFileRecord in $groupPolicyFileInventory) {
+                Write-StatusLog ("Group Policy file inventory record: " + ($groupPolicyFileRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Group Policy file inventory failed; no policy file was changed: $($_.Exception.Message)" -Level Warning
+        }
+
         # --- Default-profile hive candidate metadata only; never loaded ---
         $defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath
         Write-StatusLog ("Default-profile hive candidate (not loaded or validated): " + ($defaultHiveCandidate | ConvertTo-Json -Compress))
@@ -8547,6 +9009,44 @@ try {
         Write-StatusLog "Offline Autopilot/device-preparation inventory: $($autopilotInventory.Count) record(s); $($autopilotReview.Count) need review. Presence/count metadata only; subkey names and values are not emitted, no Autopilot or association state was changed. Service-side registration, device association, and tenant assignment remain Tier C."
         foreach ($autopilotRecord in $autopilotInventory) {
             Write-StatusLog ("Autopilot inventory record: " + ($autopilotRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
+        # Read-only enrollment state/provider detection aggregates (section 8);
+        # entry names and identity/provider text are never emitted.
+        $enrollmentStateInventory = @(Get-OfflineEnrollmentStateInventory -HiveName $script:SoftwareHiveName -SubKeyReader {
+            param($HiveName, $KeyPath, $MaximumSubKeys)
+            Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys
+        } -KeyReader {
+            param($HiveName, $KeyPath, $MaximumValues)
+            Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+        })
+        $enrollmentStateReview = @($enrollmentStateInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'MissingOrInaccessible') })
+        Write-StatusLog "Offline enrollment-state detection: $($enrollmentStateInventory.Count) record(s); $($enrollmentStateReview.Count) need review. Aggregate EnrollmentState/ProviderID counts only; no entry names, identity values, or provider text emitted; detection is read-only and nothing was removed."
+        foreach ($enrollmentStateRecord in $enrollmentStateInventory) {
+            Write-StatusLog ("Enrollment-state detection record: " + ($enrollmentStateRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
+        # Read-only MDM policy value-name presence (QuickNote section 1), including
+        # the two JoinMDM element names; element data is never emitted.
+        $mdmPolicyValueInventory = @(Get-OfflineMdmPolicyValueInventory -HiveName $script:SoftwareHiveName -KeyReader {
+            param($HiveName, $KeyPath, $MaximumValues)
+            Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+        })
+        $mdmPolicyValueReview = @($mdmPolicyValueInventory | Where-Object { $_.Status -notin @('Read', 'KeyEmpty', 'MissingOrInaccessible') })
+        Write-StatusLog "Offline MDM policy value-name inventory: $($mdmPolicyValueInventory.Count) record(s); $($mdmPolicyValueReview.Count) need review. Presence flags for the researched value-name set only; element data (incl. MDMApplicationId text) never emitted and nothing written or removed."
+        foreach ($mdmPolicyValueRecord in $mdmPolicyValueInventory) {
+            Write-StatusLog ("MDM policy value-name inventory record: " + ($mdmPolicyValueRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
+        # Read-only Autopilot diagnostics probe + exact-name profile-file presence.
+        $autopilotDiagnosticsInventory = @(Get-OfflineAutopilotDiagnosticsInventory -HiveName $script:SoftwareHiveName -KeyReader {
+            param($HiveName, $KeyPath, $MaximumValues)
+            Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+        } -ImageRoot $script:MountDirPath)
+        $autopilotDiagnosticsReview = @($autopilotDiagnosticsInventory | Where-Object { $_.Status -notin @('Read', 'Present', 'MissingOrInaccessible') })
+        Write-StatusLog "Offline Autopilot diagnostics/profile-file inventory: $($autopilotDiagnosticsInventory.Count) record(s); $($autopilotDiagnosticsReview.Count) need review. IsAutopilotDisabled 0/1 diagnostic and file metadata only; other value names/data and profile contents were never emitted; nothing was changed."
+        foreach ($autopilotDiagnosticsRecord in $autopilotDiagnosticsInventory) {
+            Write-StatusLog ("Autopilot diagnostics inventory record: " + ($autopilotDiagnosticsRecord | ConvertTo-Json -Compress -Depth 5))
         }
 
         # --- Read-only AppInit-related value inventory before policy writes ---

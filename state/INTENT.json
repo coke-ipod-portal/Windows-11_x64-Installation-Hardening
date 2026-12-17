@@ -1,18 +1,18 @@
 {
-  "schema": "intent/1",
-  "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
-  "current_slice": "Test expansion per operator directive: researched testing methodology (SOURCED pester.dev mocking + dille.name coverage-gate posts, UNVERIFIED three-tests lead), then implemented tests/test_function_coverage_and_edges.py (30 tests): durable gate requiring all 124 product functions referenced by tests/ with two negative controls, plus happy/edge/error source contracts for the 23 previously unreferenced functions (WS1 host/native-arg/policy/egress + WS2 payload evidence/marker/NVRAM/step-engine). Pins 511->541, claims 136->139. Workspace recovered from post-merge re-clone (PR #20 merged at c366d49; operator README edit 1f5bfff preserved). PR #21 is the merge vehicle.",
-  "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
-  "acceptance_checks": [
-    "python3 -m unittest discover -s tests passes (560 tests, incl. README count == discovery).",
-    "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",
-    "python3 tools/validate_state.py exits 0 including ledger (149 rows) and claims (139 rows) rules.",
-    "python3 tools/turn_check.py --mutate passes all four negative controls.",
-    "Optimizer per-suite matrix and --suite all reach 100.0 on BOTH evolve_curve and held_out_curve.",
-    "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5).",
-    "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
-  ],
-  "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. PR #20 is the merge vehicle; closing it (operator-only) reverses the external write.",
-  "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
-  "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human."
+    "schema": "intent/1",
+    "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
+    "current_slice": "QuickNote endpoint-scope implementation (17th increment): operator research note (8 sections + Autopilot appendix) gap-analyzed against the script; five new read-only detection inventories (EnrollmentState/ProviderID aggregates, MDM four-value-name presence incl. UseAADCredentialType/MDMApplicationId, IsAutopilotDisabled + AutopilotConfigurationFile.json, hosts watchlist, Registry.pol presence) wired into WS1/WS2 with redaction contracts and 25 negative-controlled tests; docs matrix/runbook carry the reconciliations for every conflict skip (payload dsregcmd ban, Registry.pol edit scope, non-Policies account writes, SMBIOS/TPM, MDMWinsOverGP, JoinMDM element writes, OOBE endpoint blocks); claims QN-067..075 appended. Pins 592->617; ledger 151; claims 151. PR #24 is the merge vehicle.",
+    "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
+    "acceptance_checks": [
+        "python3 -m unittest discover -s tests passes (617 tests, incl. README count == discovery).",
+        "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",
+        "python3 tools/validate_state.py exits 0 including ledger (151 rows) and claims (151 rows) rules.",
+        "python3 tools/turn_check.py --mutate passes all four negative controls.",
+        "Optimizer per-suite matrix and --suite all reach 100.0 on BOTH evolve_curve and held_out_curve.",
+        "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5).",
+        "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
+    ],
+    "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. PR #20 is the merge vehicle; closing it (operator-only) reverses the external write.",
+    "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
+    "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human."
 }
