@@ -57,13 +57,18 @@ Set-Content -LiteralPath (Join-Path $configDir 'SOFTWARE') -Value 'smoke-dummy-s
 $noHiveRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('ws2smoke-empty-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path (Join-Path $noHiveRoot 'Windows') -Force | Out-Null
 
-$outDir = Join-Path $fxRoot 'out'
-$planPath = Join-Path $fxRoot 'plan.json'
-$logPath = Join-Path $fxRoot 'ws2.log'
-$invPath = Join-Path $fxRoot 'inventory.json'
-$egressPath = Join-Path $fxRoot 'egress.json'
+# Evidence/plan/log paths must live OUTSIDE the fixture root: WS2 correctly
+# refuses output paths whose ancestors contain Windows\System32 (they would be
+# writes into the mounted image), and that refusal is unmarked -> exit 1.
+$workRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('ws2smoke-work-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
+$outDir = Join-Path $workRoot 'out'
+$planPath = Join-Path $workRoot 'plan.json'
+$logPath = Join-Path $workRoot 'ws2.log'
+$invPath = Join-Path $workRoot 'inventory.json'
+$egressPath = Join-Path $workRoot 'egress.json'
 Set-Content -LiteralPath $egressPath -Encoding ASCII -Value '[{"id":"smoke1","remote_addresses":["198.51.100.1"],"evidence":"ws2 cli smoke fixture"}]'
-$badEgressPath = Join-Path $fxRoot 'egress-bad.json'
+$badEgressPath = Join-Path $workRoot 'egress-bad.json'
 Set-Content -LiteralPath $badEgressPath -Encoding ASCII -Value 'this is not json'
 $planHash = ('ab' * 32)
 
@@ -114,6 +119,7 @@ Invoke-SmokeCase -Name 'WS1-Force-on-WS2' -Expected @(1) -Argv (@('-ImageRoot', 
 # --- cleanup ---
 try { Remove-Item -LiteralPath $fxRoot -Recurse -Force -ErrorAction SilentlyContinue } catch { }
 try { Remove-Item -LiteralPath $noHiveRoot -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+try { Remove-Item -LiteralPath $workRoot -Recurse -Force -ErrorAction SilentlyContinue } catch { }
 
 if ($failures.Count -gt 0) {
     # Throw (not exit): this script runs in-process inside the CI step, where a
