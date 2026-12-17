@@ -351,3 +351,16 @@
 - Probes: no `pwsh`/`powershell` (R1/R2/R4 stay CI-only); `python3 -c "import regipy"` -> ImportError and no `/tmp/r5benv` in this container -> r5b local rung skips honestly (CI r5b job remains the rung); `gh` 2.23.0; no connector apps.
 - Optimizer (CRSI+SIM): `python3 -m optimizer.cli run --suite all` -> evolve 100.0 -> 100.0, held-out 100.0 -> 100.0, problems 0.
 - Review findings fixed: `state/STATE.md` stale current digest (`PR #19 OPEN`/`a21d94d`/482 tests); `state/TURNLOG.md` same class (replaced with a pointer to STATE.md, history kept); `state/INTENT.json` stale (`PR #19 is the merge vehicle`, ledger "147 rows"); `state/MISSION.md` false "No root AGENTS.md"; README example 17 never used `-KitchenSink` (added example 17b + docs assertion); `state/BLOCKERS.md` stale CI-head evidence on B-PS51/B-ANALYZER plus new `B-WS2-LAB` human-gate row (WS2); PLATFORM current entry (this block); new STATE<->HANDOFF OPEN-PR consistency guard in `tests/test_review_fixes.py` -> 509 tests.
+
+## 2026-12-15 (18th supporting-document sweep)
+
+- Intake: re-clone recovery again — HEAD at base `f99e4da`, 61 `M` + 20 `??`; `git hash-object` vs FETCH_HEAD `d35726a` for every dirty path -> all byte-identical -> `git reset --hard FETCH_HEAD` -> clean tree; baseline `python3 -m unittest discover -s tests -q` -> Ran 617, OK (skipped=5).
+- Survey: `docs/` = 13 files enumerated; grep for stale counts (`592`, `617`, `124 product`, old function names) across README/docs/AGENTS/CONTRIBUTING -> no stale count pins outside INTENT (refreshed); research-matrix had no QN-067..075 rows; ws2-artifact-matrix + runbook already carried the 17th detection content.
+- Edits: 7 docs + 5 new pin tests (suite 617->622); `docs/repository-review-and-roadmap.md`/method docs/vendor-admx-inventory recorded not-applicable (historical / no ADMX-mapped row change).
+- Probes unchanged: no `pwsh` (R1/R2/R4 CI-only), regipy absent locally (r5b honest skip), `gh` 2.23.0.
+
+## 2026-12-15 (19th -KitchenSink maximum scope)
+
+- Intake: no re-clone (clean tree at `4f157ab` == FETCH_HEAD); baseline 622 OK(5).
+- Inventory: 31 switches + 20 string params extracted from the param block; catalogue labels re-read for the 5 default-off gates (SOURCED x14 + VERIFIED-LOCAL x1 across 16 rows) and `EnableUnsourcedCatalogueRows` (64 VERIFIED-LOCAL default-off rows via `Get-PolicyCatalog` line 4028); `-Force` confirmed rejected (throws); emission gate `$NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion` + payload `nvram_aggressive_ack` downgrade re-verified before editing.
+- Probes unchanged: no `pwsh` (R1/R2/R4 + preview harness CI-only), regipy absent locally (r5b honest skip), `gh` 2.23.0.

@@ -147,6 +147,25 @@ jobs:
             Write-Output "::error title=Windows Pester (R4) failure::$annotation"
             exit 1
           }
+      - name: WS2 CLI end-to-end exit-code smoke (review P4-13)
+        shell: powershell
+        run: |
+          # Runs the real script CLI per WS2 phase with -WhatIf and every WS2
+          # parameter as a child process, asserting the documented exit codes
+          # (0 for previews, 10 for parameter refusals, nonzero for WS1-only
+          # parameters on a WS2 invocation). See tests/ws2-cli-smoke.ps1.
+          try {
+            .\tests\ws2-cli-smoke.ps1
+            # The smoke asserts per-case child exit codes itself and throws on
+            # any mismatch; $LASTEXITCODE here would only reflect its last
+            # native child (a deliberate refusal case), so it is not read.
+            $global:LASTEXITCODE = 0
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=WS2 CLI smoke failure::$annotation"
+            exit 1
+          }
       - name: Verify preview leaves synthetic fixture unchanged
         shell: powershell
         run: |

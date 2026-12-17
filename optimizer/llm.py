@@ -820,7 +820,7 @@ def create_backend(spec: dict[str, Any] | str) -> LLMBackend:
         return OpenAICompatBackend(
             model=model,
             base_url=str(cfg.get("base_url", "https://api.openai.com/v1")),
-            api_key=str(cfg.get("api_key", "")),
+            api_key="",  # inline api_key config values are ignored (review P2-10); the key comes from api_key_env
             api_key_env=str(cfg.get("api_key_env", "OPENAI_API_KEY")),
             extra_headers=cfg.get("extra_headers"),
             timeout=float(cfg.get("timeout", 90.0)),
@@ -831,7 +831,7 @@ def create_backend(spec: dict[str, Any] | str) -> LLMBackend:
         return AnthropicBackend(
             model=model,
             base_url=str(cfg.get("base_url", "https://api.anthropic.com")),
-            api_key=str(cfg.get("api_key", "")),
+            api_key="",  # inline api_key config values are ignored (review P2-10); the key comes from api_key_env
             api_key_env=str(cfg.get("api_key_env", "ANTHROPIC_API_KEY")),
             api_version=str(cfg.get("api_version", "2023-06-01")),
             timeout=float(cfg.get("timeout", 90.0)),
@@ -842,7 +842,7 @@ def create_backend(spec: dict[str, Any] | str) -> LLMBackend:
         return GeminiBackend(
             model=model,
             base_url=str(cfg.get("base_url", "https://generativelanguage.googleapis.com/v1beta")),
-            api_key=str(cfg.get("api_key", "")),
+            api_key="",  # inline api_key config values are ignored (review P2-10); the key comes from api_key_env
             api_key_env=str(cfg.get("api_key_env", "GEMINI_API_KEY")),
             timeout=float(cfg.get("timeout", 90.0)),
             max_retries=int(cfg.get("max_retries", 2)),

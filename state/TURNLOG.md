@@ -248,3 +248,36 @@ The overwrite-each-turn digest lives in `state/STATE.md`. Sections below are his
 - verified: full battery (venv + system skip path) and optimizer curves in this commit; CI runs for this head follow - analyzer-pwsh must go green; other 4 jobs already green at 39ca01f.
 - not run: R1/R2/R4 windows legs (CI), R7 human.
 - next: confirm 5/5 jobs green; then PR #20 Evidence update.
+
+## 17th increment (2026-12-15) — QuickNote endpoint-scope implementation
+- intake: re-clone recovery to 2980fad by full hash verification; baseline 592 OK; resume PASS.
+- implemented: 5 read-only inventory functions (EnrollmentState/ProviderID aggregates, MDM four-value-name presence, IsAutopilotDisabled + AutopilotConfigurationFile.json, hosts watchlist, Registry.pol presence) + WS1/WS2 wiring; 25 new contract tests; matrix rows (device-join/MDM/autopilot/policy-tattoo/accounts/firmware/network) + runbook section 12; claims QN-067..075 appended.
+- skipped with reconciliation: payload dsregcmd /leave (staging-block forbidden token), Registry.pol editing, NoConnectedUser/AllowYourAccount writes (path allow-list + community evidence), SMBIOS/TPM, MDMWinsOverGP write, JoinMDM element writes, OOBE endpoint blocking.
+- verified: suite 617 OK(5); validate OK; turn_check --mutate 4/4; verify 20+1; optimizer BOTH curves 100.0 problems 0; BOM once/LF-only; diff-check clean; resume PASS.
+- not run: R1/R2/R4 windows legs (CI), R7 human.
+- next: push; wait for 5 jobs; joint rung-table repoint when green; PR #24 evidence update.
+
+## 18th increment (2026-12-15) — supporting-document sweep for the QuickNote pass
+- intake: re-clone recovery to d35726a by full hash verification (61 M + 20 ?? all byte-identical); baseline 617 OK(5); spec re-read; survey greps over docs/ (13 files), README, AGENTS, CONTRIBUTING.
+- updated (7): offline-inventory-coverage (5 surface rows + basis + exclusions note), research-and-coverage-matrix (Endpoint-scope detection sources QN-067..075 nine-row table + G2/G3/WS2-INV), antimdm-scope (four-value-name detection + element reconciliation + aggregate note), residual-risk (Detection-only surfaces section), human-validation-checklist (B13 detection-surface review), live-lab plan (Phase A test 5 detection readback; rows stay 1..10), README count pin 617->622.
+- verified-already-current (17th edits): ws2-artifact-matrix, operator-runbook (line 24 surface list + section 12).
+- not applicable (recorded): repository-review-and-roadmap (historical review), thread-agnostic-resume, crsi-sim-optimizer, vendor-admx-inventory (no new ADMX-mapped rows), MISSION, AGENTS, CONTRIBUTING (no stale counts).
+- tests: +5 doc-pinning assertions in test_quicknote_coverage (suite 617->622); one self-inflicted token mismatch fixed -> LEDGER DOCSWEEP-DOC-TOKEN-2026-12-15 fp 8eecac30c953.
+- verified: 622 OK(5); validate OK (LEDGER 152, CLAIMS 151); remaining battery runs before commit.
+- not run: R1/R2/R4 windows legs (CI), R7 human.
+- next: battery; commit; push; watch 5 jobs; joint rung repoint; PR #24 body update.
+
+## 19th increment (2026-12-15) — -KitchenSink maximum scope + doc sweep
+- intake: clean tree at 4f157ab (no re-clone); baseline 622 OK(5); full param inventory (31 switches / 20 strings).
+- implemented: expansion now sets 16 presence-guarded assignments (4 reversible + 5 catalogue gates + 3 unverified options + StageFirstBootPayload + StageFirstLogonTask + ConfirmNvramAggressiveDeletion + NvramMode='Aggressive'); never-set narrowed to Skip* (7), Discard, Force (rejected), SkipVerification, WS2-set (Phase/PlanPath/RiskGateOverride/Authorize*/OfflineRecoverySourceAvailable/SkipCertificateInventory), value-paths (EgressBlockListPath); disclosure + HelpMessage + comment-help rewritten.
+- preserved: Aggressive emission gate still requires mode AND acknowledgment (bare -NvramMode Aggressive downgrades); -WhatIf no-write contract; -<name>:$false opt-out; explicit -NvramMode:<value> honored; WS2 refusal list already complete.
+- contracts updated: tests/test_kitchen_sink.py rewritten (exact-set 15 switches + string, negative controls); test_repository_review_fixes aggressive + scope tests (negative controls kept); preview-powershell51.ps1 KitchenSink preview now asserts WPBT-planned + emission-plan header, opt-out run still asserts WPBT not planned.
+- docs: README parameter row + example 17b + NvramMode/Confirm rows; runbook §5 KitchenSink preview disclosure; human checklist B preamble disclosure check. Not impacted (no KitchenSink references): research matrix, residual-risk, ws2 matrix, inventory coverage, livelab plan, roadmap (historical), AGENTS/CONTRIBUTING.
+- verified: 622 OK(5) after all edits; battery/CI follow.
+- next: battery; commit; push; watch CI; repoint; PR body 19th section.
+
+## 19th increment addendum — parse-CI red on 8de03a8, fixed
+- observed: parse job failed at "Verify preview leaves synthetic fixture unchanged" (other 4 jobs green, both runs); annotation = KitchenSink preview missing token 'First-boot payload emission plan (WhatIf...)'.
+- root cause: token targeted New-WimServicerFirstBootPayload output; the WhatIf block returns before Invoke-Ws1NestedWs2Phases, so preview never reaches emission (model class; no local pwsh to pre-run the harness).
+- fixed: truthful 'Would stage the first-boot payload ... NvramMode=... nvram_aggressive_ack=...' disclosure added to the WhatIf block (also closes a pre-existing honesty gap: staging was previously undisclosed in preview); harness token retargeted; guard test_preview_harness_tokens_are_preview_reachable (+1 -> 623, README pin moved); LEDGER KITCHENSINK-PREVIEW-TOKEN-2026-12-15 fp cb895344ee14 folded into GUARDS G-PS-HARNESS (line budget full).
+- verified: 623 OK(5); battery green; re-push + CI follow.

@@ -78,7 +78,7 @@ foreach ($row in $document.settings) {
     if (-not (Test-CatalogueRegistryPath -Path $row.path)) { throw "Real catalogue path refused: $($row.id) $($row.path)" }
 }
 $catalog = @(Get-PolicyCatalog)
-if ($catalog.Count -ne 98) { throw "Default catalogue unexpectedly changed: $($catalog.Count) (expected 94 sourced static + 4 parameter rows)" }
+if ($catalog.Count -ne 83) { throw "Default catalogue unexpectedly changed: $($catalog.Count) (expected 79 sourced static + 4 parameter rows)" }
 foreach ($blocked in @('W1-0147','W1-0151','W1-0152','W1-0153','W1-0157','W1-0161')) {
     if (@($catalog | Where-Object { $_.CatalogueId -eq $blocked }).Count -ne 0) { throw "Default catalogue included blocked/opt-in row $blocked" }
 }
@@ -298,7 +298,7 @@ $expectedHash = (Get-FileHash -LiteralPath $copy -Algorithm SHA256 -ErrorAction 
 $snapshot = Read-OfflineCatalogueSnapshot -Path $copy
 if ($snapshot.Path -ne $copy -or $snapshot.Sha256 -ne $expectedHash -or $snapshot.SchemaVersion -ne '1') { throw 'Catalogue path/hash/schema did not come from the explicit file.' }
 $first = @(Get-PolicyCatalog -Snapshot $snapshot)
-if ($first.Count -ne 98 -or $script:CatalogueSelectedCount -ne $first.Count) { throw 'Explicit catalogue did not retain the reviewed default selection.' }
+if ($first.Count -ne 83 -or $script:CatalogueSelectedCount -ne $first.Count) { throw 'Explicit catalogue did not retain the reviewed default selection.' }
 [System.IO.File]::WriteAllText($copy, '{ invalid', [System.Text.Encoding]::UTF8)
 $second = @(Get-PolicyCatalog -Snapshot $snapshot)
 if ($second.Count -ne $first.Count -or $second[0].CatalogueId -ne $first[0].CatalogueId -or $snapshot.Sha256 -ne $expectedHash -or $script:CatalogueSelectedCount -ne $second.Count) { throw 'A changed file replaced the captured catalogue snapshot or reset its verification count.' }
