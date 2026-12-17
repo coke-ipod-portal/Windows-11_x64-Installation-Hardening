@@ -116,9 +116,10 @@ try { Remove-Item -LiteralPath $fxRoot -Recurse -Force -ErrorAction SilentlyCont
 try { Remove-Item -LiteralPath $noHiveRoot -Recurse -Force -ErrorAction SilentlyContinue } catch { }
 
 if ($failures.Count -gt 0) {
-    [Console]::Error.WriteLine('WS2 CLI smoke FAILED:')
-    foreach ($f in $failures) { [Console]::Error.WriteLine('  ' + $f) }
-    exit 1
+    # Throw (not exit): this script runs in-process inside the CI step, where a
+    # bare `exit 1` never reaches the step's try/catch and $LASTEXITCODE still
+    # reflects the last native child (a refusal case), making the step fail
+    # even when every assertion passed.
+    throw ('WS2 CLI smoke FAILED: ' + ($failures -join ' | '))
 }
 Write-Host 'WS2 CLI smoke passed: all phase previews and refusal codes matched the README table.'
-exit 0

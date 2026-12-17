@@ -156,7 +156,10 @@ jobs:
           # parameters on a WS2 invocation). See tests/ws2-cli-smoke.ps1.
           try {
             .\tests\ws2-cli-smoke.ps1
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            # The smoke asserts per-case child exit codes itself and throws on
+            # any mismatch; $LASTEXITCODE here would only reflect its last
+            # native child (a deliberate refusal case), so it is not read.
+            $global:LASTEXITCODE = 0
           } catch {
             $diagnostic = $_ | Out-String
             $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
