@@ -27,7 +27,7 @@ function global:Invoke-WimPesterChild {
 
 Describe 'WIM-Servicer dot-source is definitions-only' {
     It 'loads without dispatching an operation or writing into the isolated directory' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         if (-not (Test-Path -LiteralPath $productPath -PathType Leaf)) { throw 'WIM product script missing.' }
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
@@ -63,7 +63,7 @@ Describe 'WIM-Servicer dot-source is definitions-only' {
     }
 
     It 'accepts every real catalogue path and rejects traversal/provider/unauthorized paths without a hive' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'catalogue-path-guard.ps1'
@@ -73,12 +73,12 @@ Describe 'WIM-Servicer dot-source is definitions-only' {
 $ErrorActionPreference = 'Stop'
 . '__PRODUCT__'
 $document = Get-Content -LiteralPath '__CATALOGUE__' -Raw -Encoding UTF8 | ConvertFrom-Json
-if (@($document.settings).Count -ne 167) { throw 'Shipped row count changed.' }
+if (@($document.settings).Count -ne 177) { throw 'Shipped row count changed.' }
 foreach ($row in $document.settings) {
     if (-not (Test-CatalogueRegistryPath -Path $row.path)) { throw "Real catalogue path refused: $($row.id) $($row.path)" }
 }
 $catalog = @(Get-PolicyCatalog)
-if ($catalog.Count -ne 86) { throw "Default catalogue unexpectedly changed: $($catalog.Count) (expected 82 sourced static + 4 parameter rows)" }
+if ($catalog.Count -ne 96) { throw "Default catalogue unexpectedly changed: $($catalog.Count) (expected 92 sourced static + 4 parameter rows)" }
 foreach ($blocked in @('W1-0147','W1-0151','W1-0152','W1-0153','W1-0157','W1-0161')) {
     if (@($catalog | Where-Object { $_.CatalogueId -eq $blocked }).Count -ne 0) { throw "Default catalogue included blocked/opt-in row $blocked" }
 }
@@ -98,7 +98,7 @@ foreach ($path in $bad) {
     }
 
     It 'rejects crossing OfflineImage and mounted-WIM parameter sets, and permits only a valid mounted-WIM preview' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         if (-not (Test-Path -LiteralPath $productPath -PathType Leaf)) { throw 'WIM product script missing.' }
         if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
@@ -158,7 +158,7 @@ foreach ($path in $bad) {
 
 Describe 'WS1 offline risk manifest and phase outcomes' {
     It 'writes reserved manifests from ordered and ordinary run dictionaries' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'ws1-manifest-dictionary'
         New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
@@ -192,7 +192,7 @@ if ($ordinary.Count -ne 1 -or ($ordinary[0] | ConvertFrom-Json).run_id -ne 'ordi
     }
 
     It 'serializes passing and failing risk checks and distinguishes discard, commit and empty selection' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'ws1-phase-contract'
         New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
@@ -249,7 +249,7 @@ if ($verify.status -ne 'Blocked') { throw 'Interrupted verification was not bloc
 
 Describe 'WS1 strict preview suppresses native DISM index inspection' {
     It 'does not invoke native index functions during preview and retains real validation' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'strict-preview.ps1'
         $wrapperText = @'
@@ -280,7 +280,7 @@ if ($index -ne 1 -or $global:Ws1IndexMockCalls -ne 2) { throw 'Real servicing di
 
 Describe 'WS1 catalogue snapshot binds planning and apply evidence' {
     It 'uses one explicit file snapshot and refuses invalid paths without native operations' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'catalogue-snapshot'
@@ -298,7 +298,7 @@ $expectedHash = (Get-FileHash -LiteralPath $copy -Algorithm SHA256 -ErrorAction 
 $snapshot = Read-OfflineCatalogueSnapshot -Path $copy
 if ($snapshot.Path -ne $copy -or $snapshot.Sha256 -ne $expectedHash -or $snapshot.SchemaVersion -ne '1') { throw 'Catalogue path/hash/schema did not come from the explicit file.' }
 $first = @(Get-PolicyCatalog -Snapshot $snapshot)
-if ($first.Count -ne 86 -or $script:CatalogueSelectedCount -ne $first.Count) { throw 'Explicit catalogue did not retain the reviewed default selection.' }
+if ($first.Count -ne 96 -or $script:CatalogueSelectedCount -ne $first.Count) { throw 'Explicit catalogue did not retain the reviewed default selection.' }
 [System.IO.File]::WriteAllText($copy, '{ invalid', [System.Text.Encoding]::UTF8)
 $second = @(Get-PolicyCatalog -Snapshot $snapshot)
 if ($second.Count -ne $first.Count -or $second[0].CatalogueId -ne $first[0].CatalogueId -or $snapshot.Sha256 -ne $expectedHash -or $script:CatalogueSelectedCount -ne $second.Count) { throw 'A changed file replaced the captured catalogue snapshot or reset its verification count.' }
@@ -379,9 +379,69 @@ if (-not $live) { throw 'WS2 accepted an offline catalogue path.' }
 }
 
 
+Describe 'WS1 default-user catalogue rows and hive/scope contract' {
+    It 'selects HKCU rows as default-user and refuses hive/scope mismatches' {
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
+        $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
+        $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $isolated = Join-Path $TestDrive 'default-user-catalogue'
+        New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
+        $wrapper = Join-Path $isolated 'defaultuser.ps1'
+        $badCatalogue = Join-Path $isolated 'bad-scope.json'
+        $wrapperText = @'
+$ErrorActionPreference = 'Stop'
+. '__PRODUCT__'
+$catalogue = Get-Content -LiteralPath '__CATALOGUE__' -Raw -Encoding UTF8 | ConvertFrom-Json
+$userRows = @($catalogue.settings | Where-Object { [string]$_.hive -eq 'HKCU' })
+if ($userRows.Count -ne 8) { throw "Expected 8 HKCU rows, found $($userRows.Count)." }
+foreach ($row in $userRows) {
+    if ([string]$row.scope -ne 'default-user') { throw "HKCU row $($row.id) scope is $($row.scope)." }
+}
+$snapshot = Read-OfflineCatalogueSnapshot -Path '__CATALOGUE__'
+$selected = @(Get-PolicyCatalog -Snapshot $snapshot)
+$userSelected = @($selected | Where-Object { [string]$_.Hive -eq 'HKCU' })
+if ($userSelected.Count -ne 8) { throw "Expected 8 selected user-scope rows, found $($userSelected.Count)." }
+foreach ($row in $userSelected) {
+    if ([string]$row.Scope -ne 'default-user') { throw "Selected HKCU row $($row.CatalogueId) lost default-user scope." }
+    if ([string]$row.Hive -ne 'HKCU') { throw "Selected row $($row.CatalogueId) hive is $($row.Hive)." }
+}
+# Build the negative control after the positive checks: flip one HKCU row's scope to
+# machine and write it without a BOM so the shipped snapshot reader accepts the bytes.
+$corrupt = Get-Content -LiteralPath '__CATALOGUE__' -Raw -Encoding UTF8 | ConvertFrom-Json
+$flipped = $false
+foreach ($row in $corrupt.settings) {
+    if ([string]$row.hive -eq 'HKCU' -and -not $flipped) {
+        $row.scope = 'machine'
+        $flipped = $true
+    }
+}
+if (-not $flipped) { throw 'Shipped catalogue has no HKCU row to corrupt for the negative control.' }
+$json = $corrupt | ConvertTo-Json -Depth 32
+[System.IO.File]::WriteAllText('__BAD__', $json, (New-Object System.Text.UTF8Encoding($false)))
+$badSnapshot = Read-OfflineCatalogueSnapshot -Path '__BAD__'
+$threw = $false
+try {
+    $null = @(Get-PolicyCatalog -Snapshot $badSnapshot)
+}
+catch {
+    if ($_.Exception.Message -like '*pairs hive HKCU with scope*') { $threw = $true } else { throw }
+}
+if (-not $threw) { throw 'HKCU row with machine scope was not refused by hive/scope coupling.' }
+[Console]::WriteLine('DEFAULT_USER_CATALOGUE_OK')
+'@
+        $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__CATALOGUE__', $cataloguePath.Replace("'", "''")).Replace('__BAD__', $badCatalogue.Replace("'", "''"))
+        [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
+        $global:LASTEXITCODE = 0
+        $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
+        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
+        @($output | Where-Object { $_ -eq 'DEFAULT_USER_CATALOGUE_OK' }).Count | Should -Be 1
+    }
+}
+
+
 Describe 'WS2 mounted-image incident-response warning' {
     It 'prints the required IR caution and states that WS2 only targets a mounted image' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'ir-warning.ps1'
         $wrapperText = @'
@@ -407,7 +467,7 @@ if ($text -match 'This tool only targets a live endpoint') { throw 'Negative con
 
 Describe 'WS1 offline provisioning package metadata inventory' {
     It 'bounds immediate package metadata, redacts names and never opens contents or follows links' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.2.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.3.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $root = Join-Path $TestDrive 'provisioning-inventory'
         New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null

@@ -1,6 +1,6 @@
 # Anti-MDM artifact dossier (WS1 offline image)
 
-Generated 2026-12-15 for `WIM-Servicer-0.2.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index).
+Generated 2026-12-15 for `WIM-Servicer-0.3.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index).
 One record per artifact class from the specification section 0/2 enumeration: **REMOVE/DISABLE/SET/LEAVE**
 dispositions with mechanism, risk, confidence, functional loss, revert path, source and date.
 Absence of a row is not coverage: every enumerated class appears here. JSON: `antimdm-artifact-dossier.json`;
@@ -12,9 +12,9 @@ CSV: `antimdm-artifact-dossier.csv` (same records).
 |---|---|
 | REMOVE | 0 |
 | DISABLE | 3 |
-| SET | 15 |
-| LEAVE | 36 |
-| **Total** | **54** |
+| SET | 18 |
+| LEAVE | 47 |
+| **Total** | **68** |
 
 Statuses: `implemented` (script performs it), `manual` (operator step, documented), `runtime-gate` (R7 first-boot observation), `recorded` (deliberate retention).
 
@@ -26,6 +26,9 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 | C-0029 | https://learn.microsoft.com/en-us/windows/client-management/mdm/configuration/policy-based-inbox-app-removal | 2026-12-15 |
 | C-0030 | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-auto-enrollment | 2026-12-15 |
 | C-0031 | https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/dism-app-package--appx-or-appxbundle--servicing-command-line-options | 2026-12-15 |
+| C-0032 | https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience | 2026-12-15 |
+| C-0033 | https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy | 2026-12-15 |
+| C-0034 | https://learn.microsoft.com/en-us/windows/client-management/manage-windows-copilot | 2026-12-15 |
 | row mappings | vendored ADMX corpus `vendor/admx` (per-row `source_mapping`) | 2026-12-15 |
 | mechanics | repository implementation + contract tests | 2026-12-15 |
 
@@ -87,6 +90,20 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 | AM-052 | protected-surface | Settings search | **LEAVE** | SettingsPageVisibility only opt-in workplace hide (existing) / n/a | low | high | none | n/a | recorded |
 | AM-053 | protected-surface | Windows activation | **LEAVE** | activation stack untouched / n/a | low | high | none | n/a | recorded |
 | AM-054 | protected-surface | BitLocker / Defender / printing / audio / VPN / WiFi | **LEAVE** | never-disable services guard + print provider LEAVE (AM-021/032) / n/a | low | high | none | n/a | recorded |
+| AM-055 | registry-policy | Windows Spotlight family, tailored experiences, third-party suggestions and organizational messages (8 user-scope policies) | **SET** | catalogue rows W1-0170..W1-0177 written by the new default-user (NTUSER.DAT) user-scope write path: mount under run-unique alias, typed readback, unload | low | high (ADMX-exact + C-0032) | Spotlight/tips/promo surfaces absent for profiles created after servicing; existing profiles unchanged | delete the eight values from the default-user template | implemented |
+| AM-056 | registry-policy | OOBE privacy-choice screen suppression (DisablePrivacyExperience) | **SET** | catalogue row W1-0168 written to the mounted offline SOFTWARE hive with typed readback | low | high (ADMX-exact + C-0033) | First sign-in skips the choose-privacy-settings screen; users can still change privacy settings in Settings | delete the value (restore default behaviour) | implemented |
+| AM-057 | registry-policy | Share-sheet promotional apps (DisableShareAppPromotions) | **SET** | catalogue row W1-0169 written to the mounted offline SOFTWARE hive with typed readback | low | high (ADMX-exact + C-0032) | No promotional app suggestions in the Share sheet; sharing unaffected | delete the value (restore default behaviour) | implemented |
+| AM-058 | registry-policy | ConfigureWindowsSpotlight lock-screen policy (value-space conflict) | **LEAVE** | no row written: the vendored ADMX disabledValue is 2 while the Microsoft Experience CSP documents 0=disabled/2=always-enabled for the same valueName, so either mapping risks forcing spotlight ON; the granular off rows (W1-0170..0176) cover the class | medium (if mapped wrongly) | high (conflict documented) | none (no write) | n/a (observation) | recorded |
+| AM-059 | ai-copilot-recall | TurnOffWindowsCopilot legacy policy + SetCopilotHardwareKey remap | **LEAVE** | no row written: Microsoft documents TurnOffWindowsCopilot as subject to near-term deprecation with AppLocker as the supported control (claim C-0034); spec section 7 forbids deprecated catalogue rows; the hardware-key policy remaps rather than disables | low | high (C-0034) | none (no write); Copilot surfaces covered by W1-0167 pin screen + DisableWindowsConsumerFeatures + Spotlight rows | n/a (observation) | recorded |
+| AM-060 | registry-policy | Chat/Teams taskbar icon policy (ConfigureChatIcon) | **LEAVE** | no row written: policy is deprecated per Microsoft Experience CSP and element-mapped (State enum -> valueName ChatIcon, no policy-level enabledValue), outside the exact-mapping contract; Chat/Teams app removal stays operator-curated (AM-017) | low | high (CSP deprecation note + ADMX element) | none (no write) | n/a (observation) | recorded |
+| AM-061 | registry-policy | AllowOnlineTips (Control Panel online tips) | **LEAVE** | no row written: ADMX key is outside the reviewed Policies\Microsoft allow-list (spec section 10 bans non-Policies writes without primary evidence) and the value is element-mapped (boolean element, no policy-level enabledValue) | low | medium (path/element contract) | none (no write) | n/a (observation) | recorded |
+| AM-062 | appx-store | Windows Store removal/disabling family (RemoveWindowsStore, DisableStoreApps, RequirePrivateStoreOnly) | **LEAVE** | no row written: Store + winget are spec section 4 protected surfaces; AutoDownload auto-update restriction stays opt-in (W1-0152); inbox-app removal policy stays operator SET-manual (C-0029) | medium if written (breaks Store) | high (protected surface) | none (no write) | n/a (observation) | recorded |
+| AM-063 | update-telemetry | DataCollection policy leftovers (AllowTelemetry element-enum, ConfigureTelemetryOptInSettingsUx/ChangeNotification, LimitEnhancedDiagnosticDataWindowsAnalytics, DisableDiagnosticDataViewer, TelemetryProxy) | **LEAVE** | no new rows: telemetry level is already the operator parameter row; the remaining policies are element-mapped (enum/text), UX-only, proxy-value-without-defensible-data, or transparency trades outside the exact-mapping contract | low | medium | none (no write) | n/a (observation) | recorded |
+| AM-064 | appx-store | AppX runtime/appx-manager security and update policies (BlockFileElevation, BlockProtocolElevation, BlockNonAdminUserInstall, DisableBackgroundAutoUpdates, DisableMeteredNetworkBackgroundAutoUpdates, deployment/volume restrictions) | **LEAVE** | no rows written: elevation/install restrictions are appx security hardening outside the six anti-MDM candidate classes; background Store updates are covered by the opt-in AutoDownload restriction (W1-0152) | low | high (scope decision) | none (no write) | n/a (observation) | recorded |
+| AM-065 | network-discovery | WiFi Sense policy (WiFiSense) | **LEAVE** | no row written: no effect to claim on the target build; absence of a write is recorded per spec (absence is not a finding) | low | medium (inert-policy judgement) | none (no write) | n/a (observation) | recorded |
+| AM-066 | registry-policy | Start/Taskbar user-UI preference family (Start search links, NoSystraySystemPromotion, Store pinning, HideRecommendedPersonalizedSites) | **LEAVE** | no rows: UI-preference class outside the six anti-MDM candidate classes; HideRecommendedPersonalizedSites additionally has no enabledValue/disabledValue/elements (AM-041 exact-mapping rule); promo surfaces covered class-wise by W1-0170..0177 and DisableWindowsConsumerFeatures | low | high (scope decision) | none (no write) | n/a (observation) | recorded |
+| AM-067 | appx-store | Windows Package Manager / DesktopAppInstaller policies (EnableMicrosoftStoreSource, EnableWindowsPackageManagerCommandLineInterfaces, EnableWindowsPackageManagerConfiguration, EnableBypassCertificatePinningForMicrosoftStore) | **LEAVE** | no rows written: winget + Store are spec section 4 protected surfaces; certificate-pinning bypass would weaken transport verification | medium if written (weakens pinning / changes winget) | high (protected surface) | none (no write) | n/a (observation) | recorded |
+| AM-068 | registry-policy | OOBE servicing/update policy (AllowOOBEUpdates) and MSDT guidance policies (TroubleshootingAllowRecommendations, MsdtSupportProvider) | **LEAVE** | no rows: AllowOOBEUpdates governs OOBE update behaviour (servicing class, not a consumer/enrollment trigger); MSDT policies only control guidance/recommendation surfacing of a deprecated troubleshooting tool - neither is in the six anti-MDM candidate classes | low | high (scope decision) | none (no write) | n/a (observation) | recorded |
 
 ## Recursive closure (dependents of dependents)
 
@@ -102,7 +119,7 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 - **AM-012 bypassnro local-account path (25H2+)** - Documented as operator fallback for images without bypassnro.
 - **AM-013 HideLocalAccountScreen** - Negative control in tests/test_anti_mdm_gap_closure.py.
 - **AM-016 RemoveMicrosoftCopilotApp policy** - No evidence for an exact row write; curated removal documented as operator action.
-- **AM-017 Consumer Chat/Teams and Spotlight-delivered apps** - User-class Spotlight policies excluded (no default-user write path).
+- **AM-017 Consumer Chat/Teams and Spotlight-delivered apps** - App-level removal stays operator-curated DISM; the user-class Spotlight *policy* gap closed in the 22nd increment via the new default-user write path (AM-055, rows W1-0170..W1-0177).
 - **AM-018 Shared framework dependencies (VCLibs, UI.Xaml, .NET Native, WindowsAppRuntime, WebView2, Store, App Installer, LicenseManager)** - Deliberately retained; recorded per spec.
 - **AM-020 Curated capability/FOD removals** - Script asserts absence of /Remove-Capability invocation (test contract).
 - **AM-022 Discovery responder services (SSDP, UPnP host)** - No default disable: avoids unreviewed service-surface change.
@@ -120,4 +137,10 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 - **AM-052 Settings search** - Protected-surface record: absence of a write here is the guarantee.
 - **AM-053 Windows activation** - Protected-surface record: absence of a write here is the guarantee.
 - **AM-054 BitLocker / Defender / printing / audio / VPN / WiFi** - Protected-surface record: absence of a write here is the guarantee.
-
+- **AM-055 Default-user Spotlight/consumer policy group (W1-0170..W1-0177)** - 22nd increment: first default-user (NTUSER.DAT) catalogue write path; existing profiles unchanged.
+- **AM-056 DisablePrivacyExperience (W1-0168)** - 22nd increment: OOBE privacy-screen suppression, complements -SetOobeUnattendAnswers.
+- **AM-057 DisableShareAppPromotions (W1-0169)** - 22nd increment: Share-sheet promotional apps off on 24H2+.
+- **AM-058 ConfigureWindowsSpotlight** - Value-space conflict (ADMX disabledValue=2 vs CSP 0=disabled) recorded; granular rows cover the class.
+- **AM-059 TurnOffWindowsCopilot** - Deprecated per Microsoft (C-0034); AppLocker is the supported control and stays operator-scope.
+- **AM-060 ConfigureChatIcon** - Deprecated + element-mapped; Chat/Teams app removal remains AM-017 operator-curated.
+- **AM-064 AppX security/update policy family** - Outside the six anti-MDM candidate classes; Store background updates covered by opt-in W1-0152.

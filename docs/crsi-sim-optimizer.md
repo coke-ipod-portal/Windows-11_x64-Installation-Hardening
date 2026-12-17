@@ -9,7 +9,7 @@ anti-reward-hacking evaluation practices.
 
 It runs against isolated temporary copies of this repository without touching
 the working tree (unless `--apply-to-workspace` is explicitly passed) and never
-modifies `WIM-Servicer-0.2.0.ps1`, `WIM-Servicer-Catalogue.json`, or `state/*`
+modifies `WIM-Servicer-0.3.0.ps1`, `WIM-Servicer-Catalogue.json`, or `state/*`
 during verification.
 
 ## Design Mapping

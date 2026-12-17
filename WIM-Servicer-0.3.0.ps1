@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 0.2.0
+.VERSION 0.3.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -48,13 +48,13 @@ PSScriptInfo
     out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
-    .\WIM-Servicer-0.2.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-0.2.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-0.2.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-0.2.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-0.3.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -3652,7 +3652,7 @@ function Add-OfflinePolicyValue {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param([Parameter(Mandatory = $true)][string] $HiveName,
           [Parameter(Mandatory = $true)][hashtable] $Policy)
-    if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName) { throw 'WS1 refuses live registry writes; only its unique offline hive aliases are permitted.' }
+    if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName -and $HiveName -ne $script:DefaultUserHiveName) { throw 'WS1 refuses live registry writes; only its unique offline hive aliases are permitted.' }
     if (-not $PSCmdlet.ShouldProcess("$HiveName\$($Policy.Path)\$($Policy.Name)", 'Write a policy into a script-owned offline hive')) { return }
     $path = "$HiveName\$($Policy.Path)"
     $key = $null
@@ -3830,7 +3830,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.2.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.3.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -4059,8 +4059,18 @@ function Get-PolicyCatalog {
         if (-not (Test-CatalogueRegistryPath -Path $path)) {
             throw "Offline-policy catalogue row '$([string]$setting.id)' has an unsafe registry path '$path'."
         }
-        if ([string]$setting.hive -ne 'SOFTWARE') {
-            throw "Offline-policy catalogue row '$([string]$setting.id)' targets unsupported hive '$([string]$setting.hive)'."
+        $rowHive = [string]$setting.hive
+        if ($rowHive -notin @('SOFTWARE', 'HKCU')) {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' targets unsupported hive '$rowHive'."
+        }
+        # Hive and scope are one decision: SOFTWARE rows are machine-scope; HKCU rows
+        # target the default-user NTUSER.DAT template (the user-scope write path).
+        $rowScope = [string]$setting.scope
+        if ($rowHive -eq 'SOFTWARE' -and $rowScope -ne 'machine') {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' pairs hive SOFTWARE with scope '$rowScope'; expected 'machine'."
+        }
+        if ($rowHive -eq 'HKCU' -and $rowScope -ne 'default-user') {
+            throw "Offline-policy catalogue row '$([string]$setting.id)' pairs hive HKCU with scope '$rowScope'; expected 'default-user'."
         }
         if ($type -notin @('REG_DWORD', 'REG_SZ')) {
             throw "Offline-policy catalogue row '$([string]$setting.id)' has unsupported type '$type'."
@@ -4716,7 +4726,7 @@ function Assert-NotWs1Parameters {
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.2.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.3.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -6963,7 +6973,7 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.2.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.3.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
     Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
     Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
@@ -6992,7 +7002,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '0.2.0'
+$script:PayloadVersion = '0.3.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -8240,7 +8250,7 @@ exit 0
     }
     $configObject = [ordered]@{
         schema                 = 'wimservicer-firstboot-config/1'
-        payload_version        = '0.2.0'
+        payload_version        = '0.3.0'
         servicer_sha256        = $ServicerSha256
         run_id                 = $RunId
         nvram_mode             = $NvramMode
@@ -8525,7 +8535,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.2.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.3.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -8722,7 +8732,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
         Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-0.2.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-0.3.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"
@@ -8865,7 +8875,7 @@ try {
     $plannedImage = $ImageFile
     if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) { $plannedImage = $script:WorkingCopyPathResolved }
     $wpbtPlan = if ($EnableUnverifiedWpbtValue) { 'opt-in write of unverified DisableWpbtExecution value' } else { 'WPBT value unchanged (opt-in not selected)' }
-    Write-StatusLog "Plan: source '$ImageFile'; servicing target '$plannedImage', index $resolvedIndex; $wpbtPlan; $($catalog.Count) SOFTWARE values; discard=$Discard; backup=$Backup; backup overwrite=never; verification=$(-not $SkipVerification)."
+    Write-StatusLog "Plan: source '$ImageFile'; servicing target '$plannedImage', index $resolvedIndex; $wpbtPlan; $($catalog.Count) policy values (SOFTWARE + default-user); discard=$Discard; backup=$Backup; backup overwrite=never; verification=$(-not $SkipVerification)."
     $plannedMount = if ([string]::IsNullOrEmpty($MountDir)) { '<automatic path under system temporary directory, chosen after approval>' } else { $MountDir }
     $plannedScratch = if ([string]::IsNullOrEmpty($ScratchDir)) { '<DISM default>' } else { $ScratchDir }
     $plannedLog = if ([string]::IsNullOrEmpty($LogPath)) { '<none>' } else { $LogPath }
@@ -8894,7 +8904,8 @@ try {
         }
         foreach ($item in $catalog) {
             $unverifiedSuffix = if ([string]$item.Label -like 'UNVERIFIED*') { ' [UNVERIFIED: ' + [string]$item.CatalogueId + ']' } else { '' }
-            Write-StatusLog "Would set HKLM\SOFTWARE\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]$unverifiedSuffix"
+            $itemHivePrefix = if ([string]$item.Hive -eq 'HKCU') { 'HKCU (default-user template)' } else { 'HKLM\SOFTWARE' }
+            Write-StatusLog "Would set $itemHivePrefix\$($item.Path)\$($item.Name) = $($item.Data) ($($item.Type)) [$($item.Category)]$unverifiedSuffix"
         }
         if ($script:EgressRules.Count -gt 0) {
             foreach ($egressRule in $script:EgressRules) {
@@ -9686,7 +9697,15 @@ try {
         # --- SOFTWARE hive: policy catalog ---
         Write-StatusLog '--- SOFTWARE hive: policy registry values ---'
         $catalog = @(Get-PolicyCatalog -Snapshot $script:CatalogueSnapshot)
-        Write-StatusLog "Policy catalog contains $($catalog.Count) values after -Skip* filtering."
+        # Split user-scope rows (hive HKCU) from machine-scope rows: the machine
+        # loop below writes only SOFTWARE-hive rows; user rows are written against
+        # the default-user NTUSER.DAT template after the profile inventory.
+        $userCatalog = @($catalog | Where-Object { [string]$_.Hive -eq 'HKCU' })
+        $catalog = @($catalog | Where-Object { [string]$_.Hive -ne 'HKCU' })
+        Write-StatusLog "Policy catalog contains $($catalog.Count) machine-scope values after -Skip* filtering."
+        if ($userCatalog.Count -gt 0) {
+            Write-StatusLog "User-scope policy rows: $($userCatalog.Count) (default-user NTUSER.DAT template; written on a real apply only, read back before unload)."
+        }
         if ($catalog.Count -eq 0) {
             Write-StatusLog 'Catalog is empty after filtering (all categories skipped). Nothing to write to SOFTWARE hive.' -Level Warning
         }
@@ -10054,6 +10073,69 @@ try {
             $script:DefaultUserProfileSummary = [ordered]@{ status = 'absent'; hive = 'Users\Default\NTUSER.DAT'; note = 'no Default-User NTUSER.DAT present in the mounted image' }
         }
 
+        # --- Default-User policy catalog: user-scope catalogue rows ----------------
+        # The default-user template is the only profile namespace an offline image can
+        # express: these writes affect profiles created after servicing. The hive is
+        # mounted under the run-unique alias, every value is read back before unload,
+        # and a failed unload surfaces through the run's cleanup path (same contract
+        # as the SOFTWARE hive). An absent NTUSER.DAT refuses instead of skipping.
+        if ($userCatalog.Count -gt 0) {
+            Write-StatusLog "--- Default-User hive: user-scope policy registry values ($($userCatalog.Count)) ---"
+            if (-not (Test-Path -LiteralPath $defaultUserHiveFile -PathType Leaf)) {
+                throw "User-scope catalogue rows are selected but 'Users\Default\NTUSER.DAT' is missing from the mounted image; refusing to continue so default-on user-scope writes are never silently skipped."
+            }
+            Mount-OfflineHive -HiveName $script:DefaultUserHiveName -HiveFile $defaultUserHiveFile -Confirm:$false
+            foreach ($policy in $userCatalog) {
+                $before = Test-OfflinePolicyValue -HiveName $script:DefaultUserHiveName -Policy $policy
+                $row = @{
+                    Hive = 'HKCU'; Path = $policy.Path; Name = $policy.Name; Type = $policy.Type; Category = $policy.Category
+                    Desired = $policy.Data; Before = $before.Actual; BeforeKind = $before.ActualKind
+                    After = $null; AfterKind = $null; Passed = $null
+                    CatalogueId = $policy.CatalogueId; Claims = @($policy.Claims); Label = $policy.Label
+                    Goal = $policy.Goal; RuntimeValidation = $policy.RuntimeValidation; Applicability = $policy.Applicability
+                }
+                $null = $script:EvidenceRows.Add($row)
+                Add-OfflinePolicyValue -HiveName $script:DefaultUserHiveName -Policy $policy -Confirm:$false
+            }
+            Write-StatusLog "Writes complete: $($script:WriteSuccess) succeeded, $($script:WriteFailed) failed (cumulative across all hives)." -Level Success
+            if (-not $SkipVerification -and -not $WhatIfPreference) {
+                Write-StatusLog 'Verifying default-user values with typed registry readback ...'
+                $verifyFailures = @()
+                $userIdx = -1
+                foreach ($policy in $userCatalog) {
+                    $userIdx++
+                    $check = Test-OfflinePolicyValue -HiveName $script:DefaultUserHiveName -Policy $policy
+                    if ($check.Passed) {
+                        $script:VerifyPassed++
+                    }
+                    else {
+                        $script:VerifyFailed++
+                        $verifyFailures += "$($policy.Path)\$($policy.Name) (expected $($policy.Data) [$($policy.Type)], actual $($check.Actual) [$($check.ActualKind)])"
+                    }
+                    $row = $script:EvidenceRows[$catalog.Count + $userIdx]
+                    $row.After = $check.Actual
+                    $row.AfterKind = $check.ActualKind
+                    $row.Passed = $check.Passed
+                }
+                if ($verifyFailures.Count -gt 0) {
+                    Write-StatusLog "Default-user verification failures ($($verifyFailures.Count)):" -Level Error
+                    foreach ($failure in $verifyFailures) {
+                        Write-StatusLog "  $failure" -Level Error
+                    }
+                    throw "Default-user verification failed for $($verifyFailures.Count) value(s). Refusing to commit a partially-written image."
+                }
+                Write-StatusLog "Registry readback passed for all $($userCatalog.Count) default-user values." -Level Success
+            }
+            elseif ($WhatIfPreference) {
+                Write-StatusLog 'WhatIf: default-user verification skipped (no writes performed).' -Level Warning
+            }
+            else {
+                Write-StatusLog 'Default-user verification skipped via -SkipVerification (not recommended).' -Level Warning
+            }
+            Dismount-OfflineHive -HiveName $script:DefaultUserHiveName -Confirm:$false
+            $script:DefaultUserHiveLoaded = $false
+        }
+
         # --- Nested WS2 phases + optional Tier B staging while the mount is live ---
         # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded
         # here (Inventoried/Planned/AppliedOffline/StagedFirstBoot/NotApplicable/
@@ -10359,7 +10441,7 @@ finally {
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
-                    script_version            = '0.2.0'
+                    script_version            = '0.3.0'
                     script_path               = $PSCommandPath
                     script_sha256             = $scriptHash
                     started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')

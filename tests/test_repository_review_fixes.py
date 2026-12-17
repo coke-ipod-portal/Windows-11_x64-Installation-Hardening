@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-0.2.0.ps1").read_text(encoding="utf-8-sig")
+SRC = (ROOT / "WIM-Servicer-0.3.0.ps1").read_text(encoding="utf-8-sig")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
@@ -210,7 +210,7 @@ class P3Defaults(unittest.TestCase):
         self.assertEqual(rows["W1-0002"]["default_state"], "off")
         self.assertEqual(rows["W1-0131"]["default_state"], "off")
         on = [r for r in doc["settings"] if r["default_state"] == "on"]
-        self.assertEqual(len(on), 82)
+        self.assertEqual(len(on), 92)
 
 
 class P5Docs(unittest.TestCase):
@@ -236,7 +236,7 @@ class P5Docs(unittest.TestCase):
 class P6Devex(unittest.TestCase):
     def test_stale_banner_removed(self):
         self.assertNotIn("Disable-WpbtExecution v4", SRC)
-        self.assertIn("WIM-Servicer-0.2.0.ps1 offline WIM servicing starting", SRC)
+        self.assertIn("WIM-Servicer-0.3.0.ps1 offline WIM servicing starting", SRC)
 
     def test_dead_ws2_force_check_removed_and_assert_keeps_reachable_entries(self):
         fn = ws2_function()
@@ -266,7 +266,7 @@ class FirstBootPayloadDefectTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        raw = (ROOT / "WIM-Servicer-0.2.0.ps1").read_bytes().decode("utf-8-sig")
+        raw = (ROOT / "WIM-Servicer-0.3.0.ps1").read_bytes().decode("utf-8-sig")
         m = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", raw)
         assert m, "payloadTemplate here-string not found"
         cls.payload = m.group(1)
@@ -308,7 +308,7 @@ class EgressParamErrorMarkerTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = (ROOT / "WIM-Servicer-0.2.0.ps1").read_bytes().decode("utf-8-sig")
+        cls.src = (ROOT / "WIM-Servicer-0.3.0.ps1").read_bytes().decode("utf-8-sig")
 
     def test_egress_schema_id_and_address_throws_carry_paramerror(self):
         for needle in (

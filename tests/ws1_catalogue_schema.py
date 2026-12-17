@@ -27,7 +27,7 @@ EXPECTED_SCHEMA_VERSION = 1
 EXPECTED_HIVE = "SOFTWARE"
 EXPECTED_TYPES = ("REG_DWORD", "REG_SZ")
 EXPECTED_CATEGORIES = ("Hardening", "Privacy", "Edge", "WindowsAI", "WindowsUpdate", "AntiMDM", "Compatibility", "RemoteManagement")
-EXPECTED_STATIC_ROWS = 167
+EXPECTED_STATIC_ROWS = 177
 # Original 0-based positions of the four param-driven rows (in the pre-refactor array).
 # These are intentionally absent from the static catalogue.
 PARAM_DRIVEN_POSITIONS = (81, 87, 159, 160)
@@ -220,8 +220,15 @@ def validate_catalogue(doc, claims_ids=None):
             raise CatalogueSchemaError(f"{where}: position {pos} belongs to a param-driven row")
 
         hive = row.get("hive")
-        if hive != EXPECTED_HIVE:
-            raise CatalogueSchemaError(f"{where}: hive must be {EXPECTED_HIVE!r}")
+        scope = row.get("scope")
+        # hive and scope are one decision: SOFTWARE rows are machine-scope and
+        # HKCU rows are default-user-scope (the loaded Users\Default\NTUSER.DAT).
+        if scope == "machine" and hive != EXPECTED_HIVE:
+            raise CatalogueSchemaError(f"{where}: machine-scope row must use hive {EXPECTED_HIVE!r} (got {hive!r})")
+        if scope == "default-user" and hive != "HKCU":
+            raise CatalogueSchemaError(f"{where}: default-user-scope row must use hive 'HKCU' (got {hive!r})")
+        if hive not in (EXPECTED_HIVE, "HKCU"):
+            raise CatalogueSchemaError(f"{where}: hive must be {EXPECTED_HIVE!r} or 'HKCU' (got {hive!r})")
 
         path = row.get("path")
         if not isinstance(path, str) or not path or path != path.strip():

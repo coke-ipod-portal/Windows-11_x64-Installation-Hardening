@@ -7,7 +7,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.2.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.3.0.ps1"
 # Single-file architecture: the compatibility wrapper was retired; it must not return.
 RETIRED_WRAPPER = ROOT / "Invoke-EnrollmentRemediation.ps1"
 
