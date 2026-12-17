@@ -42,6 +42,7 @@ ENABLED = [
     "EnableBiometricPolicy",
     "EnableRemoteManagementWinRM",
     "EnableNoAutoReboot",
+    "DisableRemoteManagementServices",
     "EnableUnverifiedWpbtValue",
     "EnableUnverifiedWorkplaceJoinValue",
     "EnableUnsourcedCatalogueRows",

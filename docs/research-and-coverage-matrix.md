@@ -87,6 +87,20 @@ none was promoted to SOURCED by a search snippet alone.
 | Reset local Group Policy guides + Microsoft Reset/upgrade answers | woshub/ninjaone/itechguides + Microsoft Learn answers/support | https://woshub.com/reset-local-group-policies-settings-in-windows/ | accessed 2026-12-15 | `GroupPolicy\Machine\Registry.pol` is the local policy file store to clear; the engine re-applies it at boot; it survives in-place upgrade, Reset removes it, updates can overwrite it (claim `QN-REGISTRY-POL-073`) | `Get-OfflineGroupPolicyFileInventory` presence/metadata; runbook section 1 out-of-scope note retained | `test_quicknote_coverage.py` GroupPolicyFileInventoryTests incl. parsed-flag negative control | UNVERIFIED (operator marked sources unverified; recheck_by 2027-03-15) | Editing stays operator scope (clearing could strip hardening); presence is not proof no local policy was applied |
 | Entra device FAQ + hybrid-join plan + Learn answers (dsregcmd leave limits) | Microsoft Learn | https://learn.microsoft.com/en-us/entra/identity/devices/faq | accessed 2026-12-15 | `dsregcmd /leave` removes local device-registration state but does not deregister the device from Intune; server-side records remain (claim `QN-DSREGCMD-LEAVE-074`) | runbook section 12 manual operator procedure (prior-state `/status` capture first); payload deliberately does not invoke it (staging-block forbidden token) | `test_quicknote_coverage.py` QuickNoteConflictSkipTests (payload stays free of `dsregcmd`) | UNVERIFIED (operator search-snippet pass; recheck_by 2027-03-15) | Not automated by design: local leave is irreversible on the machine, and server-side removal is Tier C; offline product makes no server-side claim |
 
+## Remote-management service sources (added 2026-12-15)
+
+Research backing `-DisableRemoteManagementServices` (anti-MDM, opt-in, default
+off). Claim IDs live in `state/CLAIMS.csv`; every item below is a search-result
+snippet, recorded as a lead and never promoted to SOURCED by a snippet alone.
+
+| Target | Source | Evidence used | Label / claim | Reconciliation |
+|---|---|---|---|---|
+| WinRM service | CIS Microsoft Windows 11 Stand-alone benchmarks (Tenable/Syxsense mirrors); Microsoft Learn "Install and Configure WinRM" | Snippets: WinRM = Disabled, `Start` REG_DWORD 4; `winrm quickconfig` enables the service | `UNVERIFIED` lead (`C-0024`) | opt-in switch; Microsoft server-guidance divergence recorded in `docs/antimdm-scope.md` |
+| RemoteRegistry | CIS mirrors; ss64/patchmypc-style service references | Snippets: Disabled / `Start`=4; Windows 11 default Disabled (Trigger Start) | `UNVERIFIED` lead (`C-0025`) | opt-in; presence-guarded |
+| PushToInstall | CIS mirrors; community hardening lists | Snippets: Disabled / `Start`=4 | `UNVERIFIED` lead (`C-0026`) | complements the `DisablePushToInstall` policy row |
+| `CcmExec` / `IntuneManagementExtension` | Microsoft Learn client-health snippet; Intune IME documentation summaries | Snippets: agent services exist only with their management clients | `UNVERIFIED` lead (`C-0027`) | absent -> `NotApplicable`, never an error |
+| Server divergence | Microsoft server service-security guidance ("do not disable" RemoteRegistry/WinRM) | Snippet (server scope) | recorded limitation | client images are the target; divergence stated, not resolved silently |
+
 ## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
 
 Research backing the first-boot emission (`New-WimServicerFirstBootPayload` in

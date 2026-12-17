@@ -354,6 +354,7 @@ try {
         # opt-in and payload staging; the plan must disclose both as planned.
         'opt-in write of unverified DisableWpbtExecution value',
         'Would stage the first-boot payload into',
+        'Would disable remote management services',
         'Store AutoDownload=2 is planned',
         'Network Protection block mode (EnableNetworkProtection=1) is planned',
         'backup=True'

@@ -154,6 +154,7 @@ class P2Security(unittest.TestCase):
             "EnableUnverifiedWorkplaceJoinValue", "EnableUnsourcedCatalogueRows",
             "StageFirstBootPayload", "StageFirstLogonTask",
             "ConfirmNvramAggressiveDeletion",
+            "DisableRemoteManagementServices",
         ]))
         self.assertIn("$NvramMode = 'Aggressive'", kitchen)
         # Never assigned: scope reducers, mode selector, rejected switch,

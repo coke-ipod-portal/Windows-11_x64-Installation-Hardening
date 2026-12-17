@@ -152,6 +152,22 @@ the runbook, and the research matrix. It does not certify production readiness.
   does not disable any enrollment mechanism. Enrollment paths stay covered by the
   policy rows and remain subject to the README's covered/uncovered statement.
 
+## Remote-management services (opt-in, added 2026-12-15)
+
+- **Service disable proves `Start` bytes, not runtime non-start (`C-0024`..
+  `C-0027` `UNVERIFIED`).** `-DisableRemoteManagementServices` writes `Start=4`
+  for five presence-guarded names only; whether Service Control honors it on the
+  target build, and how dependents behave, is R7. Absent services are
+  `NotApplicable`; non-numeric existing values are recorded `Blocked`.
+- **Evidence is snippet-level (leads).** CIS mirror snippets and community
+  service databases were not fetched as full primary text, so the switch stays
+  opt-in and default-off; Microsoft's server-side "do not disable" guidance
+  diverges and is recorded rather than resolved (`docs/antimdm-scope.md`).
+- **Management impact is intended but operator-owned.** WinRM/ConfigMgr/Intune
+  remote management stops after reboot; re-enablement by GPO/management or a
+  later image action is not tracked by the script. Restore = before-value from
+  the evidence/log, or the pre-run backup.
+
 ## Detection-only surfaces from the endpoint-scope pass (added 2026-12-15)
 
 - **Five new inventories detect, never remove or enforce.** `Get-OfflineMdmPolicyValueInventory`

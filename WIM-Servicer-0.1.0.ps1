@@ -28,7 +28,8 @@ PSScriptInfo
     -Phase selects nested WS2 work against -ImageRoot, which must be a separately mounted image; no live-endpoint parameter set exists. Offline Apply requires explicit authorization.
     -KitchenSink enables every non-mutually-exclusive explicit opt-in in one
     flag: the reversible capability switches (-Backup, -EnableWorkplacePageHide,
-    -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection), the default-off
+    -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection,
+    -DisableRemoteManagementServices), the default-off
     catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
     the unverified options (-EnableUnverifiedWpbtValue,
@@ -147,6 +148,9 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to the default-off WinRM service hardening group (W1-0134..W1-0144). Default off since the repository review; remote-management tooling may stop working.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableRemoteManagementWinRM,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling remote-management services (WinRM, RemoteRegistry, PushToInstall, CcmExec, IntuneManagementExtension) by setting Start=4 REG_DWORD under the offline SYSTEM hive - anti-MDM framing, 20th increment. Presence-guarded: services absent from the image are recorded NotApplicable and never error. Default off: WinRM/ConfigMgr/Intune remote tooling stops working after reboot, and Microsoft server guidance says do not disable these services (server/client divergence recorded in docs/antimdm-scope.md). Readback proves Start bytes only, not runtime non-start. Included by -KitchenSink; an explicit -DisableRemoteManagementServices:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $DisableRemoteManagementServices,
+
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing NoAutoRebootWithLoggedOnUsers=1 (W1-0131). Default off since the repository review.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableNoAutoReboot,
 
@@ -209,7 +213,9 @@ param(
     # -KitchenSink meta-switch: one flag enables every non-mutually-exclusive
     # explicit opt-in (operator directive, 19th increment): the reversible
     # capability switches (-Backup, -EnableWorkplacePageHide,
-    # -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection), the
+    # -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection,
+    # DisableRemoteManagementServices - anti-MDM service disable, Start=4,
+    # presence-guarded), the
     # default-off catalogue gates (EnableBlockNtlm, EnableCompatibilityPolicies,
     # EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot),
     # the unverified options (EnableUnverifiedWpbtValue,
@@ -228,7 +234,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -330,6 +336,19 @@ $script:EgressRules = @()
 $script:EgressResults = @()
 $script:EgressPrestatePath = $null
 $script:DeviceJoinTaskResult = $null
+# Anti-MDM remote-management service targets (20th increment): presence-guarded
+# Start=4 writes under the offline SYSTEM hive, opt-in via
+# -DisableRemoteManagementServices. Claims C-0024..C-0027 (UNVERIFIED, opt-in);
+# boot-critical/never-disable services (RpcSs, HTTP, Lanman*, wuauserv, WinDefend,
+# BFE, ...) are excluded by this explicit name list.
+$script:RemoteManagementServiceTargets = @(
+    @{ Name = 'WinRM'; Claim = 'C-0024' },
+    @{ Name = 'RemoteRegistry'; Claim = 'C-0025' },
+    @{ Name = 'PushToInstall'; Claim = 'C-0026' },
+    @{ Name = 'CcmExec'; Claim = 'C-0027' },
+    @{ Name = 'IntuneManagementExtension'; Claim = 'C-0027' }
+)
+$script:RemoteManagementServicesEvidence = @()
 $script:WorkplacePageHideEvidence = $null
 # Rows whose catalogue label is UNVERIFIED. Populated by Get-PolicyCatalog and
 # disclosed in the plan/preview, the log and the evidence envelope so an operator
@@ -901,6 +920,29 @@ function Write-EvidenceManifest {
             evidence_label     = 'UNVERIFIED'
             goal               = 'G5'
             runtime_validation = 'R7 human gate: value presence only; WPBT suppression is not proven by any readback.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    foreach ($svcEv in @($script:RemoteManagementServicesEvidence)) {
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SYSTEM'
+            path        = [string]$svcEv.path
+            name        = 'Start'
+            type        = 'REG_DWORD'
+            desired     = 4
+            before      = $svcEv.before
+            after       = $svcEv.after
+            passed      = ($svcEv.result -eq 'AppliedOffline')
+            note        = [string]$svcEv.note
+            result      = [string]$svcEv.result
+            catalogue_id = 'RM-SERVICES-DISABLE'
+            claims      = @([string]$svcEv.claim)
+            evidence_label = 'UNVERIFIED'
+            goal        = 'G5'
+            runtime_validation = 'R7 human gate: readback proves Start bytes only; runtime service non-start after reboot is unproven here.'
             still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -4608,7 +4650,7 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'EnableNoAutoReboot', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'EnableNoAutoReboot', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
@@ -8179,6 +8221,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('EnableBiometricPolicy')) { $EnableBiometricPolicy = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableRemoteManagementWinRM')) { $EnableRemoteManagementWinRM = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableNoAutoReboot')) { $EnableNoAutoReboot = $true }
+        if (-not $PSBoundParameters.ContainsKey('DisableRemoteManagementServices')) { $DisableRemoteManagementServices = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableUnverifiedWpbtValue')) { $EnableUnverifiedWpbtValue = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableUnverifiedWorkplaceJoinValue')) { $EnableUnverifiedWorkplaceJoinValue = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableUnsourcedCatalogueRows')) { $EnableUnsourcedCatalogueRows = $true }
@@ -8186,7 +8229,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
         if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
     Write-StatusLog 'WIM-Servicer-0.1.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
@@ -8389,6 +8432,10 @@ try {
         }
         else {
             Write-StatusLog 'First-boot payload staging not requested; no payload, config, or SetupComplete.cmd would be written.'
+        }
+        if ($DisableRemoteManagementServices) {
+            $svcPlanNames = (@($script:RemoteManagementServiceTargets | ForEach-Object { $_.Name })) -join ', '
+            Write-StatusLog "Would disable remote management services (set Start=4 under the offline SYSTEM hive; presence-guarded, absent services stay NotApplicable): $svcPlanNames. Opt-in not executed under -WhatIf." -Level Warning
         }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
@@ -8906,6 +8953,61 @@ try {
                 Write-StatusLog ("Automatic-Device-Join task action failed: " + [string]$taskAction.reason) -Level Error
                 throw ("Automatic-Device-Join task readback failed after a write: " + [string]$taskAction.reason)
             }
+        }
+
+        # --- Anti-MDM: disable remote-management services (opt-in
+        # -DisableRemoteManagementServices, 20th increment). Evidence: CIS Windows 11
+        # benchmark mirrors recommend Disabled (Start REG_DWORD 4) for WinRM,
+        # RemoteRegistry and PushToInstall - search-result leads, claims
+        # C-0024..C-0026 UNVERIFIED (full CIS text not fetched); CcmExec (ConfigMgr)
+        # and IntuneManagementExtension (Intune) exist only when the corresponding
+        # management client is installed (claim C-0027). Microsoft's server guidance
+        # says "do not disable" these services (server/client divergence recorded in
+        # docs/antimdm-scope.md); this targets client images. Boot-critical and
+        # never-disable services (RpcSs, HTTP, Lanman*, wuauserv, WinDefend, BFE, ...)
+        # are excluded by the explicit target list. Readback proves Start bytes only
+        # (runtime non-start is an R7 observation); a missing service key is
+        # NotApplicable, never an error. Default off; -WhatIf discloses the plan only.
+        if ($DisableRemoteManagementServices) {
+            foreach ($svcTarget in $script:RemoteManagementServiceTargets) {
+                $svcName = [string]$svcTarget.Name
+                $svcPolicy = @{ Hive = 'SYSTEM'; Path = "$controlSet\Services\$svcName"; Name = 'Start'; Type = 'REG_DWORD'; Data = 4; Category = 'RemoteManagement'; OriginalLine = 0 }
+                $svcBefore = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $svcPolicy
+                if ([string]$svcBefore.Actual -eq '<missing key>' -or [string]$svcBefore.Actual -eq '<missing value>') {
+                    $script:RemoteManagementServicesEvidence += [ordered]@{ name = $svcName; claim = [string]$svcTarget.Claim; path = $svcPolicy.Path; before = $svcBefore.Actual; after = $svcBefore.Actual; result = 'NotApplicable'; note = 'Service key or Start value absent in the offline SYSTEM hive; not present on this image; no write attempted.' }
+                    Write-StatusLog "Remote-management service $svcName : not present on this image (NotApplicable; no write)."
+                    continue
+                }
+                if ([string]$svcBefore.Actual -notmatch '^\d+$') {
+                    $script:RemoteManagementServicesEvidence += [ordered]@{ name = $svcName; claim = [string]$svcTarget.Claim; path = $svcPolicy.Path; before = $svcBefore.Actual; after = $svcBefore.Actual; result = 'Blocked'; note = 'Existing Start value is not a numeric DWORD; refusing to overwrite without operator review.' }
+                    Write-StatusLog "Remote-management service $svcName : existing Start value is not numeric; refusing to overwrite (recorded as Blocked)." -Level Warning
+                    continue
+                }
+                if ([int]$svcBefore.Actual -eq 4) {
+                    $script:RemoteManagementServicesEvidence += [ordered]@{ name = $svcName; claim = [string]$svcTarget.Claim; path = $svcPolicy.Path; before = $svcBefore.Actual; after = $svcBefore.Actual; result = 'NoChange'; note = 'Already Start=4 (Disabled); no write needed.' }
+                    Write-StatusLog "Remote-management service $svcName : already Start=4 (Disabled); no change."
+                    continue
+                }
+                Add-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $svcPolicy -Confirm:$false
+                if ($SkipVerification) {
+                    $script:RemoteManagementServicesEvidence += [ordered]@{ name = $svcName; claim = [string]$svcTarget.Claim; path = $svcPolicy.Path; before = $svcBefore.Actual; after = '<verification skipped>'; result = 'WriteAttempted'; note = 'Verification skipped; service Start write attempted; disable UNVERIFIED.' }
+                    Write-StatusLog "Remote-management service $svcName : Start write attempted (verification skipped; UNVERIFIED)." -Level Warning
+                    continue
+                }
+                $svcCheck = Test-OfflinePolicyValue -HiveName $script:SystemHiveName -Policy $svcPolicy
+                if ($svcCheck.Passed) {
+                    $script:VerifyPassed++
+                    $script:RemoteManagementServicesEvidence += [ordered]@{ name = $svcName; claim = [string]$svcTarget.Claim; path = $svcPolicy.Path; before = $svcBefore.Actual; after = $svcCheck.Actual; result = 'AppliedOffline'; note = 'Start set to 4 (Disabled); readback confirms bytes only; runtime non-start after reboot is an R7 observation.' }
+                    Write-StatusLog "Remote-management service $svcName : Start $($svcBefore.Actual) -> 4 (Disabled); readback confirmed." -Level Success
+                }
+                else {
+                    $script:VerifyFailed++
+                    throw "Registry readback verification failed for remote-management service $svcName Start (actual: $($svcCheck.Actual) [$($svcCheck.ActualKind)], expected: 4 [REG_DWORD]; value mismatch, not a behavior claim). Refusing to commit."
+                }
+            }
+        }
+        else {
+            Write-StatusLog 'Remote-management service disable skipped: opt-in switch not selected; service configuration unchanged.'
         }
 
         # --- Opt-in egress block rules: outbound FirewallRules values in the offline
