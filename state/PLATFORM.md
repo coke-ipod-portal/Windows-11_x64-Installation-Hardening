@@ -358,3 +358,9 @@
 - Survey: `docs/` = 13 files enumerated; grep for stale counts (`592`, `617`, `124 product`, old function names) across README/docs/AGENTS/CONTRIBUTING -> no stale count pins outside INTENT (refreshed); research-matrix had no QN-067..075 rows; ws2-artifact-matrix + runbook already carried the 17th detection content.
 - Edits: 7 docs + 5 new pin tests (suite 617->622); `docs/repository-review-and-roadmap.md`/method docs/vendor-admx-inventory recorded not-applicable (historical / no ADMX-mapped row change).
 - Probes unchanged: no `pwsh` (R1/R2/R4 CI-only), regipy absent locally (r5b honest skip), `gh` 2.23.0.
+
+## 2026-12-15 (19th -KitchenSink maximum scope)
+
+- Intake: no re-clone (clean tree at `4f157ab` == FETCH_HEAD); baseline 622 OK(5).
+- Inventory: 31 switches + 20 string params extracted from the param block; catalogue labels re-read for the 5 default-off gates (SOURCED x14 + VERIFIED-LOCAL x1 across 16 rows) and `EnableUnsourcedCatalogueRows` (64 VERIFIED-LOCAL default-off rows via `Get-PolicyCatalog` line 4028); `-Force` confirmed rejected (throws); emission gate `$NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion` + payload `nvram_aggressive_ack` downgrade re-verified before editing.
+- Probes unchanged: no `pwsh` (R1/R2/R4 + preview harness CI-only), regipy absent locally (r5b honest skip), `gh` 2.23.0.

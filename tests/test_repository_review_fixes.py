@@ -65,14 +65,22 @@ class P1Bugs(unittest.TestCase):
 
     def test_aggressive_never_confirms_itself(self):
         # P1-3: separate acknowledgment switch; emission ack needs both.
+        # 19th-increment update: -KitchenSink (maximum-scope meta-switch)
+        # supplies BOTH keys, but the gate mechanics are unchanged - a bare
+        # -NvramMode Aggressive run still lacks the acknowledgment and must
+        # downgrade, so the mode can never confirm itself.
         self.assertIn("[switch] $ConfirmNvramAggressiveDeletion", SRC)
         self.assertIn("$NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion", SRC)
         # Payload-side downgrade gate still keyed on nvram_aggressive_ack.
         self.assertIn("$script:NvramModeEffective -eq 'Aggressive' -and -not $script:AggressiveAck", SRC)
-        # KitchenSink must never set the acknowledgment.
+        # KitchenSink sets both keys by design (disclosed in the run log).
         kitchen = re.search(r"if \(\$KitchenSink\) \{(.*?)\n    \}", SRC, re.DOTALL).group(1)
-        self.assertNotIn("$ConfirmNvramAggressiveDeletion", kitchen)
-        # Negative control.
+        self.assertIn("$ConfirmNvramAggressiveDeletion = $true", kitchen)
+        self.assertIn("$NvramMode = 'Aggressive'", kitchen)
+        # Negative control: the acknowledgment is not implied by the mode
+        # string anywhere outside the meta-switch expansion.
+        outside = SRC.replace(kitchen, "")
+        self.assertNotIn("$NvramMode = 'Aggressive'", outside)
         self.assertNotIn("$NvramMode -eq 'Aggressive')", SRC.split("ConfirmNvramAggressiveDeletion")[0])
 
     def test_running_os_guard_refuses_drive_root_and_hashes_system_hive(self):
@@ -130,17 +138,30 @@ class P2Security(unittest.TestCase):
         self.assertNotEqual(mutated, ensure)
         self.assertIn("S-1-5-18", ensure)
 
-    def test_kitchen_sink_shrunk_to_sourced_reversible(self):
-        # P2-9: only Backup + reversible Enable* switches.
+    def test_kitchen_sink_maximum_scope_exact_set(self):
+        # 19th-increment operator directive: every non-mutually-exclusive
+        # explicit opt-in, unverified option, and destructive-write
+        # capability. Exact-set equality is the extras detector (full
+        # contract in tests/test_kitchen_sink.py).
         kitchen = re.search(r"if \(\$KitchenSink\) \{(.*?)\n    \}", SRC, re.DOTALL).group(1)
         assigned = sorted(re.findall(r"\$(\w+) = \$true", kitchen))
-        self.assertEqual(assigned, ["Backup", "EnableNetworkProtection",
-                                   "EnableStoreAutoUpdateRestriction",
-                                   "EnableWorkplacePageHide"])
-        for banned in ("StageFirstBootPayload", "StageFirstLogonTask",
-                       "EnableUnsourcedCatalogueRows", "EnableUnverifiedWpbtValue",
-                       "EnableUnverifiedWorkplaceJoinValue"):
-            self.assertNotIn(f"${banned} = $true", kitchen)
+        self.assertEqual(assigned, sorted([
+            "Backup", "EnableNetworkProtection",
+            "EnableStoreAutoUpdateRestriction", "EnableWorkplacePageHide",
+            "EnableBlockNtlm", "EnableCompatibilityPolicies",
+            "EnableBiometricPolicy", "EnableRemoteManagementWinRM",
+            "EnableNoAutoReboot", "EnableUnverifiedWpbtValue",
+            "EnableUnverifiedWorkplaceJoinValue", "EnableUnsourcedCatalogueRows",
+            "StageFirstBootPayload", "StageFirstLogonTask",
+            "ConfirmNvramAggressiveDeletion",
+        ]))
+        self.assertIn("$NvramMode = 'Aggressive'", kitchen)
+        # Never assigned: scope reducers, mode selector, rejected switch,
+        # verification weakening, WS2-set acknowledgments, value paths.
+        for banned in ("$SkipHardening =", "$Discard =", "$Force =",
+                       "$SkipVerification =", "$RiskGateOverride =",
+                       "$EgressBlockListPath =", "$AuthorizeOfflineApply ="):
+            self.assertNotIn(banned, kitchen)
 
     def test_optimizer_keys_env_only(self):
         # P2-10: config file ignored by git; inline api_key never read.

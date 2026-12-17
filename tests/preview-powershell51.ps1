@@ -349,10 +349,11 @@ try {
         throw "KitchenSink preview exited $($kitchenPreview.ExitCode). Output: $($kitchenPreview.Output)"
     }
     foreach ($token in @(
-        '-KitchenSink enabled explicit opt-ins',
-        # KitchenSink no longer implies the UNVERIFIED WPBT opt-in (review P3-9
-        # shrunk it to four switches); the plan must disclose it as unchanged.
-        'WPBT value unchanged (opt-in not selected)',
+        '-KitchenSink enabled maximum explicit opt-ins',
+        # 19th-increment maximum-scope KitchenSink implies the UNVERIFIED WPBT
+        # opt-in and payload staging; the plan must disclose both as planned.
+        'opt-in write of unverified DisableWpbtExecution value',
+        'First-boot payload emission plan (WhatIf; no writes, no directory creation)',
         'Store AutoDownload=2 is planned',
         'Network Protection block mode (EnableNetworkProtection=1) is planned',
         'backup=True'
@@ -380,7 +381,7 @@ try {
         throw "KitchenSink opt-out preview exited $($optOutPreview.ExitCode). Output: $($optOutPreview.Output)"
     }
     foreach ($token in @(
-        '-KitchenSink enabled explicit opt-ins',
+        '-KitchenSink enabled maximum explicit opt-ins',
         'WPBT value unchanged (opt-in not selected)',
         'backup=False'
     )) {

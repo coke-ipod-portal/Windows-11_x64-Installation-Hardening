@@ -339,10 +339,10 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-ReferenceSha256 <64-hex>` | string, none | Expected SHA-256 of the source image. Supply it and a mismatch refuses to service the image. |
 | `-EvidenceManifestPath <path>` | string, none | JSON-lines evidence manifest (Part 11 step 9). Reserved with `CreateNew`, so it is written once and never overwritten. Emitted only on non-`-WhatIf` runs. |
 | `-StageFirstBootPayload` | switch | Stage the Tier B first-boot payload into the mounted image during a real WS1 apply. Default off, so existing runs stay byte-stable. |
-| `-NvramMode <Off\|EnrollmentOnly\|Aggressive>` | string, `EnrollmentOnly` | UEFI NVRAM first-boot mode used with `-StageFirstBootPayload`. Payload-side classification only. WS1 itself never reads or writes firmware variables. `Aggressive` additionally requires `-ConfirmNvramAggressiveDeletion`; without it the emitted config sets `nvram_aggressive_ack=false` and the payload runs `EnrollmentOnly`. |
-| `-ConfirmNvramAggressiveDeletion` | switch | The separate, deliberately awkward acknowledgment that `-NvramMode Aggressive` may delete secure-boot/Windows Boot Manager variables at first boot. Selecting the mode never confirms itself. |
+| `-NvramMode <Off\|EnrollmentOnly\|Aggressive>` | string, `EnrollmentOnly` | UEFI NVRAM first-boot mode used with `-StageFirstBootPayload`. Payload-side classification only. WS1 itself never reads or writes firmware variables. `Aggressive` additionally requires `-ConfirmNvramAggressiveDeletion` (both supplied by `-KitchenSink`); without the acknowledgment the emitted config sets `nvram_aggressive_ack=false` and the payload runs `EnrollmentOnly`. |
+| `-ConfirmNvramAggressiveDeletion` | switch | The separate, deliberately awkward acknowledgment that `-NvramMode Aggressive` may delete secure-boot/Windows Boot Manager variables at first boot. Selecting the mode never confirms itself. | `-KitchenSink` supplies this acknowledgment together with `-NvramMode Aggressive` as part of its documented maximum scope; the emission gate itself is unchanged. |
 | `-StageFirstLogonTask` | switch | Opt-in W3. Also stages the first-logon task XML and marker along with the payload. Registration and execution stay `UNVERIFIED` until someone observes them on a real boot. |
-| `-KitchenSink` | switch | Convenience meta-switch: enables the sourced, reversible opt-in capabilities in one flag — `-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`, `-EnableNetworkProtection`. It never stages payloads (`-StageFirstBootPayload`/`-StageFirstLogonTask`), never implies unsourced or unverified rows (`EnableUnsourcedCatalogueRows`, `EnableUnverified*`), and never turns on the default-off catalogue gates (`-EnableBlockNtlm`, `-EnableCompatibilityPolicies`, `-EnableBiometricPolicy`, `-EnableRemoteManagementWinRM`, `-EnableNoAutoReboot`). **Never weakens a gate:** no `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`; `-NvramMode` stays `EnrollmentOnly`; WS2 authorizations, risk-gate acknowledgments, and operator-supplied paths (`-EgressBlockListPath`) are never set. The expansion is disclosed in the run log and fills only flags you did not name: an explicit `-<name>:$false` alongside `-KitchenSink` opts that one out, and any operator-supplied `Skip*` still wins at catalogue-filter time. It also satisfies the commit-time `-Backup` requirement. Default off; preview with `-WhatIf` first. |
+| `-KitchenSink` | switch | Convenience meta-switch: enables **every non-mutually-exclusive explicit opt-in** in one flag — the reversible capability switches (`-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`, `-EnableNetworkProtection`), the default-off catalogue gates (`-EnableBlockNtlm`, `-EnableCompatibilityPolicies`, `-EnableBiometricPolicy`, `-EnableRemoteManagementWinRM`, `-EnableNoAutoReboot`), the unverified options (`-EnableUnverifiedWpbtValue`, `-EnableUnverifiedWorkplaceJoinValue`, `-EnableUnsourcedCatalogueRows`; rows keep their evidence labels and limitations), and the destructive-write capabilities (`-StageFirstBootPayload`, `-StageFirstLogonTask`, `-ConfirmNvramAggressiveDeletion` with `-NvramMode Aggressive` — the emission gate still requires mode **and** acknowledgment, so a bare `-NvramMode Aggressive` run still downgrades). Never set: `Skip*` scope reducers (any operator-supplied `Skip*` still wins at catalogue-filter time), `-Discard` (mode selector), `-Force` (rejected), `-SkipVerification` (weakens verification), WS2-set parameters (`-Phase`/`-PlanPath`/authorizations/risk-gate), and operator-supplied value parameters (`-EgressBlockListPath` — values are never invented). The expansion is disclosed in the run log and fills only flags you did not name: an explicit `-<name>:$false` alongside `-KitchenSink` opts that one out, and an explicit `-NvramMode:<value>` keeps your mode. It also satisfies the commit-time `-Backup` requirement. Default off; preview with `-WhatIf` first. |
 | `-SkipVerification` | switch | Skips post-write verification **only in a discard rehearsal**. A commit with this switch is refused. |
 | `-Force` | switch | Rejected, see the common table. |
 
@@ -530,16 +530,22 @@ this switch.**
   -Confirm
 ```
 
-**17b. The opt-in half of example 17 in one flag.** `-KitchenSink` enables exactly
-`-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`, and
-`-EnableNetworkProtection` — and nothing else. It never stages payloads, never
-implies unsourced or unverified rows, never turns on the default-off catalogue
-gates, never sets `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`,
-never escalates `-NvramMode` (stays `EnrollmentOnly`), and never invents
-operator-supplied paths such as `-EgressBlockListPath` (full rules in the parameter
-table). Category skips stay individual flags; any `Skip*` you pass yourself still wins
-at catalogue-filter time, and an explicit `-<name>:$false` opts one enabled flag back
-out. Preview first:
+**17b. The maximum-scope opt-in half of example 17 in one flag.** `-KitchenSink`
+enables every non-mutually-exclusive explicit opt-in: the reversible capability
+switches (`-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`,
+`-EnableNetworkProtection`), the default-off catalogue gates (`-EnableBlockNtlm`,
+`-EnableCompatibilityPolicies`, `-EnableBiometricPolicy`,
+`-EnableRemoteManagementWinRM`, `-EnableNoAutoReboot`), the unverified options
+(`-EnableUnverifiedWpbtValue`, `-EnableUnverifiedWorkplaceJoinValue`,
+`-EnableUnsourcedCatalogueRows` — rows keep their evidence labels and limitations),
+and the destructive-write capabilities (`-StageFirstBootPayload`,
+`-StageFirstLogonTask`, `-ConfirmNvramAggressiveDeletion` with `-NvramMode
+Aggressive`). It never sets `Skip*`, `-Discard`, `-Force`, or `-SkipVerification`,
+never touches WS2-set parameters, and never invents operator-supplied values such
+as `-EgressBlockListPath` (full rules in the parameter table). Category skips stay
+individual flags; any `Skip*` you pass yourself still wins at catalogue-filter time,
+an explicit `-<name>:$false` opts one enabled flag back out, and an explicit
+`-NvramMode:<value>` keeps your mode. Preview first:
 
 ```powershell
 .\WIM-Servicer-0.1.0.ps1 `
@@ -550,7 +556,7 @@ out. Preview first:
   -MountDir C:\mount\wim -ScratchDir C:\scratch\dism `
   -ReferenceSha256 <64-hex> `
   -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl `
-  -KitchenSink `                            # Backup + reversible Enable* opt-ins only
+  -KitchenSink `                            # every non-mutually-exclusive opt-in (see 17b)
   -LogPath C:\logs\ws1-run.log `
   -Confirm
 ```

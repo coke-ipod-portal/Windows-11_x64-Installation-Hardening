@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """-KitchenSink meta-switch contract (portable, static).
 
-One flag enables every explicit OfflineImage opt-in capability without
-weakening any safety gate. Guards, all with mutation negative controls:
+One flag enables every non-mutually-exclusive explicit OfflineImage opt-in,
+unverified option, and destructive-write capability (19th-increment operator
+directive). Guards, all with mutation negative controls:
 
 * the parameter is declared once, OfflineImage-only;
 * the Main expansion fills exactly the enabled set (extras detector), each
   assignment presence-guarded so an explicit `-<name>:$false` opt-out
   survives the expansion (validated at runtime by the PS5.1 preview
-  harness's opt-out child run);
-* safety-relevant parameters (Skip*, -Discard, -Force, -SkipVerification,
-  NvramMode escalation, WS2 authorizations / risk-gate, operator-supplied
-  paths) are never assigned by the expansion;
-* every assigned name is a declared switch, and no reader ever uses
+  harness's opt-out child run), plus the NvramMode='Aggressive' string
+  assignment which is likewise presence-guarded;
+* parameters that are mutually exclusive with maximum scope or weaken a
+  safety gate (Skip*, -Discard, -Force, -SkipVerification), WS2-set
+  parameters (authorizations / risk-gate acknowledgments), and
+  operator-supplied value parameters (-EgressBlockListPath) are never
+  assigned by the expansion;
+* every assigned switch name is a declared switch, and no reader ever uses
   $PSBoundParameters[name] / ContainsKey(name): after the meta-switch
   assigns a variable its key stays absent, so presence checks are the
   expansion's private opt-out mechanism and nothing else;
@@ -33,26 +37,43 @@ ENABLED = [
     "EnableWorkplacePageHide",
     "EnableStoreAutoUpdateRestriction",
     "EnableNetworkProtection",
-]
-
-# Review P2-9: -KitchenSink must never imply unverified/staged or unsourced
-# capabilities. These names may appear only in the disclosure text, never as
-# assignments, and the expansion's extras detector (exact-set equality above)
-# fails if any of them is smuggled back in.
-NEVER_IMPLIED = [
-    "EnableUnverifiedWorkplaceJoinValue",
-    "EnableUnverifiedWpbtValue",
-    "EnableUnsourcedCatalogueRows",
-    "StageFirstBootPayload",
-    "StageFirstLogonTask",
-]
-
-FORBIDDEN = [
     "EnableBlockNtlm",
     "EnableCompatibilityPolicies",
     "EnableBiometricPolicy",
     "EnableRemoteManagementWinRM",
     "EnableNoAutoReboot",
+    "EnableUnverifiedWpbtValue",
+    "EnableUnverifiedWorkplaceJoinValue",
+    "EnableUnsourcedCatalogueRows",
+    "StageFirstBootPayload",
+    "StageFirstLogonTask",
+    "ConfirmNvramAggressiveDeletion",
+]
+
+# The one string-valued expansion: destructive NVRAM mode, presence-guarded so
+# an explicit -NvramMode:<value> keeps the operator's mode.
+ENABLED_STRING = ("NvramMode", "Aggressive")
+
+# Never assigned by the expansion: mutually exclusive with maximum scope
+# (Skip* scope reducers, -Discard mode selector), rejected or weakening
+# (-Force throws, -SkipVerification weakens verification), WS2-set fact
+# assertions/authorizations, and operator-supplied value parameters whose
+# values must never be invented.
+NEVER_IMPLIED = [
+    "Discard",
+    "Force",
+    "SkipVerification",
+    "EgressBlockListPath",
+    "RiskGateOverride",
+    "AuthorizeOfflineApply",
+    "AuthorizeOfflinePolicyWrite",
+    "OfflineRecoverySourceAvailable",
+    "SkipCertificateInventory",
+]
+
+# Scope reducers: never assigned; disclosed collectively as "Skip*" (any
+# operator-supplied Skip* still wins at catalogue-filter time).
+SKIP_REDUCERS = [
     "SkipEdge",
     "SkipWindowsAI",
     "SkipPrivacy",
@@ -60,14 +81,6 @@ FORBIDDEN = [
     "SkipHardening",
     "SkipWindowsUpdate",
     "SkipStoreAutoUpdate",
-    "SkipVerification",
-    "Discard",
-    "Force",
-    "EgressBlockListPath",
-    "RiskGateOverride",
-    "AuthorizeOfflineApply",
-    "AuthorizeOfflinePolicyWrite",
-    "OfflineRecoverySourceAvailable",
 ]
 
 
@@ -86,13 +99,19 @@ class KitchenSinkContract(unittest.TestCase):
     def test_parameter_declared_once_offlineimage_only(self):
         self.assertEqual(SRC.count("[switch] $KitchenSink,"), 1)
         start = SRC.rfind("[switch] $KitchenSink,", 0, SRC.find("# Main"))
-        header = SRC[max(0, start - 900):start]
+        header = SRC[max(0, start - 1400):start]
         self.assertIn("ParameterSetName = 'OfflineImage'", header)
         self.assertNotIn("ParameterSetName = 'OfflineRemediation']", header.split("\n    [Parameter")[-1])
 
     def test_expansion_enables_exact_set_with_extras_detector(self):
         body = _expansion(SRC)
         self.assertEqual(_assigned(body), sorted(ENABLED))
+        # The string assignment is exact and presence-guarded.
+        self.assertIn(
+            "if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }",
+            body,
+        )
+        self.assertEqual(body.count("$NvramMode = 'Aggressive'"), 1)
         # Negative controls: the detector must flag a dropped opt-in and a
         # smuggled one, so the equality above cannot rot silently.
         dropped = re.sub(r".*\$Backup = \$true.*\n", "", body, count=1)
@@ -118,30 +137,24 @@ class KitchenSinkContract(unittest.TestCase):
                 self.assertNotIn("$PSBoundParameters['" + name + "']", SRC)
                 self.assertNotIn('$PSBoundParameters["' + name + '"]', SRC)
 
-    def test_expansion_never_implies_staging_or_unsourced_rows(self):
+    def test_expansion_never_implies_mutually_exclusive_or_weakening_flags(self):
         body = _expansion(SRC)
         for name in NEVER_IMPLIED:
             with self.subTest(name=name):
                 self.assertNotRegex(
-                    body, r"\$" + name + r"\s*=\s*\$true",
-                    "review P2-9: -KitchenSink must not enable " + name,
+                    body, r"\$" + name + r"\s*=\s*",
+                    "KitchenSink must not assign " + name,
                 )
-                self.assertNotIn(
-                    "if (-not $PSBoundParameters.ContainsKey('%s')) { $%s = $true }" % (name, name),
-                    body,
-                )
+                self.assertNotIn("$" + name, body)
                 # The run log must still disclose the deliberate exclusion.
                 self.assertIn(name, body)
-
-    def test_expansion_never_touches_gates_or_paths(self):
-        body = _expansion(SRC)
-        for name in FORBIDDEN:
+        for name in SKIP_REDUCERS:
             with self.subTest(name=name):
-                self.assertNotRegex(body, r"\$" + name + r"\s*=")
+                self.assertNotRegex(body, r"\$" + name + r"\s*=\s*")
                 self.assertNotIn("$" + name, body)
-        # NvramMode: no variable assignment (the disclosure text names it with
-        # a dash, which is intentional documentation).
-        self.assertNotIn("$NvramMode", body)
+        # The Skip* family is disclosed collectively with its opt-out rule.
+        self.assertIn("Skip*", body)
+        self.assertIn("operator-supplied Skip* still wins", body)
 
     def test_enabled_names_are_declared_switches(self):
         for name in ENABLED:
@@ -156,6 +169,7 @@ class KitchenSinkContract(unittest.TestCase):
         for name in ENABLED:
             with self.subTest(name=name):
                 self.assertIn("'" + name + "'", seg)
+        self.assertIn("'NvramMode'", seg)
 
     def test_expansion_runs_inside_non_dot_sourced_main_guard(self):
         guard = SRC.find("if ($MyInvocation.InvocationName -ne '.')")
@@ -165,25 +179,32 @@ class KitchenSinkContract(unittest.TestCase):
         self.assertEqual(SRC.find("if ($KitchenSink) {"), expansion,
                          "no expansion may exist before the dot-source guard")
 
+    def test_aggressive_emission_gate_still_requires_mode_and_ack(self):
+        # KitchenSink supplies both keys, but the emission gate itself is
+        # unchanged: Aggressive without the dedicated acknowledgment still
+        # downgrades (negative control below), so a bare -NvramMode Aggressive
+        # operator run can never imply the acknowledgment.
+        self.assertIn("$NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion", SRC)
+        self.assertIn("$script:NvramModeEffective -eq 'Aggressive' -and -not $script:AggressiveAck", SRC)
+
     def test_help_and_readme_document_the_switch_exclusions_and_opt_out(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("`-KitchenSink`", readme)
         self.assertIn("**17b.", readme)
-        self.assertIn("# Backup + reversible Enable* opt-ins only", readme)
         self.assertIn("opts that one out", readme)
         self.assertIn("operator-supplied `Skip*` still wins", readme)
         self.assertIn("commit-time `-Backup` requirement", readme)
         self.assertIn("-KitchenSink -WhatIf", SRC)  # comment-help example
         # The phrases below live in the comment-based help block (a second <#
         # block after the PSScriptInfo header), so assert them directly.
-        self.assertIn("-KitchenSink enables the sourced, reversible opt-in capability switches", SRC)
-        self.assertIn("it never stages payloads or unsourced catalogue rows", SRC)
-        self.assertIn("no Skip*", SRC)
-        self.assertIn("operator-supplied paths are never set", SRC)
+        self.assertIn("-KitchenSink enables every non-mutually-exclusive", SRC)
+        self.assertIn("destructive-write capabilities (-StageFirstBootPayload", SRC)
+        self.assertIn("Never set: Skip*", SRC)
+        self.assertIn("operator-supplied value parameters such as -EgressBlockListPath", SRC)
         self.assertIn("-<name>:$false alongside -KitchenSink opts that one flag", SRC)
         # The run log must disclose the expansion and the unchanged gates.
-        self.assertIn("-KitchenSink enabled explicit opt-ins:", SRC)
-        self.assertIn("-EgressBlockListPath (operator-supplied)", SRC)
+        self.assertIn("-KitchenSink enabled maximum explicit opt-ins:", SRC)
+        self.assertIn("-EgressBlockListPath (operator-supplied value; never invented)", SRC)
         self.assertIn("operator-supplied Skip* still wins", SRC)
 
 

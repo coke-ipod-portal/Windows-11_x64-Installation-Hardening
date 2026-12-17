@@ -266,3 +266,12 @@ The overwrite-each-turn digest lives in `state/STATE.md`. Sections below are his
 - verified: 622 OK(5); validate OK (LEDGER 152, CLAIMS 151); remaining battery runs before commit.
 - not run: R1/R2/R4 windows legs (CI), R7 human.
 - next: battery; commit; push; watch 5 jobs; joint rung repoint; PR #24 body update.
+
+## 19th increment (2026-12-15) — -KitchenSink maximum scope + doc sweep
+- intake: clean tree at 4f157ab (no re-clone); baseline 622 OK(5); full param inventory (31 switches / 20 strings).
+- implemented: expansion now sets 16 presence-guarded assignments (4 reversible + 5 catalogue gates + 3 unverified options + StageFirstBootPayload + StageFirstLogonTask + ConfirmNvramAggressiveDeletion + NvramMode='Aggressive'); never-set narrowed to Skip* (7), Discard, Force (rejected), SkipVerification, WS2-set (Phase/PlanPath/RiskGateOverride/Authorize*/OfflineRecoverySourceAvailable/SkipCertificateInventory), value-paths (EgressBlockListPath); disclosure + HelpMessage + comment-help rewritten.
+- preserved: Aggressive emission gate still requires mode AND acknowledgment (bare -NvramMode Aggressive downgrades); -WhatIf no-write contract; -<name>:$false opt-out; explicit -NvramMode:<value> honored; WS2 refusal list already complete.
+- contracts updated: tests/test_kitchen_sink.py rewritten (exact-set 15 switches + string, negative controls); test_repository_review_fixes aggressive + scope tests (negative controls kept); preview-powershell51.ps1 KitchenSink preview now asserts WPBT-planned + emission-plan header, opt-out run still asserts WPBT not planned.
+- docs: README parameter row + example 17b + NvramMode/Confirm rows; runbook §5 KitchenSink preview disclosure; human checklist B preamble disclosure check. Not impacted (no KitchenSink references): research matrix, residual-risk, ws2 matrix, inventory coverage, livelab plan, roadmap (historical), AGENTS/CONTRIBUTING.
+- verified: 622 OK(5) after all edits; battery/CI follow.
+- next: battery; commit; push; watch CI; repoint; PR body 19th section.

@@ -26,14 +26,24 @@ PSScriptInfo
     It invokes no native DISM command; supply a positive -Index (metadata is not validated).
     -Discard requires a distinct working copy, performs real servicing and discards mounted changes.
     -Phase selects nested WS2 work against -ImageRoot, which must be a separately mounted image; no live-endpoint parameter set exists. Offline Apply requires explicit authorization.
-    -KitchenSink enables the sourced, reversible opt-in capability switches in one
-    flag (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction,
-    -EnableNetworkProtection); it never stages payloads or unsourced catalogue rows.
-    It never weakens a safety gate: no Skip*, -Discard, -Force, or
-    -SkipVerification; -NvramMode stays EnrollmentOnly; WS2 authorizations,
-    risk-gate acknowledgments, and operator-supplied paths are never set.
+    -KitchenSink enables every non-mutually-exclusive explicit opt-in in one
+    flag: the reversible capability switches (-Backup, -EnableWorkplacePageHide,
+    -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection), the default-off
+    catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
+    -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
+    the unverified options (-EnableUnverifiedWpbtValue,
+    -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows), and the
+    destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask,
+    -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Unverified and
+    unsourced rows keep their evidence labels and limitations; the run discloses
+    every expanded flag. Never set: Skip* (scope reducers; any operator-supplied
+    Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force
+    (rejected), -SkipVerification (weakens verification), WS2 set parameters
+    (Phase/PlanPath/authorizations/risk-gate acknowledgments), and
+    operator-supplied value parameters such as -EgressBlockListPath (values are
+    never invented).
     An explicit -<name>:$false alongside -KitchenSink opts that one flag
-    out; any operator-supplied Skip* still wins at catalogue-filter time.
+    out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
     .\WIM-Servicer-0.1.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
@@ -196,23 +206,29 @@ param(
     [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
     [switch] $StageFirstLogonTask,
 
-    # -KitchenSink meta-switch: one flag enables the sourced, reversible opt-in
-    # capabilities (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdate
-    # Restriction, -EnableNetworkProtection). Expanded in Main by post-bind
-    # variable assignment (community pattern, SO 75302321): every reader consumes
-    # the variables directly, never $PSBoundParameters[name] (presence-only,
-    # breaks for meta-switches). Excluded by design so no safety gate weakens:
-    # Skip* (scope reducers), -Discard (mode selector), -Force (rejected),
-    # -SkipVerification (weakens verification), -NvramMode escalation
-    # (Aggressive requires -ConfirmNvramAggressiveDeletion), payload staging
-    # (-StageFirstBootPayload/-StageFirstLogonTask: emitted at deployment, not
-    # reversible after boot), unsourced/unverified catalogue rows and the
+    # -KitchenSink meta-switch: one flag enables every non-mutually-exclusive
+    # explicit opt-in (operator directive, 19th increment): the reversible
+    # capability switches (-Backup, -EnableWorkplacePageHide,
+    # -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection), the
     # default-off catalogue gates (EnableBlockNtlm, EnableCompatibilityPolicies,
     # EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot),
-    # WS2 authorizations and risk-gate acknowledgments (fact assertions, not
-    # capabilities), and operator-supplied paths such as -EgressBlockListPath
-    # (never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables the sourced, reversible opt-in capability switches in one flag (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection). Never stages payloads or unsourced catalogue rows (StageFirstBootPayload, StageFirstLogonTask, EnableUnsourcedCatalogueRows, EnableUnverified* are never set) and never turns on the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot are never set); it never weakens a safety gate: no Skip*, -Discard, -Force, -SkipVerification; -NvramMode stays EnrollmentOnly; WS2 authorization/risk-gate parameters and operator-supplied paths (e.g. -EgressBlockListPath) are never set; an explicit -<name>:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    # the unverified options (EnableUnverifiedWpbtValue,
+    # EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows - rows
+    # keep their UNVERIFIED/VERIFIED-LOCAL labels and limitations), and the
+    # destructive-write capabilities (StageFirstBootPayload, StageFirstLogonTask,
+    # ConfirmNvramAggressiveDeletion with NvramMode Aggressive; the emission gate
+    # still requires mode AND acknowledgment, so -NvramMode Aggressive without
+    # -ConfirmNvramAggressiveDeletion still downgrades to EnrollmentOnly).
+    # Expanded in Main by post-bind variable assignment (community pattern, SO
+    # 75302321): every reader consumes the variables directly, never
+    # $PSBoundParameters[name] (presence-only, breaks for meta-switches).
+    # Excluded by design: Skip* (scope reducers - mutually exclusive with
+    # maximum scope), -Discard (mode selector), -Force (rejected: backups are
+    # never overwritten), -SkipVerification (weakens verification), WS2 set
+    # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
+    # fact assertions in a different workstream), and operator-supplied value
+    # parameters such as -EgressBlockListPath (values are never invented).
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -8135,25 +8151,42 @@ if ($MyInvocation.InvocationName -ne '.') {
     }
 try {
     if ([string]::IsNullOrEmpty($ImageFile)) { throw 'ImageFile is required when invoking offline servicing.' }
-    # -KitchenSink expansion (OfflineImage set only): enable every explicit
-    # opt-in capability in one flag. Runs after parameter binding inside the
-    # non-dot-sourced main path, so -WhatIf preview and real runs observe the
-    # same values, and every downstream variable-based reader sees them.
+    # -KitchenSink expansion (OfflineImage set only): enable every
+    # non-mutually-exclusive explicit opt-in, unverified option, and
+    # destructive-write capability in one flag (19th-increment operator
+    # directive). Runs after parameter binding inside the non-dot-sourced
+    # main path, so -WhatIf preview and real runs observe the same values,
+    # and every downstream variable-based reader sees them.
     # Each assignment is guarded by a presence check: an operator who spelled
     # a flag explicitly (-EnableX:$false) keeps that choice; only unnamed
     # flags are filled in. Presence here is the deliberate mechanism (a
     # reader must never test presence after this expansion - the key stays
     # absent while the variable is $true; readers use the variables).
-    # Deliberately NOT expanded (see the parameter HelpMessage): Skip*,
-    # -Discard, -Force, -SkipVerification, -NvramMode, WS2 authorizations /
-    # risk-gate acknowledgments, and operator-supplied paths. Any
+    # Deliberately NOT expanded (see the parameter HelpMessage): Skip*
+    # (scope reducers - mutually exclusive with maximum scope), -Discard
+    # (mode selector), -Force (rejected), -SkipVerification (weakens
+    # verification), WS2 set parameters (Phase/PlanPath/authorizations/
+    # risk-gate acknowledgments), and operator-supplied value parameters
+    # such as -EgressBlockListPath (values are never invented). Any
     # operator-supplied Skip* still wins at catalogue-filter time.
     if ($KitchenSink) {
         if (-not $PSBoundParameters.ContainsKey('Backup')) { $Backup = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableWorkplacePageHide')) { $EnableWorkplacePageHide = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableStoreAutoUpdateRestriction')) { $EnableStoreAutoUpdateRestriction = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableNetworkProtection')) { $EnableNetworkProtection = $true }
-        Write-StatusLog '-KitchenSink enabled explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection. Not set by -KitchenSink (payload staging emits deployment-time artifacts that are not reversible after boot and unsourced/unverified rows are never implied; an explicit -<name>:$false opts any enabled flag out): StageFirstBootPayload, StageFirstLogonTask, EnableUnsourcedCatalogueRows, EnableUnverifiedWorkplaceJoinValue, EnableUnverifiedWpbtValue, Skip*, -Discard, -Force, -SkipVerification, -NvramMode EnrollmentOnly, -EgressBlockListPath (operator-supplied); any operator-supplied Skip* still wins at catalogue-filter time.' -Level Warning
+        if (-not $PSBoundParameters.ContainsKey('EnableBlockNtlm')) { $EnableBlockNtlm = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableCompatibilityPolicies')) { $EnableCompatibilityPolicies = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableBiometricPolicy')) { $EnableBiometricPolicy = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableRemoteManagementWinRM')) { $EnableRemoteManagementWinRM = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableNoAutoReboot')) { $EnableNoAutoReboot = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableUnverifiedWpbtValue')) { $EnableUnverifiedWpbtValue = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableUnverifiedWorkplaceJoinValue')) { $EnableUnverifiedWorkplaceJoinValue = $true }
+        if (-not $PSBoundParameters.ContainsKey('EnableUnsourcedCatalogueRows')) { $EnableUnsourcedCatalogueRows = $true }
+        if (-not $PSBoundParameters.ContainsKey('StageFirstBootPayload')) { $StageFirstBootPayload = $true }
+        if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
+        if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
+        if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
     Write-StatusLog 'WIM-Servicer-0.1.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
