@@ -32,6 +32,37 @@ Two workstreams, kept strictly apart:
 WS2 **never** contacts, authenticates to, probes, or modifies tenant / attacker
 infrastructure. No tenant IDs, no UPNs, no indicators accepted as parameters. Nowhere.
 
+## Table of contents
+
+- [What this is for](#what-this-is-for)
+- [How this repository was made (full disclosure)](#how-this-repository-was-made-full-disclosure)
+- [Repository layout](#repository-layout)
+- [Prerequisites](#prerequisites)
+- [Execution order](#execution-order)
+- [Quick start](#quick-start)
+  - [One-command verification](#one-command-verification)
+- [Parameter reference](#parameter-reference)
+  - [Common to both parameter sets](#common-to-both-parameter-sets)
+  - [WS1: `OfflineImage`](#ws1-offlineimage)
+  - [WS2: `OfflineRemediation`](#ws2-offlineremediation)
+- [Usage examples, every scenario](#usage-examples-every-scenario)
+  - [WS1 examples](#ws1-examples)
+  - [WS2 examples](#ws2-examples)
+  - [First-boot payload examples](#first-boot-payload-examples)
+- [Safety contracts (both workstreams)](#safety-contracts-both-workstreams)
+- [Exit codes](#exit-codes)
+  - [WS1 servicing](#ws1-servicing)
+  - [WS2 phases](#ws2-phases)
+- [Backup, recovery, and rollback](#backup-recovery-and-rollback)
+- [First-boot payload (Tier B, window W2)](#first-boot-payload-tier-b-window-w2)
+- [Nested tiered phase mapping (WS1 outer, WS2 inner)](#nested-tiered-phase-mapping-ws1-outer-ws2-inner)
+- [WS1 source validation (Part 11 steps 1-2)](#ws1-source-validation-part-11-steps-1-2)
+- [WS1 offline-policy catalogue (data-driven)](#ws1-offline-policy-catalogue-data-driven)
+- [Tests and verification status](#tests-and-verification-status)
+- [Honest residual risk](#honest-residual-risk)
+- [Deliverables index](#deliverables-index)
+- [Consolidated human-validation checklist](#consolidated-human-validation-checklist)
+
 ## What this is for
 
 It exists because "just reimage the box" isn't always available, and because registry
@@ -107,34 +138,6 @@ into the generated `state/CONTEXT_PACK.md`.
   `docs/thread-agnostic-resume.md` document how any agent or thread picks the
   work up from this repository alone.
 
-## Table of contents
-
-- [How this repository was made (full disclosure)](#how-this-repository-was-made-full-disclosure)
-- [Repository layout](#repository-layout)
-- [Prerequisites](#prerequisites)
-- [Execution order](#execution-order)
-- [Quick start](#quick-start)
-- [Parameter reference](#parameter-reference)
-  - [Common to both parameter sets](#common-to-both-parameter-sets)
-  - [WS1: `OfflineImage`](#ws1-offlineimage)
-  - [WS2: `OfflineRemediation`](#ws2-offlineremediation)
-- [Usage examples, every scenario](#usage-examples-every-scenario)
-  - [WS1 examples](#ws1-examples)
-  - [WS2 examples](#ws2-examples)
-  - [First-boot payload examples](#first-boot-payload-examples)
-- [Safety contracts (both workstreams)](#safety-contracts-both-workstreams)
-- [Backup, recovery, and rollback](#backup-recovery-and-rollback)
-- [Exit codes (WS2)](#exit-codes-ws2)
-- [Exit codes (WS1)](#exit-codes-ws1)
-- [First-boot payload (Tier B, window W2)](#first-boot-payload-tier-b-window-w2)
-- [Nested tiered phase mapping (WS1 outer, WS2 inner)](#nested-tiered-phase-mapping-ws1-outer-ws2-inner)
-- [WS1 source validation (Part 11 steps 1-2)](#ws1-source-validation-part-11-steps-1-2)
-- [WS1 offline-policy catalogue (data-driven)](#ws1-offline-policy-catalogue-data-driven)
-- [Tests and verification status](#tests-and-verification-status)
-- [Honest residual risk](#honest-residual-risk)
-- [Deliverables index](#deliverables-index)
-- [Consolidated human-validation checklist](#consolidated-human-validation-checklist)
-
 ## Repository layout
 
 ```
@@ -148,6 +151,11 @@ optimizer/                    LLM-agnostic CRSI+SIM optimizer (arXiv:2611.18856v
 docs/                         Scope, coverage matrix, WS2 artifact matrix, runbook, validation checklist
 state/                        Durable engineering ledger (HANDOFF, QUEUE, CLAIMS, LEDGER, GUARDS, ...)
 ```
+
+Cross-reference note: "Part 11" and "Part 13" in headings, prose, source comments,
+and test messages are section numbers from the engineering specification this
+repository was built against. They are one convention shared by the README, the
+source markers, and the contract tests — not dangling references.
 
 ## Prerequisites
 
@@ -508,8 +516,8 @@ out. Preview first:
 
 ### WS2 examples
 
-There's three gates before Apply will run. Plan hash, authorization switches,
-recovery acknowledgment. Miss one and it stops with a clear exit code.
+There are three gates before Apply will run: plan hash, authorization switches, and
+the recovery acknowledgment. Miss one and it stops with a clear exit code.
 
 **18. Inventory, preview first. No hive loads, no output directory created.**
 
@@ -610,12 +618,17 @@ C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1 -Audit -Config C:
 
 ## Safety contracts (both workstreams)
 
+### Preview, confirmation, and force
+
 - `-WhatIf` performs **no** log, backup, working-copy, mount, directory, or registry
   writes. WS1 preview suppresses native DISM entirely and requires an explicit
   positive `-Index`. Native index and metadata validation gets deferred to real
   servicing (`VERIFIED-LOCAL`: source/portable; Windows runtime unexecuted).
   Mounted-image WS2 preview exits before hive loading or output-directory creation.
 - `-Force` is **rejected**. Backups are never overwritten.
+
+### Working copy and backup
+
 - A commit-capable run requires `-Backup`. The servicing target gets a
   non-overwriting `.bak` copy whose SHA-256 is verified before mounting. `-WhatIf` and
   `-Discard` don't need a backup, they don't commit image changes.
@@ -633,6 +646,9 @@ C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1 -Audit -Config C:
   either, mapped drives for example. Use distinct normal local paths. Keep
   independent recovery media.
 - Every destructive change is backed up first and is idempotent where feasible.
+
+### Offline hive safety
+
 - WS1 refuses to write the live `HKLM`/`HKCU`. Writes go only under uniquely named
   offline mount points. Offline provisioning-package inventory is bounded,
   read-only and metadata-only at the conventional `Windows\Provisioning\Packages`
@@ -648,6 +664,9 @@ C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1 -Audit -Config C:
   unload under a unique alias (`default_user_profile`, wired into
   `Dismount-OfflineHive` and `finally -HivesUnloaded`). Real Windows image execution
   remains `gate:human`.
+
+### WS2 mounted-image gates
+
 - WS2 exposes only the `OfflineRemediation` parameter set and **requires**
   `-ImageRoot`, the root of a mounted image such as `C:\mount\whim` containing
   `Windows\System32\config\SYSTEM`. An `-ImageRoot` pointing at the running OS root
@@ -667,6 +686,9 @@ C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1 -Audit -Config C:
   allowed sourced policy values.
 - Offline WS2 inventory doesn't fabricate live UPN, tenant, device, token, join, or
   service state. No incident identifier input exists in the mounted-image set.
+
+### Risk gate
+
 - Before real Apply or Rollback, the offline risk gate wants
   `-OfflineRecoverySourceAvailable`, your acknowledgment that discard or a verified
   working-copy recovery source exists. An explicit categorized `-RiskGateOverride`
@@ -674,40 +696,9 @@ C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1 -Audit -Config C:
   network, management, or EDR risks. Never pass secrets. The risk summary marks
   those live risks unassessable offline.
 
-## Backup, recovery, and rollback
+## Exit codes
 
-- **WS1 backup, before anything is touched.** `-Backup` writes a non-overwriting
-  `.bak` next to the source and verifies its SHA-256 before mounting. Combined with
-  the mandatory working copy, a commit can never modify your only copy. Source,
-  `.bak` and working copy are three separate files.
-- **WS1 recovery.** Restore the original `.bak` over the working copy, or re-copy the
-  source and re-run. Nothing in WS1 edits the source in place, so recovery is
-  copy-level, not registry-level. `-Discard` is the built-in no-op exit. Full
-  pipeline, zero committed changes.
-- **WS2 rollback.** `-Phase Rollback` restores the working-copy state of the mounted
-  image, including de-chaining any `SetupComplete.cmd.oem.<sha256-12>` preserved
-  earlier. Same recovery-source acknowledgment or categorized override as Apply
-  gates it. NVRAM restoration is payload-side: the first-boot payload dumps variables
-  before any deletion and supports `-RestoreNvram <dump>` to put them back.
-- **Independent media.** Keep at least one verified copy of the original ISO/WIM
-  outside the servicing host. The free-space and hash checks protect the host volume.
-  They don't protect your only copy of the image.
-
-## Exit codes (WS2)
-
-| Code | Meaning |
-|------|---------|
-| 0 | Success |
-| 10 | Parameter error |
-| 11 | Not elevated |
-| 12 | Phase gate (missing prior-phase artifact) |
-| 13 | Plan hash mismatch |
-| 14 | Inventory failure |
-| 15 | Apply failure |
-| 16 | Verify unresolved items |
-| 17 | Rollback failure |
-
-## Exit codes (WS1)
+### WS1 servicing
 
 | Code | Meaning |
 |------|---------|
@@ -731,7 +722,42 @@ writes, and leave the process exit code to the natural script exit (the
 `exit $script:ExitCode` line is bypassed on those paths). Neither commits nor
 modifies any image.
 
+### WS2 phases
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success |
+| 10 | Parameter error |
+| 11 | Not elevated |
+| 12 | Phase gate (missing prior-phase artifact) |
+| 13 | Plan hash mismatch |
+| 14 | Inventory failure |
+| 15 | Apply failure |
+| 16 | Verify unresolved items |
+| 17 | Rollback failure |
+
+## Backup, recovery, and rollback
+
+- **WS1 backup, before anything is touched.** `-Backup` writes a non-overwriting
+  `.bak` next to the source and verifies its SHA-256 before mounting. Combined with
+  the mandatory working copy, a commit can never modify your only copy. Source,
+  `.bak` and working copy are three separate files.
+- **WS1 recovery.** Restore the original `.bak` over the working copy, or re-copy the
+  source and re-run. Nothing in WS1 edits the source in place, so recovery is
+  copy-level, not registry-level. `-Discard` is the built-in no-op exit. Full
+  pipeline, zero committed changes.
+- **WS2 rollback.** `-Phase Rollback` restores the working-copy state of the mounted
+  image, including de-chaining any `SetupComplete.cmd.oem.<sha256-12>` preserved
+  earlier. Same recovery-source acknowledgment or categorized override as Apply
+  gates it. NVRAM restoration is payload-side: the first-boot payload dumps variables
+  before any deletion and supports `-RestoreNvram <dump>` to put them back.
+- **Independent media.** Keep at least one verified copy of the original ISO/WIM
+  outside the servicing host. The free-space and hash checks protect the host volume.
+  They don't protect your only copy of the image.
+
 ## First-boot payload (Tier B, window W2)
+
+### What it is and how to stage it
 
 The only permitted production artifact outside `WIM-Servicer-0.1.0.ps1` is the
 first-boot payload. It's emitted from an in-file here-string so the servicer stays
@@ -763,7 +789,7 @@ recorded `NotApplicable` with the operator-request reason. `-Discard` runs recor
 `NotApplicable` too, since staging would be discarded with the changes. The WS2
 standalone parameter set refuses both WS1-only parameters.
 
-Emitted into the image:
+### What gets emitted into the image
 
 | File | Purpose |
 |------|---------|
@@ -774,32 +800,36 @@ Emitted into the image:
 | `\Windows\System32\Tasks\WimServicer\FirstBoot-User.xml` | Opt-in W3 (`-StageFirstLogonTask`): first-logon task XML; registration/execution `OFFLINE-TASK-REGISTRATION-UNVERIFIED` |
 | `\ProgramData\WimServicer\FirstLogon-Marker.ps1` | Standalone marker the W3 task runs at first logon (schema + UTC timestamp only; no identifiers) |
 
-What the payload does at first boot (SYSTEM, before first logon): bounded
-wall-clock budget, per-step timeout, one retry maximum, idempotency marker
-`ProgramData\WimServicer\state.json` (a completed marker short-circuits with a
-recorded reason), JSONL event log and transcript under `Windows\Logs\WimServicer\`
-mirrored to `ProgramData\WimServicer\`, `-Audit` read-only mode, NVRAM
-dump-before-delete with per-variable classification (default `keep`;
-`EnrollmentOnly` deletes researched enrollment candidates such as the Autopilot
-DeviceLink variables, and deletion success is only reported after readback proves
-absence), `-RestoreNvram <dump>` restore mode, and no network access unless
+### What it does at first boot
+
+Runs as SYSTEM before first logon: bounded wall-clock budget, per-step timeout, one
+retry maximum, idempotency marker `ProgramData\WimServicer\state.json` (a completed
+marker short-circuits with a recorded reason), JSONL event log and transcript under
+`Windows\Logs\WimServicer\` mirrored to `ProgramData\WimServicer\`, `-Audit`
+read-only mode, NVRAM dump-before-delete with per-variable classification (default
+`keep`; `EnrollmentOnly` deletes researched enrollment candidates such as the
+Autopilot DeviceLink variables, and deletion success is only reported after readback
+proves absence), `-RestoreNvram <dump>` restore mode, and no network access unless
 `-AllowNetworkVerify` with operator-supplied targets.
 
-Known limits. `SetupComplete.cmd` doesn't run on OEM-keyed images except
-Enterprise and Server editions (SOURCED `SETUPCOMPLETE-RUNTIME-004`). The W3
-first-logon window is **opt-in** (`-StageFirstLogonTask`): staging writes a plain
-scheduled-task XML plus a standalone marker script, labeled
-`OFFLINE-TASK-REGISTRATION-UNVERIFIED`. File placement only, never
-`Register-ScheduledTask`. Registration and first-logon execution have to be
-observed on a real boot before anyone claims they work. Specialize
-`RunSynchronous` staging is a validated create-or-merge of
+### Known limits
+
+`SetupComplete.cmd` doesn't run on OEM-keyed images except Enterprise and Server
+editions (SOURCED `SETUPCOMPLETE-RUNTIME-004`). The W3 first-logon window is
+**opt-in** (`-StageFirstLogonTask`): staging writes a plain scheduled-task XML plus a
+standalone marker script, labeled `OFFLINE-TASK-REGISTRATION-UNVERIFIED`. File
+placement only, never `Register-ScheduledTask`. Registration and first-logon
+execution have to be observed on a real boot before anyone claims they work.
+Specialize `RunSynchronous` staging is a validated create-or-merge of
 `Windows\Panther\unattend.xml` (`StagedSpecialize`/`AlreadyStaged`, claim
 `RUNSYNC-ADK-001`); an existing answer file that cannot be validated stays
-`DeferredBlocked` with no write, and the merged entry's effect on a real
-specialize pass is still R7. NVRAM
-absence gets claimed only where enumeration
+`DeferredBlocked` with no write, and the merged entry's effect on a real specialize
+pass is still R7. NVRAM absence gets claimed only where enumeration
 (`NtEnumerateSystemEnvironmentValuesEx`, undocumented) or a per-name probe resolved.
 Everything is local state. No server-side or tenant record is touched.
+
+### Audit and signing
+
 **Payload audit before any real deployment:** run the emitted
 `WimServicer-FirstBoot.ps1 -Audit -Config <config>` on a booted disposable VM and
 read the report under `Windows\Logs\WimServicer\`.
@@ -861,6 +891,8 @@ curated candidate list plus `bcdedit /enum firmware` fallback.
 
 ## WS1 offline-policy catalogue (data-driven)
 
+### The file and how loading works
+
 `WIM-Servicer-Catalogue.json` holds the 164 static rows of the WS1 catalogue. Same
 hive, path, name, type, data, category and original_line values, same order, as the
 operator-authored inline catalogue. Each row carries a source label
@@ -883,6 +915,8 @@ with the default. A custom file gets the same runtime validation and safeguards.
 Selecting a custom path is not an evidence or trust override. Preview only reads
 the catalogue and emits no output files. `-CataloguePath` is not a WS2 parameter.
 
+### Row decision fields
+
 Each row also carries the documented decision fields, because a registry value with
 no recorded goal, impact and validation method cannot be reviewed before it's
 written:
@@ -897,6 +931,8 @@ written:
 | `uncovered` | the paths the row does **not** cover (per-user policy, tenant-side enforcement, values a build ignores) |
 | `offline_validation` / `runtime_validation` | what readback proves, and what only the R7 human gate on a booted image can confirm |
 | `requires_before_first_boot` | whether the value must land before OOBE for it to matter |
+
+### Runtime enforcement and provenance
 
 The product enforces the same contract at runtime. `Get-PolicyCatalog` throws on a
 row that's missing or has an empty documented field, a goal outside `G1`–`G9`, an
@@ -924,6 +960,8 @@ parameter-driven. WPBT (`DisableWpbtExecution`, SYSTEM hive) is intentionally NO
 this file. The value gets written only when `-EnableUnverifiedWpbtValue` is
 explicitly supplied. It is UNVERIFIED as OS behavior. Default runs leave it
 unchanged (see R7/human gate).
+
+### Tests and the preserved path finding
 
 Tests: `tests/test_ws1_catalogue_documentation.py` holds the documented-field
 contract, the `UNVERIFIED` allowlist (currently the single row `W1-0157`), and
@@ -970,7 +1008,7 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 554 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 556 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI runs 49938132505 + 49938142227** (head `ba4eb0a`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI runs 49938132505 + 49938142227** (head `ba4eb0a`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 164 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |

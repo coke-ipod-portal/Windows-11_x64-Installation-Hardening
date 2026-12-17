@@ -4,7 +4,7 @@
   "current_slice": "Test expansion per operator directive: researched testing methodology (SOURCED pester.dev mocking + dille.name coverage-gate posts, UNVERIFIED three-tests lead), then implemented tests/test_function_coverage_and_edges.py (30 tests): durable gate requiring all 124 product functions referenced by tests/ with two negative controls, plus happy/edge/error source contracts for the 23 previously unreferenced functions (WS1 host/native-arg/policy/egress + WS2 payload evidence/marker/NVRAM/step-engine). Pins 511->541, claims 136->139. Workspace recovered from post-merge re-clone (PR #20 merged at c366d49; operator README edit 1f5bfff preserved). PR #21 is the merge vehicle.",
   "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
   "acceptance_checks": [
-    "python3 -m unittest discover -s tests passes (554 tests, incl. README count == discovery).",
+    "python3 -m unittest discover -s tests passes (556 tests, incl. README count == discovery).",
     "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",
     "python3 tools/validate_state.py exits 0 including ledger (149 rows) and claims (139 rows) rules.",
     "python3 tools/turn_check.py --mutate passes all four negative controls.",
