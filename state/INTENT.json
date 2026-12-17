@@ -1,12 +1,12 @@
 {
   "schema": "intent/1",
   "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
-  "current_slice": "Evidence currency refresh #2: staleness sweep found the README rung table frozen at 54e2c8e/49907475922-era pointers while three further green heads had landed; rows R1/R2/R4/R5/R5b/R6 repointed to ecb27c0 runs 49924859910+49924877161; drift-control test pins repointed and superseded set extended 4->10 (T112/T115 history kept); WS2 parser/Pester rows ride the same strings; 511 tests, CI 3795bb4 GREEN 5/5; queue unchanged 6 blocked (1 evidence-exhausted, 5 gate:human). PR #20 is the merge vehicle.",
+  "current_slice": "Test expansion per operator directive: researched testing methodology (SOURCED pester.dev mocking + dille.name coverage-gate posts, UNVERIFIED three-tests lead), then implemented tests/test_function_coverage_and_edges.py (30 tests): durable gate requiring all 124 product functions referenced by tests/ with two negative controls, plus happy/edge/error source contracts for the 23 previously unreferenced functions (WS1 host/native-arg/policy/egress + WS2 payload evidence/marker/NVRAM/step-engine). Pins 511->541, claims 136->139. Workspace recovered from post-merge re-clone (PR #20 merged at c366d49; operator README edit 1f5bfff preserved). PR #21 is the merge vehicle.",
   "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
   "acceptance_checks": [
-    "python3 -m unittest discover -s tests passes (511 tests, incl. README count == discovery).",
+    "python3 -m unittest discover -s tests passes (554 tests, incl. README count == discovery).",
     "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",
-    "python3 tools/validate_state.py exits 0 including ledger (149 rows) and claims (136 rows) rules.",
+    "python3 tools/validate_state.py exits 0 including ledger (149 rows) and claims (139 rows) rules.",
     "python3 tools/turn_check.py --mutate passes all four negative controls.",
     "Optimizer per-suite matrix and --suite all reach 100.0 on BOTH evolve_curve and held_out_curve.",
     "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5).",
