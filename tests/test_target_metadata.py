@@ -16,7 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_ws2_source_contract as ws2_contract
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PRODUCT = ROOT / 'WIM-Servicer-0.1.0.ps1'
+PRODUCT = ROOT / 'WIM-Servicer-0.2.0.ps1'
 
 
 def read(path):

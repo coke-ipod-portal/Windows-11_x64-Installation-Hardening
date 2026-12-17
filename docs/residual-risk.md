@@ -32,7 +32,16 @@ the runbook, and the research matrix. It does not certify production readiness.
 - **Policy presence is not policy enforcement.** A registry value can be ignored,
   overridden by higher-precedence configuration, or differ by build/SKU/role. The
   manifest records bytes and typed readback, not runtime effectiveness.
-- **The catalogue is data-driven and reviewable, not infallible.** The 164 static rows
+- **The catalogue is data-driven and reviewable, not infallible.** The 167 static rows
+- **21st-increment gap closure is file-level, not behaviour-level.** OOBE answer
+  suppression (`-SetOobeUnattendAnswers`) and enrollment-task non-execution
+  (`-DisableEnrollmentTasks`) are proven only to the byte (backup + hash readback);
+  screens and task scheduling are R7 observations. The CloudContent User-class
+  policies and `TurnOffWindowsCopilot` are deliberately LEAVE (no default-user write
+  path). `RemoveDefaultMicrosoftStorePackages` is a manual SET whose default list is
+  empty (Enabled alone removes nothing). `-ExportCompressedCopy` costs disk space and
+  never modifies the committed image; collisions are refused. Full per-artifact
+  records: `docs/antimdm-artifact-dossier.md`.
   are validated against the schema and the pre-refactor golden snapshot. The WindowsAI
   rows retain a non-`Policies\...` path convention; that asymmetry is preserved rather
   than silently normalized and remains opt-in because the exact mapping is unverified.
@@ -50,7 +59,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-0.1.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-0.2.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).

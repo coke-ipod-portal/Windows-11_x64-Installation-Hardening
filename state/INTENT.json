@@ -1,8 +1,8 @@
 {
     "schema": "intent/1",
-    "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
+    "task": "Maintain single-file WIM-Servicer-0.2.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
     "current_slice": "19th increment: -KitchenSink expanded to maximum scope (every non-mutually-exclusive explicit opt-in, all unverified options, all destructive-write capabilities - 16 presence-guarded assignments incl. NvramMode='Aggressive') with the never-set list narrowed to Skip*/Discard/Force/SkipVerification/WS2-set/value-paths; emission gate (mode AND ack) preserved; contracts rewritten (test_kitchen_sink exact-set, repository-review aggressive test, preview-harness tokens); README/runbook/checklist updated. Pins 623 (+1 preview-reachability guard, LEDGER fp cb895344ee14); ledger 153; claims 151. PR #24 is the merge vehicle.",
-    "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
+    "scope": "Single-file WIM-Servicer-0.2.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
     "acceptance_checks": [
         "python3 -m unittest discover -s tests passes (623 tests, incl. README count == discovery).",
         "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",

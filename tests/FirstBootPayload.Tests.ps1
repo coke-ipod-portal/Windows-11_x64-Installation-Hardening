@@ -23,7 +23,7 @@ if ($PSScriptRoot) { $global:FirstBootTestRepoRoot = Split-Path -Parent $PSScrip
 elseif ($PSCommandPath) { $global:FirstBootTestRepoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath) }
 else { $global:FirstBootTestRepoRoot = (Get-Location).Path }
 
-$global:FirstBootProductScript = Join-Path $global:FirstBootTestRepoRoot 'WIM-Servicer-0.1.0.ps1'
+$global:FirstBootProductScript = Join-Path $global:FirstBootTestRepoRoot 'WIM-Servicer-0.2.0.ps1'
 if (-not (Test-Path -LiteralPath $global:FirstBootProductScript -PathType Leaf)) {
     throw ('Product script not found: {0}' -f $global:FirstBootProductScript)
 }
@@ -258,7 +258,7 @@ Describe 'payload NVRAM classification/decision tables + restore refusals (P4-14
             $global:RestoreEvidence.Add(('{0}:{1}' -f $Level, $Message))
         }
         $script:RunId = 'RUN-SMOKE'
-        $script:PayloadVersion = '0.1.0'
+        $script:PayloadVersion = '0.2.0'
         $script:SelfHash = 'smoke'
         $script:AuditMode = $false
         $script:LogDir = 'C:\Windows\Logs\WimServicer'

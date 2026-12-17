@@ -26,7 +26,7 @@ from ws1_catalogue_schema import (  # noqa: E402
     load_claim_recheck_rows, load_json, validate_catalogue, CatalogueSchemaError,
 )
 
-PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.2.0.ps1"
 GOLDEN_SETTINGS = load_json(GOLDEN)["settings"]
 SHIPPED = load_json(CATALOGUE)
 SHIPPED_SETTINGS = SHIPPED["settings"]
@@ -46,7 +46,7 @@ class TestWs1CatalogueIntact(unittest.TestCase):
 
     def test_row_count_matches_pre_refactor_snapshot(self):
         self.assertEqual(len(SHIPPED_SETTINGS), EXPECTED_STATIC_ROWS,
-                         "shipped catalogue must contain exactly the 164 static rows")
+                         "shipped catalogue must contain exactly the 167 static rows")
 
     def test_rows_match_golden_in_order_and_content(self):
         golden_tuples = [golden_tuple(r) for r in GOLDEN_SETTINGS]
@@ -110,7 +110,7 @@ class TestWs1CatalogueSchema(unittest.TestCase):
         self.claims = load_claims(CLAIMS)
 
     def test_all_real_catalogue_paths_are_allowed_by_the_same_product_rule(self):
-        self.assertEqual(len(SHIPPED_SETTINGS), 164)
+        self.assertEqual(len(SHIPPED_SETTINGS), 167)
         self.assertTrue(all(catalogue_path_allowed(row["path"]) for row in SHIPPED_SETTINGS))
         product = PRODUCT.read_text(encoding="utf-8-sig")
         for marker in (

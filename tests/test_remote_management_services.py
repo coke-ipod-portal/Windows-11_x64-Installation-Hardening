@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-0.1.0.ps1").read_text(encoding="utf-8")
+SRC = (ROOT / "WIM-Servicer-0.2.0.ps1").read_text(encoding="utf-8")
 
 TARGETS = [
     ("WinRM", "C-0024"),
@@ -40,7 +40,7 @@ class ParamContract(unittest.TestCase):
         self.assertEqual(len(decls), 1, decls)
         # The declaration must sit inside the OfflineImage parameter block and
         # must be listed in the WS2 refusal list.
-        self.assertIn("'DisableRemoteManagementServices', 'EnableNoAutoReboot'", SRC)
+        self.assertIn("'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot'", SRC)
         # Default off: a plain switch declaration, never a `= $true` default.
         self.assertNotRegex(
             SRC, r"\[switch\] \$DisableRemoteManagementServices\s*=\s*\$true")
@@ -51,7 +51,8 @@ class ParamContract(unittest.TestCase):
             " { $DisableRemoteManagementServices = $true }", SRC)
         self.assertIn(
             "EnableNoAutoReboot, DisableRemoteManagementServices,"
-            " EnableUnverifiedWpbtValue", SRC)
+            " SetOobeUnattendAnswers, DisableEnrollmentTasks,"
+            " ExportCompressedCopy, EnableUnverifiedWpbtValue", SRC)
         # HelpMessage documents opt-in semantics, the server divergence, and the
         # KitchenSink opt-out.
         self.assertIn("Presence-guarded: services absent from the image are"
@@ -174,7 +175,10 @@ class DocumentationContract(unittest.TestCase):
     def test_readme_parameter_row_and_kitchen_sink(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("| `-DisableRemoteManagementServices` | switch |", readme)
-        self.assertIn("`-EnableNetworkProtection`, `-DisableRemoteManagementServices`)",
+        self.assertIn(
+            "`-EnableNetworkProtection`, `-DisableRemoteManagementServices`,"
+            " `-SetOobeUnattendAnswers`,", readme)
+        self.assertIn("`-ExportCompressedCopy`), the default-off catalogue gates",
                       readme)
         self.assertIn("anti-MDM, 20th increment", readme)
 

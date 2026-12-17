@@ -1,12 +1,12 @@
 # Offline persistence inventory coverage
 
 > **STATUS: CODE-AUDITED, NOT RUNTIME-VERIFIED.** This is a source-code coverage map. The probes
-> listed below are **aspirational until executed**: they describe what `WIM-Servicer-0.1.0.ps1`
+> listed below are **aspirational until executed**: they describe what `WIM-Servicer-0.2.0.ps1`
 > *attempts* to enumerate against a mounted WIM, not behavior that has been validated against a real
 > image. Windows PowerShell 5.1 runtime and fixture coverage require Windows CI this repository does
 > not perform.
 
-**Review basis:** direct inspection of `WIM-Servicer-0.1.0.ps1` on 2026-12-14 (inventory functions and mounted-image orchestration), re-audited 2026-12-15 after the QuickNote endpoint-scope pass added five read-only detection surfaces (rows marked *2026-12-15*). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
+**Review basis:** direct inspection of `WIM-Servicer-0.2.0.ps1` on 2026-12-14 (inventory functions and mounted-image orchestration), re-audited 2026-12-15 after the QuickNote endpoint-scope pass added five read-only detection surfaces (rows marked *2026-12-15*). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
 
 ## What the current pass inspects
 
@@ -20,6 +20,7 @@
 | WAM / token-broker surfaces | Presence/count metadata for per-user `AppData\Local\Microsoft\TokenBroker\Cache\*.tbres`, `OneAuth`, `IdentityCache` and `Microsoft.AAD.BrokerPlugin_*` package folders (profile IDs redacted; bounded to 64 profiles / 512 inspections by default) plus the machine `Windows\System32\config\systemprofile\AppData\Local\Microsoft\Windows\CloudAPCache` directory count. | Path set is SOURCED-THIRD-PARTY (claim `TOKENBROKER-PATH-001`), not a target-build contract. Token files are never opened, read, hashed or copied; no DPAPI material, JWT or account identifier is emitted; presence does not prove token validity or account linkage. Missing/limit is not clean. |
 | Event channels (`winevt\Logs`) | File presence, length and last-write metadata for five documented channels: `Microsoft-Windows-AAD%4Operational`, `Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Admin/%4Operational`, `Microsoft-Windows-Provisioning-Diagnostics-Provider%4Admin`, `Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Autopilot`. | Channel names are SOURCED (claim `EVENTLOG-PATH-001`, Microsoft Learn ESP troubleshooting). Channels are never opened, parsed, exported or copied; an absent file is not proof the channel is disabled or empty; channels beyond the researched five are not inventoried. Missing/limit is not clean. |
 | Services/drivers | Reads raw values at each service child under the selected SYSTEM control set's `Services`, and reports immediate subkey presence; reads values under `Parameters` only. | Bounded service/subkey/value reads; does not recursively inspect arbitrary subkeys, classify drivers/services, or inspect every control set. The opt-in `-DisableRemoteManagementServices` `Start=4` write (20th increment) is a separate, inline, presence-guarded path - see `docs/antimdm-scope.md`. |
+| Provisioned Appx packages / capabilities | `DISM /Image /Get-ProvisionedAppxPackages` names and `DISM /Image /Get-Capabilities` identity/state lines, logged per record (21st increment, claim `C-0031`). | Read-only: no classification, no removal, no add. Installed-user packages are never touched offline; curated removals are operator-scope (`docs/antimdm-artifact-dossier.md` AM-014/AM-019/AM-020). Runtime install state per profile is R7. |
 | LSA SSP/AP packages | Reads named SYSTEM `ControlSet\Control\Lsa` values (`Authentication Packages`, `Notification Packages`, `Security Packages`) for operator review. | Read-only, bounded to these names only; no package loading, no classification, no cleanup, no other LSA settings. |
 | Print monitors | Reads SYSTEM `ControlSet\Control\Print\Monitors` monitor subkeys and their values for operator review. | Read-only, bounded; no print spooler interaction, no driver loading, no classification or cleanup. |
 | Time providers | Reads SYSTEM `ControlSet\Services\W32Time\TimeProviders` provider subkeys and their values for operator review. | Read-only, bounded; no service interaction, no DLL loading, no classification or cleanup. |
