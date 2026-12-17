@@ -1,6 +1,18 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice (2026-12-15): evidence currency refresh #2 - rung table repointed to ecb27c0 CI
+## Current slice (2026-12-15): test expansion - function-coverage gate + 30 per-function edge/error contracts (541 tests)
+
+- Branch `arena/9db1fc72-windows-11-x64-installation-ha`; **PR #20 MERGED** by operator (merge commit `c366d49`; post-merge operator README edit `1f5bfff` preserved); new **PR #21 OPEN** carries this slice; intake base note still `f99e4da`.
+- DIRECTIVE: extensive research on rigorous testing, then implement additional rigorous testing covering all components/functions/subfunctions and edge cases; full spec re-read; both workstreams; no user questions.
+- INTAKE: workspace re-cloned at base with 73 dirty files; remote arena branch had been deleted by the PR-#20 merge - recovered via `fetch --unshallow` (full history restored: `1af29bc` and the whole chain are in `origin/main`), hash-compared 72/73 files byte-identical to `origin/main`, took `reset --hard origin/main` (73rd file = operator's `Update README.md` edit, preserved); tree clean @ `1f5bfff`; 511 tests OK; resume_brief PASS.
+- RESEARCH (generic public sources; claims appended): SOURCED pester.dev mocking docs (opened: Mock/Should-Invoke, placement-scoped mocks, native-command $args) and dille.name function-coverage post (opened: coverage metrics as publish gates); UNVERIFIED community three-tests-per-function lead (snippet only).
+- FINDING: 23 of 124 product functions had ZERO test-corpus references (payload step engine, NVRAM API/privilege, evidence/marker helpers, native-argument parser, egress readback, host asserts).
+- IMPLEMENT (WS1 host/policy contracts + WS2 Tier-B payload contracts): new `tests/test_function_coverage_and_edges.py` (30 tests) - durable coverage gate over all 124 functions with two negative controls (runtime-assembled sentinel; thinned corpus) + inventory floor; explicit happy/edge/error contracts for all 23 (ordinal policy compare, run-tag normalization both sides, corrupt-marker->null, Aggressive-without-ack downgrade, port bounds 1..65535, one-retry child process, completed-marker short-circuit, Win32 error table verbatim, etc.).
+- PINS: 511 -> **541** (README R0, roadmap, INTENT acceptance moved together); CLAIMS 136 -> **139** (3 methodology rows, recheck_by 2027-03-15).
+- RECEIPTS: 541 tests OK (5 skip); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; optimizer both curves 100.0, problems 0; resume_brief PASS; BOM 1 / LF-only / diff clean; CI at `43055d4` runs `49937577034` + `49937650422` (4/5 at record time, parse completing).
+- QUEUE unchanged: 6 ALL blocked (1 evidence-exhausted, 5 gate:human). Gates: R7 lab, `B-WS2-LAB`, merge/close/force-push operator-only.
+
+## 2026-12-15 evidence-currency refresh #2 slice (recorded at 1af29bc, merged via PR #20 at c366d49)
 
 - Branch `arena/9db1fc72-windows-11-x64-installation-ha`; PR #20 OPEN/MERGEABLE/CLEAN (merge operator-only); base `f99e4da`.
 - DIRECTIVE: full spec re-issued (read in its entirety); both workstreams each turn; no user questions; never merge/close/force-push/switch branches.
