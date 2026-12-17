@@ -490,13 +490,13 @@ Describe 'Get-PolicyCatalog default-off gates (review P3, P4-14)' {
         }
     }
 
-    It 'excludes every review default-off group on a default run (79 static on + 4 param rows)' {
+    It 'excludes every review default-off group on a default run (82 static on + 4 param rows)' {
         $ids = Get-TestCatalogueIds
         foreach ($excluded in @('W1-0095', 'W1-0149', 'W1-0057', 'W1-0002', 'W1-0131',
                                 'W1-0134', 'W1-0135', 'W1-0144', 'W1-0139')) {
             $ids | Should -Not -Contain $excluded
         }
-        $ids.Count | Should -Be 83
+        $ids.Count | Should -Be 86
     }
 
     It 'table-driven: each -Enable* switch brings back exactly its own group' {
