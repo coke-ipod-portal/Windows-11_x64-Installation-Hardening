@@ -82,6 +82,47 @@ Offline registry writes do not establish that every MDM enrollment route is bloc
 
 `DisableWpbtExecution` (under `SYSTEM\ControlSet00N\Control\Session Manager`) is written inline as an opt-in UNVERIFIED value (claim `C-0012`); it is intentionally NOT a catalogue row. The servicing catalogue is a SOFTWARE-hive-only data set (`EXPECTED_HIVE = "SOFTWARE"` in `tests/ws1_catalogue_schema.py`), so a SYSTEM-hive WPBT entry cannot satisfy the rule that every registry setting in code has a matrix row. This is the documented **R3 exception**: the WPBT control is handled separately in code (behind `-EnableUnverifiedWpbtValue`), readback proves only the DWORD's presence, and no firmware/ESP/SPI persistence or previously run payload is remediated. Do not add a WPBT row to the catalogue; document it here instead.
 
+## Remote-management services (opt-in, added 2026-12-15)
+
+`-DisableRemoteManagementServices` (OfflineImage set, default off, included by
+`-KitchenSink`) sets `Start = 4` (REG_DWORD) under `SYSTEM\<CS>\Services\<name>`
+in the offline SYSTEM hive for exactly five presence-guarded targets. This
+follows the **WPBT R3-exception pattern** above: the servicing catalogue is
+SOFTWARE-hive-only (`EXPECTED_HIVE = "SOFTWARE"`), so SYSTEM-hive service
+`Start` writes live inline in code behind the opt-in switch, with claims in
+`state/CLAIMS.csv` and a README/matrix trail instead of a catalogue row. WhatIf
+discloses the plan (`Would disable remote management services ...`) and writes
+nothing; a default run logs `Remote-management service disable skipped`.
+
+| Service | Role / why in scope | Claim | Absent on image | Impact when disabled |
+|---|---|---|---|---|
+| `WinRM` | WS-Management/PowerShell remoting listener = remote management | `C-0024` (UNVERIFIED lead) | `NotApplicable` | WinRM clients/RSRP unreachable after reboot; local management unaffected |
+| `RemoteRegistry` | remote registry edits | `C-0025` (UNVERIFIED lead) | `NotApplicable` | remote registry access stops; Windows 11 commonly ships it Disabled already |
+| `PushToInstall` | Store app push provisioning | `C-0026` (UNVERIFIED lead) | `NotApplicable` | store push provisioning stops; complements the `DisablePushToInstall` policy row |
+| `CcmExec` | ConfigMgr/SCCM agent (SMS Agent Host) | `C-0027` (UNVERIFIED lead) | `NotApplicable` (no ConfigMgr client) | ConfigMgr management stops |
+| `IntuneManagementExtension` | Intune Win32/agent sidecar | `C-0027` (UNVERIFIED lead) | `NotApplicable` (not enrolled / no IME) | Intune agent management stops |
+
+Evidence and limits:
+
+- CIS Microsoft Windows 11 benchmark mirrors list WinRM/RemoteRegistry/PushToInstall
+  as service `Disabled` with `Start REG_DWORD = 4` - **snippets = leads**, the
+  full CIS text was not fetched; the claims stay `UNVERIFIED`, which is why the
+  switch is opt-in and default-off (spec sections 5/6).
+- **Client/server divergence:** Microsoft's server-side service security guidance
+  says "do not disable" these services; this targets client images only. The
+  divergence is recorded, not silently resolved.
+- Boot-critical/never-disable services (`RpcSs`, `HTTP`, `Lanman*`, `wuauserv`,
+  `WinDefend`, `BFE`, ...) are excluded by the explicit name list; `TermService`
+  (RDP) is out of scope - remote *access*, not management/MDM.
+- Behavior claims: readback proves `Start` bytes only; runtime non-start after
+  reboot is an R7 observation. A missing key is `NotApplicable` (never an error);
+  a non-numeric existing `Start` is recorded `Blocked` (refusal, not overwrite).
+- Restore: set each recorded service's `Start` back to its before-value from the
+  run log/evidence (offline `reg add ... /t REG_DWORD /d <before>`, or live
+  `Set-Service`/`sc config <name> start= ...`), or restore the pre-run image
+  backup. WS2 does not implement service writes (tier mapping in
+  `docs/ws2-artifact-matrix.md`).
+
 ## Sources
 
 - Microsoft, [Windows Autopilot registration overview](https://learn.microsoft.com/en-us/autopilot/registration-overview), opened 2026-12-10.

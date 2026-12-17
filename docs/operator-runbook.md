@@ -83,6 +83,14 @@ Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Co
 
 **Do not use `-Force`.** The script rejects it: backups are never overwritten.
 
+**Optional anti-MDM service disable (opt-in).** Add `-DisableRemoteManagementServices`
+to the apply command to set `Start=4` for `WinRM`, `RemoteRegistry`,
+`PushToInstall`, `CcmExec` and `IntuneManagementExtension` (presence-guarded;
+absent services are `NotApplicable`). Preview first: `-WhatIf` prints
+`Would disable remote management services ...` and writes nothing. Restore = set
+each recorded service `Start` back to its before-value (from the log/manifest) or
+restore the pre-run backup; see `docs/antimdm-scope.md`.
+
 ## 8) Abort / failure conditions (stop and recover)
 
 Stop and do not retry blindly if you see:
@@ -114,6 +122,10 @@ Manual recovery (conservative): close open handles; run `DISM /Get-MountedImageI
 - **Enrollment:** offline writes cannot prove device is unenrollable; Autopilot v1/v2, tenant-side controls, bulk provisioning, and remnant surfaces require separate evidence/handling.
 - **Policy effect:** registry value present != policy honored != behavior enforced on target build/SKU/role.
 - **Rollback proof:** restoring a backup copy is the rollback mechanism; demonstrate on a disposable copy before trusting an operational image.
+- **Service disable:** readback proves `Start` bytes only (`C-0024`..`C-0027`
+  `UNVERIFIED`); runtime non-start and dependent-service behavior are R7;
+  Microsoft server guidance diverges ("do not disable") and the switch stays
+  opt-in/default-off.
 
 ## 11) Rollback
 
