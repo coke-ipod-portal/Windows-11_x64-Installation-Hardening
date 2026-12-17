@@ -256,3 +256,13 @@ The overwrite-each-turn digest lives in `state/STATE.md`. Sections below are his
 - verified: suite 617 OK(5); validate OK; turn_check --mutate 4/4; verify 20+1; optimizer BOTH curves 100.0 problems 0; BOM once/LF-only; diff-check clean; resume PASS.
 - not run: R1/R2/R4 windows legs (CI), R7 human.
 - next: push; wait for 5 jobs; joint rung-table repoint when green; PR #24 evidence update.
+
+## 18th increment (2026-12-15) — supporting-document sweep for the QuickNote pass
+- intake: re-clone recovery to d35726a by full hash verification (61 M + 20 ?? all byte-identical); baseline 617 OK(5); spec re-read; survey greps over docs/ (13 files), README, AGENTS, CONTRIBUTING.
+- updated (7): offline-inventory-coverage (5 surface rows + basis + exclusions note), research-and-coverage-matrix (Endpoint-scope detection sources QN-067..075 nine-row table + G2/G3/WS2-INV), antimdm-scope (four-value-name detection + element reconciliation + aggregate note), residual-risk (Detection-only surfaces section), human-validation-checklist (B13 detection-surface review), live-lab plan (Phase A test 5 detection readback; rows stay 1..10), README count pin 617->622.
+- verified-already-current (17th edits): ws2-artifact-matrix, operator-runbook (line 24 surface list + section 12).
+- not applicable (recorded): repository-review-and-roadmap (historical review), thread-agnostic-resume, crsi-sim-optimizer, vendor-admx-inventory (no new ADMX-mapped rows), MISSION, AGENTS, CONTRIBUTING (no stale counts).
+- tests: +5 doc-pinning assertions in test_quicknote_coverage (suite 617->622); one self-inflicted token mismatch fixed -> LEDGER DOCSWEEP-DOC-TOKEN-2026-12-15 fp 8eecac30c953.
+- verified: 622 OK(5); validate OK (LEDGER 152, CLAIMS 151); remaining battery runs before commit.
+- not run: R1/R2/R4 windows legs (CI), R7 human.
+- next: battery; commit; push; watch 5 jobs; joint rung repoint; PR #24 body update.

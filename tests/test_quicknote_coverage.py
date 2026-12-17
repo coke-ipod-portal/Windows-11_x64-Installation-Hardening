@@ -23,6 +23,11 @@ ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = ROOT / "WIM-Servicer-0.1.0.ps1"
 MATRIX = ROOT / "docs" / "ws2-artifact-matrix.md"
 RUNBOOK = ROOT / "docs" / "operator-runbook.md"
+COVERAGE = ROOT / "docs" / "offline-inventory-coverage.md"
+RESEARCH = ROOT / "docs" / "research-and-coverage-matrix.md"
+ANTIMDM = ROOT / "docs" / "antimdm-scope.md"
+RESIDUAL = ROOT / "docs" / "residual-risk.md"
+CHECKLIST = ROOT / "docs" / "human-validation-checklist.md"
 
 
 def read(path: Path) -> str:
@@ -355,6 +360,64 @@ class QuickNoteDocsCoverageTests(unittest.TestCase):
                 self.assertIn(name, self.product)
                 # Documentation names at least the detection surfaces as read-only.
                 self.assertIn("read-only", self.matrix.lower())
+
+    def test_offline_inventory_coverage_lists_all_five_surfaces(self):
+        coverage = COVERAGE.read_text(encoding="utf-8")
+        for name in (
+            "Get-OfflineMdmPolicyValueInventory",
+            "Get-OfflineEnrollmentStateInventory",
+            "Get-OfflineAutopilotDiagnosticsInventory",
+            "Get-OfflineHostsFileInventory",
+            "Get-OfflineGroupPolicyFileInventory",
+        ):
+            with self.subTest(name=name):
+                self.assertIn(name, coverage)
+        # Added this pass; limits stay attached to each row.
+        self.assertIn("2026-12-15", coverage)
+        self.assertIn("detection is not removal", coverage.lower())
+        self.assertIn("Parsed=false", coverage)
+
+    def test_research_matrix_carries_every_quicknote_claim_row(self):
+        research = RESEARCH.read_text(encoding="utf-8")
+        self.assertIn("Endpoint-scope detection sources (added 2026-12-15)", research)
+        for claim in (
+            "QN-ENROLL-ENDPOINTS-067",
+            "QN-PPKG-FORCE-068",
+            "QN-AUTOPILOT-ENDPOINTS-069",
+            "QN-ACCOUNT-SURFACE-070",
+            "QN-ENROLLMENT-DETECT-071",
+            "QN-AUTOPILOT-DIAG-072",
+            "QN-REGISTRY-POL-073",
+            "QN-DSREGCMD-LEAVE-074",
+            "QN-MDM-ELEMENTS-075",
+        ):
+            with self.subTest(claim=claim):
+                self.assertIn(claim, research)
+        # Each row carries the required deliverable columns in the table header.
+        self.assertIn("| Source title | Publisher | URL | Published / accessed | Exact claim used | Implementation location | Tests | Evidence label | Residual gaps |",
+                      research)
+
+    def test_antimdm_scope_records_element_reconciliation(self):
+        scope = ANTIMDM.read_text(encoding="utf-8")
+        self.assertIn("Four-value-name detection and element-write reconciliation", scope)
+        self.assertIn("detection-only, never written", scope)
+        self.assertIn("QN-MDM-ELEMENTS-075", scope)
+        self.assertIn("QN-ENROLLMENT-DETECT-071", scope)
+
+    def test_residual_risk_has_detection_limits_section(self):
+        residual = RESIDUAL.read_text(encoding="utf-8")
+        self.assertIn("Detection-only surfaces from the endpoint-scope pass", residual)
+        for token in ("detect, never remove or enforce", "A hosts flag is not containment",
+                      "dsregcmd /leave` remains an operator endpoint procedure",
+                      "QN-DSREGCMD-LEAVE-074"):
+            with self.subTest(token=token):
+                self.assertIn(token, residual)
+
+    def test_human_checklist_covers_detection_review(self):
+        checklist = CHECKLIST.read_text(encoding="utf-8")
+        self.assertIn("| B13 |", checklist)
+        self.assertIn("Detection-surface review", checklist)
+        self.assertIn("zero emitted identifiers or file content", checklist)
 
 
 if __name__ == "__main__":

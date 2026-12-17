@@ -1,10 +1,10 @@
 {
     "schema": "intent/1",
     "task": "Maintain single-file WIM-Servicer-0.1.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, and honest state/R7 docs.",
-    "current_slice": "QuickNote endpoint-scope implementation (17th increment): operator research note (8 sections + Autopilot appendix) gap-analyzed against the script; five new read-only detection inventories (EnrollmentState/ProviderID aggregates, MDM four-value-name presence incl. UseAADCredentialType/MDMApplicationId, IsAutopilotDisabled + AutopilotConfigurationFile.json, hosts watchlist, Registry.pol presence) wired into WS1/WS2 with redaction contracts and 25 negative-controlled tests; docs matrix/runbook carry the reconciliations for every conflict skip (payload dsregcmd ban, Registry.pol edit scope, non-Policies account writes, SMBIOS/TPM, MDMWinsOverGP, JoinMDM element writes, OOBE endpoint blocks); claims QN-067..075 appended. Pins 592->617; ledger 151; claims 151. PR #24 is the merge vehicle.",
+    "current_slice": "Supporting-document sweep (18th increment): every supporting/applicable/impacted doc updated to reflect the 17th-turn QuickNote detection pass - offline-inventory-coverage gained five surface rows + exclusions note, research-and-coverage-matrix gained the full 'Endpoint-scope detection sources' QN-067..075 table plus G2/G3/WS2-INV row updates, antimdm-scope gained the four-value-name detection/element-reconciliation section, residual-risk gained the detection-only limits section, human-validation-checklist gained row B13 (detection-surface review), live-lab plan Phase A test 5 extended; five new doc-pinning tests added to test_quicknote_coverage; README count pin moved 617->622. Pins 617->622; ledger 152; claims 151. PR #24 is the merge vehicle.",
     "scope": "Single-file WIM-Servicer-0.1.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; no live-endpoint path.",
     "acceptance_checks": [
-        "python3 -m unittest discover -s tests passes (617 tests, incl. README count == discovery).",
+        "python3 -m unittest discover -s tests passes (622 tests, incl. README count == discovery).",
         "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip.",
         "python3 tools/validate_state.py exits 0 including ledger (151 rows) and claims (151 rows) rules.",
         "python3 tools/turn_check.py --mutate passes all four negative controls.",
@@ -12,7 +12,7 @@
         "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5).",
         "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
     ],
-    "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. PR #20 is the merge vehicle; closing it (operator-only) reverses the external write.",
+    "rollback": "All changes are isolated on arena/9db1fc72-windows-11-x64-installation-ha and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. PR #24 is the merge vehicle; closing it (operator-only) reverses the external write.",
     "final_status": "CI_PASS_HUMAN_GATES_REMAIN",
     "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human."
 }

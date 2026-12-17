@@ -152,6 +152,37 @@ the runbook, and the research matrix. It does not certify production readiness.
   does not disable any enrollment mechanism. Enrollment paths stay covered by the
   policy rows and remain subject to the README's covered/uncovered statement.
 
+## Detection-only surfaces from the endpoint-scope pass (added 2026-12-15)
+
+- **Five new inventories detect, never remove or enforce.** `Get-OfflineMdmPolicyValueInventory`
+  (four MDM value-name presence flags), `Get-OfflineEnrollmentStateInventory`
+  (`EnrollmentState`/`ProviderID` aggregates), `Get-OfflineAutopilotDiagnosticsInventory`
+  (`IsAutopilotDisabled` 0/1 + exact-name `AutopilotConfigurationFile.json` presence),
+  `Get-OfflineHostsFileInventory` (four hostname flags), and
+  `Get-OfflineGroupPolicyFileInventory` (`Registry.pol` presence/metadata) are read-only.
+  Presence/counts prove bytes in the mounted image, never policy enforcement, enrollment
+  removal, containment, or proven absence elsewhere (claims `QN-MDM-ELEMENTS-075`,
+  `QN-ENROLLMENT-DETECT-071`, `QN-AUTOPILOT-DIAG-072`, `QN-ENROLL-ENDPOINTS-067`,
+  `QN-REGISTRY-POL-073`). `DetectionStatus=Partial` and all missing/inaccessible/limit
+  statuses stay non-clean.
+- **A hosts flag is not containment.** The watchlist proves someone staged an attempt;
+  DoH, direct-IP, and client-embedded endpoints bypass `hosts` entirely, and commented or
+  stale entries also flag. No block list exists in the product; Autopilot/OOBE endpoint
+  blocking remains a documented refusal (shared-endpoint non-goal, claim
+  `QN-AUTOPILOT-ENDPOINTS-069`).
+- **`Registry.pol` presence is not a policy verdict, and clearing stays out of scope**
+  (runbook section 1): deleting the file could strip deliberate hardening, the engine
+  re-applies local policy at boot, and absence does not prove no local policy was ever
+  applied (claim `QN-REGISTRY-POL-073`).
+- **`dsregcmd /leave` remains an operator endpoint procedure** (runbook section 12): the
+  emitted payload never invokes live join tooling (staging-block contract), local leave is
+  irreversible on that machine, and `/leave` does not deregister from Intune - server-side
+  records stay Tier C (claim `QN-DSREGCMD-LEAVE-074`).
+- **Account-surface values are documented, not written.** `NoConnectedUser` and
+  `PolicyManager\default\Settings\AllowYourAccount` fail the reviewed path allow-list and
+  rest on community-consistent evidence only (claim `QN-ACCOUNT-SURFACE-070`); no GPO here
+  blocks work-or-school account addition.
+
 ## Scope boundaries
 
 - No automatic or default network blocks. Attacker and legitimate tenant traffic may share
