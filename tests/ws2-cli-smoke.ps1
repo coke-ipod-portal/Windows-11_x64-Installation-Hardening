@@ -96,8 +96,12 @@ foreach ($phase in @('Inventory', 'Plan', 'Apply', 'Verify', 'Rollback')) {
     Invoke-SmokeCase -Name "phase-$phase-full-params-whatif" -Expected @(0) -Argv (@('-ImageRoot', $fxRoot, '-Phase', $phase, '-WhatIf') + $common)
 }
 
-# 2) parameter refusals -> documented codes
-Invoke-SmokeCase -Name 'missing-ImageRoot' -Expected @(10) -Argv (@('-Phase', 'Inventory', '-WhatIf'))
+# 2) parameter refusals -> documented codes.
+#    missing -ImageRoot is refused by PowerShell parameter binding itself
+#    (Mandatory = $true on the OfflineRemediation set) before any script code
+#    runs, so -File exits with the generic 1 - the same class as the WS1-only
+#    binding rejections below, not a script-thrown ParamError (10).
+Invoke-SmokeCase -Name 'missing-ImageRoot' -Expected @(1) -Argv (@('-Phase', 'Inventory', '-WhatIf'))
 Invoke-SmokeCase -Name 'drive-root-ImageRoot' -Expected @(10) -Argv (@('-ImageRoot', 'C:\', '-Phase', 'Inventory', '-WhatIf'))
 Invoke-SmokeCase -Name 'live-Windows-ImageRoot' -Expected @(10) -Argv (@('-ImageRoot', $env:SystemRoot, '-Phase', 'Inventory', '-WhatIf'))
 Invoke-SmokeCase -Name 'fixture-without-hives' -Expected @(10) -Argv (@('-ImageRoot', $noHiveRoot, '-Phase', 'Inventory', '-WhatIf'))
