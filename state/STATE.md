@@ -12,7 +12,7 @@
 
 **P4/P5/P6:** behavioural Pester (Get-PolicyCatalog gate table, payload classification/decision tables, restore-refusal failure paths) + table-driven string contracts; CI WS2 `-WhatIf` exit-code smoke with a workflow step; payloadTemplate extracted into the R2 analyzer set; README banner/glossary/default-run table/support matrix/param rows/exit 18/ack/17a–d + edition matrix + DISM warning; runbook IoT Enterprise LTSC 2024 warning; latent payload `Get-Sha256StringHex` defect fixed (payload-local definition + contract tests); skipped-with-reconciliation: P6-20 file split (spec §1), P6-21 rename (§19.1), P6-22 state/ move (§4+CRSI); P2-6 partial (item-3 switch only).
 
-**Receipts:** 592 tests OK(5); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; optimizer all five suites 100.0 BOTH curves, problems 0; resume PASS; diff-check clean; BOM exactly once + LF-only; LEDGER 150. CI: PR #24 OPEN carries this branch; rung-table pair stays `ba4eb0a` until the next joint README+HANDOFF repoint.
+**Receipts:** 592 tests OK(5); validate_state OK; turn_check --mutate 4/4; verify.py 20+1; optimizer all five suites 100.0 BOTH curves, problems 0; resume PASS; diff-check clean; BOM exactly once + LF-only; LEDGER 150. CI: PR #24 OPEN carries this branch; all five jobs GREEN on `85847b1` (runs 49998507445 + 49998514518) incl. the new WS2 CLI smoke and preview harness; rung-table repointed jointly (README rows + HANDOFF + pin test) from `ba4eb0a`.
 
 **Next (17th):** watch PR #24 CI — every new `.ps1` (smoke, analyzer edit, two Pester Describes) is CI-verified only (no local pwsh); any newly surfaced feasible item; queue unchanged (1 evidence-exhausted + 5 gate:human).
 
