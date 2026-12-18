@@ -34,7 +34,7 @@ from ..domain import (
 )
 from ..llm import LLMBackend
 
-PRODUCT_SCRIPT = "WIM-Servicer-0.4.0.ps1"
+PRODUCT_SCRIPT = "WIM-Servicer-0.7.0.ps1"
 WORKFLOW_FILE = ".github/workflows/windows-powershell51-parse.yml"
 
 
@@ -95,7 +95,7 @@ def _check_pester_repo_root(harness_dir: Path, filename: str) -> TaskResult:
             passed=False,
             score=0.0,
             summary=f"{rel} assigns $PSScriptRoot (tests/) as repo root",
-            error=f"Line resolves WIM-Servicer-0.4.0.ps1 inside tests/ instead of Split-Path -Parent $PSScriptRoot: {direct_bug.group(0)}",
+            error=f"Line resolves WIM-Servicer-0.7.0.ps1 inside tests/ instead of Split-Path -Parent $PSScriptRoot: {direct_bug.group(0)}",
             files_hint=[rel],
         )
     if "Split-Path -Parent $PSScriptRoot" not in txt:
@@ -956,7 +956,7 @@ def _check_payload_hard_invariants(harness_dir: Path) -> TaskResult:
         "ERROR_ENVVAR_NOT_FOUND",
     )
     missing = [tok for tok in required if tok not in payload]
-    if "WIM-Servicer-0.4.0.ps1" in re.findall(r"^\s*\.\s+[^\r\n]+", payload, re.M):
+    if "WIM-Servicer-0.7.0.ps1" in re.findall(r"^\s*\.\s+[^\r\n]+", payload, re.M):
         missing.append("must-not-dot-source-servicer")
     if "exit /b 0" not in txt:
         missing.append("setupcomplete-exit-b-0")
@@ -1040,7 +1040,7 @@ def _check_dfci_guid_format(harness_dir: Path) -> TaskResult:
             task_id="deep-dfci-guid-valid",
             passed=False,
             score=0.0,
-            summary="Malformed UEFI GUID detected in WIM-Servicer-0.4.0.ps1",
+            summary="Malformed UEFI GUID detected in WIM-Servicer-0.7.0.ps1",
             error=f"malformed GUID(s): {', '.join(sorted(set(bad)))}",
             files_hint=[PRODUCT_SCRIPT],
         )
@@ -1084,7 +1084,7 @@ def _check_catalogue_row_tier_window(harness_dir: Path) -> TaskResult:
     if ps_p.is_file():
         pt = _read_utf8(ps_p)
         if "'tier', 'window'" not in pt and ("'tier'" not in pt or "'window'" not in pt or "ALLOWED" not in pt and "documentedTiers" not in pt):
-            issues.append("WIM-Servicer-0.4.0.ps1 does not enforce tier/window at runtime")
+            issues.append("WIM-Servicer-0.7.0.ps1 does not enforce tier/window at runtime")
     if issues:
         return TaskResult(
             task_id="deep-catalogue-tier-window",
@@ -1186,7 +1186,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="pester-root-FirstBootPayload.Tests.ps1",
             title="FirstBootPayload Pester resolves repo root",
             category="structural",
-            description="Ensure tests/FirstBootPayload.Tests.ps1 resolves WIM-Servicer-0.4.0.ps1 via Split-Path -Parent $PSScriptRoot.",
+            description="Ensure tests/FirstBootPayload.Tests.ps1 resolves WIM-Servicer-0.7.0.ps1 via Split-Path -Parent $PSScriptRoot.",
             split="evolve",
         ),
         lambda d: _check_pester_repo_root(d, "FirstBootPayload.Tests.ps1"),
@@ -1216,7 +1216,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="ps-bom-lf-compat",
             title="Product script retains UTF-8 BOM and LF endings",
             category="structural",
-            description="Windows PowerShell 5.1 BOM and LF invariant on WIM-Servicer-0.4.0.ps1.",
+            description="Windows PowerShell 5.1 BOM and LF invariant on WIM-Servicer-0.7.0.ps1.",
             split="evolve",
         ),
         _check_ps_bom_lf_compat,
@@ -1528,7 +1528,7 @@ class Win11HardeningDomain(DomainAdapter):
 
     name = "win11_hardening"
     editable_paths = (
-        "WIM-Servicer-0.4.0.ps1",
+        "WIM-Servicer-0.7.0.ps1",
         ".github/workflows/windows-powershell51-parse.yml",
         "tests/FirstBootPayload.Tests.ps1",
         "tests/WS2.Remediation.Tests.ps1",
@@ -1666,7 +1666,7 @@ class Win11HardeningDomain(DomainAdapter):
                 add_cand(
                     root_cause="pester test files resolve $PSScriptRoot (tests/) instead of repository root",
                     what="Use Split-Path -Parent $PSScriptRoot in tests/FirstBootPayload.Tests.ps1",
-                    rationale="Matches WIM-Servicer.DotSource.Tests.ps1 so Pester locates WIM-Servicer-0.4.0.ps1 at repo root instead of throwing during discovery.",
+                    rationale="Matches WIM-Servicer.DotSource.Tests.ps1 so Pester locates WIM-Servicer-0.7.0.ps1 at repo root instead of throwing during discovery.",
                     predicted=["pester-root-FirstBootPayload.Tests.ps1"],
                     edits=[EditOp(path="tests/FirstBootPayload.Tests.ps1", op="replace", old_text=old_fp, new_text=new_fp)],
                 )

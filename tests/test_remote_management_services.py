@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-0.4.0.ps1").read_text(encoding="utf-8")
+SRC = (ROOT / "WIM-Servicer-0.7.0.ps1").read_text(encoding="utf-8")
 
 TARGETS = [
     ("WinRM", "C-0024"),
@@ -53,8 +53,11 @@ class ParamContract(unittest.TestCase):
             "EnableNoAutoReboot, DisableRemoteManagementServices,"
             " SetOobeUnattendAnswers, DisableEnrollmentTasks,"
             " DisableMdmPlatformServices, RemoveCompanyPortalAppx,"
-            " DisableEnrollmentUriHandler,"
-            " ExportCompressedCopy, EnableUnverifiedWpbtValue", SRC)
+            " DisableEnrollmentUriHandler, RemoveEnrollmentResidue,"
+            " RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue,"
+            " RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue,"
+            " RemoveIntuneManagementExtension, ExportCompressedCopy,"
+            " EnableUnverifiedWpbtValue", SRC)
         # HelpMessage documents opt-in semantics, the server divergence, and the
         # KitchenSink opt-out.
         self.assertIn("Presence-guarded: services absent from the image are"

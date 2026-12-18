@@ -20,6 +20,11 @@ service target list with boot-critical exclusion, evidence-directory
 refusal for the two snapshot writers, bounded-walk and readback mechanics,
 manifest record ids, and the new claim labels. WS2 refusal and KitchenSink
 segment coverage live in test_kitchen_sink.py.
+
+24th increment (2026-12-17) deltas pinned here: the service target list
+grew to four (OMADMClient, claim C-0044) and claims C-0042..C-0045 joined
+the expected label map; enrollment-residue writer contracts live in
+tests/test_enrollment_residue.py.
 """
 import csv
 import re
@@ -28,7 +33,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "WIM-Servicer-0.4.0.ps1"
+SCRIPT = ROOT / "WIM-Servicer-0.7.0.ps1"
 SRC = SCRIPT.read_text(encoding="utf-8-sig")
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 
@@ -79,10 +84,14 @@ class ParamContract(unittest.TestCase):
 
 
 class ServiceTargetContract(unittest.TestCase):
+    # 24th increment: OMADMClient added (C-0044 SOURCED-THIRD-PARTY, same
+    # Patch My PC article as dcsvc; MicrosoftDocs table has no OMADMClient
+    # row, recorded in the claim limits; presence-guarded like dcsvc).
     TARGETS = [
         ("dmwappushservice", "C-0035", "SOURCED"),
         ("DmEnrollmentSvc", "C-0036", "SOURCED"),
         ("dcsvc", "C-0037", "SOURCED-THIRD-PARTY"),
+        ("OMADMClient", "C-0044", "SOURCED-THIRD-PARTY"),
     ]
 
     def _targets(self):
@@ -94,7 +103,9 @@ class ServiceTargetContract(unittest.TestCase):
             r"\{ Name = '([^']+)'; Claim = '(C-\d{4})'; Label = '([^']+)' \}",
             block.group(1))
 
-    def test_exact_three_targets_with_claims_and_labels(self):
+    def test_exact_target_list_with_claims_and_labels(self):
+        # 24th increment: four targets (OMADMClient appended); exact-set
+        # equality remains the extras detector.
         self.assertEqual(self._targets(), self.TARGETS)
 
     def test_boot_critical_services_never_listed(self):
@@ -238,6 +249,11 @@ class ClaimsProvenanceContract(unittest.TestCase):
         "C-0039": "UNVERIFIED",
         "C-0040": "SOURCED",
         "C-0041": "SOURCED-THIRD-PARTY",
+        # 24th increment claims.
+        "C-0042": "SOURCED",
+        "C-0043": "SOURCED-THIRD-PARTY",
+        "C-0044": "SOURCED-THIRD-PARTY",
+        "C-0045": "SOURCED",
     }
 
     def _rows(self):

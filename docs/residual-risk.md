@@ -65,7 +65,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-0.4.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-0.7.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).
@@ -251,6 +251,85 @@ the runbook, and the research matrix. It does not certify production readiness.
   security descriptors); restore re-creates values, not ACLs. All three
   writers record bytes/absence only - enrollment sync failure, app absence and
   deep-link non-resolution are R7 observations on a disposable image.
+
+## Device join identity, Autopilot profile residue and Intune Management Extension (opt-ins, added 2026-12-17)
+
+- **Device-join identity removal (`-RemoveDeviceJoinIdentity`, dossier `AM-080`).** Default
+  off; presence-guarded per target; the `CDJ` and `CloudDomainJoin` parent keys are never
+  targets and the active control set must resolve or the run blocks. Residual risk: the
+  `JoinInfo`/`TenantInfo` semantics are `SOURCED-THIRD-PARTY` (`C-0058`/`C-0059`), so an
+  unusual tenant's join stack may store state outside the four subtrees (documented
+  inventory-only remainder); deleting join identity on an image that will rejoin is
+  intended loss, not drift. Runtime confirmation that `dsregcmd`-equivalent state is
+  cleared on a booted image is an R7 gate (the script itself never runs `dsregcmd`).
+- **Autopilot profile residue removal (`-RemoveAutopilotProfileResidue`, dossier `AM-081`).**
+  Default off; values-only delete of exactly the five documented names; the key and
+  `IsAutopilotDisabled` are retained by construction. Residual risk: community-reverse-engineered
+  `AutopilotSettings`/`PolicyCache` surfaces are never deleted (no primary-source writer
+  documentation - research negative), so residual assignment material outside the documented
+  value list can persist (inventory-only); Autopilot registration/assignment itself is
+  unchanged by design (Tier C). Runtime confirmation on a booted image is an R7 gate.
+- **Intune Management Extension removal (`-RemoveIntuneManagementExtension`, dossier `AM-082`).**
+  Default off; per-target presence guards with a component reparse-point walk; the
+  `IntuneManagementExtension` service key (owned by `-DisableRemoteManagementServices`) and
+  `IMECache` are untouched. Residual risk: the `SOFTWARE\Microsoft\IntuneManagementExtension`
+  subtree basis is `WS2-IME-006 UNVERIFIED community-consistent` - stated as opt-in, so an
+  image whose agent stored state elsewhere keeps an inventory-only remainder; any future
+  Intune onboarding reinstalls the agent (intended). Runtime confirmation of no agent
+  directories on a booted image is an R7 gate.
+
+## MDM enrollment certificates and legacy agent residue (opt-ins, added 2026-12-17)
+
+- **Enrollment-certificate removal (`-RemoveMdmEnrollmentCertificates`, dossier `AM-078`).** Default
+  off; requires the evidence directory; issuer-family match only (`CN=Microsoft Intune MDM
+  Device CA`, `CN=SC_Online_Issuing`); MS-Organization-Access and unparsable Blobs are
+  preserved by construction; snapshot + all-roots readback refuse the commit on any survivor.
+  Residual risk: `ProgramData\Microsoft\Crypto` / `MachineKeys` private-key containers are
+  deliberately not touched, so an orphaned key pair can remain after the issuer certificate is
+  removed (inventory-only exposure; no secret is exported). Runtime confirmation that no
+  enrollment-CA certificate remains on a booted image is an R7 gate.
+- **Legacy agent residue (`-RemoveLegacyMdmResidue`, dossier `AM-079`).** Default off;
+  presence-guarded per target; the `MmpcEnrollmentFlag` fix is value-only (DWORD 0) so the
+  `Enrollments` key and its GUID children stay `-RemoveEnrollmentResidue` scope; absent
+  targets record `NotApplicable`. Residual risk: the legacy MSI product-key delete removes
+  MSI registration only - any legacy Intune PC-agent program files on the image are outside
+  this switch's scope (Programs class recorded as not-addressed for binaries); provisioning
+  packages remain settings-removable only (`C-0052`).
+
+## Enrollment residue removal, task root, fourth MDM service (opt-in, added 2026-12-17)
+
+- **Residue removal (`-RemoveEnrollmentResidue`, dossier `AM-075`).** Default
+  off; requires the evidence directory; bounded prestate snapshot to
+  `enrollment-residue-prestate-<runid>.json`; canonical `[8,4,4,4,12]` GUID
+  filter per root so housekeeping subkeys (`Context`, `Ownership`, `Status`,
+  `ValidNodePaths`) and non-GUID children never match; `reg.exe DELETE /f` per
+  GUID after a GC collect; `CurrentEnrollmentId` removed only when its data
+  matches a GUID deleted in the same run; all-roots readback refuses the commit
+  on any surviving canonical GUID; zero targets record `NotApplicable`.
+  Residual risk: the eight-root family is community-documented
+  (`C-0043`) - a GUID tree root the community script omits on some builds
+  would survive readback as... only roots in the explicit list are scanned, so
+  an unlisted root is never claimed removed (dossier notes the scope); stale
+  records outside the canonical GUID shape are preserved by design. Certs and
+  `EnterpriseMgmt` tasks are out of this switch's scope (stated in dossier).
+  Restore from the snapshot JSON or the working copy; no live endpoint run yet
+  (R7).
+- **Task root (`EnterpriseMgmtNonCritical`, claim `C-0045`).** Same XML
+  mechanics as the primary root: per-root presence guard, backup, before/after
+  proof, blocked-file refusal. Residual risk: a Config Refresh task in a
+  non-standard location stays enabled (presence-guarded, never guessed); the
+  ConfigRefresh registry state under `Enrollments\<ID>\ConfigRefresh` is only
+  removed when its GUID tree is removed by `-RemoveEnrollmentResidue`.
+- **`OMADMClient` fourth service target (claim `C-0044`).** Presence-guarded
+  `Start=4` with readback; residual risk: the service name is
+  third-party-documented only (no MicrosoftDocs table row, no archived `sc
+  qc`), so a Windows 11 build without the service records `NotApplicable`
+  (never a guessed name); OMA-DM client sessions stop after reboot only on
+  builds where the service exists (intended anti-MDM effect).
+- **Research negatives held (`AM-076`/`AM-077`).** `EntAppSvc` stays Manual
+  (MicrosoftDocs "No guidance"); `UevAgentService` is already default-disabled
+  ("Already disabled"). Residual risk: none added - no writes; community
+  CVE-era disable advice for `EntAppSvc` recorded, not implemented.
 
 ## Scope boundaries
 
