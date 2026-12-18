@@ -12679,7 +12679,7 @@ try {
             }
             if ($tkScanBlocked.Count -gt 0) {
                 $script:TokenCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($tkScanBlocked -join ' ')) }
-                throw ('Token cache pre-delete scan blocked (' + ($tkScanBlocked -join ') + '); refusing to delete what cannot be fully enumerated.')
+                throw ('Token cache pre-delete scan blocked (' + ($tkScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
             }
             if ($tkTargets.Count -eq 0) {
                 $script:TokenCacheEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No per-user WAM/token-broker cache targets (TokenBroker\Cache *.tbres files, OneAuth/IdentityCache folders or BrokerPlugin AC\TokenBroker subtrees) present (NotApplicable; no write).' }
@@ -12719,7 +12719,7 @@ try {
                 }
                 if ($tkSurvivors.Count -gt 0) {
                     $script:TokenCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $tkSnapshotPath; note = ('Survivor(s) after delete: ' + ($tkSurvivors -join ' ')) }
-                    throw ('Token cache readback found survivor(s) (' + ($tkSurvivors -join ') + '); refusing to commit.')
+                    throw ('Token cache readback found survivor(s) (' + ($tkSurvivors -join ' ') + '); refusing to commit.')
                 }
                 $script:TokenCacheEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($tkTargets).Count; snapshot = $tkSnapshotPath; note = ('Removed ' + @($tkTargets).Count + ' per-user WAM/token-broker cache target(s) across ' + @($tkProfiles).Count + ' profile(s); token file contents never opened, read, hashed or copied; machine CloudAPCache, the BrokerPlugin package root and CloudExperienceHost untouched; cached sign-in state is not restorable (caches regenerate and users re-authenticate).') }
                 Write-StatusLog ("Token cache: removed " + @($tkTargets).Count + " target(s); readback clean. Snapshot: '$tkSnapshotPath'.") -Level Success

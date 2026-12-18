@@ -301,6 +301,25 @@ class ApplyBlockContract(unittest.TestCase):
     def test_block_precedes_ws1_stream_anchor(self):
         self.assertLess(SRC.find(TK_START), SRC.find(WS1_STREAM))
 
+    def test_every_non_comment_line_has_balanced_quotes(self):
+        """CI parse-job regression (2026-12-18): two `-join ') + ');` throws
+        shipped with a dropped `' '` separator, leaving an odd quote count that
+        cascaded into MissingEndParenthesis/MissingEndCurlyBrace across the
+        file. The Python suite cannot parse PowerShell, so this structural
+        guard catches the class locally: every non-comment line in the apply
+        block must carry an even number of single quotes (after `''` escape
+        collapsing); the block contains no multi-line strings by design.
+        """
+        block = _tk_block()
+        offenders = []
+        for lineno, line in enumerate(block.split('\n'), 1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith('#'):
+                continue
+            if line.replace("''", "").count("'") % 2 == 1:
+                offenders.append((lineno, stripped[:110]))
+        self.assertEqual(offenders, [], offenders)
+
 
 def _manifest_slice():
     i = SRC.find("catalogue_id = 'TOKEN-CACHE-REMOVE'")
