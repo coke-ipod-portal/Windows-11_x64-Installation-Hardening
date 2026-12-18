@@ -1,12 +1,12 @@
 # Offline persistence inventory coverage
 
 > **STATUS: CODE-AUDITED, NOT RUNTIME-VERIFIED.** This is a source-code coverage map. The probes
-> listed below are **aspirational until executed**: they describe what `WIM-Servicer-0.7.0.ps1`
+> listed below are **aspirational until executed**: they describe what `WIM-Servicer-0.8.0.ps1`
 > *attempts* to enumerate against a mounted WIM, not behavior that has been validated against a real
 > image. Windows PowerShell 5.1 runtime and fixture coverage require Windows CI this repository does
 > not perform.
 
-**Review basis:** direct inspection of `WIM-Servicer-0.7.0.ps1` on 2026-12-14 (inventory functions and mounted-image orchestration), re-audited 2026-12-15 after the QuickNote endpoint-scope pass added five read-only detection surfaces (rows marked *2026-12-15*). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
+**Review basis:** direct inspection of `WIM-Servicer-0.8.0.ps1` on 2026-12-14 (inventory functions and mounted-image orchestration), re-audited 2026-12-15 after the QuickNote endpoint-scope pass added five read-only detection surfaces (rows marked *2026-12-15*). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
 
 ## What the current pass inspects
 
@@ -43,7 +43,7 @@
 
 This is a finite set of probes, not a recursive filesystem/registry scan. It does not cover all user `NTUSER.DAT`/`UsrClass.dat` hives, arbitrary `%ProgramData%` content beyond `ProgramData\Microsoft\Provisioning`, WMI event subscriptions, browser/app persistence, every service/task registry detail, certificates beyond the named machine stores, provisioning-package contents or alternate package locations, or tenant-side enrollment state. The SOFTWARE-hive `Microsoft\Enrollments` probe reports presence/count metadata only (no entry names or values, no cleanup) because Microsoft documents stale enrollment entries there as a troubleshooting condition (claim `MS-MDM-ENROLLMENT-DIAGNOSTICS-024`); cleanup of canonical-GUID residue trees is a separate explicit opt-in (`-RemoveEnrollmentResidue`, claims `C-0042`/`C-0043`), never this probe; the newer enrollment-state detection probe reads `EnrollmentState`/`ProviderID` only to compute aggregate counts and never emits entry names, identity values, or provider text (claim `QN-ENROLLMENT-DETECT-071`); neither probe enumerates every enrollment artifact or proves absence of tenant-side state.
 
-Records are leads for human review, not malware verdicts. Missing, inaccessible, parse-error, limit-reached, and skipped-reparse-point statuses must not be interpreted as clean. By default the servicing pass makes no persistence cleanup; inventories are read-only (the enrollment/join writers are the explicit `-RemoveEnrollmentResidue`, `-RemoveMdmEnrollmentCertificates`, `-RemoveLegacyMdmResidue`, `-RemoveDeviceJoinIdentity`, `-RemoveAutopilotProfileResidue` and `-RemoveIntuneManagementExtension` opt-ins). Logs contain some raw values and task command-line fields, so retain them with appropriate confidentiality and avoid sharing them indiscriminately. The enrollment inventory deliberately omits entry names/values because they can contain tenant/device/user identifiers. Provisioning filenames are also redacted by a deterministic ID hash; package contents are never opened.
+Records are leads for human review, not malware verdicts. Missing, inaccessible, parse-error, limit-reached, and skipped-reparse-point statuses must not be interpreted as clean. By default the servicing pass makes no persistence cleanup; inventories are read-only (the enrollment/join/network writers are the explicit `-RemoveEnrollmentResidue`, `-RemoveMdmEnrollmentCertificates`, `-RemoveLegacyMdmResidue`, `-RemoveDeviceJoinIdentity`, `-RemoveAutopilotProfileResidue`, `-RemoveIntuneManagementExtension`, `-RemoveNetworkResidue`, `-RemoveProvisioningPackages`, `-RemovePolicyTattoo` and `-RemoveEnrollmentTaskCache` opt-ins). Logs contain some raw values and task command-line fields, so retain them with appropriate confidentiality and avoid sharing them indiscriminately. The enrollment inventory deliberately omits entry names/values because they can contain tenant/device/user identifiers. Provisioning filenames are also redacted by a deterministic ID hash; package contents are never opened.
 
 ## Runtime evidence boundary
 

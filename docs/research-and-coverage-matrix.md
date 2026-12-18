@@ -12,7 +12,7 @@ from cited facts. Static code presence is not runtime behavior.
 
 | ID | Goal | Implementation (file / function) | Tests | Label | Residual gap |
 |----|------|----------------------------------|-------|-------|--------------|
-| G1 | WPBT execution control (offline) | `WIM-Servicer-0.7.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
+| G1 | WPBT execution control (offline) | `WIM-Servicer-0.8.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
 | G2 | MDM / Entra / Workplace Join enrollment controls | Three sourced values: `AutoEnrollMDM=0`, `DisableRegistration=1` under MDM Policies; `BlockAADWorkplaceJoin=1` under WorkplaceJoin Policies; plus the built-in `Automatic-Device-Join` task disable (default-on behind `-SkipAntiMDM`, backup + readback), the opt-in `hide:ms-settings:workplace` page hide (`-EnableWorkplacePageHide`, absent-only), and the read-only `Get-OfflineMdmPolicyValueInventory` presence probe for all four researched MDM value names (elements detected, never written: claim `QN-MDM-ELEMENTS-075`) | catalogue/convergence tests + source contract + preview harness + Pester task fixtures | SOURCED mappings; SOURCED task role/disabled-state (C-0019/C-0020); SOURCED-THIRD-PARTY page token (C-0023) | Offline edit cannot guarantee non-enrollment; tenant/user/GPO/provisioning/firmware/online workflows may enable it. Task runtime non-execution and the Settings page token stay R7 observations. |
 | G3 | Persistence inventory (offline, read-only) | `Get-Offline*Inventory` finite file/hive surfaces including bounded provisioning-package metadata, plus the five QuickNote detection surfaces (MDM value-name presence, `EnrollmentState`/`ProviderID` aggregates, Autopilot diagnostics/profile file, hosts watchlist flags, `Registry.pol` presence) | source-contract ordering + negative controls; provisioning fixture authored, Windows execution gated; `tests/test_quicknote_coverage.py` redaction contracts + negative controls | VERIFIED-LOCAL code presence; INFERRED conventional package path | Not exhaustive; offline hive/files only. Package names redacted; content, attribution, and deletion out of scope. Detection proves presence/counts, never removal, containment, or enforcement. |
 | G4 | Network containment | Opt-in only: `-EgressBlockListPath` validates a bare-IP evidence-bearing list, embeds it in the WS2 plan, writes run-tagged `v2.30` outbound `Block` values under `FirewallPolicy\FirewallRules` after a full pre-write snapshot, and rereads every value; no default rules and still no generic or multi-tenant block list | source contract + Pester list/render fixtures + preview lines; BFE parse and enforcement are R7 | SOURCED precedence (C-0021); SOURCED-THIRD-PARTY string format (C-0022) | Shared Microsoft endpoints and bypasses still prevent a safe generic block list; format has no first-party contract, so runtime effect is observed only on a real boot. |
@@ -36,7 +36,7 @@ from cited facts. Static code presence is not runtime behavior.
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
 The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
 parameter sets. The legacy `Invoke-EnrollmentRemediation.ps1` compatibility shim was retired on
-2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.7.0.ps1` is the only WS2
+2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.8.0.ps1` is the only WS2
 entry point. Generic artifact removal remains `Blocked`; an image cannot
 establish incident-enrollment linkage or live state.
 
@@ -152,6 +152,13 @@ what the snippets do and do not show).
 | `C-0058` `SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo\<Guid>` carries `TenantId`/`UserEmail` for joined devices (community-observed) | ServerFault question 1106105, opened in full | https://serverfault.com/questions/1106105/check-windows-registry-to-see-if-host-is-joined-to-an-azure-ad-domain | SOURCED-THIRD-PARTY | JoinInfo subtree delete target under the active control set; parent never targeted |
 | `C-0059` `SOFTWARE\Microsoft\Windows NT\CurrentVersion\WorkplaceJoin\TenantInfo\<GUID>` is the documented tenant-info location (community Q&A; HKLM mirror of the HKCU WorkplaceJoin key) | Learn Answers 5768194, opened in full | https://learn.microsoft.com/en-us/answers/questions/5768194/tenant-id-location-for-intune-only-enrolled-device | SOURCED-THIRD-PARTY | WorkplaceJoin TenantInfo subtree delete target; Windows NT path is the one written |
 | `C-0060` the Autopilot hardware-hash file is exactly `AutopilotConfigurationFile.json` (ASCII/ANSI) with the documented JSON property table, and the `Prepare Windows for Capture` task-sequence step deletes that file | Learn autopilot existing-devices, opened in full | https://learn.microsoft.com/en-us/autopilot/existing-devices | SOURCED | exact-name staged-file delete target; Prepare-for-Capture precedent |
+| `C-0061` `C:\ProgramData\Microsoft\Wlansvc\Profiles\Interfaces\<interface-GUID>\Profiles\<file>.xml` is the WLAN profile store path (community Q&A + Microsoft-hosted forum thread; the source states the path is not officially documented) and `netsh wlan delete profile` removes a profile by deleting its XML file | technet forum thread `791576b9` + MS Q&A `2046389`, opened in full | https://social.technet.microsoft.com/Forums/windows/en-US/791576b9-7781-473a-a701-6bbcc8abd6cb/not-able-to-remove-available-wireless-network-profile-in-windows-8?forum=w8itpronetworking | SOURCED-THIRD-PARTY | WLAN XML delete target; path ceiling stated in the claim limits |
+| `C-0062` `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles` holds one `<GUID>` subkey per saved network with `ProfileName`/`Category`/`NameType` | MS Q&A 5814007, opened in full | https://learn.microsoft.com/en-us/answers/questions/5814007/windows-network-profiles-ip-assignment-dns-server | SOURCED-THIRD-PARTY | NetworkList subkey delete targets (parent key retained) |
+| `C-0063` VPN/dial-up phonebook entries live in `rasphone.pbk` at `%AppData%\Microsoft\Network\Connections\Pbk` (per user) and `C:\ProgramData\Microsoft\Network\Connections\Pbk` (all users); Windows recreates an empty file, so deleting the file removes the saved entries | 2-spyware file-rasphone-pbk, opened in full | https://www.2-spyware.com/file-rasphone-pbk.html | SOURCED-THIRD-PARTY | exact-filename pbk delete targets at both paths; `_hiddenPbk` excluded |
+| `C-0064` current applied PolicyManager values are under `...\PolicyManager\current\device` (per provider under `current\providers\<EnrollmentGUID>`; NodeCache holds schema, not values) | EndpointWizard intune-registry-keys, opened in full | https://endpointwizard.net/intune/references/intune-registry-keys/ | SOURCED-THIRD-PARTY | policy-tattoo delete target map; providers/AdmxInstalled stay enrollment-residue scope |
+| `C-0065` clearing a policy tattoo that survived unassignment is done by deleting `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\current\Device\{admx}` (community workaround; the poster also deletes tenant `Policies` keys deliberately not automated here) | Reddit r/Intune `1fec32u`, opened in full | https://www.reddit.com/r/Intune/comments/1fec32u/intune_policy_tattoo_policy_fails_to_delete/ | SOURCED-THIRD-PARTY | exact subtree delete target; Policies keys = operator review only |
+| `C-0066` machine WinHTTP proxy config is the binary `WinHttpSettings` value (200-byte structure) under `Windows\CurrentVersion\Internet Settings\Connections` and Microsoft says **do not manually edit** it (reset via `netsh winhttp reset proxy`); `ProxySettingsPerUser` exists for per-user mode | MS Tech Community Proxies overview, opened in full | https://techcommunity.microsoft.com/blog/coreinfrastructureandsecurityblog/proxies-proxies-everywhere-but-still-no-internet-overview-of-the-windows-proxies/4108939 | SOURCED | documented NO-WRITE limit for the network switch; proxy reset = runtime operator runbook step |
+| `TASKCACHE-STRUCT-001` scheduled tasks are recorded twice: `...\Schedule\TaskCache\Tree\<path>` nodes hold `Id`/`Index`/`SD` and `...\TaskCache\Tasks\{GUID}` holds the task record, paired by the `Id` value (Microsoft Tarrask analysis) | Microsoft Security Blog tarrask, opened in full | https://www.microsoft.com/en-us/security/blog/2022/04/12/tarrask-malware-uses-scheduled-tasks-for-defense-evasion/ | SOURCED-THIRD-PARTY | TaskCache Tree/Tasks delete pairing; SD-removal runtime effect cited for the R7 note |
 
 Negative results recorded for the increment: no MDM-related DISM optional
 feature/capability; no enrollment protocol beyond `ms-device-enrollment:` and
@@ -189,10 +196,29 @@ WorkplaceJoin TenantInfo, CloudDomainJoin JoinInfo/TenantInfo); the staged
 Autopilot file (no other provisioning file class applies); no live `dsregcmd`
 diagnostic is ever executed - join state is read from the offline hives only.
 
+Negative results recorded for the 27th increment: the machine WinINET/WinHTTP
+proxy values are a documented NO-WRITE surface (`C-0066` says do not manually
+edit `WinHttpSettings`) - proxy reset stays a runtime `netsh winhttp reset
+proxy` operator step, never an offline write; registered provisioning packages
+are removable only through Settings at runtime (`uninstall-provisioningpackage`
+is runtime-only) while offline deletion is limited to the two documented
+`*.ppkg` roots (`C-0052`); tenant `SOFTWARE\Policies` keys are never
+auto-deleted (attribution overlaps the hardening catalogue - operator review)
+and `PolicyManager\AdmxDefault` is left untouched (attribution unclear);
+`Provisioning\NodeCache\CSP` is schema, not values (`C-0064` limit), never a
+delete target; token-broker/ADAL token caches are documented paths
+(`TOKENBROKER-PATH-001`) but not written (credential-adjacent - deferred);
+firewall-rule removal remains deferred (rule attribution not provable
+offline); Event log and SAM surfaces stay skipped (destructive, no
+anti-MDM mapping); VPN connection deletion has only runtime alternatives
+(`Remove-VpnConnection`) - offline coverage is the `rasphone.pbk` phonebook
+file itself; Windows services `WlanSvc`/`NlaSvc` are runtime dependencies,
+never disabled offline.
+
 ## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
 
 Research backing the first-boot emission (`New-WimServicerFirstBootPayload` in
-`WIM-Servicer-0.7.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
+`WIM-Servicer-0.8.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
 
 | Source title | Publisher | URL | Published / accessed | Exact claim used | Implementation location | Tests | Evidence label | Residual gaps |
 |---|---|---|---|---|---|---|---|---|

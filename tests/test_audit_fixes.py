@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PRODUCT = ROOT / "WIM-Servicer-0.7.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.8.0.ps1"
 PARSE_WS2 = ROOT / "tests" / "parse-ws2-powershell51.ps1"
 
 

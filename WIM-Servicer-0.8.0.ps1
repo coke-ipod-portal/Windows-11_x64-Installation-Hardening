@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 0.7.0
+.VERSION 0.8.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -35,6 +35,8 @@ PSScriptInfo
     -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates,
     -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity,
     -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension,
+    -RemoveNetworkResidue, -RemoveProvisioningPackages,
+    -RemovePolicyTattoo, -RemoveEnrollmentTaskCache,
     -ExportCompressedCopy), the default-off
     catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
@@ -53,13 +55,13 @@ PSScriptInfo
     out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
-    .\WIM-Servicer-0.7.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-0.7.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-0.7.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-0.7.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -184,6 +186,17 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing Intune Management Extension (IME) agent files and registry state from the mounted image: delete the mounted-image directories Program Files (x86)\\Microsoft Intune Management Extension, Program Files\\Microsoft Intune Management Extension and ProgramData\\Microsoft\\IntuneManagementExtension when present (claim C-0057 SOURCED: Microsoft names the Program Files (x86) install directory via its config file and the ProgramData data/logs directory), plus the SOFTWARE\\Microsoft\\IntuneManagementExtension subtree (claim WS2-IME-006 UNVERIFIED community-consistent - stated as opt-in with no runtime-effect claim). Presence-guarded per target; reparse-point guarded; bounded metadata snapshot first; reg.exe DELETE /f for the registry subtree and Remove-Item for the directories; readback; zero targets anywhere stays NotApplicable. The IntuneManagementExtension SERVICE is NOT written here (use -DisableRemoteManagementServices; service disable is already SOURCED C-0027); Windows\\IMECache and per-user IME state are not addressed (documented). Default off: Win32 app/script deployment stops working (restore = working copy or Intune re-provision). Included by -KitchenSink; an explicit -RemoveIntuneManagementExtension:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemoveIntuneManagementExtension,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing network profile residue from the mounted image: delete WLAN profile XML files under ProgramData\\Microsoft\\Wlansvc\\Profiles\\Interfaces (claim C-0061 SOURCED-THIRD-PARTY: community and Microsoft-hosted forum documentation of the store path and of XML-file deletion; the source states the path is not officially documented), the per-interface Profiles registry subtrees under SOFTWARE\\Microsoft\\WLansvc\\Interfaces (claim C-0061), NetworkList profile subkeys under SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles (claim C-0062 SOURCED-THIRD-PARTY: Microsoft Q&A maps profile name/category/GUID subkeys there), and rasphone.pbk phonebooks at ProgramData\\Microsoft\\Network\\Connections\\Pbk plus each mounted user profile AppData\\Roaming\\Microsoft\\Network\\Connections\\Pbk (claim C-0063 SOURCED-THIRD-PARTY: both paths, Windows recreates an empty file, file deletion removes the saved entries; the Windows-managed _hiddenPbk folder is deliberately excluded). Component reparse-point guards; bounded metadata snapshot (network-residue-prestate-<runid>.json: per-file length/sha256 + registry records) before any write; reg.exe DELETE /f per registry target and Remove-Item for files; readback refuses survivors; zero targets stays NotApplicable. Machine WinINET/WinHTTP proxy values are NOT written here (claim C-0066 SOURCED: Microsoft says do not manually edit the WinHttpSettings binary; proxy reset stays a documented runtime operator step). Default off: saved Wi-Fi/VPN/dial-up connections and network category metadata are removed (restore = snapshot or working copy; saved credentials must be re-entered). Included by -KitchenSink; an explicit -RemoveNetworkResidue:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveNetworkResidue,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing baked-in provisioning packages from the mounted image: delete only *.ppkg files under Recovery\\Customizations and ProgramData\\Microsoft\\Provisioning (recursive, extension-filtered; every other file untouched) - claim C-0052 SOURCED: Microsoft documents that the provisioning engine always applies packages persisted in C:\\Recovery\\Customizations, copies acquired packages to %ProgramData%\\Microsoft\\Provisioning, always applies image-embedded packages during the Windows Setup OOBE pass regardless of signature, and that runtime settings applied from packages include bootstrapping MDM enrollment. Component reparse-point guards; bounded metadata snapshot (provisioning-packages-prestate-<runid>.json: path/length/sha256; package contents are never opened, preserving the inventory redaction policy); Remove-Item per file; readback confirms no *.ppkg remains under either root; zero targets stays NotApplicable. Functionality limit: OEM/factory-reset customizations carried as ppkgs are lost (restore = snapshot/working copy); registered-runtime package removal stays the Settings > Accounts > Access work or school operator step on a running device. Default off: image-embedded provisioning packages are removed so OOBE cannot apply them. Included by -KitchenSink; an explicit -RemoveProvisioningPackages:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveProvisioningPackages,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing applied-policy tattoo records from the mounted SOFTWARE hive: delete the SOFTWARE\\Microsoft\\PolicyManager\\current\\device subtree (claims C-0064 SOURCED-THIRD-PARTY: current\\device holds the merged values the OS is currently applying, per provider under providers\\<EnrollmentGUID>; C-0065 SOURCED-THIRD-PARTY: community workaround deletes exactly this key to clear tattoos that survived unassignment). Scope-guarded: only the current\\device subtree is targeted - the current parent, PolicyManager\\providers and PolicyManager\\AdmxInstalled remain -RemoveEnrollmentResidue scope, PolicyManager\\AdmxDefault is untouched (defaults, attribution unclear), and SOFTWARE\\Policies tenant-pushed keys are never auto-deleted (attribution overlaps the hardening catalogue; operator review). Bounded snapshot (policy-tattoo-prestate-<runid>.json) before any write; reg.exe DELETE /f of the device subtree; readback refuses survivors; zero targets stays NotApplicable. Bytes-only claim: whether the OS re-derives values from remaining sources is an R7 observation. Default off: records of previously applied policy are removed. Included by -KitchenSink; an explicit -RemovePolicyTattoo:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemovePolicyTattoo,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing enrollment scheduled-task registry cache entries from the mounted SOFTWARE hive: delete the TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmt and TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmtNonCritical subtrees plus every Id-linked canonical-GUID entry under TaskCache\\Tasks (claim TASKCACHE-STRUCT-001 SOURCED-THIRD-PARTY: Tree\\<task path> holds Id/Index/SD and Tasks\\{GUID} holds the task record; the pairing is documented by the Microsoft Tarrask analysis). Ids are collected from the Tree walk before any delete (canonical [8,4,4,4,12] shape only); bounded snapshot (enrollment-task-cache-prestate-<runid>.json) before any write; reg.exe DELETE /f per Tree root subtree and per Tasks\\{GUID}; readback refuses survivors; zero targets stays NotApplicable. Task XML files are NOT written here - execution disable remains -DisableEnrollmentTasks scope (XML Settings/Enabled=false); whether a cacheless task file is invisible or unloadable at runtime is an R7 observation (tarrask shows SD removal hides a task while it keeps running, so execution stop never relies on this switch). Default off: enrollment-task registry residue is removed. Included by -KitchenSink; an explicit -RemoveEnrollmentTaskCache:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveEnrollmentTaskCache,
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to exporting the committed servicing result to a sibling *-compressed.wim with DISM /Export-Image /Compress:Max /CheckIntegrity and reporting its SHA-256 (spec section 3 step 12), 21st increment. Additive only: the committed working copy is never modified; an existing destination is refused, never overwritten; a failed export leaves the committed copy intact. Default off: no extra compressed copy is produced (disk-cost opt-in). Included by -KitchenSink; an explicit -ExportCompressedCopy:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $ExportCompressedCopy,
 
@@ -272,7 +285,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo, -RemoveEnrollmentTaskCache, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -411,6 +424,10 @@ $script:LegacyMdmResidueEvidence = $null
 $script:DeviceJoinIdentityEvidence = $null
 $script:AutopilotProfileResidueEvidence = $null
 $script:IntuneManagementExtensionEvidence = $null
+$script:NetworkResidueEvidence = $null
+$script:ProvisioningPackagesEvidence = $null
+$script:PolicyTattooEvidence = $null
+$script:EnrollmentTaskCacheEvidence = $null
 $script:OobeAnswersResult = $null
 $script:EnrollmentTaskResults = @()
 $script:WorkplacePageHideEvidence = $null
@@ -887,7 +904,7 @@ function Get-OfflineNestedWs2PhaseResults {
         [pscustomobject]@{ phase = 'Inventory'; status = $inventoryStatus; reason = if ($RunCompleted) { 'Finite offline file and hive inventories ran; no live join, service, current-user, or token state was simulated.' } else { 'Servicing did not complete; inventory completeness is unknown.' } },
         [pscustomobject]@{ phase = 'Plan'; status = $planStatus; reason = if ($RunCompleted) { 'Image policy catalogue was selected for this offline image; no incident-specific enrollment was selected.' } else { 'No complete offline plan result is available because servicing did not complete.' } },
         [pscustomobject]@{ phase = 'RiskGate'; status = $riskGateStatus; reason = $riskGateReason; checks = $offlineRiskChecks },
-        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings (no catalogue-less auto-clean); no live enrollment linkage exists offline. Enrollment registry residue, MDM enrollment certificates, and legacy agent residue are removable ONLY through the explicit evidence-guarded opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), -RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue (25th increment, issuer/target-guarded), -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue and -RemoveIntuneManagementExtension (26th increment, join/Autopilot/IME target-guarded); WS2 itself never removes them.' },
+        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings (no catalogue-less auto-clean); no live enrollment linkage exists offline. Enrollment registry residue, MDM enrollment certificates, and legacy agent residue are removable ONLY through the explicit evidence-guarded opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), -RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue (25th increment, issuer/target-guarded), -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue and -RemoveIntuneManagementExtension (26th increment, join/Autopilot/IME target-guarded), and -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo and -RemoveEnrollmentTaskCache (27th increment, network/ppkg/policy-tattoo/task-cache target-guarded); WS2 itself never removes them.' },
         [pscustomobject]@{ phase = 'ReEnrollmentReduction'; status = $configurationStatus; reason = if (-not $ReductionAttempted -and $RunCompleted) { 'No enrollment-reduction catalogue rows were selected; nothing was applied.' } elseif ($Committed) { 'Only the configured offline policy catalogue was committed; it does not guarantee future enrollment prevention.' } elseif ($Discarded) { 'Policy writes were made only in the temporary mount and then discarded; no serviced-image policy state remains.' } else { 'No committed configuration result is available.' } },
         [pscustomobject]@{ phase = 'Verify'; status = $verifyStatus; reason = if (-not $VerificationEnabled) { 'Value verification was explicitly skipped.' } elseif (-not $RunCompleted) { 'Verification did not pass or the run did not complete.' } elseif (-not $ValuesSelected) { 'No catalogue values were selected; there was nothing to reread.' } elseif ($VerificationPassed) { 'Configured values were reread before unload; runtime/OOBE behavior remains unverified.' } else { 'Verification did not pass or the run did not complete.' } },
         [pscustomobject]@{ phase = 'Rollback'; status = $rollbackStatus; reason = if ($Discarded) { 'Mounted changes were discarded; this does not restore any live endpoint state.' } elseif ($Committed) { 'No rollback was performed; use the verified backup/working copy recovery procedure if needed.' } else { 'Rollback outcome is unknown because servicing did not complete.' } }
@@ -1305,6 +1322,158 @@ function Write-EvidenceManifest {
             evidence_label = 'SOURCED'
             goal        = 'G2'
             runtime_validation = 'R7 human gate: on a booted image confirm the agent directories and SOFTWARE\\Microsoft\\IntuneManagementExtension are absent while the IntuneManagementExtension service key still exists only if -DisableRemoteManagementServices was not used; restore = working copy or Intune re-provision; registry-key basis for the subtree is WS2-IME-006 UNVERIFIED community-consistent (stated, no runtime-effect claim).'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:NetworkResidueEvidence) {
+        $nrEv = $script:NetworkResidueEvidence
+        $nrBefore = ''
+        $nrAfter = ''
+        if ([string]$nrEv.result -eq 'AppliedOffline') {
+            $nrBefore = ([string]$nrEv.targets_applied) + ' network residue target(s) present (WLAN profile XML files, WLansvc Profiles registry subtrees, NetworkList profile subkeys and/or rasphone.pbk phonebooks)'
+            $nrAfter = '0 surviving targets (before/after readback)'
+        }
+        elseif ([string]$nrEv.result -eq 'NotApplicable') {
+            $nrBefore = '0 network residue targets'
+            $nrAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $nrBefore = 'enumeration, snapshot, or readback incomplete'
+            $nrAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE + FILE'
+            path        = 'ProgramData\\Microsoft\\Wlansvc\\Profiles\\Interfaces; SOFTWARE\\Microsoft\\WLansvc\\Interfaces\\<guid>\\Profiles; SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles; ProgramData\\Microsoft\\Network\\Connections\\Pbk\\rasphone.pbk; Users\\<profile>\\AppData\\Roaming\\Microsoft\\Network\\Connections\\Pbk\\rasphone.pbk'
+            name        = '(network profile residue)'
+            type        = 'REG-KEY-TREE + FILES'
+            desired     = 'WLAN profile XML files absent; WLansvc Profiles subtrees absent; NetworkList profile subkeys absent; rasphone.pbk phonebooks absent; machine proxy values untouched'
+            before      = $nrBefore
+            after       = $nrAfter
+            passed      = ([string]$nrEv.result -eq 'AppliedOffline')
+            note        = [string]$nrEv.note
+            result      = [string]$nrEv.result
+            catalogue_id = 'NETWORK-RESIDUE-REMOVE'
+            claims      = @('C-0061', 'C-0062', 'C-0063', 'C-0066')
+            evidence_label = 'SOURCED-THIRD-PARTY'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm saved Wi-Fi profiles, NetworkList entries and VPN/dial-up phonebook entries are gone while machine proxy settings still reflect the operator configuration'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:ProvisioningPackagesEvidence) {
+        $ppEv = $script:ProvisioningPackagesEvidence
+        $ppBefore = ''
+        $ppAfter = ''
+        if ([string]$ppEv.result -eq 'AppliedOffline') {
+            $ppBefore = ([string]$ppEv.targets_applied) + ' provisioning package file(s) present under Recovery\\Customizations and/or ProgramData\\Microsoft\\Provisioning'
+            $ppAfter = '0 surviving *.ppkg files (before/after readback)'
+        }
+        elseif ([string]$ppEv.result -eq 'NotApplicable') {
+            $ppBefore = '0 provisioning package files'
+            $ppAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $ppBefore = 'enumeration, snapshot, or readback incomplete'
+            $ppAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'FILE'
+            path        = 'Recovery\\Customizations\\*.ppkg; ProgramData\\Microsoft\\Provisioning\\**\\*.ppkg'
+            name        = '(baked-in provisioning packages)'
+            type        = 'FILES'
+            desired     = 'no *.ppkg files under either root; all non-ppkg files untouched; package contents never opened'
+            before      = $ppBefore
+            after       = $ppAfter
+            passed      = ([string]$ppEv.result -eq 'AppliedOffline')
+            note        = [string]$ppEv.note
+            result      = [string]$ppEv.result
+            catalogue_id = 'PROVISIONING-PACKAGES-REMOVE'
+            claims      = @('C-0052')
+            evidence_label = 'SOURCED'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a disposable boot confirm OOBE applies no embedded provisioning package and that factory-reset/OEM customization loss matches the operator acceptance recorded at apply'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:PolicyTattooEvidence) {
+        $ptEv = $script:PolicyTattooEvidence
+        $ptBefore = ''
+        $ptAfter = ''
+        if ([string]$ptEv.result -eq 'AppliedOffline') {
+            $ptBefore = ([string]$ptEv.targets_applied) + ' PolicyManager current\\device target(s) present'
+            $ptAfter = '0 surviving targets (before/after readback)'
+        }
+        elseif ([string]$ptEv.result -eq 'NotApplicable') {
+            $ptBefore = '0 PolicyManager current\\device targets'
+            $ptAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $ptBefore = 'enumeration, snapshot, or readback incomplete'
+            $ptAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE'
+            path        = 'Microsoft\\PolicyManager\\current\\device'
+            name        = '(applied-policy tattoo records)'
+            type        = 'REG-KEY-TREE'
+            desired     = 'current\\device subtree absent; current parent, providers, AdmxInstalled, AdmxDefault and SOFTWARE\\Policies untouched'
+            before      = $ptBefore
+            after       = $ptAfter
+            passed      = ([string]$ptEv.result -eq 'AppliedOffline')
+            note        = [string]$ptEv.note
+            result      = [string]$ptEv.result
+            catalogue_id = 'POLICY-TATTOO-REMOVE'
+            claims      = @('C-0064', 'C-0065')
+            evidence_label = 'SOURCED-THIRD-PARTY'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm PolicyManager\\current\\device is absent or re-derived only from remaining local sources; tenant Policies keys remain an operator-review item'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:EnrollmentTaskCacheEvidence) {
+        $tcEv = $script:EnrollmentTaskCacheEvidence
+        $tcBefore = ''
+        $tcAfter = ''
+        if ([string]$tcEv.result -eq 'AppliedOffline') {
+            $tcBefore = ([string]$tcEv.targets_applied) + ' enrollment TaskCache target(s) present (Tree roots and/or Id-linked Tasks GUID entries)'
+            $tcAfter = '0 surviving targets (before/after readback)'
+        }
+        elseif ([string]$tcEv.result -eq 'NotApplicable') {
+            $tcBefore = '0 enrollment TaskCache targets'
+            $tcAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $tcBefore = 'enumeration, snapshot, or readback incomplete'
+            $tcAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE'
+            path        = 'Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmt(+NonCritical); TaskCache\\Tasks\\<GUID>'
+            name        = '(enrollment scheduled-task registry cache)'
+            type        = 'REG-KEY-TREE'
+            desired     = 'Tree root subtrees absent; Id-linked canonical Tasks GUID entries absent; task XML files untouched'
+            before      = $tcBefore
+            after       = $tcAfter
+            passed      = ([string]$tcEv.result -eq 'AppliedOffline')
+            note        = [string]$tcEv.note
+            result      = [string]$tcEv.result
+            catalogue_id = 'ENROLLMENT-TASK-CACHE-REMOVE'
+            claims      = @('TASKCACHE-STRUCT-001')
+            evidence_label = 'SOURCED-THIRD-PARTY'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm the enrollment TaskCache entries are absent while task execution state still derives from the -DisableEnrollmentTasks XML setting'
             still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -4221,7 +4390,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.7.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.8.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -5113,11 +5282,11 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', 'RemoveProvisioningPackages', 'RemovePolicyTattoo', 'RemoveEnrollmentTaskCache', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.7.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.8.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -7364,7 +7533,7 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.7.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.8.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
     Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
     Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
@@ -7393,7 +7562,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '0.7.0'
+$script:PayloadVersion = '0.8.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -8641,7 +8810,7 @@ exit 0
     }
     $configObject = [ordered]@{
         schema                 = 'wimservicer-firstboot-config/1'
-        payload_version        = '0.7.0'
+        payload_version        = '0.8.0'
         servicer_sha256        = $ServicerSha256
         run_id                 = $RunId
         nvram_mode             = $NvramMode
@@ -8926,7 +9095,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.7.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.8.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -9120,6 +9289,10 @@ try {
         if (-not $PSBoundParameters.ContainsKey('RemoveDeviceJoinIdentity')) { $RemoveDeviceJoinIdentity = $true }
         if (-not $PSBoundParameters.ContainsKey('RemoveAutopilotProfileResidue')) { $RemoveAutopilotProfileResidue = $true }
         if (-not $PSBoundParameters.ContainsKey('RemoveIntuneManagementExtension')) { $RemoveIntuneManagementExtension = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveNetworkResidue')) { $RemoveNetworkResidue = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveProvisioningPackages')) { $RemoveProvisioningPackages = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemovePolicyTattoo')) { $RemovePolicyTattoo = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveEnrollmentTaskCache')) { $RemoveEnrollmentTaskCache = $true }
         if (-not $PSBoundParameters.ContainsKey('SetOobeUnattendAnswers')) { $SetOobeUnattendAnswers = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentTasks')) { $DisableEnrollmentTasks = $true }
         if (-not $PSBoundParameters.ContainsKey('ExportCompressedCopy')) { $ExportCompressedCopy = $true }
@@ -9130,9 +9303,9 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
         if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-0.7.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-0.8.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"
@@ -9366,6 +9539,18 @@ try {
         }
         if ($RemoveIntuneManagementExtension) {
             Write-StatusLog 'Would remove Intune Management Extension agent state (delete mounted-image Program Files (x86)\\Microsoft Intune Management Extension, Program Files\\Microsoft Intune Management Extension and ProgramData\\Microsoft\\IntuneManagementExtension directories plus SOFTWARE\\Microsoft\\IntuneManagementExtension subtree when present - service untouched, IMECache untouched; bounded metadata snapshot first, reg.exe DELETE /f plus Remove-Item, readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($RemoveNetworkResidue) {
+            Write-StatusLog 'Would remove network profile residue (delete WLAN profile XML files under ProgramData\\Microsoft\\Wlansvc\\Profiles\\Interfaces, per-interface WLansvc Profiles registry subtrees, NetworkList profile subkeys and rasphone.pbk phonebooks when present; proxy values untouched - opt-in, not executed under -WhatIf).' -Level Warning
+        }
+        if ($RemoveProvisioningPackages) {
+            Write-StatusLog 'Would remove baked-in provisioning packages (delete *.ppkg files under Recovery\\Customizations and ProgramData\\Microsoft\\Provisioning when present; other files untouched - opt-in, not executed under -WhatIf).' -Level Warning
+        }
+        if ($RemovePolicyTattoo) {
+            Write-StatusLog 'Would remove applied-policy tattoo records (delete the SOFTWARE\\Microsoft\\PolicyManager\\current\\device subtree when present; providers/AdmxInstalled/Policies keys untouched - opt-in, not executed under -WhatIf).' -Level Warning
+        }
+        if ($RemoveEnrollmentTaskCache) {
+            Write-StatusLog 'Would remove enrollment scheduled-task registry cache (delete TaskCache Tree EnterpriseMgmt/EnterpriseMgmtNonCritical subtrees and Id-linked Tasks GUID entries when present; task XML untouched - opt-in, not executed under -WhatIf).' -Level Warning
         }
         if ($SetOobeUnattendAnswers) {
             Write-StatusLog 'Would write OOBE unattend answers (HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - create-or-merge with backup, validation and readback; opt-in, not executed under -WhatIf.' -Level Warning
@@ -11712,6 +11897,574 @@ try {
             Write-StatusLog 'Intune Management Extension removal skipped: opt-in switch not selected; agent registry subtree and directories unchanged.'
         }
 
+
+        # --- Opt-in network profile residue removal (27th increment, claims
+        # C-0061/C-0062/C-0063 with C-0066 no-write limit): target-guarded
+        # deletion of WLAN profile XML files, WLansvc Interfaces Profiles
+        # subtrees, NetworkList profile subkeys and rasphone.pbk phonebooks;
+        # machine proxy values are never written here.
+        if ($RemoveNetworkResidue) {
+            $nrEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($nrEvidenceDir)) {
+                throw 'Network residue removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $nrEvidenceDir -PathType Container)) {
+                throw "Network residue evidence directory does not exist: '$nrEvidenceDir'."
+            }
+            $nrScanBlocked = @()
+            $nrFileTargets = New-Object 'System.Collections.Generic.List[string]'
+            $nrWlanRel = 'ProgramData\Microsoft\Wlansvc\Profiles\Interfaces'
+            $nrWlanAbs = $script:MountDirPath
+            $nrWlanWalk = 'ok'
+            foreach ($nrPart in ($nrWlanRel -split '\\')) {
+                $nrWlanAbs = Join-Path $nrWlanAbs $nrPart
+                try {
+                    $nrPartItem = Get-Item -LiteralPath $nrWlanAbs -Force -ErrorAction Stop
+                    if ($null -eq $nrPartItem -or -not $nrPartItem.PSIsContainer) { $nrWlanWalk = 'unexpected-type'; break }
+                    if (($nrPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $nrWlanWalk = 'reparse-point'; break }
+                }
+                catch { $nrWlanWalk = 'missing'; break }
+            }
+            if ($nrWlanWalk -eq 'reparse-point') { $nrScanBlocked += ($nrWlanRel + ' : path component is a reparse point; refusing to delete through a link') }
+            elseif ($nrWlanWalk -eq 'unexpected-type') { $nrScanBlocked += ($nrWlanRel + ' : path component is not a directory') }
+            elseif ($nrWlanWalk -eq 'ok') {
+                try { $nrWlanXml = @(Get-ChildItem -LiteralPath $nrWlanAbs -Filter '*.xml' -Recurse -Force -ErrorAction Stop) }
+                catch { $nrScanBlocked += ($nrWlanRel + ' : enumeration failed: ' + $_.Exception.Message); $nrWlanXml = @() }
+                foreach ($nrXml in $nrWlanXml) {
+                    if ($null -eq $nrXml -or $nrXml.PSIsContainer) { continue }
+                    if (($nrXml.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                    if ($nrFileTargets.Count -ge 4096) { $nrScanBlocked += ($nrWlanRel + ' : file target cap reached; completeness unprovable'); break }
+                    $nrFileTargets.Add([string]$nrXml.FullName)
+                }
+            }
+            $nrPbkRelPaths = New-Object 'System.Collections.Generic.List[string]'
+            $nrPbkRelPaths.Add('ProgramData\Microsoft\Network\Connections\Pbk\rasphone.pbk')
+            $nrUsersRel = 'Users'
+            $nrUsersAbs = Join-Path $script:MountDirPath $nrUsersRel
+            if (Test-Path -LiteralPath $nrUsersAbs) {
+                try { $nrUserDirs = @(Get-ChildItem -LiteralPath $nrUsersAbs -Directory -Force -ErrorAction Stop) }
+                catch { $nrScanBlocked += ($nrUsersRel + ' : enumeration failed: ' + $_.Exception.Message); $nrUserDirs = @() }
+                foreach ($nrUserDir in $nrUserDirs) {
+                    if ($null -eq $nrUserDir) { continue }
+                    if ([string]$nrUserDir.Name -like '.*') { continue }
+                    if (($nrUserDir.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                    $nrPbkRelPaths.Add(('Users\' + [string]$nrUserDir.Name + '\AppData\Roaming\Microsoft\Network\Connections\Pbk\rasphone.pbk'))
+                }
+            }
+            foreach ($nrPbkRel in $nrPbkRelPaths) {
+                $nrPbkAbs = $script:MountDirPath
+                $nrPbkWalk = 'ok'
+                foreach ($nrPart in ($nrPbkRel -split '\\')) {
+                    $nrPbkAbs = Join-Path $nrPbkAbs $nrPart
+                    try {
+                        $nrPartItem = Get-Item -LiteralPath $nrPbkAbs -Force -ErrorAction Stop
+                        if ($null -eq $nrPartItem -or $nrPartItem.PSIsContainer) { $nrPbkWalk = 'missing'; break }
+                        if (($nrPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $nrPbkWalk = 'reparse-point'; break }
+                    }
+                    catch { $nrPbkWalk = 'missing'; break }
+                }
+                if ($nrPbkWalk -eq 'reparse-point') { $nrScanBlocked += ($nrPbkRel + ' : path component is a reparse point; refusing to delete through a link') }
+                elseif ($nrPbkWalk -eq 'ok') {
+                    if ($nrFileTargets.Count -ge 4096) { $nrScanBlocked += ($nrPbkRel + ' : file target cap reached; completeness unprovable'); break }
+                    $nrFileTargets.Add([string]$nrPbkAbs)
+                }
+            }
+            $nrRegRoots = @(
+                @{ Hive = $script:SoftwareHiveName; Key = 'Microsoft\WLansvc\Interfaces'; Label = 'wlansvc-interfaces' },
+                @{ Hive = $script:SoftwareHiveName; Key = 'Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles'; Label = 'networklist-profiles' }
+            )
+            $nrRegTargets = New-Object 'System.Collections.Generic.List[object]'
+            foreach ($nrRoot in $nrRegRoots) {
+                $nrRootSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $nrRoot.Hive -KeyPath $nrRoot.Key -MaximumSubKeys 64)
+                foreach ($nrRootSub in $nrRootSubs) {
+                    if ($null -eq $nrRootSub) { continue }
+                    if ($nrRootSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$nrRootSub.SubKeyName)) {
+                        $nrRegTargets.Add(@{ Hive = [string]$nrRoot.Hive; Key = ([string]$nrRoot.Key + '\' + [string]$nrRootSub.SubKeyName) })
+                    }
+                    elseif ($nrRootSub.Status -eq 'LimitReached' -or $nrRootSub.Status -eq 'ReadError') {
+                        $nrScanBlocked += ([string]$nrRoot.Key + ' : ' + [string]$nrRootSub.Status + ' during child enumeration')
+                    }
+                }
+            }
+            if ($nrScanBlocked.Count -gt 0) {
+                $script:NetworkResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($nrScanBlocked -join ' ')) }
+                throw ('Network residue pre-delete scan blocked (' + ($nrScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if (($nrFileTargets.Count + $nrRegTargets.Count) -eq 0) {
+                $script:NetworkResidueEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No network profile residue targets (WLAN profile XML files, WLansvc Interfaces Profiles subtrees, NetworkList profile subkeys, rasphone.pbk phonebooks) present (NotApplicable; no write).' }
+                Write-StatusLog 'Network residue: no profile store targets present (NotApplicable; no write).'
+            }
+            else {
+                $nrSnapshotPath = Join-Path $nrEvidenceDir ("network-residue-prestate-" + $runId + ".json")
+                $nrSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                $nrSnapshotBlocked = @()
+                foreach ($nrFile in $nrFileTargets) {
+                    try {
+                        $nrItem = Get-Item -LiteralPath $nrFile -Force -ErrorAction Stop
+                        $nrHash = (Get-FileHash -LiteralPath $nrFile -Algorithm SHA256 -ErrorAction Stop).Hash
+                        $nrSnapshotRecords.Add([ordered]@{ kind = 'file'; path = [string]$nrFile; length = [long]$nrItem.Length; sha256 = [string]$nrHash })
+                    }
+                    catch { $nrSnapshotBlocked += ([string]$nrFile + ' : ' + $_.Exception.Message + ' during prestate snapshot') }
+                    if ($nrSnapshotBlocked.Count -gt 0) { break }
+                }
+                foreach ($nrTarget in $nrRegTargets) {
+                    if ($nrSnapshotBlocked.Count -gt 0) { break }
+                    $nrWalkQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                    $nrWalkQueue.Enqueue([string]$nrTarget.Key)
+                    $nrVisited = 0
+                    while ($nrWalkQueue.Count -gt 0) {
+                        $nrVisited++
+                        if ($nrVisited -gt 256) { $nrSnapshotBlocked += ([string]$nrTarget.Key + ' : snapshot walk visited-cap reached with keys remaining'); break }
+                        $nrCurrent = [string]$nrWalkQueue.Dequeue()
+                        $nrValues = @(Get-OfflineRegistryKeySnapshot -HiveName $nrTarget.Hive -KeyPath $nrCurrent -MaximumValues 64)
+                        foreach ($nrValue in $nrValues) {
+                            if ($null -eq $nrValue) { continue }
+                            if ($nrValue.Status -eq 'Read') {
+                                if ($nrSnapshotRecords.Count -ge 4096) { $nrSnapshotBlocked += ($nrCurrent + ' : snapshot record cap reached'); break }
+                                $nrSnapshotRecords.Add([ordered]@{ hive = [string]$nrTarget.Hive; key = $nrCurrent; value = [string]$nrValue.ValueName; kind = [string]$nrValue.Kind; data = $nrValue.Data })
+                            }
+                            elseif ($nrValue.Status -eq 'KeyEmpty') {
+                                $nrSnapshotRecords.Add([ordered]@{ hive = [string]$nrTarget.Hive; key = $nrCurrent; value = ''; kind = 'REG-KEY-EMPTY'; data = $null })
+                            }
+                            elseif ($nrValue.Status -eq 'ReadError' -or $nrValue.Status -eq 'LimitReached') {
+                                $nrSnapshotBlocked += ($nrCurrent + ' : ' + [string]$nrValue.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($nrSnapshotBlocked.Count -gt 0) { break }
+                        $nrSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $nrTarget.Hive -KeyPath $nrCurrent -MaximumSubKeys 64)
+                        foreach ($nrSub in $nrSubs) {
+                            if ($null -eq $nrSub) { continue }
+                            if ($nrSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$nrSub.SubKeyName)) {
+                                $nrWalkQueue.Enqueue($nrCurrent + '\' + [string]$nrSub.SubKeyName)
+                            }
+                            elseif ($nrSub.Status -eq 'LimitReached' -or $nrSub.Status -eq 'ReadError') {
+                                $nrSnapshotBlocked += ($nrCurrent + ' : ' + [string]$nrSub.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($nrSnapshotBlocked.Count -gt 0) { break }
+                    }
+                }
+                if ($nrSnapshotBlocked.Count -gt 0) {
+                    $script:NetworkResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Prestate snapshot incomplete: ' + ($nrSnapshotBlocked -join ' ')) }
+                    throw ('Network residue prestate snapshot incomplete (' + ($nrSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
+                }
+                $utf8NoBomNr = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($nrSnapshotPath, (ConvertTo-Json -InputObject @($nrSnapshotRecords) -Depth 6), $utf8NoBomNr)
+                Write-StatusLog "Network residue snapshot: $(@($nrSnapshotRecords).Count) record(s) for $(@($nrFileTargets).Count) file and $(@($nrRegTargets).Count) registry target(s) stored at '$nrSnapshotPath' before any write."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                foreach ($nrFile in $nrFileTargets) {
+                    Remove-Item -LiteralPath $nrFile -Force -ErrorAction Stop
+                }
+                foreach ($nrTarget in $nrRegTargets) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$([string]$nrTarget.Hive)\\$([string]$nrTarget.Key)", '/f') -Description 'reg.exe DELETE network residue registry subtree'
+                }
+                $nrSurvivors = @()
+                foreach ($nrFile in $nrFileTargets) {
+                    if (Test-Path -LiteralPath $nrFile) { $nrSurvivors += ($nrFile + ' : file survived delete') }
+                }
+                foreach ($nrTarget in $nrRegTargets) {
+                    $nrKeyAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $nrTarget.Hive -KeyPath ([string]$nrTarget.Key) -MaximumValues 8)
+                    foreach ($nrKeyRecord in $nrKeyAfter) {
+                        if ($null -eq $nrKeyRecord) { continue }
+                        $nrKeyAfterStatus = [string]$nrKeyRecord.Status
+                        if ($nrKeyAfterStatus -eq 'Read' -or $nrKeyAfterStatus -eq 'KeyEmpty') {
+                            $nrSurvivors += ([string]$nrTarget.Key + ' : subtree survived delete')
+                        }
+                        elseif ($nrKeyAfterStatus -ne 'MissingOrInaccessible') {
+                            $nrSurvivors += ([string]$nrTarget.Key + ' : ' + $nrKeyAfterStatus + ' during readback')
+                        }
+                    }
+                }
+                if ($nrSurvivors.Count -gt 0) {
+                    $script:NetworkResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $nrSnapshotPath; note = ('Survivor(s) after delete: ' + ($nrSurvivors -join ' ')) }
+                    throw ('Network residue readback found survivor(s) (' + ($nrSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:NetworkResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = (@($nrFileTargets).Count + @($nrRegTargets).Count); snapshot = $nrSnapshotPath; note = ('Removed ' + @($nrFileTargets).Count + ' profile store file(s) and ' + @($nrRegTargets).Count + ' registry subtree(s); machine proxy values untouched; saved profiles/phonebooks must be re-entered after apply.') }
+                Write-StatusLog ("Network residue: removed " + @($nrFileTargets).Count + " file(s) and " + @($nrRegTargets).Count + " registry subtree(s); readback clean. Snapshot: '$nrSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Network residue removal skipped: opt-in switch not selected; WLAN profile stores, NetworkList profile subkeys and rasphone.pbk phonebooks unchanged.'
+        }
+
+
+        # --- Opt-in baked-in provisioning package removal (27th increment,
+        # claim C-0052): *.ppkg-only deletion under Recovery\Customizations and
+        # ProgramData\Microsoft\Provisioning; every other file untouched and
+        # package contents never opened.
+        if ($RemoveProvisioningPackages) {
+            $ppEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($ppEvidenceDir)) {
+                throw 'Provisioning package removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $ppEvidenceDir -PathType Container)) {
+                throw "Provisioning package evidence directory does not exist: '$ppEvidenceDir'."
+            }
+            $ppScanBlocked = @()
+            $ppFileTargets = New-Object 'System.Collections.Generic.List[string]'
+            foreach ($ppRootRel in @('Recovery\Customizations', 'ProgramData\Microsoft\Provisioning')) {
+                $ppRootAbs = $script:MountDirPath
+                $ppRootWalk = 'ok'
+                foreach ($ppPart in ($ppRootRel -split '\\')) {
+                    $ppRootAbs = Join-Path $ppRootAbs $ppPart
+                    try {
+                        $ppPartItem = Get-Item -LiteralPath $ppRootAbs -Force -ErrorAction Stop
+                        if ($null -eq $ppPartItem -or -not $ppPartItem.PSIsContainer) { $ppRootWalk = 'unexpected-type'; break }
+                        if (($ppPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $ppRootWalk = 'reparse-point'; break }
+                    }
+                    catch { $ppRootWalk = 'missing'; break }
+                }
+                if ($ppRootWalk -eq 'reparse-point') { $ppScanBlocked += ($ppRootRel + ' : path component is a reparse point; refusing to delete through a link') }
+                elseif ($ppRootWalk -eq 'unexpected-type') { $ppScanBlocked += ($ppRootRel + ' : path component is not a directory') }
+                elseif ($ppRootWalk -eq 'ok') {
+                    $ppQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                    $ppQueue.Enqueue($ppRootAbs)
+                    $ppVisited = 0
+                    while ($ppQueue.Count -gt 0) {
+                        $ppVisited++
+                        if ($ppVisited -gt 256) { $ppScanBlocked += ($ppRootRel + ' : directory walk visited-cap reached with directories remaining; completeness unprovable'); break }
+                        $ppCurrentDir = [string]$ppQueue.Dequeue()
+                        try { $ppChildren = @(Get-ChildItem -LiteralPath $ppCurrentDir -Force -ErrorAction Stop) }
+                        catch { $ppScanBlocked += ($ppCurrentDir + ' : enumeration failed: ' + $_.Exception.Message); break }
+                        foreach ($ppChild in $ppChildren) {
+                            if ($null -eq $ppChild) { continue }
+                            if ($ppChild.PSIsContainer) {
+                                if (($ppChild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                                    $ppScanBlocked += ([string]$ppChild.FullName + ' : subdirectory reparse point encountered; refusing to walk through a link')
+                                    break
+                                }
+                                $ppQueue.Enqueue([string]$ppChild.FullName)
+                            }
+                            elseif ([string]$ppChild.Extension -ieq '.ppkg') {
+                                if ($ppFileTargets.Count -ge 4096) { $ppScanBlocked += ($ppRootRel + ' : file target cap reached; completeness unprovable'); break }
+                                $ppFileTargets.Add([string]$ppChild.FullName)
+                            }
+                        }
+                        if ($ppScanBlocked.Count -gt 0) { break }
+                    }
+                }
+                if ($ppScanBlocked.Count -gt 0) { break }
+            }
+            if ($ppScanBlocked.Count -gt 0) {
+                $script:ProvisioningPackagesEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($ppScanBlocked -join ' ')) }
+                throw ('Provisioning package pre-delete scan blocked (' + ($ppScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if ($ppFileTargets.Count -eq 0) {
+                $script:ProvisioningPackagesEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No *.ppkg files under Recovery\Customizations or ProgramData\Microsoft\Provisioning (NotApplicable; no write).' }
+                Write-StatusLog 'Provisioning packages: no *.ppkg files present under either root (NotApplicable; no write).'
+            }
+            else {
+                $ppSnapshotPath = Join-Path $ppEvidenceDir ("provisioning-packages-prestate-" + $runId + ".json")
+                $ppSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                $ppSnapshotBlocked = @()
+                foreach ($ppFile in $ppFileTargets) {
+                    try {
+                        $ppItem = Get-Item -LiteralPath $ppFile -Force -ErrorAction Stop
+                        $ppHash = (Get-FileHash -LiteralPath $ppFile -Algorithm SHA256 -ErrorAction Stop).Hash
+                        $ppSnapshotRecords.Add([ordered]@{ kind = 'file'; path = [string]$ppFile; length = [long]$ppItem.Length; sha256 = [string]$ppHash })
+                    }
+                    catch { $ppSnapshotBlocked += ([string]$ppFile + ' : ' + $_.Exception.Message + ' during prestate snapshot') }
+                    if ($ppSnapshotBlocked.Count -gt 0) { break }
+                }
+                if ($ppSnapshotBlocked.Count -gt 0) {
+                    $script:ProvisioningPackagesEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Prestate snapshot incomplete: ' + ($ppSnapshotBlocked -join ' ')) }
+                    throw ('Provisioning package prestate snapshot incomplete (' + ($ppSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
+                }
+                $utf8NoBomPp = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($ppSnapshotPath, (ConvertTo-Json -InputObject @($ppSnapshotRecords) -Depth 6), $utf8NoBomPp)
+                Write-StatusLog "Provisioning package snapshot: $(@($ppSnapshotRecords).Count) *.ppkg file record(s) stored at '$ppSnapshotPath' before any write."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                foreach ($ppFile in $ppFileTargets) {
+                    Remove-Item -LiteralPath $ppFile -Force -ErrorAction Stop
+                }
+                $ppSurvivors = @()
+                foreach ($ppFile in $ppFileTargets) {
+                    if (Test-Path -LiteralPath $ppFile) { $ppSurvivors += ($ppFile + ' : file survived delete') }
+                }
+                if ($ppSurvivors.Count -gt 0) {
+                    $script:ProvisioningPackagesEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $ppSnapshotPath; note = ('Survivor(s) after delete: ' + ($ppSurvivors -join ' ')) }
+                    throw ('Provisioning package readback found survivor(s) (' + ($ppSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:ProvisioningPackagesEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($ppFileTargets).Count; snapshot = $ppSnapshotPath; note = ('Removed ' + @($ppFileTargets).Count + ' *.ppkg file(s) under the two provisioning roots; non-ppkg files untouched; package contents never opened; factory-reset/OEM customizations carried as ppkgs are lost (restore = snapshot or working copy).') }
+                Write-StatusLog ("Provisioning packages: removed " + @($ppFileTargets).Count + " *.ppkg file(s); readback clean. Snapshot: '$ppSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Provisioning package removal skipped: opt-in switch not selected; Recovery\Customizations and ProgramData\Microsoft\Provisioning unchanged.'
+        }
+
+
+        # --- Opt-in applied-policy tattoo removal (27th increment, claims
+        # C-0064/C-0065): scope-guarded deletion of the PolicyManager
+        # current\device subtree only; providers, AdmxInstalled, AdmxDefault
+        # and SOFTWARE\Policies are never targets here.
+        if ($RemovePolicyTattoo) {
+            $ptEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($ptEvidenceDir)) {
+                throw 'Policy tattoo removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $ptEvidenceDir -PathType Container)) {
+                throw "Policy tattoo evidence directory does not exist: '$ptEvidenceDir'."
+            }
+            $ptScanBlocked = @()
+            $ptTargetSpec = @{ Hive = $script:SoftwareHiveName; Key = 'Microsoft\PolicyManager\current\device' }
+            $ptPresent = $false
+            $ptRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $ptTargetSpec.Hive -KeyPath $ptTargetSpec.Key -MaximumValues 64)
+            foreach ($ptRecord in $ptRecords) {
+                if ($null -eq $ptRecord) { continue }
+                $ptStatus = [string]$ptRecord.Status
+                if ($ptStatus -eq 'Read' -or $ptStatus -eq 'KeyEmpty') { $ptPresent = $true }
+                elseif ($ptStatus -eq 'ReadError') { $ptScanBlocked += ($ptTargetSpec.Key + ' : ' + [string]$ptRecord.Error) }
+                elseif ($ptStatus -eq 'LimitReached') { $ptScanBlocked += ($ptTargetSpec.Key + ' : value limit reached; completeness unprovable') }
+            }
+            if ($ptScanBlocked.Count -gt 0) {
+                $script:PolicyTattooEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($ptScanBlocked -join ' ')) }
+                throw ('Policy tattoo pre-delete scan blocked (' + ($ptScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if (-not $ptPresent) {
+                $script:PolicyTattooEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No PolicyManager current\device subtree present (NotApplicable; no write).' }
+                Write-StatusLog 'Policy tattoo: current\device subtree not present (NotApplicable; no write).'
+            }
+            else {
+                $ptSnapshotPath = Join-Path $ptEvidenceDir ("policy-tattoo-prestate-" + $runId + ".json")
+                $ptSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                $ptSnapshotBlocked = @()
+                $ptWalkQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                $ptWalkQueue.Enqueue([string]$ptTargetSpec.Key)
+                $ptVisited = 0
+                while ($ptWalkQueue.Count -gt 0) {
+                    $ptVisited++
+                    if ($ptVisited -gt 256) { $ptSnapshotBlocked += ([string]$ptTargetSpec.Key + ' : snapshot walk visited-cap reached with keys remaining'); break }
+                    $ptCurrent = [string]$ptWalkQueue.Dequeue()
+                    $ptValues = @(Get-OfflineRegistryKeySnapshot -HiveName $ptTargetSpec.Hive -KeyPath $ptCurrent -MaximumValues 64)
+                    foreach ($ptValue in $ptValues) {
+                        if ($null -eq $ptValue) { continue }
+                        if ($ptValue.Status -eq 'Read') {
+                            if ($ptSnapshotRecords.Count -ge 4096) { $ptSnapshotBlocked += ($ptCurrent + ' : snapshot record cap reached'); break }
+                            $ptSnapshotRecords.Add([ordered]@{ hive = [string]$ptTargetSpec.Hive; key = $ptCurrent; value = [string]$ptValue.ValueName; kind = [string]$ptValue.Kind; data = $ptValue.Data })
+                        }
+                        elseif ($ptValue.Status -eq 'KeyEmpty') {
+                            $ptSnapshotRecords.Add([ordered]@{ hive = [string]$ptTargetSpec.Hive; key = $ptCurrent; value = ''; kind = 'REG-KEY-EMPTY'; data = $null })
+                        }
+                        elseif ($ptValue.Status -eq 'ReadError' -or $ptValue.Status -eq 'LimitReached') {
+                            $ptSnapshotBlocked += ($ptCurrent + ' : ' + [string]$ptValue.Status + ' during prestate snapshot')
+                        }
+                    }
+                    if ($ptSnapshotBlocked.Count -gt 0) { break }
+                    $ptSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $ptTargetSpec.Hive -KeyPath $ptCurrent -MaximumSubKeys 64)
+                    foreach ($ptSub in $ptSubs) {
+                        if ($null -eq $ptSub) { continue }
+                        if ($ptSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$ptSub.SubKeyName)) {
+                            $ptWalkQueue.Enqueue($ptCurrent + '\' + [string]$ptSub.SubKeyName)
+                        }
+                        elseif ($ptSub.Status -eq 'LimitReached' -or $ptSub.Status -eq 'ReadError') {
+                            $ptSnapshotBlocked += ($ptCurrent + ' : ' + [string]$ptSub.Status + ' during prestate snapshot')
+                        }
+                    }
+                    if ($ptSnapshotBlocked.Count -gt 0) { break }
+                }
+                if ($ptSnapshotBlocked.Count -gt 0) {
+                    $script:PolicyTattooEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Prestate snapshot incomplete: ' + ($ptSnapshotBlocked -join ' ')) }
+                    throw ('Policy tattoo prestate snapshot incomplete (' + ($ptSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
+                }
+                $utf8NoBomPt = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($ptSnapshotPath, (ConvertTo-Json -InputObject @($ptSnapshotRecords) -Depth 6), $utf8NoBomPt)
+                Write-StatusLog "Policy tattoo snapshot: $(@($ptSnapshotRecords).Count) record(s) for the current\device subtree stored at '$ptSnapshotPath' before any write."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$([string]$ptTargetSpec.Hive)\\$([string]$ptTargetSpec.Key)", '/f') -Description 'reg.exe DELETE PolicyManager current\device subtree'
+                $ptSurvivors = @()
+                $ptKeyAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $ptTargetSpec.Hive -KeyPath ([string]$ptTargetSpec.Key) -MaximumValues 8)
+                foreach ($ptKeyRecord in $ptKeyAfter) {
+                    if ($null -eq $ptKeyRecord) { continue }
+                    $ptKeyAfterStatus = [string]$ptKeyRecord.Status
+                    if ($ptKeyAfterStatus -eq 'Read' -or $ptKeyAfterStatus -eq 'KeyEmpty') {
+                        $ptSurvivors += ([string]$ptTargetSpec.Key + ' : subtree survived delete')
+                    }
+                    elseif ($ptKeyAfterStatus -ne 'MissingOrInaccessible') {
+                        $ptSurvivors += ([string]$ptTargetSpec.Key + ' : ' + $ptKeyAfterStatus + ' during readback')
+                    }
+                }
+                if ($ptSurvivors.Count -gt 0) {
+                    $script:PolicyTattooEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $ptSnapshotPath; note = ('Survivor(s) after delete: ' + ($ptSurvivors -join ' ')) }
+                    throw ('Policy tattoo readback found survivor(s) (' + ($ptSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:PolicyTattooEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = 1; snapshot = $ptSnapshotPath; note = 'Removed the PolicyManager current\device subtree (tattoo record bytes only); current parent, providers, AdmxInstalled, AdmxDefault and SOFTWARE\Policies untouched; runtime re-derivation is an R7 observation.' }
+                Write-StatusLog ("Policy tattoo: removed current\device subtree; readback clean. Snapshot: '$ptSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Policy tattoo removal skipped: opt-in switch not selected; PolicyManager current\device subtree unchanged.'
+        }
+
+
+        # --- Opt-in enrollment scheduled-task cache removal (27th increment,
+        # claim TASKCACHE-STRUCT-001): Tree EnterpriseMgmt/EnterpriseMgmtNonCritical
+        # subtrees plus Id-linked canonical Tasks GUID entries; task XML files
+        # stay -DisableEnrollmentTasks scope.
+        if ($RemoveEnrollmentTaskCache) {
+            $tcEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($tcEvidenceDir)) {
+                throw 'Enrollment task cache removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $tcEvidenceDir -PathType Container)) {
+                throw "Enrollment task cache evidence directory does not exist: '$tcEvidenceDir'."
+            }
+            $tcScanBlocked = @()
+            $tcTreeRoot = 'Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows'
+            $tcTargets = New-Object 'System.Collections.Generic.List[object]'
+            $tcTreeSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $tcTreeRoot -MaximumSubKeys 64)
+            foreach ($tcTreeSub in $tcTreeSubs) {
+                if ($null -eq $tcTreeSub) { continue }
+                $tcSubName = [string]$tcTreeSub.SubKeyName
+                if ($tcTreeSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace($tcSubName)) {
+                    if ($tcSubName -eq 'EnterpriseMgmt' -or $tcSubName -eq 'EnterpriseMgmtNonCritical') {
+                        $tcTargets.Add(@{ Hive = $script:SoftwareHiveName; Key = ($tcTreeRoot + '\' + $tcSubName); Label = $tcSubName })
+                    }
+                }
+                elseif ($tcTreeSub.Status -eq 'LimitReached' -or $tcTreeSub.Status -eq 'ReadError') {
+                    $tcScanBlocked += ($tcTreeRoot + ' : ' + [string]$tcTreeSub.Status + ' during child enumeration')
+                }
+            }
+            $tcGuidPattern = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+            $tcIds = New-Object 'System.Collections.Generic.List[string]'
+            foreach ($tcTarget in @($tcTargets)) {
+                if ($tcScanBlocked.Count -gt 0) { break }
+                $tcIdQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                $tcIdQueue.Enqueue([string]$tcTarget.Key)
+                $tcIdVisited = 0
+                while ($tcIdQueue.Count -gt 0) {
+                    $tcIdVisited++
+                    if ($tcIdVisited -gt 512) { $tcScanBlocked += ([string]$tcTarget.Key + ' : Id walk visited-cap reached with keys remaining; completeness unprovable'); break }
+                    $tcCurrent = [string]$tcIdQueue.Dequeue()
+                    $tcValues = @(Get-OfflineRegistryKeySnapshot -HiveName $tcTarget.Hive -KeyPath $tcCurrent -MaximumValues 64)
+                    foreach ($tcValue in $tcValues) {
+                        if ($null -eq $tcValue) { continue }
+                        if ($tcValue.Status -eq 'Read' -and [string]$tcValue.ValueName -eq 'Id') {
+                            $tcIdData = [string]$tcValue.Data
+                            if ($tcIdData -match $tcGuidPattern -and -not $tcIds.Contains($tcIdData)) { $tcIds.Add($tcIdData) }
+                        }
+                        elseif ($tcValue.Status -eq 'ReadError' -or $tcValue.Status -eq 'LimitReached') {
+                            $tcScanBlocked += ($tcCurrent + ' : ' + [string]$tcValue.Status + ' during Id enumeration')
+                        }
+                    }
+                    if ($tcScanBlocked.Count -gt 0) { break }
+                    $tcSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $tcTarget.Hive -KeyPath $tcCurrent -MaximumSubKeys 64)
+                    foreach ($tcSub in $tcSubs) {
+                        if ($null -eq $tcSub) { continue }
+                        if ($tcSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$tcSub.SubKeyName)) {
+                            $tcIdQueue.Enqueue($tcCurrent + '\' + [string]$tcSub.SubKeyName)
+                        }
+                        elseif ($tcSub.Status -eq 'LimitReached' -or $tcSub.Status -eq 'ReadError') {
+                            $tcScanBlocked += ($tcCurrent + ' : ' + [string]$tcSub.Status + ' during Id enumeration')
+                        }
+                    }
+                    if ($tcScanBlocked.Count -gt 0) { break }
+                }
+            }
+            foreach ($tcId in $tcIds) {
+                if ($tcScanBlocked.Count -gt 0) { break }
+                $tcTaskKey = ('Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tasks\' + $tcId)
+                $tcTaskRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $tcTaskKey -MaximumValues 64)
+                $tcTaskPresent = $false
+                foreach ($tcTaskRecord in $tcTaskRecords) {
+                    if ($null -eq $tcTaskRecord) { continue }
+                    $tcTaskStatus = [string]$tcTaskRecord.Status
+                    if ($tcTaskStatus -eq 'Read' -or $tcTaskStatus -eq 'KeyEmpty') { $tcTaskPresent = $true }
+                    elseif ($tcTaskStatus -eq 'ReadError') { $tcScanBlocked += ($tcTaskKey + ' : ' + [string]$tcTaskRecord.Error) }
+                    elseif ($tcTaskStatus -eq 'LimitReached') { $tcScanBlocked += ($tcTaskKey + ' : value limit reached; completeness unprovable') }
+                }
+                if ($tcTaskPresent) { $tcTargets.Add(@{ Hive = $script:SoftwareHiveName; Key = $tcTaskKey; Label = ('tasks-' + $tcId) }) }
+            }
+            if ($tcScanBlocked.Count -gt 0) {
+                $script:EnrollmentTaskCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($tcScanBlocked -join ' ')) }
+                throw ('Enrollment task cache pre-delete scan blocked (' + ($tcScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if ($tcTargets.Count -eq 0) {
+                $script:EnrollmentTaskCacheEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No enrollment TaskCache targets (EnterpriseMgmt/EnterpriseMgmtNonCritical Tree subtrees or Id-linked Tasks entries) present (NotApplicable; no write).' }
+                Write-StatusLog 'Enrollment task cache: no EnterpriseMgmt Tree or Tasks targets present (NotApplicable; no write).'
+            }
+            else {
+                $tcSnapshotPath = Join-Path $tcEvidenceDir ("enrollment-task-cache-prestate-" + $runId + ".json")
+                $tcSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                $tcSnapshotBlocked = @()
+                foreach ($tcTarget in $tcTargets) {
+                    if ($tcSnapshotBlocked.Count -gt 0) { break }
+                    $tcWalkQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                    $tcWalkQueue.Enqueue([string]$tcTarget.Key)
+                    $tcVisited = 0
+                    while ($tcWalkQueue.Count -gt 0) {
+                        $tcVisited++
+                        if ($tcVisited -gt 512) { $tcSnapshotBlocked += ([string]$tcTarget.Key + ' : snapshot walk visited-cap reached with keys remaining'); break }
+                        $tcCurrent = [string]$tcWalkQueue.Dequeue()
+                        $tcValues = @(Get-OfflineRegistryKeySnapshot -HiveName $tcTarget.Hive -KeyPath $tcCurrent -MaximumValues 64)
+                        foreach ($tcValue in $tcValues) {
+                            if ($null -eq $tcValue) { continue }
+                            if ($tcValue.Status -eq 'Read') {
+                                if ($tcSnapshotRecords.Count -ge 4096) { $tcSnapshotBlocked += ($tcCurrent + ' : snapshot record cap reached'); break }
+                                $tcSnapshotRecords.Add([ordered]@{ hive = [string]$tcTarget.Hive; key = $tcCurrent; value = [string]$tcValue.ValueName; kind = [string]$tcValue.Kind; data = $tcValue.Data })
+                            }
+                            elseif ($tcValue.Status -eq 'KeyEmpty') {
+                                $tcSnapshotRecords.Add([ordered]@{ hive = [string]$tcTarget.Hive; key = $tcCurrent; value = ''; kind = 'REG-KEY-EMPTY'; data = $null })
+                            }
+                            elseif ($tcValue.Status -eq 'ReadError' -or $tcValue.Status -eq 'LimitReached') {
+                                $tcSnapshotBlocked += ($tcCurrent + ' : ' + [string]$tcValue.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($tcSnapshotBlocked.Count -gt 0) { break }
+                        $tcSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $tcTarget.Hive -KeyPath $tcCurrent -MaximumSubKeys 64)
+                        foreach ($tcSub in $tcSubs) {
+                            if ($null -eq $tcSub) { continue }
+                            if ($tcSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$tcSub.SubKeyName)) {
+                                $tcWalkQueue.Enqueue($tcCurrent + '\' + [string]$tcSub.SubKeyName)
+                            }
+                            elseif ($tcSub.Status -eq 'LimitReached' -or $tcSub.Status -eq 'ReadError') {
+                                $tcSnapshotBlocked += ($tcCurrent + ' : ' + [string]$tcSub.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($tcSnapshotBlocked.Count -gt 0) { break }
+                    }
+                }
+                if ($tcSnapshotBlocked.Count -gt 0) {
+                    $script:EnrollmentTaskCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Prestate snapshot incomplete: ' + ($tcSnapshotBlocked -join ' ')) }
+                    throw ('Enrollment task cache prestate snapshot incomplete (' + ($tcSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
+                }
+                $utf8NoBomTc = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($tcSnapshotPath, (ConvertTo-Json -InputObject @($tcSnapshotRecords) -Depth 6), $utf8NoBomTc)
+                Write-StatusLog "Enrollment task cache snapshot: $(@($tcSnapshotRecords).Count) record(s) for $(@($tcTargets).Count) target(s) stored at '$tcSnapshotPath' before any write."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                foreach ($tcTarget in $tcTargets) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$([string]$tcTarget.Hive)\\$([string]$tcTarget.Key)", '/f') -Description 'reg.exe DELETE enrollment TaskCache target'
+                }
+                $tcSurvivors = @()
+                foreach ($tcTarget in $tcTargets) {
+                    $tcKeyAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $tcTarget.Hive -KeyPath ([string]$tcTarget.Key) -MaximumValues 8)
+                    foreach ($tcKeyRecord in $tcKeyAfter) {
+                        if ($null -eq $tcKeyRecord) { continue }
+                        $tcKeyAfterStatus = [string]$tcKeyRecord.Status
+                        if ($tcKeyAfterStatus -eq 'Read' -or $tcKeyAfterStatus -eq 'KeyEmpty') {
+                            $tcSurvivors += ([string]$tcTarget.Key + ' : subtree survived delete')
+                        }
+                        elseif ($tcKeyAfterStatus -ne 'MissingOrInaccessible') {
+                            $tcSurvivors += ([string]$tcTarget.Key + ' : ' + $tcKeyAfterStatus + ' during readback')
+                        }
+                    }
+                }
+                if ($tcSurvivors.Count -gt 0) {
+                    $script:EnrollmentTaskCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $tcSnapshotPath; note = ('Survivor(s) after delete: ' + ($tcSurvivors -join ' ')) }
+                    throw ('Enrollment task cache readback found survivor(s) (' + ($tcSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:EnrollmentTaskCacheEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($tcTargets).Count; snapshot = $tcSnapshotPath; note = ('Removed ' + @($tcTargets).Count + ' TaskCache target(s) (' + (@($tcIds).Count) + ' canonical Id(s) linked); task XML files untouched; execution state still derives from -DisableEnrollmentTasks XML settings.') }
+                Write-StatusLog ("Enrollment task cache: removed " + @($tcTargets).Count + " target(s); readback clean. Snapshot: '$tcSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Enrollment task cache removal skipped: opt-in switch not selected; TaskCache Tree and Tasks enrollment entries unchanged.'
+        }
+
         # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded
         # here (Inventoried/Planned/AppliedOffline/StagedFirstBoot/NotApplicable/
         # DeferredBlocked/Blocked); nothing is silently skipped.
@@ -12016,7 +12769,7 @@ finally {
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
-                    script_version            = '0.7.0'
+                    script_version            = '0.8.0'
                     script_path               = $PSCommandPath
                     script_sha256             = $scriptHash
                     started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')

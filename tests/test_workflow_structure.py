@@ -103,7 +103,7 @@ class TestWorkflowStructure(unittest.TestCase):
         bad_assign = re.compile(r"if\s*\(\$PSScriptRoot\)\s*\{\s*\$global:\w+\s*=\s*\$PSScriptRoot\s*\}")
         for pf in pester_files:
             text = pf.read_text(encoding="utf-8-sig")
-            if "$PSScriptRoot" in text and "WIM-Servicer-0.7.0.ps1" in text:
+            if "$PSScriptRoot" in text and "WIM-Servicer-0.8.0.ps1" in text:
                 with self.subTest(file=pf.name):
                     self.assertIsNone(
                         bad_assign.search(text),

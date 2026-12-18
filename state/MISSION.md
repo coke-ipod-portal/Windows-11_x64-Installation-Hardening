@@ -1,7 +1,7 @@
 # Mission
 
 ## Repository classification (reconciled 2026-12-10)
-`mature`: this repository has the PowerShell 5.1 servicing script and skill, Python state/test tooling, portable tests, Windows PowerShell CI with fixture-based checks, durable state files, and operator/lab documentation. Evidence was observed in the current checkout (`WIM-Servicer-0.7.0.ps1`, `Windows_PowerShell_5.1_SKILL.md`, `tools/`, `tests/`, `.github/workflows/`, `docs/`, and `state/`). A root `AGENTS.md` is present (added by the resume-toolchain slice) and documents the full session protocol; start from it via `state/HANDOFF.md`. The branch has local uncommitted documentation/state changes that must be preserved.
+`mature`: this repository has the PowerShell 5.1 servicing script and skill, Python state/test tooling, portable tests, Windows PowerShell CI with fixture-based checks, durable state files, and operator/lab documentation. Evidence was observed in the current checkout (`WIM-Servicer-0.8.0.ps1`, `Windows_PowerShell_5.1_SKILL.md`, `tools/`, `tests/`, `.github/workflows/`, `docs/`, and `state/`). A root `AGENTS.md` is present (added by the resume-toolchain slice) and documents the full session protocol; start from it via `state/HANDOFF.md`. The branch has local uncommitted documentation/state changes that must be preserved.
 
 ## Objective
 Develop a defensible, evidence-backed offline servicing proof of concept for Windows installation WIMs. Preserve ordinary functionality where feasible, make no claims beyond evidence, and distinguish software verification from firmware, boot, and real tenant behavior. Intended target: Windows 11 IoT Enterprise LTSC 2024 x64 image build 26100.1742; target-image applicability still requires validation.

@@ -30,7 +30,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-0.7.0.ps1").read_text(encoding="utf-8")
+SRC = (ROOT / "WIM-Servicer-0.8.0.ps1").read_text(encoding="utf-8")
 
 ENABLED = [
     "Backup",
@@ -50,6 +50,7 @@ ENABLED = [
     "DisableEnrollmentUriHandler",
     "RemoveEnrollmentResidue", "RemoveMdmEnrollmentCertificates", "RemoveLegacyMdmResidue",
     "RemoveDeviceJoinIdentity", "RemoveAutopilotProfileResidue", "RemoveIntuneManagementExtension",
+    "RemoveNetworkResidue", "RemoveProvisioningPackages", "RemovePolicyTattoo", "RemoveEnrollmentTaskCache",
     "ExportCompressedCopy",
     "EnableUnverifiedWpbtValue",
     "EnableUnverifiedWorkplaceJoinValue",

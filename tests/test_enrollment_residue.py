@@ -30,7 +30,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-0.7.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-0.8.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 README = ROOT / 'README.md'
 PREVIEW_TERMINAL = "Preview only: no log, backup, directory, mount or registry writes."
@@ -68,7 +68,7 @@ class ParamDeclarationContract(unittest.TestCase):
                       SRC)
         self.assertIn("-RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension,",
                       SRC)
-        self.assertIn("-RemoveIntuneManagementExtension,\n    -ExportCompressedCopy)",
+        self.assertIn("-RemoveEnrollmentTaskCache,\n    -ExportCompressedCopy)",
                       SRC)
 
 
@@ -248,10 +248,14 @@ class PreviewAndMetaSwitchContract(unittest.TestCase):
         self.assertIn("DisableEnrollmentUriHandler, RemoveEnrollmentResidue, "
                       "RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, "
                       "RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, "
-                      "RemoveIntuneManagementExtension, ExportCompressedCopy", SRC)
+                      "RemoveIntuneManagementExtension, RemoveNetworkResidue, "
+                      "RemoveProvisioningPackages, RemovePolicyTattoo, "
+                      "RemoveEnrollmentTaskCache, ExportCompressedCopy", SRC)
         self.assertIn("-RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, "
                       "-RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, "
                       "-RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, "
+                      "-RemoveNetworkResidue, -RemoveProvisioningPackages, "
+                      "-RemovePolicyTattoo, -RemoveEnrollmentTaskCache, "
                       "-ExportCompressedCopy), "
                       "the default-off", SRC)
         self.assertIn(
@@ -281,7 +285,9 @@ class PreviewAndMetaSwitchContract(unittest.TestCase):
         self.assertIn("'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', "
                       "'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', "
                       "'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', "
-                      "'RemoveIntuneManagementExtension', 'WorkingCopyPath'", SRC)
+                      "'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', "
+                      "'RemoveProvisioningPackages', 'RemovePolicyTattoo', "
+                      "'RemoveEnrollmentTaskCache', 'WorkingCopyPath'", SRC)
         self.assertIn(
             "opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), "
             "-RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue "
@@ -335,7 +341,7 @@ class ClaimsContract(unittest.TestCase):
 
     def test_claims_labels_sources_and_freshness(self):
         rows = self._rows()
-        self.assertEqual(len(rows), 188, "claims row count")
+        self.assertEqual(len(rows), 194, "claims row count")
         for cid, (label, host) in self.EXPECTED.items():
             self.assertIn(cid, rows, cid)
             row = rows[cid]

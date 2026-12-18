@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.7.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.8.0.ps1"
 MATRIX = ROOT / "docs" / "ws2-artifact-matrix.md"
 RUNBOOK = ROOT / "docs" / "operator-runbook.md"
 COVERAGE = ROOT / "docs" / "offline-inventory-coverage.md"
