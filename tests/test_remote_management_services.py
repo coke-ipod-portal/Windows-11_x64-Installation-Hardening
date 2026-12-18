@@ -58,7 +58,8 @@ class ParamContract(unittest.TestCase):
             " RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue,"
             " RemoveIntuneManagementExtension, RemoveNetworkResidue,"
             " RemoveProvisioningPackages, RemovePolicyTattoo,"
-            " RemoveEnrollmentTaskCache, ExportCompressedCopy,"
+            " RemoveEnrollmentTaskCache, RemoveTokenCache,"
+            " ExportCompressedCopy,"
             " EnableUnverifiedWpbtValue", SRC)
         # HelpMessage documents opt-in semantics, the server divergence, and the
         # KitchenSink opt-out.

@@ -376,6 +376,22 @@ the runbook, and the research matrix. It does not certify production readiness.
   (MicrosoftDocs "No guidance"); `UevAgentService` is already default-disabled
   ("Already disabled"). Residual risk: none added - no writes; community
   CVE-era disable advice for `EntAppSvc` recorded, not implemented.
+- **Token-cache removal is metadata-bounded and never proves runtime
+  re-authentication.** `-RemoveTokenCache` (28th increment) deletes per-user
+  WAM/token-broker cache residue (`C-0067` `SOURCED`, `C-0068`/`C-0069`/
+  `C-0070` `SOURCED-THIRD-PARTY`) but never opens, reads, hashes or copies
+  token file contents: the prestate (`token-cache-prestate-<runid>.json`) is
+  redacted profile/surface/kind/length/last-write metadata only, so it cannot
+  restore the bytes and is not a backup - restore means the working copy.
+  Removal is not restorable (caches regenerate on next sign-in; users
+  re-authenticate), and cache regeneration plus post-removal WAM broker
+  operation are R7 observations. The machine `CloudAPCache` stays
+  inventory-only because no sourced safe-removal procedure exists (two source
+  classes exhausted; queue `TOKENCACHE-CLOUDAP-001` is blocked on evidence);
+  the `Microsoft.AAD.BrokerPlugin` package root,
+  `Windows.CloudExperienceHost_*`, Credential Manager and Event log surfaces
+  are never targeted. Full record: `docs/antimdm-artifact-dossier.md` entry
+  `AM-087`.
 
 ## Scope boundaries
 

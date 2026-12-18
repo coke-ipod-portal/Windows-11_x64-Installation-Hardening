@@ -110,9 +110,9 @@ class DefaultOnReporting(unittest.TestCase):
 
     def test_dossier_records_the_23rd_through_26th_increments(self):
         dossier = json.loads((ROOT / 'docs' / 'antimdm-artifact-dossier.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(dossier['entries']), 86)
+        self.assertEqual(len(dossier['entries']), 87)
         self.assertEqual(dossier['dispositions'],
-                         {'REMOVE': 11, 'DISABLE': 6, 'SET': 18, 'LEAVE': 51})
+                         {'REMOVE': 12, 'DISABLE': 6, 'SET': 18, 'LEAVE': 51})
         ids = {e['id'] for e in dossier['entries']}
         self.assertTrue({'AM-055', 'AM-056', 'AM-057', 'AM-058', 'AM-059'} <= ids)
         # 23rd increment: MDM platform services / Company Portal / deep-link
@@ -128,6 +128,8 @@ class DefaultOnReporting(unittest.TestCase):
         # 26th increment: device-join identity + Autopilot profile residue +
         # Intune Management Extension (sixth/seventh/eighth REMOVE).
         self.assertTrue({'AM-080', 'AM-081', 'AM-082'} <= ids)
+        # 28th increment: WAM/token-broker cache removal (ninth REMOVE).
+        self.assertTrue({'AM-087'} <= ids)
 
 
 if __name__ == '__main__':

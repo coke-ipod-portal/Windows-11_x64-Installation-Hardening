@@ -51,6 +51,7 @@ NR_START = "# --- Opt-in network profile residue removal"
 PP_START = "# --- Opt-in baked-in provisioning package removal"
 PT_START = "# --- Opt-in applied-policy tattoo removal"
 TC_START = "# --- Opt-in enrollment scheduled-task cache removal"
+TK_START = "# --- Opt-in WAM/token-broker cache removal"
 WS1_STREAM = "# WS1 is the outer stream"
 
 SWITCHES = ('RemoveNetworkResidue', 'RemoveProvisioningPackages',
@@ -87,7 +88,9 @@ def _pt_block():
 
 
 def _tc_block():
-    return _slice(TC_START, WS1_STREAM)
+    # The 28th-increment token-cache block sits between the task-cache block
+    # and the WS1 stream anchor; keep this slice scoped to the 27th block.
+    return _slice(TC_START, TK_START)
 
 
 def _deletes(block):
@@ -147,8 +150,8 @@ class ParamDeclarationContract(unittest.TestCase):
         for name in SWITCHES:
             self.assertIn("ContainsKey('%s')) { $%s = $true }" % (name, name), SRC)
             self.assertIn("'%s'" % name, SRC)
-        self.assertIn('-RemoveIntuneManagementExtension, -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo, -RemoveEnrollmentTaskCache, -ExportCompressedCopy)', SRC)
-        self.assertIn('RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, ExportCompressedCopy', SRC)
+        self.assertIn('-RemoveIntuneManagementExtension, -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo, -RemoveEnrollmentTaskCache, -RemoveTokenCache, -ExportCompressedCopy)', SRC)
+        self.assertIn('RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy', SRC)
         self.assertIn('and -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo and -RemoveEnrollmentTaskCache (27th increment, network/ppkg/policy-tattoo/task-cache target-guarded)', SRC)
 
     def test_whatif_disclosures_run_before_commit_and_before_oobe_write(self):
@@ -159,7 +162,8 @@ class ParamDeclarationContract(unittest.TestCase):
         for token in ('Would remove network profile residue',
                       'Would remove baked-in provisioning packages',
                       'Would remove applied-policy tattoo records',
-                      'Would remove enrollment scheduled-task registry cache'):
+                      'Would remove enrollment scheduled-task registry cache',
+                      'Would remove WAM/token-broker cache residue'):
             pos = SRC.find(token)
             self.assertGreater(pos, 0, token)
             self.assertLess(pos, preview, token)

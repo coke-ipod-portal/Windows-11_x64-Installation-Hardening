@@ -121,5 +121,23 @@
     "evidence": [
       "Slice 5 added Default-User NTUSER.DAT load/read/unload into manifest default_user_profile and 2026-12-15 wired DefaultUserHiveLoaded into Dismount-OfflineHive and finally -HivesUnloaded; real Windows execution remains gate:human."
     ]
+  },
+  {
+    "id": "TOKENCACHE-CLOUDAP-001",
+    "title": "Decide a sourced machine CloudAPCache removal procedure (evidence-exhausted)",
+    "goal": "G2",
+    "dependencies": [
+      "WS1-REAL-IMAGE-SERVICE-113"
+    ],
+    "status": "blocked",
+    "done_when": [
+      "Produce a sourced, safe deletion procedure for the machine CloudAPCache PRT store (systemprofile ...\\CloudAPCache\\AzureAD\\<hash>) from an authoritative class-2 (Microsoft Learn/Q&A) or operator-authorized lab source",
+      "Do not implement CloudAPCache deletion without that procedure; the surface stays inventory-only in Get-OfflineTokenBrokerInventory and is never a -RemoveTokenCache target",
+      "Run strict state validation and diff check"
+    ],
+    "evidence": [
+      "Evidence exhausted across two source classes. Class 1 (security research: Synacktiv/Troopers, lsa-whisperer, armadin) documents the machine PRT cache at systemprofile\\...\\CloudAPCache\\AzureAD\\<hash>\\Cache\\CacheData but prescribes no deletion. Class 2 (Microsoft Learn PRT concept page = CloudAP caches the PRT; MS Q&A 5975528 = runtime rename of the per-user CloudAPCache\\MicrosoftAccount folder forces regeneration on next sign-in; 5560812 = cached-cred invalidation background) provides no offline AzureAD deletion procedure. 28th increment (2026-12-18): -RemoveTokenCache covers the four per-user surfaces only (claims C-0067..C-0070); CloudAPCache remains inventory-only with a contract-test detector refusing any target-context reference.",
+      "Recheck only if a new authoritative class-2 source (Microsoft-documented offline CloudAPCache procedure) appears; do not re-run exhausted searches or ship an unsourced machine-PRT deletion."
+    ]
   }
 ]

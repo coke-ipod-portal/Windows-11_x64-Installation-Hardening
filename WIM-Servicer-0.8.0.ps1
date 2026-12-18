@@ -37,6 +37,7 @@ PSScriptInfo
     -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension,
     -RemoveNetworkResidue, -RemoveProvisioningPackages,
     -RemovePolicyTattoo, -RemoveEnrollmentTaskCache,
+    -RemoveTokenCache,
     -ExportCompressedCopy), the default-off
     catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
@@ -197,6 +198,9 @@ param(
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing enrollment scheduled-task registry cache entries from the mounted SOFTWARE hive: delete the TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmt and TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmtNonCritical subtrees plus every Id-linked canonical-GUID entry under TaskCache\\Tasks (claim TASKCACHE-STRUCT-001 SOURCED-THIRD-PARTY: Tree\\<task path> holds Id/Index/SD and Tasks\\{GUID} holds the task record; the pairing is documented by the Microsoft Tarrask analysis). Ids are collected from the Tree walk before any delete (canonical [8,4,4,4,12] shape only); bounded snapshot (enrollment-task-cache-prestate-<runid>.json) before any write; reg.exe DELETE /f per Tree root subtree and per Tasks\\{GUID}; readback refuses survivors; zero targets stays NotApplicable. Task XML files are NOT written here - execution disable remains -DisableEnrollmentTasks scope (XML Settings/Enabled=false); whether a cacheless task file is invisible or unloadable at runtime is an R7 observation (tarrask shows SD removal hides a task while it keeps running, so execution stop never relies on this switch). Default off: enrollment-task registry residue is removed. Included by -KitchenSink; an explicit -RemoveEnrollmentTaskCache:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemoveEnrollmentTaskCache,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing WAM/token-broker cache residue from the mounted image: delete per-profile AppData\\Local\\Microsoft\\TokenBroker\\Cache *.tbres files, the AppData\\Local\\Microsoft\\OneAuth and AppData\\Local\\Microsoft\\IdentityCache folders, and the bounded AppData\\Local\\Packages\\Microsoft.AAD.BrokerPlugin_*\\AC\\TokenBroker subtrees when present (claims C-0067 SOURCED: Microsoft FSLogix documentation names the TokenBroker and Microsoft.AAD.BrokerPlugin package directories as Microsoft Entra ID broker directories; C-0068 SOURCED-THIRD-PARTY: Microsoft staff Q&A directs clearing the TokenBroker\\Cache .tbres store; C-0069 SOURCED-THIRD-PARTY: Microsoft Q&A documents OneAuth/IdentityCache removal with recreation in the background; C-0070 SOURCED-THIRD-PARTY: Microsoft Q&A locates the broker accounts cache at the AC\\TokenBroker subtree). Component reparse-point guards; bounded metadata snapshot (token-cache-prestate-<runid>.json: redacted profile ID, surface, kind, length, last-write only) before any write; token file contents are never opened, read, hashed or copied; Remove-Item per target; readback refuses survivors; zero targets stays NotApplicable. Never targeted: the machine systemprofile CloudAPCache (no sourced safe-removal procedure - inventory only), the Microsoft.AAD.BrokerPlugin package root (only the AC\\TokenBroker subtree), CloudExperienceHost, Credential Manager, and any token contents. Functionality limit: cached sign-in state is discarded - users re-authenticate after first boot; removal is not restorable (caches regenerate; restore = working copy). Default off: per-user WAM/token-broker cache residue is removed. Included by -KitchenSink; an explicit -RemoveTokenCache:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveTokenCache,
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to exporting the committed servicing result to a sibling *-compressed.wim with DISM /Export-Image /Compress:Max /CheckIntegrity and reporting its SHA-256 (spec section 3 step 12), 21st increment. Additive only: the committed working copy is never modified; an existing destination is refused, never overwritten; a failed export leaves the committed copy intact. Default off: no extra compressed copy is produced (disk-cost opt-in). Included by -KitchenSink; an explicit -ExportCompressedCopy:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $ExportCompressedCopy,
 
@@ -285,7 +289,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo, -RemoveEnrollmentTaskCache, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo, -RemoveEnrollmentTaskCache, -RemoveTokenCache, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -428,6 +432,7 @@ $script:NetworkResidueEvidence = $null
 $script:ProvisioningPackagesEvidence = $null
 $script:PolicyTattooEvidence = $null
 $script:EnrollmentTaskCacheEvidence = $null
+$script:TokenCacheEvidence = $null
 $script:OobeAnswersResult = $null
 $script:EnrollmentTaskResults = @()
 $script:WorkplacePageHideEvidence = $null
@@ -904,7 +909,7 @@ function Get-OfflineNestedWs2PhaseResults {
         [pscustomobject]@{ phase = 'Inventory'; status = $inventoryStatus; reason = if ($RunCompleted) { 'Finite offline file and hive inventories ran; no live join, service, current-user, or token state was simulated.' } else { 'Servicing did not complete; inventory completeness is unknown.' } },
         [pscustomobject]@{ phase = 'Plan'; status = $planStatus; reason = if ($RunCompleted) { 'Image policy catalogue was selected for this offline image; no incident-specific enrollment was selected.' } else { 'No complete offline plan result is available because servicing did not complete.' } },
         [pscustomobject]@{ phase = 'RiskGate'; status = $riskGateStatus; reason = $riskGateReason; checks = $offlineRiskChecks },
-        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings (no catalogue-less auto-clean); no live enrollment linkage exists offline. Enrollment registry residue, MDM enrollment certificates, and legacy agent residue are removable ONLY through the explicit evidence-guarded opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), -RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue (25th increment, issuer/target-guarded), -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue and -RemoveIntuneManagementExtension (26th increment, join/Autopilot/IME target-guarded), and -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo and -RemoveEnrollmentTaskCache (27th increment, network/ppkg/policy-tattoo/task-cache target-guarded); WS2 itself never removes them.' },
+        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings (no catalogue-less auto-clean); no live enrollment linkage exists offline. Enrollment registry residue, MDM enrollment certificates, and legacy agent residue are removable ONLY through the explicit evidence-guarded opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), -RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue (25th increment, issuer/target-guarded), -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue and -RemoveIntuneManagementExtension (26th increment, join/Autopilot/IME target-guarded), and -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo and -RemoveEnrollmentTaskCache (27th increment, network/ppkg/policy-tattoo/task-cache target-guarded), and -RemoveTokenCache (28th increment, WAM/token-broker cache target-guarded); WS2 itself never removes them.' },
         [pscustomobject]@{ phase = 'ReEnrollmentReduction'; status = $configurationStatus; reason = if (-not $ReductionAttempted -and $RunCompleted) { 'No enrollment-reduction catalogue rows were selected; nothing was applied.' } elseif ($Committed) { 'Only the configured offline policy catalogue was committed; it does not guarantee future enrollment prevention.' } elseif ($Discarded) { 'Policy writes were made only in the temporary mount and then discarded; no serviced-image policy state remains.' } else { 'No committed configuration result is available.' } },
         [pscustomobject]@{ phase = 'Verify'; status = $verifyStatus; reason = if (-not $VerificationEnabled) { 'Value verification was explicitly skipped.' } elseif (-not $RunCompleted) { 'Verification did not pass or the run did not complete.' } elseif (-not $ValuesSelected) { 'No catalogue values were selected; there was nothing to reread.' } elseif ($VerificationPassed) { 'Configured values were reread before unload; runtime/OOBE behavior remains unverified.' } else { 'Verification did not pass or the run did not complete.' } },
         [pscustomobject]@{ phase = 'Rollback'; status = $rollbackStatus; reason = if ($Discarded) { 'Mounted changes were discarded; this does not restore any live endpoint state.' } elseif ($Committed) { 'No rollback was performed; use the verified backup/working copy recovery procedure if needed.' } else { 'Rollback outcome is unknown because servicing did not complete.' } }
@@ -1474,6 +1479,44 @@ function Write-EvidenceManifest {
             evidence_label = 'SOURCED-THIRD-PARTY'
             goal        = 'G2'
             runtime_validation = 'R7 human gate: on a booted image confirm the enrollment TaskCache entries are absent while task execution state still derives from the -DisableEnrollmentTasks XML setting'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:TokenCacheEvidence) {
+        $tkEv = $script:TokenCacheEvidence
+        $tkBefore = ''
+        $tkAfter = ''
+        if ([string]$tkEv.result -eq 'AppliedOffline') {
+            $tkBefore = ([string]$tkEv.targets_applied) + ' per-user WAM/token-broker cache target(s) present (TokenBroker\Cache *.tbres files, OneAuth/IdentityCache folders and/or BrokerPlugin AC\TokenBroker subtrees)'
+            $tkAfter = '0 surviving targets (before/after readback)'
+        }
+        elseif ([string]$tkEv.result -eq 'NotApplicable') {
+            $tkBefore = '0 per-user WAM/token-broker cache targets'
+            $tkAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $tkBefore = 'enumeration, snapshot, or readback incomplete'
+            $tkAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'FILE'
+            path        = 'Users\\<redacted profile>\\AppData\\Local\\Microsoft\\TokenBroker\\Cache\\*.tbres; Users\\<redacted profile>\\AppData\\Local\\Microsoft\\OneAuth; Users\\<redacted profile>\\AppData\\Local\\Microsoft\\IdentityCache; Users\\<redacted profile>\\AppData\\Local\\Packages\\Microsoft.AAD.BrokerPlugin_*\\AC\\TokenBroker'
+            name        = '(WAM/token-broker cache residue)'
+            type        = 'FILES'
+            desired     = 'per-user TokenBroker\Cache *.tbres files, OneAuth and IdentityCache folders and BrokerPlugin AC\TokenBroker subtrees absent; machine CloudAPCache, the package root, CloudExperienceHost and Credential Manager untouched; token contents never opened, read, hashed or copied'
+            before      = $tkBefore
+            after       = $tkAfter
+            passed      = ([string]$tkEv.result -eq 'AppliedOffline')
+            note        = [string]$tkEv.note
+            result      = [string]$tkEv.result
+            catalogue_id = 'TOKEN-CACHE-REMOVE'
+            claims      = @('C-0067', 'C-0068', 'C-0069', 'C-0070', 'TOKENBROKER-PATH-001')
+            evidence_label = 'SOURCED-THIRD-PARTY'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm WAM prompts re-authenticate from scratch, no prior-tenant sign-in state remains in the per-user caches, and CloudAPCache-backed offline sign-in still functions'
             still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -5282,7 +5325,7 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', 'RemoveProvisioningPackages', 'RemovePolicyTattoo', 'RemoveEnrollmentTaskCache', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', 'RemoveProvisioningPackages', 'RemovePolicyTattoo', 'RemoveEnrollmentTaskCache', 'RemoveTokenCache', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
@@ -9293,6 +9336,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('RemoveProvisioningPackages')) { $RemoveProvisioningPackages = $true }
         if (-not $PSBoundParameters.ContainsKey('RemovePolicyTattoo')) { $RemovePolicyTattoo = $true }
         if (-not $PSBoundParameters.ContainsKey('RemoveEnrollmentTaskCache')) { $RemoveEnrollmentTaskCache = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveTokenCache')) { $RemoveTokenCache = $true }
         if (-not $PSBoundParameters.ContainsKey('SetOobeUnattendAnswers')) { $SetOobeUnattendAnswers = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentTasks')) { $DisableEnrollmentTasks = $true }
         if (-not $PSBoundParameters.ContainsKey('ExportCompressedCopy')) { $ExportCompressedCopy = $true }
@@ -9303,7 +9347,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
         if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
     Write-StatusLog 'WIM-Servicer-0.8.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
@@ -9551,6 +9595,9 @@ try {
         }
         if ($RemoveEnrollmentTaskCache) {
             Write-StatusLog 'Would remove enrollment scheduled-task registry cache (delete TaskCache Tree EnterpriseMgmt/EnterpriseMgmtNonCritical subtrees and Id-linked Tasks GUID entries when present; task XML untouched - opt-in, not executed under -WhatIf).' -Level Warning
+        }
+        if ($RemoveTokenCache) {
+            Write-StatusLog 'Would remove WAM/token-broker cache residue (delete per-profile TokenBroker\\Cache *.tbres files, OneAuth and IdentityCache folders and Microsoft.AAD.BrokerPlugin_*\\AC\\TokenBroker subtrees when present; token contents never opened, read, hashed or copied; machine CloudAPCache untouched - opt-in, not executed under -WhatIf).' -Level Warning
         }
         if ($SetOobeUnattendAnswers) {
             Write-StatusLog 'Would write OOBE unattend answers (HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - create-or-merge with backup, validation and readback; opt-in, not executed under -WhatIf.' -Level Warning
@@ -12463,6 +12510,223 @@ try {
         }
         else {
             Write-StatusLog 'Enrollment task cache removal skipped: opt-in switch not selected; TaskCache Tree and Tasks enrollment entries unchanged.'
+        }
+
+        # --- Opt-in WAM/token-broker cache removal (28th increment, claims
+        # C-0067/C-0068/C-0069/C-0070): delete per-profile TokenBroker\Cache
+        # *.tbres files, the OneAuth and IdentityCache folders, and the bounded
+        # Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker subtrees. Token file
+        # contents are never opened, read, hashed or copied (the prestate
+        # carries redacted surface metadata only); the machine CloudAPCache,
+        # CloudExperienceHost, Credential Manager and the BrokerPlugin package
+        # root are never targeted.
+        if ($RemoveTokenCache) {
+            $tkEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($tkEvidenceDir)) {
+                throw 'Token cache removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $tkEvidenceDir -PathType Container)) {
+                throw "Token cache evidence directory does not exist: '$tkEvidenceDir'."
+            }
+            $tkScanBlocked = @()
+            $tkTargets = New-Object 'System.Collections.Generic.List[object]'
+            $tkUsersRoot = Join-Path $script:MountDirPath 'Users'
+            $tkProfiles = @()
+            try {
+                if (Test-Path -LiteralPath $tkUsersRoot -PathType Container) {
+                    $tkUsersItem = Get-Item -LiteralPath $tkUsersRoot -Force -ErrorAction Stop
+                    if (($tkUsersItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                        $tkScanBlocked += ('Users : path component is a reparse point; refusing to traverse through a link')
+                    }
+                    else {
+                        $tkProfileAll = @(Get-ChildItem -LiteralPath $tkUsersRoot -Force -Directory -ErrorAction Stop)
+                        if ($tkProfileAll.Count -gt 64) {
+                            $tkScanBlocked += ('Users : more than 64 profile directories; completeness unprovable')
+                        }
+                        $tkProfiles = @($tkProfileAll | Where-Object { (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) })
+                    }
+                }
+            }
+            catch {
+                $tkScanBlocked += ('Users : enumeration failed: ' + $_.Exception.Message)
+            }
+            $tkFileCap = 4096
+            foreach ($tkProfile in $tkProfiles) {
+                if ($tkScanBlocked.Count -gt 0) { break }
+                $tkProfileRedacted = Get-RedactedIdentifierValue -Value $tkProfile.Name -Kind 'Id'
+                $tkSurfaces = @(
+                    @{ Relative = 'AppData\Local\Microsoft\TokenBroker\Cache'; Kind = 'TbresFiles' },
+                    @{ Relative = 'AppData\Local\Microsoft\OneAuth'; Kind = 'Directory' },
+                    @{ Relative = 'AppData\Local\Microsoft\IdentityCache'; Kind = 'Directory' }
+                )
+                foreach ($tkSurface in $tkSurfaces) {
+                    if ($tkScanBlocked.Count -gt 0) { break }
+                    $tkRel = [string]$tkSurface.Relative
+                    $tkAbs = Join-Path $tkUsersRoot (Join-Path $tkProfile.Name $tkRel)
+                    $tkWalk = 'ok'
+                    $tkCurrent = Join-Path $tkUsersRoot $tkProfile.Name
+                    foreach ($tkPart in ($tkRel -split '\\')) {
+                        $tkCurrent = Join-Path $tkCurrent $tkPart
+                        try {
+                            $tkPartItem = Get-Item -LiteralPath $tkCurrent -Force -ErrorAction Stop
+                            if ($null -eq $tkPartItem -or -not $tkPartItem.PSIsContainer) { $tkWalk = 'unexpected-type'; break }
+                            if (($tkPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $tkWalk = 'reparse-point'; break }
+                        }
+                        catch { $tkWalk = 'missing'; break }
+                    }
+                    if ($tkWalk -eq 'reparse-point') { $tkScanBlocked += ($tkRel + ' : path component is a reparse point; refusing to delete through a link'); continue }
+                    if ($tkWalk -eq 'unexpected-type') { $tkScanBlocked += ($tkRel + ' : path component is not a directory'); continue }
+                    if ($tkWalk -eq 'missing') { continue }
+                    if ([string]$tkSurface.Kind -eq 'TbresFiles') {
+                        try { $tkFiles = @(Get-ChildItem -LiteralPath $tkAbs -Force -File -Filter '*.tbres' -ErrorAction Stop | Select-Object -First ($tkFileCap + 1)) }
+                        catch { $tkScanBlocked += ($tkRel + ' : enumeration failed: ' + $_.Exception.Message); continue }
+                        if ($tkFiles.Count -gt $tkFileCap) { $tkScanBlocked += ($tkRel + ' : file cap reached; completeness unprovable'); continue }
+                        foreach ($tkFile in $tkFiles) {
+                            $tkTargets.Add(@{ Path = $tkFile.FullName; Profile = $tkProfileRedacted; Surface = $tkRel; Kind = 'File'; Length = $tkFile.Length; LastWriteUtc = $tkFile.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ') })
+                        }
+                    }
+                    else {
+                        # Directory target: refuse if any interior node is a
+                        # reparse point, so Remove-Item -Recurse can never
+                        # traverse out of the mounted image through a link.
+                        $tkSubQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                        $tkSubQueue.Enqueue($tkAbs)
+                        $tkSubVisited = 0
+                        $tkSubBlocked = $false
+                        while ($tkSubQueue.Count -gt 0) {
+                            $tkSubVisited++
+                            if ($tkSubVisited -gt 512) { $tkScanBlocked += ($tkRel + ' : subtree walk visited-cap reached with directories remaining; completeness unprovable'); $tkSubBlocked = $true; break }
+                            $tkSubCurrent = [string]$tkSubQueue.Dequeue()
+                            try { $tkSubChildren = @(Get-ChildItem -LiteralPath $tkSubCurrent -Force -ErrorAction Stop) }
+                            catch { $tkScanBlocked += ($tkSubCurrent + ' : subtree enumeration failed: ' + $_.Exception.Message); $tkSubBlocked = $true; break }
+                            foreach ($tkSubChild in $tkSubChildren) {
+                                if ($null -eq $tkSubChild.PSIsContainer) { continue }
+                                if (($tkSubChild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                                    $tkScanBlocked += ($tkRel + ' : subtree contains a reparse point; refusing to delete through a link')
+                                    $tkSubBlocked = $true
+                                    break
+                                }
+                                $tkSubQueue.Enqueue($tkSubChild.FullName)
+                            }
+                            if ($tkSubBlocked) { break }
+                        }
+                        if ($tkSubBlocked) { continue }
+                        try { $tkDirItem = Get-Item -LiteralPath $tkAbs -Force -ErrorAction Stop }
+                        catch { $tkScanBlocked += ($tkRel + ' : target disappeared during scan: ' + $_.Exception.Message); continue }
+                        $tkTargets.Add(@{ Path = $tkAbs; Profile = $tkProfileRedacted; Surface = $tkRel; Kind = 'Directory'; Length = $null; LastWriteUtc = $tkDirItem.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ') })
+                    }
+                }
+                # Bounded BrokerPlugin package-prefix surface: only the
+                # AC\TokenBroker subtree is a target; the package root,
+                # registration and every other package folder stay untouched.
+                $tkPkgRoot = Join-Path $tkUsersRoot (Join-Path $tkProfile.Name 'AppData\Local\Packages')
+                if (Test-Path -LiteralPath $tkPkgRoot -PathType Container) {
+                    try {
+                        $tkPkgItem = Get-Item -LiteralPath $tkPkgRoot -Force -ErrorAction Stop
+                        if (($tkPkgItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                            $tkScanBlocked += ('AppData\Local\Packages : path component is a reparse point; refusing to traverse through a link')
+                        }
+                        else {
+                            $tkPkgDirs = @(Get-ChildItem -LiteralPath $tkPkgRoot -Force -Directory -ErrorAction Stop | Where-Object { $_.Name -like 'Microsoft.AAD.BrokerPlugin_*' -and (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) } | Select-Object -First 17)
+                            foreach ($tkPkgDir in $tkPkgDirs) {
+                                if ($tkScanBlocked.Count -gt 0) { break }
+                                $tkWalk2 = 'missing'
+                                $tkCur2 = $tkPkgDir.FullName
+                                foreach ($tkPart2 in @('AC', 'TokenBroker')) {
+                                    $tkCur2 = Join-Path $tkCur2 $tkPart2
+                                    try {
+                                        $tkPartItem2 = Get-Item -LiteralPath $tkCur2 -Force -ErrorAction Stop
+                                        if ($null -eq $tkPartItem2 -or -not $tkPartItem2.PSIsContainer) { $tkWalk2 = 'unexpected-type'; break }
+                                        if (($tkPartItem2.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $tkWalk2 = 'reparse-point'; break }
+                                        $tkWalk2 = 'ok'
+                                    }
+                                    catch { $tkWalk2 = 'missing'; break }
+                                }
+                                if ($tkWalk2 -eq 'reparse-point') { $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : path component is a reparse point; refusing to delete through a link'); continue }
+                                if ($tkWalk2 -eq 'unexpected-type') { $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : path component is not a directory'); continue }
+                                if ($tkWalk2 -ne 'ok') { continue }
+                                $tkAcToken = $tkCur2
+                                $tkSubQueue2 = New-Object 'System.Collections.Generic.Queue[string]'
+                                $tkSubQueue2.Enqueue($tkAcToken)
+                                $tkSubVisited2 = 0
+                                $tkSubBlocked2 = $false
+                                while ($tkSubQueue2.Count -gt 0) {
+                                    $tkSubVisited2++
+                                    if ($tkSubVisited2 -gt 512) { $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : subtree walk visited-cap reached with directories remaining; completeness unprovable'); $tkSubBlocked2 = $true; break }
+                                    $tkSubCurrent2 = [string]$tkSubQueue2.Dequeue()
+                                    try { $tkSubChildren2 = @(Get-ChildItem -LiteralPath $tkSubCurrent2 -Force -ErrorAction Stop) }
+                                    catch { $tkScanBlocked += ($tkSubCurrent2 + ' : subtree enumeration failed: ' + $_.Exception.Message); $tkSubBlocked2 = $true; break }
+                                    foreach ($tkSubChild2 in $tkSubChildren2) {
+                                        if ($null -eq $tkSubChild2.PSIsContainer) { continue }
+                                        if (($tkSubChild2.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                                            $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : subtree contains a reparse point; refusing to delete through a link')
+                                            $tkSubBlocked2 = $true
+                                            break
+                                        }
+                                        $tkSubQueue2.Enqueue($tkSubChild2.FullName)
+                                    }
+                                    if ($tkSubBlocked2) { break }
+                                }
+                                if ($tkSubBlocked2) { continue }
+                                try { $tkAcItem = Get-Item -LiteralPath $tkAcToken -Force -ErrorAction Stop }
+                                catch { $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : target disappeared during scan: ' + $_.Exception.Message); continue }
+                                $tkTargets.Add(@{ Path = $tkAcToken; Profile = $tkProfileRedacted; Surface = 'AppData\Local\Packages\Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker'; Kind = 'Directory'; Length = $null; LastWriteUtc = $tkAcItem.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ') })
+                            }
+                        }
+                    }
+                    catch { $tkScanBlocked += ('AppData\Local\Packages : enumeration failed: ' + $_.Exception.Message) }
+                }
+            }
+            if ($tkScanBlocked.Count -gt 0) {
+                $script:TokenCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($tkScanBlocked -join ' ')) }
+                throw ('Token cache pre-delete scan blocked (' + ($tkScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if ($tkTargets.Count -eq 0) {
+                $script:TokenCacheEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No per-user WAM/token-broker cache targets (TokenBroker\Cache *.tbres files, OneAuth/IdentityCache folders or BrokerPlugin AC\TokenBroker subtrees) present (NotApplicable; no write).' }
+                Write-StatusLog 'Token cache: no per-user WAM/token-broker cache targets present (NotApplicable; no write).'
+            }
+            else {
+                $tkSnapshotPath = Join-Path $tkEvidenceDir ("token-cache-prestate-" + $runId + ".json")
+                $tkSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                foreach ($tkTarget in $tkTargets) {
+                    $tkSnapshotRecords.Add([ordered]@{ profile = [string]$tkTarget.Profile; surface = [string]$tkTarget.Surface; kind = [string]$tkTarget.Kind; length = $tkTarget.Length; last_write_utc = [string]$tkTarget.LastWriteUtc })
+                }
+                $utf8NoBomTk = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($tkSnapshotPath, (ConvertTo-Json -InputObject @($tkSnapshotRecords) -Depth 5), $utf8NoBomTk)
+                Write-StatusLog "Token cache snapshot: $(@($tkSnapshotRecords).Count) record(s) for $(@($tkTargets).Count) target(s) stored at '$tkSnapshotPath' before any write; token file contents were never opened, read, hashed or copied."
+                foreach ($tkTarget in $tkTargets) {
+                    try {
+                        if ([string]$tkTarget.Kind -eq 'Directory') { Remove-Item -LiteralPath ([string]$tkTarget.Path) -Recurse -Force -ErrorAction Stop }
+                        else { Remove-Item -LiteralPath ([string]$tkTarget.Path) -Force -ErrorAction Stop }
+                    }
+                    catch {
+                        $script:TokenCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $tkSnapshotPath; note = ('Delete failed for ' + [string]$tkTarget.Profile + '\' + [string]$tkTarget.Surface + ': ' + $_.Exception.Message) }
+                        throw ('Token cache delete failed (' + [string]$tkTarget.Profile + '\' + [string]$tkTarget.Surface + '); refusing to commit.')
+                    }
+                }
+                $tkSurvivors = @()
+                foreach ($tkTarget in $tkTargets) {
+                    if ([string]$tkTarget.Kind -eq 'Directory') {
+                        if (Test-Path -LiteralPath ([string]$tkTarget.Path) -PathType Container) {
+                            $tkSurvivors += ([string]$tkTarget.Profile + '\' + [string]$tkTarget.Surface + ' : target survived delete')
+                        }
+                    }
+                    else {
+                        if (Test-Path -LiteralPath ([string]$tkTarget.Path) -PathType Leaf) {
+                            $tkSurvivors += ([string]$tkTarget.Profile + '\' + [string]$tkTarget.Surface + ' : target survived delete')
+                        }
+                    }
+                }
+                if ($tkSurvivors.Count -gt 0) {
+                    $script:TokenCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $tkSnapshotPath; note = ('Survivor(s) after delete: ' + ($tkSurvivors -join ' ')) }
+                    throw ('Token cache readback found survivor(s) (' + ($tkSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:TokenCacheEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($tkTargets).Count; snapshot = $tkSnapshotPath; note = ('Removed ' + @($tkTargets).Count + ' per-user WAM/token-broker cache target(s) across ' + @($tkProfiles).Count + ' profile(s); token file contents never opened, read, hashed or copied; machine CloudAPCache, the BrokerPlugin package root and CloudExperienceHost untouched; cached sign-in state is not restorable (caches regenerate and users re-authenticate).') }
+                Write-StatusLog ("Token cache: removed " + @($tkTargets).Count + " target(s); readback clean. Snapshot: '$tkSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Token cache removal skipped: opt-in switch not selected; per-user WAM/token-broker cache surfaces unchanged.'
         }
 
         # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded

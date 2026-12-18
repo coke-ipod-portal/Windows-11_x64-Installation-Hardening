@@ -1,6 +1,6 @@
 # Anti-MDM artifact dossier (WS1 offline image)
 
-Generated 2026-12-17 for `WIM-Servicer-0.8.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index). 24th increment: records 74 -> 77 (AM-075..AM-077); second REMOVE disposition (23rd increment: 68 -> 74, first REMOVE). 25th increment: records 77 -> 79 (AM-078/AM-079; REMOVE 2 -> 4). 26th increment: records 79 -> 82 (AM-080..AM-082; REMOVE 4 -> 7). 27th increment: records 82 -> 86 (AM-083..AM-086; REMOVE 7 -> 11).
+Generated 2026-12-17 for `WIM-Servicer-0.8.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index). 24th increment: records 74 -> 77 (AM-075..AM-077); second REMOVE disposition (23rd increment: 68 -> 74, first REMOVE). 25th increment: records 77 -> 79 (AM-078/AM-079; REMOVE 2 -> 4). 26th increment: records 79 -> 82 (AM-080..AM-082; REMOVE 4 -> 7). 27th increment: records 82 -> 86 (AM-083..AM-086; REMOVE 7 -> 11). 28th increment: records 86 -> 87 (AM-087; REMOVE 11 -> 12).
 One record per artifact class from the specification section 0/2 enumeration: **REMOVE/DISABLE/SET/LEAVE**
 dispositions with mechanism, risk, confidence, functional loss, revert path, source and date.
 Absence of a row is not coverage: every enumerated class appears here. JSON: `antimdm-artifact-dossier.json`;
@@ -10,11 +10,11 @@ CSV: `antimdm-artifact-dossier.csv` (same records).
 
 | Disposition | Count |
 |---|---|
-| REMOVE | 11 |
+| REMOVE | 12 |
 | DISABLE | 6 |
 | SET | 18 |
 | LEAVE | 51 |
-| **Total** | **86** |
+| **Total** | **87** |
 
 Statuses: `implemented` (script performs it), `manual` (operator step, documented), `runtime-gate` (R7 first-boot observation), `recorded` (deliberate retention).
 
@@ -62,6 +62,10 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 | C-0065 | https://www.reddit.com/r/Intune/comments/1fec32u/intune_policy_tattoo_policy_fails_to_delete/ | 2026-12-17 |
 | C-0066 | https://techcommunity.microsoft.com/blog/coreinfrastructureandsecurityblog/proxies-proxies-everywhere-but-still-no-internet-overview-of-the-windows-proxies/4108939 | 2026-12-17 |
 | TASKCACHE-STRUCT-001 | https://www.microsoft.com/en-us/security/blog/2022/04/12/tarrask-malware-uses-scheduled-tasks-for-defense-evasion/ | 2026-12-17 |
+| C-0067 | https://learn.microsoft.com/en-us/fslogix/troubleshooting-known-issues#microsoft-entra-id-broker-directories-and-apps | 2026-12-18 |
+| C-0068 | https://learn.microsoft.com/en-us/answers/questions/2134272/failure-to-load-the-application-settings-for-packa | 2026-12-18 |
+| C-0069 | https://learn.microsoft.com/en-us/answers/questions/6087630/ms-keeps-requesting-sign-in | 2026-12-18 |
+| C-0070 | https://learn.microsoft.com/en-us/answers/questions/5758079/windows-app-not-working | 2026-12-18 |
 | row mappings | vendored ADMX corpus `vendor/admx` (per-row `source_mapping`) | 2026-12-15 |
 | mechanics | repository implementation + contract tests | 2026-12-15 |
 
@@ -155,6 +159,7 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 | AM-084 | provisioning | Baked-in provisioning packages (*.ppkg under Recovery\Customizations and ProgramData\Microsoft\Provisioning) | **REMOVE** | opt-in extension-only delete: recursive reparse-guarded walk of exactly the two documented roots collecting only *.ppkg files (every other file untouched, package contents never opened - inventory redaction preserved); bounded snapshot (path/length/sha256 per file) before any write, Remove-Item per file, readback confirms no *.ppkg remains under either root / -RemoveProvisioningPackages (claim C-0052 SOURCED) | medium (factory-reset/OEM customizations carried as ppkgs are lost - intended for anti-MDM; recovery image customizations must be re-supplied) | high for both roots and the always-apply behavior (Microsoft provisioning documentation, C-0052) | OOBE applies no embedded provisioning package (intended); registered runtime packages remain removable only through Settings > Accounts > Access work or school on a running device | restore from provisioning-packages-prestate-<runid>.json or working copy | implemented |
 | AM-085 | policy | Applied-policy tattoo records (PolicyManager current\device subtree) | **REMOVE** | opt-in scope-guarded delete of exactly the current\device subtree: presence scan via offline key snapshot, bounded snapshot walk before any write, reg.exe DELETE of the device subtree, readback; the current parent, PolicyManager providers, AdmxInstalled and AdmxDefault are never targets and SOFTWARE\Policies tenant-pushed keys are never auto-deleted / -RemovePolicyTattoo (claims C-0064/C-0065 SOURCED-THIRD-PARTY) | low-medium (records of previously applied policy removed - intended; tenant Policies keys retained for operator attribution review) | medium for the current/providers map (C-0064 reference) and the delete-key workaround (C-0065 community); runtime re-derivation from remaining sources is an R7 observation (bytes-only claim) | tattoo record bytes gone (intended); whether the OS re-derives values from providers/Policies is observed at the R7 human gate | restore from policy-tattoo-prestate-<runid>.json or working copy | implemented |
 | AM-086 | scheduled-tasks | Enrollment scheduled-task registry cache (TaskCache Tree EnterpriseMgmt/EnterpriseMgmtNonCritical subtrees + Id-linked Tasks GUID entries) | **REMOVE** | opt-in target-guarded delete: Tree children named EnterpriseMgmt/EnterpriseMgmtNonCritical enumerated first, canonical [8,4,4,4,12] Id values collected from the Tree walk before any delete, matching Tasks\{GUID} entries presence-checked and added as targets; bounded snapshot before any write, reg.exe DELETE per target, readback; task XML files are never written here / -RemoveEnrollmentTaskCache (claim TASKCACHE-STRUCT-001 SOURCED-THIRD-PARTY) | low-medium (enrollment-task registry cache entries removed - intended; task execution state still derives from the -DisableEnrollmentTasks XML setting) | high for the Tree/Id/Tasks pairing (Microsoft Tarrask analysis, TASKCACHE-STRUCT-001); runtime visibility/loadability of cacheless task files is an R7 observation (Tarrask shows SD removal hides a task while it keeps running, so execution stop never relies on this switch) | cache entries gone (intended); task XML files remain until -DisableEnrollmentTasks writes Settings/Enabled=false | restore from enrollment-task-cache-prestate-<runid>.json or working copy | implemented |
+| AM-087 | token-cache | WAM/token-broker cache residue (per-user TokenBroker\Cache *.tbres files, OneAuth/IdentityCache folders, Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker subtrees; machine CloudAPCache inventory-only) | **REMOVE** | opt-in target-guarded delete: per-profile enumeration (reparse-filtered, 64-profile cap) collecting TokenBroker\Cache *.tbres files (extension-filtered), the OneAuth and IdentityCache directory targets with interior-reparse subtree checks, and the bounded Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker subtree (package root never targeted); bounded redacted metadata snapshot (token-cache-prestate-<runid>.json: profile/surface/kind/length/last-write only - no content hashes) before any write, Remove-Item per target, readback refuses survivors; token file contents never opened, read, hashed or copied / -RemoveTokenCache (claims C-0067 SOURCED, C-0068/C-0069/C-0070 SOURCED-THIRD-PARTY) | low-medium (per-user cached sign-in state removed - intended; users re-authenticate after first boot; not restorable by design) | high for the broker-directory paths (Microsoft FSLogix documentation, C-0067); medium for the clearing guidance (Microsoft Q&A staff/community answers C-0068..C-0070, not vendor contract); offline deletion equivalence is an R7 observation | cached sign-in state discarded (intended); WAM/Office/Teams prompt re-authentication once; CloudAPCache offline sign-in deliberately untouched | not restorable by design (token contents are never backed up - contents never read); caches regenerate on next sign-in; restore = working copy | implemented |
 
 ## Recursive closure (dependents of dependents)
 
