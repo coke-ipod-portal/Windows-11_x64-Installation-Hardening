@@ -14,7 +14,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.7.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.8.0.ps1"
 
 
 def read(path):

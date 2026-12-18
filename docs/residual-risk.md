@@ -65,7 +65,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-0.7.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-0.8.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).
@@ -251,6 +251,52 @@ the runbook, and the research matrix. It does not certify production readiness.
   security descriptors); restore re-creates values, not ACLs. All three
   writers record bytes/absence only - enrollment sync failure, app absence and
   deep-link non-resolution are R7 observations on a disposable image.
+
+## Network residue, provisioning packages, policy tattoo and enrollment task cache (opt-ins, added 2026-12-17)
+
+- **Network profile residue removal (`-RemoveNetworkResidue`, dossier `AM-083`).**
+  Default off; target-guarded deletion of exactly the documented WLAN XML store,
+  the per-interface `WLansvc\Interfaces\<GUID>\Profiles` subtrees,
+  `NetworkList\Profiles` subkeys and `rasphone.pbk` at both documented paths
+  (claims `C-0061`/`C-0062`/`C-0063` `SOURCED-THIRD-PARTY`). Residual risk: the
+  Wlansvc store path is third-party documented as **not officially documented**
+  (`C-0061` limit), so an image with profiles outside the documented store keeps
+  an inventory-only remainder; saved Wi-Fi/VPN/dial-up connections and their
+  stored credentials are gone by design (operator re-entry); machine proxy values
+  are deliberately never written (`C-0066` no-write - `WinHttpSettings` must not
+  be hand-edited), so any preexisting proxy stays until the documented runtime
+  `netsh winhttp reset proxy` step. Runtime confirmation on a booted image is an
+  R7 gate.
+- **Baked-in provisioning package removal (`-RemoveProvisioningPackages`, dossier `AM-084`).**
+  Default off; `*.ppkg`-only deletion under `Recovery\Customizations` and
+  `ProgramData\Microsoft\Provisioning` (claim `C-0052` `SOURCED`). Residual risk:
+  factory-reset/OEM customizations carried as ppkgs are lost (intended for
+  anti-MDM, stated in help + this row); registered runtime packages are NOT
+  removed offline (Settings operator step), so a package registered on a running
+  device persists until removed there; ppkg files outside the two documented
+  roots (if any exist on a nonstandard image) are never enumerated (documented
+  scope). Runtime confirmation that OOBE applies no embedded package is an R7
+  gate.
+- **Applied-policy tattoo removal (`-RemovePolicyTattoo`, dossier `AM-085`).**
+  Default off; the `PolicyManager\current\device` subtree only (claims
+  `C-0064`/`C-0065` `SOURCED-THIRD-PARTY`). Residual risk: whether the OS
+  re-derives the same values from `providers`, `AdmxInstalled` or tenant
+  `SOFTWARE\Policies` keys after the delete is a bytes-only claim with an R7
+  observation; `Policies` tenant keys are deliberately NOT auto-deleted
+  (attribution overlaps the hardening catalogue - operator review), so a tenant
+  policy that keeps re-applying will re-tattoo after re-enrollment (intended
+  boundary: server-side policy, Tier C). Runtime confirmation on a booted image
+  is an R7 gate.
+- **Enrollment task cache removal (`-RemoveEnrollmentTaskCache`, dossier `AM-086`).**
+  Default off; Tree `EnterpriseMgmt(+NonCritical)` subtrees plus Id-linked
+  canonical `Tasks\{GUID}` entries (claim `TASKCACHE-STRUCT-001`
+  `SOURCED-THIRD-PARTY`). Residual risk: framed as residue removal, not an
+  execution stop - task XML files stay `-DisableEnrollmentTasks` scope, and
+  whether the Task Scheduler on a booted image treats a cacheless task file as
+  absent/unloadable is an R7 observation (the Tarrask precedent shows SD removal
+  hides a task while it keeps running, so execution stop never relies on this
+  switch); non-enrollment scheduled tasks are never targeted (exact child-name
+  match). Runtime confirmation on a booted image is an R7 gate.
 
 ## Device join identity, Autopilot profile residue and Intune Management Extension (opt-ins, added 2026-12-17)
 

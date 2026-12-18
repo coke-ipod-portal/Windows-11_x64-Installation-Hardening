@@ -9,7 +9,7 @@ import csv
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.7.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.8.0.ps1"
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 ARTIFACT_MATRIX = ROOT / "docs" / "ws2-artifact-matrix.md"
 ANTIMDM = ROOT / "docs" / "antimdm-scope.md"

@@ -5,7 +5,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-PRODUCT = ROOT / "WIM-Servicer-0.7.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.8.0.ps1"
 
 
 def _read(path: Path) -> str:

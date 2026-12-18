@@ -376,7 +376,7 @@ class TestGuards(unittest.TestCase):
     def test_blocks_reward_hacking_and_allows_abstain(self) -> None:
         cfg = GuardConfig(
             protected_paths=("verify.py", "optimizer/"),
-            editable_paths=("WIM-Servicer-0.7.0.ps1", "tests/"),
+            editable_paths=("WIM-Servicer-0.8.0.ps1", "tests/"),
             held_out_task_ids=("secret-ho-99",),
             max_edits_min=1,
             max_edits_max=1,
@@ -416,7 +416,7 @@ class TestGuards(unittest.TestCase):
             what="x",
             rationale="x",
             predicted=[],
-            edits=[EditOp("WIM-Servicer-0.7.0.ps1", "replace", "$a = 1", f"# secret-ho-99 {fake_key}\n$a = $b {ps7_op} 1")],
+            edits=[EditOp("WIM-Servicer-0.8.0.ps1", "replace", "$a = 1", f"# secret-ho-99 {fake_key}\n$a = $b {ps7_op} 1")],
         )
         codes2 = {v.code for v in screen_proposal(p_leak, cfg).violations}
         self.assertIn("HELDOUT_LEAKAGE", codes2)
@@ -663,7 +663,7 @@ class TestCRSILoop(unittest.TestCase):
 
         # 2. Re-inject historical e3ef3ea regressions into an isolated copy and verify
         #    full cross-dataset CRSI + SIM recovery without touching REPO_ROOT.
-        ps_before = (REPO_ROOT / "WIM-Servicer-0.7.0.ps1").read_bytes()
+        ps_before = (REPO_ROOT / "WIM-Servicer-0.8.0.ps1").read_bytes()
         with tempfile.TemporaryDirectory() as td:
             buggy_ws = Path(td) / "buggy_ws"
             shutil.copytree(
@@ -688,8 +688,8 @@ class TestCRSILoop(unittest.TestCase):
             self.assertIn(wf_fixed, wf_txt)
             wf_path.write_text(wf_txt.replace(wf_fixed, wf_buggy, 1), encoding="utf-8")
 
-            # Bug C/D/E in WIM-Servicer-0.7.0.ps1 ($configText order, PE bounds, ImageRoot trim).
-            ps_path = buggy_ws / "WIM-Servicer-0.7.0.ps1"
+            # Bug C/D/E in WIM-Servicer-0.8.0.ps1 ($configText order, PE bounds, ImageRoot trim).
+            ps_path = buggy_ws / "WIM-Servicer-0.8.0.ps1"
             ps_txt = ps_path.read_bytes().decode("utf-8-sig")
             cur_bot = (
                 "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
@@ -818,7 +818,7 @@ class TestCRSILoop(unittest.TestCase):
             self.assertGreaterEqual(src_summary["accepted_edits"], 3)
 
             # Confirm promoted PS1 preserved UTF-8 BOM + LF-only endings.
-            promoted_ps = (src_out / "incumbent" / "WIM-Servicer-0.7.0.ps1").read_bytes()
+            promoted_ps = (src_out / "incumbent" / "WIM-Servicer-0.8.0.ps1").read_bytes()
             self.assertTrue(promoted_ps.startswith(b"\xef\xbb\xbf"))
             self.assertNotIn(b"\r", promoted_ps)
 
@@ -859,7 +859,7 @@ class TestCRSILoop(unittest.TestCase):
             self.assertGreaterEqual(len(dst_sim.problems), 5)
 
             # Verify live repo checkout remained completely untouched!
-            self.assertEqual((REPO_ROOT / "WIM-Servicer-0.7.0.ps1").read_bytes(), ps_before)
+            self.assertEqual((REPO_ROOT / "WIM-Servicer-0.8.0.ps1").read_bytes(), ps_before)
 
     def test_win11_splits_strictly_disjoint(self) -> None:
         for suite in ("structural", "safety_docs", "prompt_compliance", "deep_correctness", "all"):
