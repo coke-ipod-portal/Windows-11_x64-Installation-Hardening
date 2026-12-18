@@ -1,6 +1,6 @@
 # Anti-MDM artifact dossier (WS1 offline image)
 
-Generated 2026-12-17 for `WIM-Servicer-0.4.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index). 23rd increment: records 68 -> 74 (AM-069..AM-074); first REMOVE disposition.
+Generated 2026-12-17 for `WIM-Servicer-0.5.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index). 24th increment: records 74 -> 77 (AM-075..AM-077); second REMOVE disposition (23rd increment: 68 -> 74, first REMOVE).
 One record per artifact class from the specification section 0/2 enumeration: **REMOVE/DISABLE/SET/LEAVE**
 dispositions with mechanism, risk, confidence, functional loss, revert path, source and date.
 Absence of a row is not coverage: every enumerated class appears here. JSON: `antimdm-artifact-dossier.json`;
@@ -10,11 +10,11 @@ CSV: `antimdm-artifact-dossier.csv` (same records).
 
 | Disposition | Count |
 |---|---|
-| REMOVE | 1 |
+| REMOVE | 2 |
 | DISABLE | 6 |
 | SET | 18 |
-| LEAVE | 49 |
-| **Total** | **74** |
+| LEAVE | 51 |
+| **Total** | **77** |
 
 Statuses: `implemented` (script performs it), `manual` (operator step, documented), `runtime-gate` (R7 first-boot observation), `recorded` (deliberate retention).
 
@@ -36,6 +36,10 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 | C-0039 | https://www.microsoft.com/en-us/download/details.aspx?id=108156 | 2026-12-17 |
 | C-0040 | https://learn.microsoft.com/en-us/windows/client-management/mdm-enrollment-of-windows-devices | 2026-12-17 |
 | C-0041 | https://blog.syss.com/posts/abusing-ms-office-protos/ | 2026-12-17 |
+| C-0042 | https://learn.microsoft.com/en-us/windows/client-management/mdm-diagnose-enrollment | 2026-12-17 |
+| C-0043 | https://github.com/steve-prentice/powershell-scripts/blob/master/Remove-IntuneCurrentEnrollment.ps1 | 2026-12-17 |
+| C-0044 | https://patchmypc.com/blog/mmp-c-the-future-of-windows-device-management-with-intune/ | 2026-12-17 |
+| C-0045 | https://techcommunity.microsoft.com/blog/windows-itpro-blog/intro-to-config-refresh-%e2%80%93-a-refreshingly-new-mdm-feature/4176921 | 2026-12-17 |
 | row mappings | vendored ADMX corpus `vendor/admx` (per-row `source_mapping`) | 2026-12-15 |
 | mechanics | repository implementation + contract tests | 2026-12-15 |
 
@@ -45,7 +49,7 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 |---|---|---|---|---|---|---|---|---|---|
 | AM-001 | cloud-identity-enrollment | dsregcmd end state (AzureAdJoined/DomainJoined/MDMUrl) | **LEAVE** | no offline write can set runtime join state; prevention via policy layer + task disable + no provisioning / runtime `dsregcmd /status` after first boot (R7) | low | high (goal statement) | none (observation) | n/a (observation) | runtime-gate |
 | AM-002 | cloud-identity-enrollment | Active enrollment registry keys | **LEAVE** | policy layer prevents new enrollment; existing-key cleanup is runtime-only / catalogue rows W1-0080 AutoEnrollMDM=0, W1-0081 DisableRegistration=1, W1-0146 BlockAADWorkplaceJoin=1 (default-on) | low | medium | n/a (absent on fresh image) | delete enrollment subkeys manually if present (runtime) | implemented |
-| AM-003 | cloud-identity-enrollment | MDM auto-enrollment scheduled tasks | **DISABLE** | opt-in per-file Settings/Enabled=false with backup + readback; presence-guarded / -DisableEnrollmentTasks (claim C-0030) | low | high (sourced task path) | re-enrollment repair/diagnostic flows affected | restore per-task XML backup (EnrollmentTask-*.xml.bak-*) | implemented |
+| AM-003 | cloud-identity-enrollment | MDM auto-enrollment scheduled tasks | **DISABLE** | opt-in per-file Settings/Enabled=false with backup + readback; presence-guarded per root (EnterpriseMgmt + EnterpriseMgmtNonCritical) / -DisableEnrollmentTasks (claims C-0030, C-0045) | low | high (sourced task paths) | re-enrollment repair/diagnostic flows and MDM policy refresh affected | restore per-task XML backup (EnrollmentTask-*.xml.bak-*) | implemented |
 | AM-004 | cloud-identity-enrollment | OMADM account/session state | **LEAVE** | runtime-only; no supported offline edit; fresh images carry none / none (runtime check) | low | high | none | runtime manual cleanup if present (reg delete after backup) | runtime-gate |
 | AM-005 | cloud-identity-enrollment | Provisioning packages | **LEAVE** | offline removal unsupported; bounded metadata inventory only / existing provisioning-package inventory (read-only) | low | high | none | remove package files manually if present | implemented |
 | AM-006 | cloud-identity-enrollment | Post-logon provisioning policy | **SET** | ADMX-exact value=1; element-level boolean of MSPassport_UsePassportForWork (not row-expressible under the exact-mapping contract) / manual: set DisablePostLogonProvisioning=1 (decimal 1) under SOFTWARE\Policies\Microsoft\PassportForWork | low | medium (ADMX element evidence) | enterprise post-logon provisioning (e.g. WHfB-style flows) will not run | delete value | manual |
@@ -111,22 +115,26 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 | AM-066 | registry-policy | Start/Taskbar user-UI preference family (Start search links, NoSystraySystemPromotion, Store pinning, HideRecommendedPersonalizedSites) | **LEAVE** | no rows: UI-preference class outside the six anti-MDM candidate classes; HideRecommendedPersonalizedSites additionally has no enabledValue/disabledValue/elements (AM-041 exact-mapping rule); promo surfaces covered class-wise by W1-0170..0177 and DisableWindowsConsumerFeatures | low | high (scope decision) | none (no write) | n/a (observation) | recorded |
 | AM-067 | appx-store | Windows Package Manager / DesktopAppInstaller policies (EnableMicrosoftStoreSource, EnableWindowsPackageManagerCommandLineInterfaces, EnableWindowsPackageManagerConfiguration, EnableBypassCertificatePinningForMicrosoftStore) | **LEAVE** | no rows written: winget + Store are spec section 4 protected surfaces; certificate-pinning bypass would weaken transport verification | medium if written (weakens pinning / changes winget) | high (protected surface) | none (no write) | n/a (observation) | recorded |
 | AM-068 | registry-policy | OOBE servicing/update policy (AllowOOBEUpdates) and MSDT guidance policies (TroubleshootingAllowRecommendations, MsdtSupportProvider) | **LEAVE** | no rows: AllowOOBEUpdates governs OOBE update behaviour (servicing class, not a consumer/enrollment trigger); MSDT policies only control guidance/recommendation surfacing of a deprecated troubleshooting tool - neither is in the six anti-MDM candidate classes | low | high (scope decision) | none (no write) | n/a (observation) | recorded |
-| AM-069 | services | MDM platform services (dmwappushservice, DmEnrollmentSvc, dcsvc) | **DISABLE** | opt-in Start=4 REG_DWORD under the offline SYSTEM hive with presence guard, numeric guard, before/after readback and evidence records / -DisableMdmPlatformServices (claims C-0035/C-0036 SOURCED, C-0037 SOURCED-THIRD-PARTY) | medium (MDM/Intune push sync and enrollment activity stop - intended; community reports of Windows reversion and a sysprep dependency) | high for service identity/role (MicrosoftDocs table); medium for the dcsvc service name | device-management push sync and enrollment flows stop after reboot (intended anti-MDM effect) | set each recorded Start back to its before-value from the run evidence | implemented |
+| AM-069 | services | MDM platform services (dmwappushservice, DmEnrollmentSvc, dcsvc, OMADMClient) | **DISABLE** | opt-in Start=4 REG_DWORD under the offline SYSTEM hive with presence guard, numeric guard, before/after readback and evidence records / -DisableMdmPlatformServices (claims C-0035/C-0036 SOURCED, C-0037/C-0044 SOURCED-THIRD-PARTY) | medium (MDM/Intune push sync and enrollment activity stop - intended; community reports of Windows reversion and a sysprep dependency) | high for service identity/role (MicrosoftDocs table); medium for the dcsvc and OMADMClient service names | device-management push sync, enrollment and OMA-DM client sessions stop after reboot (intended anti-MDM effect) | set each recorded Start back to its before-value from the run evidence | implemented |
 | AM-070 | appx-store | Company Portal provisioned app package | **REMOVE** | opt-in DISM /Remove-ProvisionedAppxPackage per matching package with pre-state snapshot to evidence, fresh-inventory readback and commit refusal on failure / -RemoveCompanyPortalAppx (claims C-0031/C-0038 SOURCED, C-0039 UNVERIFIED prefix) | low-medium (removes the Intune client app for new users; per-user registrations in existing profiles untouched) | high for command and app identity (Microsoft Learn/Download Center); medium for the package-name prefix | Company Portal unavailable to new user profiles; Company Portal enrollment path gone (intended) | working-copy restore, or /Add-ProvisionedAppxPackage from an operator-retained package source | implemented |
 | AM-071 | uri-handlers | ms-device-enrollment: deep-link protocol handler | **DISABLE** | opt-in bounded key-tree snapshot to evidence JSON, reg.exe DELETE /f, readback proves key absence; absent key = NotApplicable / -DisableEnrollmentUriHandler (claims C-0040 SOURCED, C-0041 SOURCED-THIRD-PARTY) | low-medium (deep-link enrollment stops; Settings/OOBE enrollment paths unchanged) | high for the deep-link contract (Microsoft Learn); medium for the exact key shape on the target build | ms-device-enrollment: links no longer launch the built-in enrollment app (intended) | re-create keys/values from the snapshot JSON, or working-copy restore | implemented |
 | AM-072 | cloud-identity-enrollment | WinDC / MMP-C declared configuration (dcsvc engine, refresh task, LinkedEnrollment nodes) | **DISABLE** | engine service via -DisableMdmPlatformServices (opt-in); refresh task under EnterpriseMgmt via -DisableEnrollmentTasks (opt-in); LinkedEnrollment nodes inventoried read-only (WS2) / claims C-0037, C-0030; WinDC contract SOURCED (Microsoft Learn) | low (absent on fresh images; declarative management stops on captured images - intended) | high for the WinDC dual-enrollment contract; medium for the service name | declarative configuration workloads (EPM, device inventory) stop - intended for anti-MDM | per-action restores above; server-side MMP-C enrollment cannot be recreated locally (Tier C) | implemented |
 | AM-073 | cloud-identity-enrollment | App-initiated enrollment flow and the tenant-side "Disable MDM enrollment when adding work or school account" toggle | **LEAVE** | no local write: the toggle is a tenant setting (Tier C) and the dialog is runtime UI; local policy rows cover only the GPO enrollment path / operator procedure + lab observation | n/a (no local action) | high that it is server-side (third-party documentation of the portal setting) | none (no local action) | n/a | recorded |
 | AM-074 | cloud-identity-enrollment | Windows Autopilot staged profiles and settings (classic + device preparation) | **LEAVE** | WS1 read-only inventory (presence/count, no identifiers emitted); WS2 authorization-gated Tier A removal candidates; payload NVRAM DeviceLink variables handled at W2 (APv2) / Get-OfflineAutopilotInventory; WS2 plan/apply gates; payload nvram_cleanup | low (no default removal at WS1) | high (implemented inventory) | none (inventory only at WS1) | n/a (no write) | implemented |
+| AM-075 | cloud-identity-enrollment | MDM enrollment residue (canonical-GUID registry trees) | **REMOVE** | opt-in canonical [8,4,4,4,12] GUID-scoped deletion with bounded prestate snapshot, reg.exe DELETE /f per GUID key and all-roots zero-GUID readback; housekeeping and non-GUID children preserved by construction / -RemoveEnrollmentResidue (claims C-0042 SOURCED, C-0043 SOURCED-THIRD-PARTY) | low-medium (stale enrollment records removed - intended; GUID-only scope prevents housekeeping loss) | high for Microsoft manual-removal guidance; medium for the exact per-root family on Windows 11 26100 | stale enrollment metadata gone (intended) | restore from enrollment-residue-prestate-<runid>.json or working copy | implemented |
+| AM-076 | services | Enterprise App Management service (EntAppSvc) | **LEAVE** | no write; MicrosoftDocs table Recommendation = "No guidance" (leave at default); IoT-variant "OK to disable" is out of scope / n/a (24th increment research negative) | low (no change) | high (MicrosoftDocs table row) | none (service keeps default) | n/a (no write) | recorded |
+| AM-077 | services | User Experience Virtualization service (UevAgentService) | **LEAVE** | no write needed; MicrosoftDocs table Recommendation = "Already disabled" (default-disabled) / n/a (24th increment research negative) | low (no change) | high (MicrosoftDocs table row) | none (already disabled at default) | n/a (no write) | recorded |
 
 ## Recursive closure (dependents of dependents)
 
-- Enrollment task disable (AM-003) depends on task XML inventory; the script enumerates the `EnterpriseMgmt` tree recursively and refuses Blocked files before commit (hop recorded in `tests/test_anti_mdm_gap_closure.py`).
+- Enrollment task disable (AM-003) depends on task XML inventory; the script enumerates the `EnterpriseMgmt` and `EnterpriseMgmtNonCritical` trees recursively and refuses Blocked files before commit (hop recorded in `tests/test_anti_mdm_gap_closure.py`).
 - Appx removal (AM-015) depends on provisioned inventory (AM-014); shared frameworks (AM-018) are the dependents that must survive any curated removal list (hop: removal-list review must exclude AM-018 entries).
 - OOBE answers (AM-010) depend on unattend parse safety; merge refusal on foreign component children is the recorded hop that prevents clobbering specialize entries.
 - Policy layer (AM-002/025) depends on the catalogue exact-mapping contract; User-class policies are excluded hops (no default-user write machinery) recorded in the catalogue notes.
 - Export (AM-043) depends on commit success; the `if (-not $script:Committed)` gate is the recorded hop.
 - Company Portal removal (AM-070) depends on the provisioned inventory (AM-014); the fresh `/Get-ProvisionedAppxPackages` readback is the recorded hop that refuses a commit while the package is still present.
 - Enrollment deep-link handler removal (AM-071) depends on the evidence-directory gate and the snapshot-before-delete order; an absent key records NotApplicable instead of guessing at a manifest-based registration.
+- Enrollment residue removal (AM-075) depends on the evidence-directory gate, the canonical-GUID shape guard (housekeeping/non-GUID children never match) and the all-roots readback; zero GUID targets anywhere records NotApplicable instead of deleting anything.
 
 ## Deliberately retained artifacts (spec section 2 requirement)
 
@@ -142,6 +150,8 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 - **AM-029 URI scheme handlers (ms-*, etc.)** - Deliberately retained except `ms-device-enrollment`, split to AM-071 (opt-in disable, 23rd increment).
 - **AM-073 App-initiated enrollment flow + tenant-side MDM-enrollment toggle** - Server-side (Tier C); never claimed as locally blocked.
 - **AM-074 Windows Autopilot staged profiles and settings** - Read-only at WS1; removal only through the WS2 authorization gates or the payload NVRAM step; server-side assignment never claimed removed.
+- **AM-076 Enterprise App Management service (EntAppSvc)** - MicrosoftDocs table says No guidance; default stays. Community disable advice (CVE-2022-35841 era) recorded, not implemented.
+- **AM-077 User Experience Virtualization service (UevAgentService)** - Already disabled by default per the MicrosoftDocs table; no action needed.
 - **AM-035 AutoPlay/AutoRun handlers** - Class covered by disposition record.
 - **AM-040 Recall export policy (AllowRecallExport)** - Deliberately retained (spec section 2).
 - **AM-041 Recall/on-device registry logging, DLP, TPM-1.2 compat, MsixAllowedZones** - Element-mapped rows are outside the exact-mapping contract (0 precedent).

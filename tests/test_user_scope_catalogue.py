@@ -17,7 +17,7 @@ from ws1_catalogue_schema import EXPECTED_STATIC_ROWS, load_catalogue
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGUE = ROOT / 'WIM-Servicer-Catalogue.json'
 README = ROOT / 'README.md'
-SCRIPT = ROOT / 'WIM-Servicer-0.4.0.ps1'
+SCRIPT = ROOT / 'WIM-Servicer-0.5.0.ps1'
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 
 
@@ -108,16 +108,20 @@ class DefaultOnReporting(unittest.TestCase):
         for r in user_rows():
             self.assertIn(r['id'], readme, 'default-on row %s missing from README table' % r['id'])
 
-    def test_dossier_records_the_23rd_increment(self):
+    def test_dossier_records_the_23rd_and_24th_increments(self):
         dossier = json.loads((ROOT / 'docs' / 'antimdm-artifact-dossier.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(dossier['entries']), 74)
+        self.assertEqual(len(dossier['entries']), 77)
         self.assertEqual(dossier['dispositions'],
-                         {'REMOVE': 1, 'DISABLE': 6, 'SET': 18, 'LEAVE': 49})
+                         {'REMOVE': 2, 'DISABLE': 6, 'SET': 18, 'LEAVE': 51})
         ids = {e['id'] for e in dossier['entries']}
         self.assertTrue({'AM-055', 'AM-056', 'AM-057', 'AM-058', 'AM-059'} <= ids)
         # 23rd increment: MDM platform services / Company Portal / deep-link
         # handler / WinDC / tenant toggle / Autopilot records.
         self.assertTrue({'AM-069', 'AM-070', 'AM-071', 'AM-072', 'AM-073', 'AM-074'} <= ids)
+        # 24th increment: enrollment-residue removal (second REMOVE) plus the
+        # EntAppSvc / UevAgentService LEAVE records from the services-table
+        # research negatives.
+        self.assertTrue({'AM-075', 'AM-076', 'AM-077'} <= ids)
 
 
 if __name__ == '__main__':

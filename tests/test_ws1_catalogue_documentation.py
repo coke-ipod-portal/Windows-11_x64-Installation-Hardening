@@ -42,7 +42,7 @@ from ws1_catalogue_schema import (  # noqa: E402
     CatalogueSchemaError,
 )
 
-PRODUCT = ROOT / "WIM-Servicer-0.4.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.5.0.ps1"
 SHIPPED = load_json(CATALOGUE)
 ROWS = SHIPPED["settings"]
 

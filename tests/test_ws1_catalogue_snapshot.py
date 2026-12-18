@@ -5,7 +5,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.4.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.5.0.ps1"
 
 
 def body(source, name, next_name):

@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "WIM-Servicer-0.4.0.ps1"
+SCRIPT = ROOT / "WIM-Servicer-0.5.0.ps1"
 SRC = SCRIPT.read_text(encoding="utf-8-sig")
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 PREVIEW = ROOT / "tests" / "preview-powershell51.ps1"
@@ -132,7 +132,16 @@ class EnrollmentTaskMechanicsContract(unittest.TestCase):
                       block)
         self.assertIn("Get-ChildItem -LiteralPath $enrollTaskRoot -Recurse -File",
                       block)
-        self.assertIn("No EnterpriseMgmt task directory in this image", block)
+        # 24th increment: the block loops both enrollment task roots with a
+        # per-root dynamic reason string (EnterpriseMgmt + the Config Refresh
+        # root EnterpriseMgmtNonCritical, claim C-0045). The old single-root
+        # literal reason is replaced by label interpolation; assert the
+        # construction tokens plus both roots explicitly.
+        self.assertIn("$enrollTaskRoots", block)
+        self.assertIn("EnterpriseMgmtNonCritical", block)
+        self.assertIn("' task directory in this image (no enrollment tasks present).'",
+                      block)
+        self.assertIn("$enrollTaskRootLabel", block)
         self.assertIn("refusing to commit on an unverified task state", block)
         self.assertIn("$script:EnrollmentTaskResults", block)
 

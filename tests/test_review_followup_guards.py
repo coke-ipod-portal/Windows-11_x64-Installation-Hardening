@@ -4,7 +4,7 @@ import pathlib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.4.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.5.0.ps1"
 
 
 def script_text():

@@ -65,7 +65,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-0.4.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-0.5.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).
@@ -251,6 +251,41 @@ the runbook, and the research matrix. It does not certify production readiness.
   security descriptors); restore re-creates values, not ACLs. All three
   writers record bytes/absence only - enrollment sync failure, app absence and
   deep-link non-resolution are R7 observations on a disposable image.
+
+## Enrollment residue removal, task root, fourth MDM service (opt-in, added 2026-12-17)
+
+- **Residue removal (`-RemoveEnrollmentResidue`, dossier `AM-075`).** Default
+  off; requires the evidence directory; bounded prestate snapshot to
+  `enrollment-residue-prestate-<runid>.json`; canonical `[8,4,4,4,12]` GUID
+  filter per root so housekeeping subkeys (`Context`, `Ownership`, `Status`,
+  `ValidNodePaths`) and non-GUID children never match; `reg.exe DELETE /f` per
+  GUID after a GC collect; `CurrentEnrollmentId` removed only when its data
+  matches a GUID deleted in the same run; all-roots readback refuses the commit
+  on any surviving canonical GUID; zero targets record `NotApplicable`.
+  Residual risk: the eight-root family is community-documented
+  (`C-0043`) - a GUID tree root the community script omits on some builds
+  would survive readback as... only roots in the explicit list are scanned, so
+  an unlisted root is never claimed removed (dossier notes the scope); stale
+  records outside the canonical GUID shape are preserved by design. Certs and
+  `EnterpriseMgmt` tasks are out of this switch's scope (stated in dossier).
+  Restore from the snapshot JSON or the working copy; no live endpoint run yet
+  (R7).
+- **Task root (`EnterpriseMgmtNonCritical`, claim `C-0045`).** Same XML
+  mechanics as the primary root: per-root presence guard, backup, before/after
+  proof, blocked-file refusal. Residual risk: a Config Refresh task in a
+  non-standard location stays enabled (presence-guarded, never guessed); the
+  ConfigRefresh registry state under `Enrollments\<ID>\ConfigRefresh` is only
+  removed when its GUID tree is removed by `-RemoveEnrollmentResidue`.
+- **`OMADMClient` fourth service target (claim `C-0044`).** Presence-guarded
+  `Start=4` with readback; residual risk: the service name is
+  third-party-documented only (no MicrosoftDocs table row, no archived `sc
+  qc`), so a Windows 11 build without the service records `NotApplicable`
+  (never a guessed name); OMA-DM client sessions stop after reboot only on
+  builds where the service exists (intended anti-MDM effect).
+- **Research negatives held (`AM-076`/`AM-077`).** `EntAppSvc` stays Manual
+  (MicrosoftDocs "No guidance"); `UevAgentService` is already default-disabled
+  ("Already disabled"). Residual risk: none added - no writes; community
+  CVE-era disable advice for `EntAppSvc` recorded, not implemented.
 
 ## Scope boundaries
 

@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 0.4.0
+.VERSION 0.5.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -32,7 +32,7 @@ PSScriptInfo
     -DisableRemoteManagementServices, -SetOobeUnattendAnswers,
     -DisableEnrollmentTasks, -DisableMdmPlatformServices,
     -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler,
-    -ExportCompressedCopy), the default-off
+    -RemoveEnrollmentResidue, -ExportCompressedCopy), the default-off
     catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
     the unverified options (-EnableUnverifiedWpbtValue,
@@ -50,13 +50,13 @@ PSScriptInfo
     out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
-    .\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -157,10 +157,10 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing OOBE unattend answers (Microsoft-Windows-Shell-Setup OOBE: HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - anti-MDM/anti-consumer OOBE, 21st increment (claim C-0028 SOURCED, Microsoft Learn ADK unattend docs). Creates the answer file when absent; merges only missing children into a validated existing file (existing values are never overwritten; unsafe files are refused). Default off: OOBE skips those pages, including the online-account prompt; local-account creation and the 25H2 bypassnro replacement are operator steps documented in docs/antimdm-scope.md. Included by -KitchenSink; an explicit -SetOobeUnattendAnswers:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $SetOobeUnattendAnswers,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling scheduled-task XML files under Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt (MDM enrollment-client tasks: auto-enrollment schedule, PushLaunch/PushRenewal and Schedule #N under each EnrollmentID) in the mounted image - anti-MDM, 21st increment (claim C-0030 SOURCED, Microsoft Learn Intune auto-enrollment troubleshooting). Presence-guarded: images without enrollment tasks record NotApplicable; each task XML is backed up, Settings/Enabled set to false, and readback-verified or the run refuses to commit. Default off: enrollment-management tasks stop running (re-enrollment diagnostics and repair flows are affected); restore = the per-task XML backup. Included by -KitchenSink; an explicit -DisableEnrollmentTasks:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling scheduled-task XML files under Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt and Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmtNonCritical (MDM enrollment-client tasks: auto-enrollment schedule, PushLaunch/PushRenewal and Schedule #N under each EnrollmentID, plus the Config Refresh "Schedule created by dm client to refresh settings" task under the NonCritical node - claim C-0045 SOURCED, Microsoft Windows IT Pro Blog Config Refresh article: the task is created in the Microsoft/Windows/EnterpriseMgmtNonCritical node and executes deviceenroller.exe) in the mounted image - anti-MDM, 21st increment (claim C-0030 SOURCED, Microsoft Learn Intune auto-enrollment troubleshooting), extended 24th increment. Presence-guarded per root: images without an enrollment task root record NotApplicable; each task XML is backed up, Settings/Enabled set to false, and readback-verified or the run refuses to commit. Default off: enrollment-management and Config Refresh tasks stop running (re-enrollment diagnostics, repair flows and MDM policy refresh are affected); restore = the per-task XML backup. Included by -KitchenSink; an explicit -DisableEnrollmentTasks:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $DisableEnrollmentTasks,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling MDM platform services (dmwappushservice, DmEnrollmentSvc, dcsvc) by setting Start=4 REG_DWORD under the offline SYSTEM hive - anti-MDM framing, 23rd increment (claims C-0035/C-0036 SOURCED service identity and role from the MicrosoftDocs service-guidelines table; C-0037 SOURCED-THIRD-PARTY service name for dcsvc). Presence-guarded: services absent from the image are recorded NotApplicable and never error. Default off: MDM/Intune push sync and device-enrollment activity stop working after reboot (the intended anti-MDM effect); community reports say Windows may revert a disabled dmwappushservice to Manual(Triggered) and sysprep flows may require it, and Microsoft documents the service as required on client devices (recorded in docs/antimdm-scope.md). Readback proves Start bytes only, not runtime non-start. Included by -KitchenSink; an explicit -DisableMdmPlatformServices:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to disabling MDM platform services (dmwappushservice, DmEnrollmentSvc, dcsvc, OMADMClient) by setting Start=4 REG_DWORD under the offline SYSTEM hive - anti-MDM framing, 23rd increment (claims C-0035/C-0036 SOURCED service identity and role from the MicrosoftDocs service-guidelines table; C-0037 SOURCED-THIRD-PARTY service name for dcsvc; 24th increment adds OMADMClient, claim C-0044 SOURCED-THIRD-PARTY Patch My PC MMP-C article service name - the MicrosoftDocs table contains no OMADMClient row, recorded in the claim limits, and the service key is presence-guarded exactly like dcsvc). Presence-guarded: services absent from the image are recorded NotApplicable and never error. Default off: MDM/Intune push sync, device-enrollment activity and OMA-DM client sessions stop working after reboot (the intended anti-MDM effect); community reports say Windows may revert a disabled dmwappushservice to Manual(Triggered) and sysprep flows may require it, and Microsoft documents the service as required on client devices (recorded in docs/antimdm-scope.md). Readback proves Start bytes only, not runtime non-start. Included by -KitchenSink; an explicit -DisableMdmPlatformServices:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $DisableMdmPlatformServices,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing provisioned Company Portal app packages (Package Name prefix Microsoft.CompanyPortal_) from the mounted image with DISM /Remove-ProvisionedAppxPackage - anti-MDM framing (Company Portal is the Microsoft-documented Intune client app for Windows), 23rd increment (claims C-0031/C-0038 SOURCED, C-0039 UNVERIFIED community-consistent package-name prefix). Presence-guarded: images without a provisioned Company Portal record NotApplicable; the pre-removal package list is written to evidence, absence is read back with a fresh /Get-ProvisionedAppxPackages, and any failed removal refuses the commit. Default off: Company Portal is unavailable to new users (per-user registrations in existing profiles are not touched; restore = the working copy or re-provision from an operator-retained package source). Requires -EvidenceManifestPath or -LogPath for the evidence directory. Included by -KitchenSink; an explicit -RemoveCompanyPortalAppx:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
@@ -168,6 +168,8 @@ param(
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing the ms-device-enrollment deep-link protocol handler key (SOFTWARE\Classes\ms-device-enrollment) from the offline SOFTWARE hive - anti-MDM framing (Microsoft Learn documents ms-device-enrollment: deep links as a supported enrollment path), 23rd increment (claims C-0040 SOURCED deep-link contract, C-0041 SOURCED-THIRD-PARTY machine-side Classes registration observed under HKCR). Presence-guarded: the whole key tree is snapshotted to evidence JSON first, then deleted with reg.exe DELETE /f, and key absence is read back; an absent key is NotApplicable (a manifest-based registration would be unverifiable offline and is recorded, never guessed). Default off: deep-link enrollment stops working; Settings-based enrollment paths stay covered by the policy rows. Requires -EvidenceManifestPath or -LogPath for the evidence directory; restore = re-create from the snapshot or the working copy. Included by -KitchenSink; an explicit -DisableEnrollmentUriHandler:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $DisableEnrollmentUriHandler,
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing MDM enrollment residue from the offline SOFTWARE hive: canonical-GUID subkey trees under Microsoft\Enrollments, Microsoft\Enrollments\Status, Microsoft\EnterpriseResourceManager\Tracked, Microsoft\PolicyManager\AdmxInstalled, Microsoft\PolicyManager\Providers, and Microsoft\Provisioning\OMADM\Accounts/Logger/Sessions - anti-MDM framing, 24th increment (claim C-0042 SOURCED: Microsoft Learn diagnose-enrollment documents manual removal of outdated enrollment entries under HKLM\SOFTWARE\Microsoft\Enrollments that survive unenrollment; claim C-0043 SOURCED-THIRD-PARTY: third-party removal scripts delete exactly this per-enrollment GUID family and preserve the housekeeping subkeys Context/Ownership/Status/ValidNodePaths). Shape-guarded: only subkeys matching the canonical [8,4,4,4,12] GUID shape are ever deleted - housekeeping subkeys and every non-GUID child (e.g. ExternallyManaged) are preserved by construction; roots with no GUID child record NotApplicable. Every targeted GUID key tree is snapshotted to evidence JSON first, deleted with reg.exe DELETE /f, and all roots are re-enumerated so any surviving GUID refuses the commit; the OMADM Logger CurrentEnrollmentId value is removed only when its data matches a GUID deleted in the same run (otherwise left and recorded). Default off: stale enrollment records that can block re-enrollment are removed; restore = re-create from the snapshot or the working copy. Requires -EvidenceManifestPath or -LogPath for the evidence directory. Included by -KitchenSink; an explicit -RemoveEnrollmentResidue:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveEnrollmentResidue,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to exporting the committed servicing result to a sibling *-compressed.wim with DISM /Export-Image /Compress:Max /CheckIntegrity and reporting its SHA-256 (spec section 3 step 12), 21st increment. Additive only: the committed working copy is never modified; an existing destination is refused, never overwritten; a failed export leaves the committed copy intact. Default off: no extra compressed copy is produced (disk-cost opt-in). Included by -KitchenSink; an explicit -ExportCompressedCopy:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $ExportCompressedCopy,
@@ -257,7 +259,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -372,20 +374,25 @@ $script:RemoteManagementServiceTargets = @(
     @{ Name = 'IntuneManagementExtension'; Claim = 'C-0027' }
 )
 $script:RemoteManagementServicesEvidence = @()
-# Anti-MDM MDM platform service targets (23rd increment): presence-guarded
-# Start=4 writes under the offline SYSTEM hive, opt-in via
-# -DisableMdmPlatformServices. Claims C-0035/C-0036 (SOURCED service
-# identity and role, MicrosoftDocs service-guidelines table) and C-0037
-# (SOURCED-THIRD-PARTY dcsvc service name). Boot-critical and
+# Anti-MDM MDM platform service targets (23rd increment; OMADMClient added
+# 24th increment): presence-guarded Start=4 writes under the offline SYSTEM
+# hive, opt-in via -DisableMdmPlatformServices. Claims C-0035/C-0036 (SOURCED
+# service identity and role, MicrosoftDocs service-guidelines table), C-0037
+# (SOURCED-THIRD-PARTY dcsvc service name) and C-0044 (SOURCED-THIRD-PARTY
+# OMADMClient service name from the same Patch My PC article; the MicrosoftDocs
+# table has no OMADMClient row - absence recorded in the claim limits).
+# Boot-critical and
 # never-disable services stay excluded by this explicit name list.
 $script:MdmPlatformServiceTargets = @(
     @{ Name = 'dmwappushservice'; Claim = 'C-0035'; Label = 'SOURCED' },
     @{ Name = 'DmEnrollmentSvc'; Claim = 'C-0036'; Label = 'SOURCED' },
-    @{ Name = 'dcsvc'; Claim = 'C-0037'; Label = 'SOURCED-THIRD-PARTY' }
+    @{ Name = 'dcsvc'; Claim = 'C-0037'; Label = 'SOURCED-THIRD-PARTY' },
+    @{ Name = 'OMADMClient'; Claim = 'C-0044'; Label = 'SOURCED-THIRD-PARTY' }
 )
 $script:MdmPlatformServicesEvidence = @()
 $script:CompanyPortalAppxResults = @()
 $script:EnrollmentUriHandlerEvidence = $null
+$script:EnrollmentResidueEvidence = $null
 $script:OobeAnswersResult = $null
 $script:EnrollmentTaskResults = @()
 $script:WorkplacePageHideEvidence = $null
@@ -862,7 +869,7 @@ function Get-OfflineNestedWs2PhaseResults {
         [pscustomobject]@{ phase = 'Inventory'; status = $inventoryStatus; reason = if ($RunCompleted) { 'Finite offline file and hive inventories ran; no live join, service, current-user, or token state was simulated.' } else { 'Servicing did not complete; inventory completeness is unknown.' } },
         [pscustomobject]@{ phase = 'Plan'; status = $planStatus; reason = if ($RunCompleted) { 'Image policy catalogue was selected for this offline image; no incident-specific enrollment was selected.' } else { 'No complete offline plan result is available because servicing did not complete.' } },
         [pscustomobject]@{ phase = 'RiskGate'; status = $riskGateStatus; reason = $riskGateReason; checks = $offlineRiskChecks },
-        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, enrollment leftovers, certificates, or persistence findings; no live enrollment linkage exists offline.' },
+        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings; no live enrollment linkage exists offline. Enrollment registry residue is removable only through the explicit opt-in -RemoveEnrollmentResidue (24th increment, GUID-scoped with evidence snapshot); WS2 itself never removes it.' },
         [pscustomobject]@{ phase = 'ReEnrollmentReduction'; status = $configurationStatus; reason = if (-not $ReductionAttempted -and $RunCompleted) { 'No enrollment-reduction catalogue rows were selected; nothing was applied.' } elseif ($Committed) { 'Only the configured offline policy catalogue was committed; it does not guarantee future enrollment prevention.' } elseif ($Discarded) { 'Policy writes were made only in the temporary mount and then discarded; no serviced-image policy state remains.' } else { 'No committed configuration result is available.' } },
         [pscustomobject]@{ phase = 'Verify'; status = $verifyStatus; reason = if (-not $VerificationEnabled) { 'Value verification was explicitly skipped.' } elseif (-not $RunCompleted) { 'Verification did not pass or the run did not complete.' } elseif (-not $ValuesSelected) { 'No catalogue values were selected; there was nothing to reread.' } elseif ($VerificationPassed) { 'Configured values were reread before unload; runtime/OOBE behavior remains unverified.' } else { 'Verification did not pass or the run did not complete.' } },
         [pscustomobject]@{ phase = 'Rollback'; status = $rollbackStatus; reason = if ($Discarded) { 'Mounted changes were discarded; this does not restore any live endpoint state.' } elseif ($Committed) { 'No rollback was performed; use the verified backup/working copy recovery procedure if needed.' } else { 'Rollback outcome is unknown because servicing did not complete.' } }
@@ -1052,6 +1059,44 @@ function Write-EvidenceManifest {
             evidence_label = 'SOURCED-THIRD-PARTY'
             goal        = 'G2'
             runtime_validation = 'R7 human gate: confirm ms-device-enrollment: links no longer launch the enrollment app on a booted image.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:EnrollmentResidueEvidence) {
+        $residueEv = $script:EnrollmentResidueEvidence
+        $residueBefore = ''
+        $residueAfter = ''
+        if ([string]$residueEv.result -eq 'AppliedOffline') {
+            $residueBefore = ([string]$residueEv.guid_keys_deleted) + ' canonical-GUID enrollment residue key tree(s) present across 8 roots'
+            $residueAfter = '0 surviving canonical-GUID children (all-roots readback)'
+        }
+        elseif ([string]$residueEv.result -eq 'NotApplicable') {
+            $residueBefore = '0 canonical-GUID enrollment residue key trees'
+            $residueAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $residueBefore = 'enumeration or readback incomplete'
+            $residueAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE'
+            path        = 'Microsoft\Enrollments (+ Status, EnterpriseResourceManager\Tracked, PolicyManager\AdmxInstalled, PolicyManager\Providers, Provisioning\OMADM\Accounts/Logger/Sessions)'
+            name        = '(canonical-GUID subkey trees)'
+            type        = 'REG-KEY-TREE'
+            desired     = 'absent (GUID shape only; housekeeping and non-GUID children preserved)'
+            before      = $residueBefore
+            after       = $residueAfter
+            passed      = ([string]$residueEv.result -eq 'AppliedOffline')
+            note        = [string]$residueEv.note
+            result      = [string]$residueEv.result
+            catalogue_id = 'ENROLLMENT-RESIDUE-REMOVE'
+            claims      = @('C-0042', 'C-0043')
+            evidence_label = 'SOURCED-THIRD-PARTY'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm no canonical-GUID enrollment residue remains under the eight roots and that Settings > Accounts > Access work or school shows no stale enrollment; restore = snapshot JSON re-create or working copy.'
             still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -3925,7 +3970,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.4.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.5.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -4817,11 +4862,11 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.4.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.5.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -7068,7 +7113,7 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.4.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.5.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
     Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
     Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
@@ -7097,7 +7142,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '0.4.0'
+$script:PayloadVersion = '0.5.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -8345,7 +8390,7 @@ exit 0
     }
     $configObject = [ordered]@{
         schema                 = 'wimservicer-firstboot-config/1'
-        payload_version        = '0.4.0'
+        payload_version        = '0.5.0'
         servicer_sha256        = $ServicerSha256
         run_id                 = $RunId
         nvram_mode             = $NvramMode
@@ -8630,7 +8675,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.4.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.5.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -8818,6 +8863,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('DisableMdmPlatformServices')) { $DisableMdmPlatformServices = $true }
         if (-not $PSBoundParameters.ContainsKey('RemoveCompanyPortalAppx')) { $RemoveCompanyPortalAppx = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentUriHandler')) { $DisableEnrollmentUriHandler = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveEnrollmentResidue')) { $RemoveEnrollmentResidue = $true }
         if (-not $PSBoundParameters.ContainsKey('SetOobeUnattendAnswers')) { $SetOobeUnattendAnswers = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentTasks')) { $DisableEnrollmentTasks = $true }
         if (-not $PSBoundParameters.ContainsKey('ExportCompressedCopy')) { $ExportCompressedCopy = $true }
@@ -8828,9 +8874,9 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
         if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-0.4.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-0.5.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"
@@ -9046,6 +9092,9 @@ try {
         }
         if ($DisableEnrollmentUriHandler) {
             Write-StatusLog 'Would remove the ms-device-enrollment deep-link protocol handler key (SOFTWARE\Classes\ms-device-enrollment; snapshot to evidence JSON first, reg.exe DELETE /f, readback; absent key stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($RemoveEnrollmentResidue) {
+            Write-StatusLog 'Would remove MDM enrollment residue (canonical-GUID subkey trees under Microsoft\Enrollments, Enrollments\Status, EnterpriseResourceManager\Tracked, PolicyManager\AdmxInstalled, PolicyManager\Providers and Provisioning\OMADM\Accounts/Logger/Sessions; housekeeping subkeys and non-GUID children preserved; snapshot to evidence JSON first, reg.exe DELETE /f per GUID, all-roots readback; no GUID anywhere stays NotApplicable; Logger CurrentEnrollmentId removed only when it matches a deleted GUID); opt-in, not executed under -WhatIf.' -Level Warning
         }
         if ($SetOobeUnattendAnswers) {
             Write-StatusLog 'Would write OOBE unattend answers (HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - create-or-merge with backup, validation and readback; opt-in, not executed under -WhatIf.' -Level Warning
@@ -9699,23 +9748,33 @@ try {
 
         # --- Anti-MDM: EnterpriseMgmt enrollment-task disable (opt-in
         # -DisableEnrollmentTasks, 21st increment; claim C-0030 SOURCED, Microsoft
-        # Learn Intune auto-enrollment troubleshooting). Presence-guarded per file:
-        # no EnterpriseMgmt tree -> NotApplicable; per-file backup + Settings/Enabled
-        # flip + readback; any Blocked file refuses the commit at the aggregate gate.
+        # Learn Intune auto-enrollment troubleshooting; extended 24th increment to
+        # the sibling EnterpriseMgmtNonCritical root, claim C-0045 SOURCED,
+        # Microsoft Windows IT Pro Blog: Config Refresh creates its refresh task
+        # in the Microsoft/Windows/EnterpriseMgmtNonCritical node and executes
+        # deviceenroller.exe). Presence-guarded per root: no task root ->
+        # NotApplicable; per-file backup + Settings/Enabled flip + readback;
+        # any Blocked file refuses the commit at the aggregate gate.
         # Default off; -WhatIf discloses the plan only.
         $script:EnrollmentTaskResults = @()
         if ($DisableEnrollmentTasks) {
-            $enrollTaskRoot = Join-Path $script:MountDirPath 'Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt'
+            $enrollTaskRoots = @(
+                @{ Label = 'EnterpriseMgmt'; Relative = 'Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt' },
+                @{ Label = 'EnterpriseMgmtNonCritical'; Relative = 'Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmtNonCritical' }
+            )
             $enrollTaskEvidenceDir = Get-Ws1EvidenceDirectory
+            foreach ($enrollTaskRootSpec in $enrollTaskRoots) {
+            $enrollTaskRootLabel = [string]$enrollTaskRootSpec.Label
+            $enrollTaskRoot = Join-Path $script:MountDirPath ([string]$enrollTaskRootSpec.Relative)
             if (-not (Test-Path -LiteralPath $enrollTaskRoot -PathType Container)) {
-                $script:EnrollmentTaskResults += [pscustomobject]@{ task = 'Microsoft\Windows\EnterpriseMgmt'; claim = 'C-0030'; result = 'NotApplicable'; reason = 'No EnterpriseMgmt task directory in this image (no enrollment tasks present).'; passed = $true }
-                Write-StatusLog 'EnterpriseMgmt enrollment tasks: no task directory in this image (NotApplicable; no write).'
+                $script:EnrollmentTaskResults += [pscustomobject]@{ task = ('Microsoft\Windows\' + $enrollTaskRootLabel); claim = 'C-0030'; result = 'NotApplicable'; reason = 'No ' + $enrollTaskRootLabel + ' task directory in this image (no enrollment tasks present).'; passed = $true }
+                Write-StatusLog ($enrollTaskRootLabel + ' enrollment tasks: no task directory in this image (NotApplicable; no write).')
             }
             else {
                 $enrollTaskFiles = @(Get-ChildItem -LiteralPath $enrollTaskRoot -Recurse -File -ErrorAction Stop)
                 if ($enrollTaskFiles.Count -eq 0) {
-                    $script:EnrollmentTaskResults += [pscustomobject]@{ task = 'Microsoft\Windows\EnterpriseMgmt'; claim = 'C-0030'; result = 'NotApplicable'; reason = 'EnterpriseMgmt directory exists but contains no task files.'; passed = $true }
-                    Write-StatusLog 'EnterpriseMgmt enrollment tasks: directory empty (NotApplicable; no write).'
+                    $script:EnrollmentTaskResults += [pscustomobject]@{ task = ('Microsoft\Windows\' + $enrollTaskRootLabel); claim = 'C-0030'; result = 'NotApplicable'; reason = $enrollTaskRootLabel + ' directory exists but contains no task files.'; passed = $true }
+                    Write-StatusLog ($enrollTaskRootLabel + ' enrollment tasks: directory empty (NotApplicable; no write).')
                 }
                 else {
                     $enrollApplied = 0
@@ -9733,11 +9792,12 @@ try {
                         else { $enrollNoChange++ }
                         Write-StatusLog ("Enrollment task " + $enrollRel + ': ' + $enrollState + ' - ' + [string]$enrollAction.reason)
                     }
-                    Write-StatusLog ("EnterpriseMgmt enrollment-task disable summary: applied=" + $enrollApplied + ', already-disabled/other=' + $enrollNoChange + ', not-present=' + $enrollNotApplicable + ', blocked=' + $enrollBlocked + ' (of ' + $enrollTaskFiles.Count + ' file(s)).')
+                    Write-StatusLog ($enrollTaskRootLabel + ' enrollment-task disable summary: applied=' + $enrollApplied + ', already-disabled/other=' + $enrollNoChange + ', not-present=' + $enrollNotApplicable + ', blocked=' + $enrollBlocked + ' (of ' + $enrollTaskFiles.Count + ' file(s)).')
                     if ($enrollBlocked -gt 0) {
-                        throw ("$enrollBlocked EnterpriseMgmt enrollment task file(s) recorded Blocked (see log); refusing to commit on an unverified task state.")
+                        throw ("$enrollBlocked " + $enrollTaskRootLabel + " enrollment task file(s) recorded Blocked (see log); refusing to commit on an unverified task state.")
                     }
                 }
+            }
             }
         }
         else {
@@ -9800,13 +9860,18 @@ try {
         }
 
         # --- Opt-in MDM platform service disable (23rd increment, anti-MDM
-        # framing): dmwappushservice routes WAP push messages and synchronizes
-        # device-management sessions and DmEnrollmentSvc performs device
-        # enrollment activities (both SOURCED from the MicrosoftDocs
-        # service-guidelines table, claims C-0035/C-0036); dcsvc is the
-        # third-party-documented service name for the WinDC/Declared
-        # Configuration engine (claim C-0037 SOURCED-THIRD-PARTY; the WinDC
-        # dual-enrollment contract itself is SOURCED on Microsoft Learn).
+        # framing; OMADMClient target added 24th increment): dmwappushservice
+        # routes WAP push messages and synchronizes device-management sessions
+        # and DmEnrollmentSvc performs device enrollment activities (both
+        # SOURCED from the MicrosoftDocs service-guidelines table, claims
+        # C-0035/C-0036); dcsvc is the third-party-documented service name for
+        # the WinDC/Declared Configuration engine (claim C-0037
+        # SOURCED-THIRD-PARTY; the WinDC dual-enrollment contract itself is
+        # SOURCED on Microsoft Learn); OMADMClient is the third-party-
+        # documented OMA-DM client service name from the same Patch My PC
+        # article (claim C-0044 SOURCED-THIRD-PARTY - the MicrosoftDocs table
+        # contains no OMADMClient row, recorded in the claim limits, and the
+        # service key is presence-guarded exactly like dcsvc).
         # Same contract as the remote-management list: presence-guarded
         # Start=4 under the offline SYSTEM hive, absent key = NotApplicable,
         # non-numeric Start = Blocked, readback proves bytes only; default
@@ -10431,6 +10496,208 @@ try {
             Write-StatusLog 'Enrollment deep-link handler removal skipped: opt-in switch not selected; SOFTWARE\Classes\ms-device-enrollment unchanged.'
         }
 
+        # --- Opt-in MDM enrollment-residue removal (24th increment, anti-MDM
+        # framing): Microsoft Learn diagnose-enrollment documents that outdated
+        # enrollment entries under HKLM\SOFTWARE\Microsoft\Enrollments can
+        # survive unenrollment and that removing the registry key manually is
+        # a resolution (claim C-0042 SOURCED); third-party removal scripts
+        # delete exactly this per-enrollment GUID family - Enrollments\<ID>,
+        # Enrollments\Status\<ID>, EnterpriseResourceManager\Tracked\<ID>,
+        # PolicyManager\AdmxInstalled\<ID>, PolicyManager\Providers\<ID>,
+        # Provisioning\OMADM\Accounts|Logger|Sessions\<ID> - while preserving
+        # the housekeeping subkeys Context/Ownership/Status/ValidNodePaths
+        # (claim C-0043 SOURCED-THIRD-PARTY). Shape-guarded: only canonical
+        # [8,4,4,4,12] GUID children are ever deleted; housekeeping subkeys
+        # and every non-GUID child (e.g. ExternallyManaged) are preserved by
+        # construction. Every targeted tree is snapshotted to evidence JSON
+        # first, deleted with reg.exe DELETE /f, and all roots are
+        # re-enumerated so any surviving GUID (or an unreadable root, which
+        # would make completeness unprovable) refuses the commit. The OMADM
+        # Logger CurrentEnrollmentId value is removed only when its data
+        # matches a GUID deleted in the same run; otherwise it is left and
+        # recorded. Absence of every GUID target records NotApplicable.
+        # Requires an evidence directory; default off.
+        if ($RemoveEnrollmentResidue) {
+            $residueEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($residueEvidenceDir)) {
+                throw 'Enrollment residue removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $residueEvidenceDir -PathType Container)) {
+                throw "Enrollment residue evidence directory does not exist: '$residueEvidenceDir'."
+            }
+            $residueGuidPattern = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+            $residueRoots = @(
+                'Microsoft\Enrollments',
+                'Microsoft\Enrollments\Status',
+                'Microsoft\EnterpriseResourceManager\Tracked',
+                'Microsoft\PolicyManager\AdmxInstalled',
+                'Microsoft\PolicyManager\Providers',
+                'Microsoft\Provisioning\OMADM\Accounts',
+                'Microsoft\Provisioning\OMADM\Logger',
+                'Microsoft\Provisioning\OMADM\Sessions'
+            )
+            $residueTargetKeys = New-Object 'System.Collections.Generic.List[string]'
+            $residueRootSummaries = New-Object 'System.Collections.Generic.List[object]'
+            $residueScanBlocked = @()
+            foreach ($residueRoot in $residueRoots) {
+                $residueChildGuids = @()
+                $residueRootStatus = 'unknown'
+                $residueSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $residueRoot -MaximumSubKeys 128)
+                foreach ($residueSub in $residueSubs) {
+                    if ($null -eq $residueSub) { continue }
+                    $residueSubStatus = [string]$residueSub.Status
+                    if ($residueSubStatus -eq 'MissingOrInaccessible') { $residueRootStatus = 'absent'; continue }
+                    if ($residueSubStatus -eq 'KeyEmpty') { if ($residueRootStatus -ne 'absent') { $residueRootStatus = 'empty' }; continue }
+                    if ($residueSubStatus -eq 'LimitReached') { $residueRootStatus = 'LimitReached'; $residueScanBlocked += "$residueRoot : subkey limit reached before enumeration completed; completeness unprovable."; continue }
+                    if ($residueSubStatus -eq 'ReadError') { $residueRootStatus = 'ReadError'; $residueScanBlocked += "$residueRoot : $($residueSub.Error)"; continue }
+                    if ($residueSubStatus -eq 'Read') {
+                        if ($residueRootStatus -ne 'LimitReached' -and $residueRootStatus -ne 'ReadError') { $residueRootStatus = 'present' }
+                        $residueChildName = [string]$residueSub.SubKeyName
+                        if (-not [string]::IsNullOrWhiteSpace($residueChildName) -and $residueChildName -match $residueGuidPattern) {
+                            $residueChildGuids += $residueChildName
+                        }
+                    }
+                }
+                $residueRootSummaries.Add([ordered]@{ root = $residueRoot; status = $residueRootStatus; guid_children = @($residueChildGuids).Count })
+                foreach ($residueChildGuid in $residueChildGuids) {
+                    $residueTargetKeys.Add(($residueRoot + '\' + $residueChildGuid))
+                }
+            }
+            if ($residueScanBlocked.Count -gt 0) {
+                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = @($residueRootSummaries); guid_keys_deleted = 0; snapshot = ''; logger_value = 'not evaluated'; note = ('Pre-delete scan blocked: ' + ($residueScanBlocked -join ' ')) }
+                throw ('Enrollment residue pre-delete scan blocked (' + ($residueScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            # Logger CurrentEnrollmentId: capture before any delete; removed
+            # later only when its data matches a GUID deleted in this run.
+            $residueLoggerValue = $null
+            $residueLoggerRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath 'Microsoft\Provisioning\OMADM\Logger' -MaximumValues 64)
+            foreach ($residueLoggerRecord in $residueLoggerRecords) {
+                if ($null -ne $residueLoggerRecord -and [string]$residueLoggerRecord.Status -eq 'Read' -and [string]$residueLoggerRecord.ValueName -eq 'CurrentEnrollmentId') {
+                    $residueLoggerValue = [string]$residueLoggerRecord.Data
+                }
+            }
+            if ($residueTargetKeys.Count -eq 0) {
+                $residueLoggerNote = ''
+                if ($null -ne $residueLoggerValue -and -not [string]::IsNullOrWhiteSpace($residueLoggerValue)) {
+                    $residueLoggerNote = ' Logger CurrentEnrollmentId is present but no canonical-GUID enrollment key exists anywhere in scope; value left in place (never deleted without a matching GUID removal).'
+                }
+                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'NotApplicable'; roots = @($residueRootSummaries); guid_keys_deleted = 0; snapshot = ''; logger_value = 'unchanged'; note = ('No canonical-GUID enrollment residue in any of the ' + @($residueRoots).Count + ' roots (NotApplicable; no write).' + $residueLoggerNote) }
+                Write-StatusLog ('Enrollment residue: no canonical-GUID enrollment residue in any of the ' + @($residueRoots).Count + ' roots (NotApplicable; no write).' + $residueLoggerNote)
+            }
+            else {
+                $residueSnapshotPath = Join-Path $residueEvidenceDir ("enrollment-residue-prestate-" + $runId + ".json")
+                $residueSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                $residueSnapshotBlocked = @()
+                foreach ($residueTargetKey in $residueTargetKeys) {
+                    $residueQueue = New-Object 'System.Collections.Queue'
+                    $residueQueue.Enqueue([string]$residueTargetKey)
+                    $residueVisited = 0
+                    while ($residueQueue.Count -gt 0 -and $residueVisited -lt 256) {
+                        $residueVisited++
+                        $residueCurrent = [string]$residueQueue.Dequeue()
+                        $residueValues = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $residueCurrent -MaximumValues 64)
+                        $residueKeyHasValues = $false
+                        foreach ($residueValue in $residueValues) {
+                            if ($residueValue.Status -eq 'Read') {
+                                $residueKeyHasValues = $true
+                                if ($residueSnapshotRecords.Count -ge 4096) { $residueSnapshotBlocked += "snapshot record cap reached at $residueCurrent"; break }
+                                $residueSnapshotRecords.Add([ordered]@{ key = $residueCurrent; value = [string]$residueValue.ValueName; kind = [string]$residueValue.Kind; data = $residueValue.Data })
+                            }
+                            elseif ($residueValue.Status -eq 'KeyEmpty') {
+                                $residueSnapshotRecords.Add([ordered]@{ key = $residueCurrent; value = ''; kind = 'REG-KEY-EMPTY'; data = $null })
+                            }
+                            elseif ($residueValue.Status -eq 'ReadError' -or $residueValue.Status -eq 'LimitReached') {
+                                $residueSnapshotBlocked += "$residueCurrent : $($residueValue.Status) during prestate snapshot"
+                            }
+                        }
+                        if ($residueSnapshotBlocked.Count -gt 0) { break }
+                        $residueSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $residueCurrent -MaximumSubKeys 64)
+                        foreach ($residueSub in $residueSubs) {
+                            if ($null -eq $residueSub) { continue }
+                            if ($residueSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$residueSub.SubKeyName)) {
+                                $residueQueue.Enqueue($residueCurrent + '\' + [string]$residueSub.SubKeyName)
+                            }
+                            elseif ($residueSub.Status -eq 'LimitReached' -or $residueSub.Status -eq 'ReadError') {
+                                $residueSnapshotBlocked += "$residueCurrent : $($residueSub.Status) during prestate snapshot"
+                            }
+                        }
+                        if ($residueVisited -ge 256 -and $residueQueue.Count -gt 0) {
+                            $residueSnapshotBlocked += "$residueTargetKey : snapshot walk visited-cap reached with keys remaining"
+                        }
+                    }
+                    if ($residueSnapshotBlocked.Count -gt 0) { break }
+                }
+                if ($residueSnapshotBlocked.Count -gt 0) {
+                    $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = @($residueRootSummaries); guid_keys_deleted = 0; snapshot = ''; logger_value = 'not evaluated'; note = ('Prestate snapshot incomplete: ' + ($residueSnapshotBlocked -join ' ')) }
+                    throw ('Enrollment residue prestate snapshot incomplete (' + ($residueSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
+                }
+                $residueLoggerMatchesGuid = $false
+                if ($null -ne $residueLoggerValue -and -not [string]::IsNullOrWhiteSpace($residueLoggerValue)) {
+                    foreach ($residueTargetKey in $residueTargetKeys) {
+                        $residueTargetGuid = [string]$residueTargetKey.Substring($residueTargetKey.LastIndexOf('\') + 1)
+                        if ([string]$residueLoggerValue -ieq $residueTargetGuid) { $residueLoggerMatchesGuid = $true; break }
+                    }
+                    if ($residueLoggerMatchesGuid) {
+                        $residueSnapshotRecords.Add([ordered]@{ key = 'Microsoft\Provisioning\OMADM\Logger'; value = 'CurrentEnrollmentId'; kind = 'REG_SZ'; data = $residueLoggerValue })
+                    }
+                }
+                $utf8NoBomResidue = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($residueSnapshotPath, (ConvertTo-Json -InputObject @($residueSnapshotRecords) -Depth 6), $utf8NoBomResidue)
+                Write-StatusLog "Enrollment residue snapshot: $(@($residueSnapshotRecords).Count) value record(s) for $(@($residueTargetKeys).Count) GUID key tree(s) stored at '$residueSnapshotPath' before any delete."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                foreach ($residueTargetKey in $residueTargetKeys) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$($script:SoftwareHiveName)\$residueTargetKey", '/f') -Description 'reg.exe DELETE enrollment-residue GUID key'
+                }
+                $residueLoggerDeleted = $false
+                if ($residueLoggerMatchesGuid) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$($script:SoftwareHiveName)\Microsoft\Provisioning\OMADM\Logger", '/v', 'CurrentEnrollmentId', '/f') -Description 'reg.exe DELETE matching CurrentEnrollmentId value'
+                    $residueLoggerDeleted = $true
+                }
+                # Readback: every root re-enumerated; any surviving canonical
+                # GUID (or an unreadable root) refuses the commit.
+                $residueSurvivors = @()
+                foreach ($residueRoot in $residueRoots) {
+                    $residueSubsAfter = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $residueRoot -MaximumSubKeys 128)
+                    foreach ($residueSub in $residueSubsAfter) {
+                        if ($null -eq $residueSub) { continue }
+                        $residueSubStatus = [string]$residueSub.Status
+                        if ($residueSubStatus -eq 'LimitReached' -or $residueSubStatus -eq 'ReadError') {
+                            $residueSurvivors += "$residueRoot : $residueSubStatus during readback"
+                            continue
+                        }
+                        if ($residueSubStatus -eq 'Read') {
+                            $residueChildName = [string]$residueSub.SubKeyName
+                            if (-not [string]::IsNullOrWhiteSpace($residueChildName) -and $residueChildName -match $residueGuidPattern) {
+                                $residueSurvivors += ($residueRoot + '\' + $residueChildName)
+                            }
+                        }
+                    }
+                }
+                if ($residueLoggerDeleted) {
+                    $residueLoggerAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath 'Microsoft\Provisioning\OMADM\Logger' -MaximumValues 64)
+                    foreach ($residueLoggerRecord in $residueLoggerAfter) {
+                        if ($null -ne $residueLoggerRecord -and [string]$residueLoggerRecord.Status -eq 'Read' -and [string]$residueLoggerRecord.ValueName -eq 'CurrentEnrollmentId') {
+                            $residueSurvivors += 'Microsoft\Provisioning\OMADM\Logger\CurrentEnrollmentId'
+                        }
+                    }
+                }
+                if ($residueSurvivors.Count -gt 0) {
+                    $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = @($residueRootSummaries); guid_keys_deleted = @($residueTargetKeys).Count; snapshot = $residueSnapshotPath; logger_value = $(if ($residueLoggerDeleted) { 'delete attempted' } else { 'unchanged' }); note = ('Still present after reg.exe DELETE readback: ' + ($residueSurvivors -join ', ') + '; refusing to commit.') }
+                    throw ('Enrollment residue readback failed: ' + ($residueSurvivors -join ', ') + ' still present after reg.exe DELETE. Refusing to commit.')
+                }
+                $script:VerifyPassed++
+                $residueLoggerOutcome = 'unchanged (no GUID match in this run)'
+                if ($residueLoggerDeleted) { $residueLoggerOutcome = 'removed (matched a GUID deleted in this run)' }
+                elseif ($null -ne $residueLoggerValue -and -not [string]::IsNullOrWhiteSpace($residueLoggerValue)) { $residueLoggerOutcome = 'left in place (data did not match any GUID deleted in this run)' }
+                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'AppliedOffline'; roots = @($residueRootSummaries); guid_keys_deleted = @($residueTargetKeys).Count; snapshot = $residueSnapshotPath; logger_value = $residueLoggerOutcome; note = 'Canonical-GUID enrollment residue trees snapshotted to evidence then deleted; all-roots readback confirms zero surviving GUID children (bytes only; post-boot re-enrollment block removal is an R7 observation).' }
+                Write-StatusLog ("Enrollment residue removed: " + (@($residueTargetKeys).Count) + " canonical-GUID key tree(s) deleted; all-roots readback clean; Logger CurrentEnrollmentId: " + $residueLoggerOutcome + " (snapshot: $residueSnapshotPath).") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Enrollment residue removal skipped: opt-in switch not selected; SOFTWARE hive enrollment residue unchanged.'
+        }
+
         # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded
         # here (Inventoried/Planned/AppliedOffline/StagedFirstBoot/NotApplicable/
         # DeferredBlocked/Blocked); nothing is silently skipped.
@@ -10735,7 +11002,7 @@ finally {
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
-                    script_version            = '0.4.0'
+                    script_version            = '0.5.0'
                     script_path               = $PSCommandPath
                     script_sha256             = $scriptHash
                     started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')

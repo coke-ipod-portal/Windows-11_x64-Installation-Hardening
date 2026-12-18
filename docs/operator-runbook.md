@@ -1,6 +1,6 @@
-# Operator runbook: WIM-Servicer-0.4.0.ps1 (offline WIM servicing)
+# Operator runbook: WIM-Servicer-0.5.0.ps1 (offline WIM servicing)
 
-**Status:** operator guidance tied to the current script (`WIM-Servicer-0.4.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remains not run.
+**Status:** operator guidance tied to the current script (`WIM-Servicer-0.5.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remains not run.
 
 ## 1) Scope (binding, unless explicitly changed)
 
@@ -60,7 +60,7 @@ The 177 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 
 ```powershell
 # Preview only: no log, backup, directory, mount, or registry writes.
-.\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WhatIf
+.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WhatIf
 ```
 
 Expected: script validates host/admin/args, accepts the positive operator-supplied index without native DISM enumeration/metadata validation, prints plan (including omissions and planned paths), lists "Would set ..." entries, prints `Preview only: no log, backup, directory, mount or registry writes.` and exits without creating script-owned log/backup/working-copy/mount/registry changes. It emits `Preview: no native DISM command is invoked`. An omitted/zero index is refused before prompting; a positive index is not evidence of validity. If you pass `-LogPath` with `-WhatIf`, preview still performs no script-owned writes. For maximum scope in one flag, add `-KitchenSink`: the run log discloses `-KitchenSink enabled maximum explicit opt-ins: ...` listing every expanded switch (reversible capability switches, default-off catalogue gates, unverified options, and the destructive-write staging `-StageFirstBootPayload`/`-StageFirstLogonTask`/`-ConfirmNvramAggressiveDeletion` with `-NvramMode Aggressive`), and the plan shows each resulting line (WPBT opt-in write, first-boot emission plan, gated catalogue rows). Every expanded flag can be opted back out with an explicit `-<name>:$false`, and an explicit `-NvramMode:<value>` keeps your mode; `Skip*`, `-Discard`, `-Force`, `-SkipVerification`, WS2-set parameters, and operator-supplied values such as `-EgressBlockListPath` are never set.
@@ -68,7 +68,7 @@ Expected: script validates host/admin/args, accepts the positive operator-suppli
 ## 6) Discard rehearsal (real servicing, no commit), recommended before commit
 
 ```powershell
-.\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
+.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
 ```
 
 Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerShell preference; script sets confirm behavior only after approval for cleanup safety), creates `<WorkingCopyPath>.bak` (fails if it exists) and verifies SHA-256 match before mount, mounts image, performs read-only inventories, loads/unloads hives, applies registry writes to mounted offline hives, verifies readback (unless `-SkipVerification`), unloads hives before unmount, then DISM unmounts with `/Discard`. Source WIM content should remain unchanged; verify by comparing source hash before/after. Treat "DISM reported successful discard" as requiring your own hash/check before use.
@@ -76,7 +76,7 @@ Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerSh
 ## 7) Apply (commit), only after preview, discard rehearsal and backups check out
 
 ```powershell
-.\WIM-Servicer-0.4.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -LogPath C:\logs\wim-servicer-apply.log -Confirm
+.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -LogPath C:\logs\wim-servicer-apply.log -Confirm
 ```
 
 Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Commit /CheckIntegrity` (only when not `-Discard` and not `-WhatIf`). The commit is applied to `C:\work\serviced.wim`; the source `install-copy.wim` remains unchanged. `-Confirm` (or `-WhatIf`) is required by the confirmation contract for commit-capable runs; without an approved `ShouldProcess` decision the script exits without mounting or writing. The log reports writes/verification counts and `committed: True`. A failed verification refuses commit (`throw` before commit path). A failed hive unload is treated as error and commit is not taken.
@@ -158,6 +158,18 @@ Manual recovery (conservative): close open handles; run `DISM /Get-MountedImageI
   - `-DisableEnrollmentUriHandler`: re-create the key tree from the
     `enrollment-uri-handler-prestate-*.json` snapshot (values only; security
     descriptors are not in the snapshot), or restore the working copy.
+- **24th-increment opt-ins (per-action restore, offline or from evidence):**
+  - `-RemoveEnrollmentResidue`: restore each deleted GUID key (and the
+    `CurrentEnrollmentId` value when it was removed) from the
+    `enrollment-residue-prestate-*.json` snapshot via `reg.exe IMPORT`/manual
+    re-creation, or restore the working copy. The snapshot records values and
+    subkey names only (no security descriptors).
+  - `-DisableEnrollmentTasks` (second root): restore per-task XML backups
+    (`EnrollmentTask-*.xml.bak-*`) for `EnterpriseMgmtNonCritical` exactly as
+    for the primary root.
+  - `-DisableMdmPlatformServices` (fourth target): set `OMADMClient` `Start`
+    back to its recorded before-value (`reg add` offline / `sc config
+    OMADMClient start= <type>` live) when the run evidence recorded a write.
 
 
 ## 12) Endpoint procedures & diagnostics (operator-run, never automated)
