@@ -1,9 +1,9 @@
 {
   "schema": "antimdm-artifact-dossier/1",
-  "generated": "2026-12-17 (26th increment: device-join identity, Autopilot profile residue, Intune Management Extension records AM-080..AM-082; 24th increment: enrollment-residue removal, OMADMClient target, EnterpriseMgmtNonCritical task root, EntAppSvc/UevAgent LEAVE records; 23rd increment: MDM platform services, Company Portal removal, ms-device-enrollment handler, WinDC, tenant-toggle, Autopilot records). 25th increment: records 77 -> 79 (AM-078 MDM enrollment certificates REMOVE, AM-079 legacy MDM agent residue REMOVE; REMOVE 2 -> 4). 27th increment: records 82 -> 86 (AM-083..AM-086 network residue, provisioning packages, policy tattoo, enrollment task cache; REMOVE 7 -> 11).",
+  "generated": "2026-12-17 (26th increment: device-join identity, Autopilot profile residue, Intune Management Extension records AM-080..AM-082; 24th increment: enrollment-residue removal, OMADMClient target, EnterpriseMgmtNonCritical task root, EntAppSvc/UevAgent LEAVE records; 23rd increment: MDM platform services, Company Portal removal, ms-device-enrollment handler, WinDC, tenant-toggle, Autopilot records). 25th increment: records 77 -> 79 (AM-078 MDM enrollment certificates REMOVE, AM-079 legacy MDM agent residue REMOVE; REMOVE 2 -> 4). 27th increment: records 82 -> 86 (AM-083..AM-086 network residue, provisioning packages, policy tattoo, enrollment task cache; REMOVE 7 -> 11). 28th increment: records 86 -> 87 (AM-087; REMOVE 11 -> 12).",
   "build_scope": "Windows 11 x64 offline image (WS1), script WIM-Servicer-0.8.0",
   "dispositions": {
-    "REMOVE": 11,
+    "REMOVE": 12,
     "DISABLE": 6,
     "SET": 18,
     "LEAVE": 51
@@ -1642,6 +1642,25 @@
       "build_scope": "offline machine (SOFTWARE hive)",
       "status": "implemented",
       "notes": "Framed as residue removal, not an execution stop; EnterpriseMgmtNonCritical inclusion mirrors the existing AM-003 task-root coverage."
+    },
+    {
+      "id": "AM-087",
+      "cls": "token-cache",
+      "artifact": "WAM/token-broker cache residue (per-user TokenBroker\\Cache *.tbres files, OneAuth/IdentityCache folders, Microsoft.AAD.BrokerPlugin_*\\AC\\TokenBroker subtrees; machine CloudAPCache inventory-only)",
+      "path": "Users\\<profile>\\AppData\\Local\\Microsoft\\TokenBroker\\Cache\\*.tbres; Users\\<profile>\\AppData\\Local\\Microsoft\\OneAuth; Users\\<profile>\\AppData\\Local\\Microsoft\\IdentityCache; Users\\<profile>\\AppData\\Local\\Packages\\Microsoft.AAD.BrokerPlugin_*\\AC\\TokenBroker",
+      "current_state": "fresh image: usually absent; captured images from signed-in devices carry .tbres token files, OneAuth/IdentityCache identity caches and BrokerPlugin AC\\TokenBroker account cache entries; machine CloudAPCache may carry per-user PRT cache directories",
+      "disposition": "REMOVE",
+      "mechanism": "opt-in target-guarded delete: per-profile enumeration (reparse-filtered, 64-profile cap) collecting TokenBroker\\Cache *.tbres files (extension-filtered), the OneAuth and IdentityCache directory targets with interior-reparse subtree checks, and the bounded Microsoft.AAD.BrokerPlugin_*\\AC\\TokenBroker subtree (package root never targeted); bounded redacted metadata snapshot (token-cache-prestate-<runid>.json: profile/surface/kind/length/last-write only - no content hashes) before any write, Remove-Item per target, readback refuses survivors; token file contents never opened, read, hashed or copied / -RemoveTokenCache (claims C-0067 SOURCED, C-0068/C-0069/C-0070 SOURCED-THIRD-PARTY)",
+      "key": "surface allow-list (four named surfaces only); machine CloudAPCache, CloudExperienceHost, Credential Manager and the BrokerPlugin package root out of scope by construction; component and interior-reparse subtree guards block instead of following links; snapshot-before-delete order; readback survivors refuse the commit",
+      "risk": "low-medium (per-user cached sign-in state removed - intended; users re-authenticate after first boot; not restorable by design)",
+      "confidence": "high for the broker-directory paths (Microsoft FSLogix documentation, C-0067); medium for the clearing guidance (Microsoft Q&A staff/community answers C-0068..C-0070, not vendor contract); offline deletion equivalence is an R7 observation",
+      "functional_loss": "cached sign-in state discarded (intended); WAM/Office/Teams prompt re-authentication once; CloudAPCache offline sign-in deliberately untouched",
+      "revert": "not restorable by design (token contents are never backed up - contents never read); caches regenerate on next sign-in; restore = working copy",
+      "source": "https://learn.microsoft.com/en-us/fslogix/troubleshooting-known-issues#microsoft-entra-id-broker-directories-and-apps https://learn.microsoft.com/en-us/answers/questions/2134272/failure-to-load-the-application-settings-for-packa https://learn.microsoft.com/en-us/answers/questions/6087630/ms-keeps-requesting-sign-in https://learn.microsoft.com/en-us/answers/questions/5758079/windows-app-not-working",
+      "date": "2026-12-18",
+      "build_scope": "offline machine (files)",
+      "status": "implemented",
+      "notes": "Machine CloudAPCache stays inventory-only: two research classes (security research, Microsoft Learn/Q&A) found no sourced safe-removal procedure (queue TOKENCACHE-CLOUDAP-001 blocked evidence-exhausted); package root and CloudExperienceHost never targeted (C-0069 caution); no default-on behavior."
     }
   ]
 }

@@ -159,6 +159,10 @@ what the snippets do and do not show).
 | `C-0065` clearing a policy tattoo that survived unassignment is done by deleting `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\current\Device\{admx}` (community workaround; the poster also deletes tenant `Policies` keys deliberately not automated here) | Reddit r/Intune `1fec32u`, opened in full | https://www.reddit.com/r/Intune/comments/1fec32u/intune_policy_tattoo_policy_fails_to_delete/ | SOURCED-THIRD-PARTY | exact subtree delete target; Policies keys = operator review only |
 | `C-0066` machine WinHTTP proxy config is the binary `WinHttpSettings` value (200-byte structure) under `Windows\CurrentVersion\Internet Settings\Connections` and Microsoft says **do not manually edit** it (reset via `netsh winhttp reset proxy`); `ProxySettingsPerUser` exists for per-user mode | MS Tech Community Proxies overview, opened in full | https://techcommunity.microsoft.com/blog/coreinfrastructureandsecurityblog/proxies-proxies-everywhere-but-still-no-internet-overview-of-the-windows-proxies/4108939 | SOURCED | documented NO-WRITE limit for the network switch; proxy reset = runtime operator runbook step |
 | `TASKCACHE-STRUCT-001` scheduled tasks are recorded twice: `...\Schedule\TaskCache\Tree\<path>` nodes hold `Id`/`Index`/`SD` and `...\TaskCache\Tasks\{GUID}` holds the task record, paired by the `Id` value (Microsoft Tarrask analysis) | Microsoft Security Blog tarrask, opened in full | https://www.microsoft.com/en-us/security/blog/2022/04/12/tarrask-malware-uses-scheduled-tasks-for-defense-evasion/ | SOURCED-THIRD-PARTY | TaskCache Tree/Tasks delete pairing; SD-removal runtime effect cited for the R7 note |
+| `C-0067` Microsoft FSLogix documentation names `%USERPROFILE%\AppData\Local\Packages\Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy` and `%USERPROFILE%\AppData\Local\Microsoft\TokenBroker` (with `Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy`) as Microsoft Entra ID broker directories whose content FSLogix no longer roams starting in FSLogix 2210 | FSLogix troubleshooting-known-issues (Microsoft Entra ID broker directories and apps), opened in full | https://learn.microsoft.com/en-us/fslogix/troubleshooting-known-issues#microsoft-entra-id-broker-directories-and-apps | SOURCED | Microsoft-documented broker-directory paths for the token-cache writer; roaming context only (not deletion guidance); `CloudExperienceHost` never targeted |
+| `C-0068` Microsoft Q&A guidance (Microsoft External Staff) directs clearing the per-user WAM cache at `%localappdata%\Microsoft\TokenBroker\Cache` (its `.tbres` files carry the `Microsoft.AAD.BrokerPlugin` token) or the TokenBroker Accounts cache and rebooting | MS Q&A 2134272, opened in full | https://learn.microsoft.com/en-us/answers/questions/2134272/failure-to-load-the-application-settings-for-packa | SOURCED-THIRD-PARTY | `*.tbres` file delete target under `TokenBroker\Cache`; offline equivalence is an R7 observation; contents never read |
+| `C-0069` Microsoft Q&A answers document renaming or deleting the per-user `%localappdata%\Microsoft\OneAuth` and `IdentityCache` folders as an identity-cache reset that Windows/Office recreate in the background, while cautioning against wholesale deletion of authentication-package folders | MS Q&A 6087630, opened in full | https://learn.microsoft.com/en-us/answers/questions/6087630/ms-keeps-requesting-sign-in | SOURCED-THIRD-PARTY | `OneAuth`/`IdentityCache` directory delete targets with regeneration stated; the package-folder caution is honored by the bounded `AC\TokenBroker` scope |
+| `C-0070` Microsoft Q&A guidance locates the AAD broker account cache at `%LocalAppData%\Packages\Microsoft.AAD.BrokerPlugin_<suffix>\AC\TokenBroker\Accounts` and recommends deleting or renaming that subtree contents (or re-registering the package at runtime) | MS Q&A 5758079, opened in full | https://learn.microsoft.com/en-us/answers/questions/5758079/windows-app-not-working | SOURCED-THIRD-PARTY | bounded `AC\TokenBroker` subtree delete target; package root and registration never touched; re-registration stays runtime (R7) |
 
 Negative results recorded for the increment: no MDM-related DISM optional
 feature/capability; no enrollment protocol beyond `ms-device-enrollment:` and
@@ -206,14 +210,31 @@ is runtime-only) while offline deletion is limited to the two documented
 auto-deleted (attribution overlaps the hardening catalogue - operator review)
 and `PolicyManager\AdmxDefault` is left untouched (attribution unclear);
 `Provisioning\NodeCache\CSP` is schema, not values (`C-0064` limit), never a
-delete target; token-broker/ADAL token caches are documented paths
-(`TOKENBROKER-PATH-001`) but not written (credential-adjacent - deferred);
-firewall-rule removal remains deferred (rule attribution not provable
-offline); Event log and SAM surfaces stay skipped (destructive, no
-anti-MDM mapping); VPN connection deletion has only runtime alternatives
-(`Remove-VpnConnection`) - offline coverage is the `rasphone.pbk` phonebook
-file itself; Windows services `WlanSvc`/`NlaSvc` are runtime dependencies,
+delete target; token-broker/ADAL token caches were deferred at that increment
+(credential-adjacent) and are now removed only behind the explicit
+`-RemoveTokenCache` opt-in (28th increment, `C-0067`..`C-0070`), with the
+machine `CloudAPCache` still inventory-only; firewall-rule removal remains
+deferred (rule attribution not provable offline); Event log and SAM surfaces
+stay skipped (destructive, no anti-MDM mapping); VPN connection deletion has
+only runtime alternatives (`Remove-VpnConnection`) - offline coverage is the
+`rasphone.pbk` phonebook file itself; Windows services `WlanSvc`/`NlaSvc` are
+runtime dependencies,
 never disabled offline.
+
+Negative results recorded for the 28th increment: no sourced, safe
+**removal procedure** for the machine `CloudAPCache` exists in either exhausted
+source class (security research documents the PRT store at
+`systemprofile\...\CloudAPCache\AzureAD\<hash>\Cache\CacheData` but prescribes
+no deletion; Microsoft Learn documents CloudAP caching (`PRT` concept page)
+and Microsoft Q&A only covers renaming the runtime `%USERPROFILE%\...\CloudAPCache\MicrosoftAccount`
+folder at sign-in) - CloudAPCache therefore stays inventory-only and the
+deletion question is recorded as blocked evidence in the queue
+(`TOKENCACHE-CLOUDAP-001`), not automated; the `Microsoft.AAD.BrokerPlugin`
+package root is never deleted (`C-0069`'s caution against wholesale
+authentication-package deletion; only the bounded `AC\TokenBroker` subtree is
+in scope); `Windows.CloudExperienceHost_*`, Credential Manager, SAM and Event
+log surfaces remain out of scope; no token file contents were opened, read,
+hashed or fetched while researching or implementing this increment.
 
 ## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
 

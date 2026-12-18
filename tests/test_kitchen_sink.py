@@ -51,6 +51,7 @@ ENABLED = [
     "RemoveEnrollmentResidue", "RemoveMdmEnrollmentCertificates", "RemoveLegacyMdmResidue",
     "RemoveDeviceJoinIdentity", "RemoveAutopilotProfileResidue", "RemoveIntuneManagementExtension",
     "RemoveNetworkResidue", "RemoveProvisioningPackages", "RemovePolicyTattoo", "RemoveEnrollmentTaskCache",
+    "RemoveTokenCache",
     "ExportCompressedCopy",
     "EnableUnverifiedWpbtValue",
     "EnableUnverifiedWorkplaceJoinValue",

@@ -68,7 +68,7 @@ class ParamDeclarationContract(unittest.TestCase):
                       SRC)
         self.assertIn("-RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension,",
                       SRC)
-        self.assertIn("-RemoveEnrollmentTaskCache,\n    -ExportCompressedCopy)",
+        self.assertIn("-RemoveEnrollmentTaskCache,\n    -RemoveTokenCache,\n    -ExportCompressedCopy)",
                       SRC)
 
 
@@ -250,12 +250,13 @@ class PreviewAndMetaSwitchContract(unittest.TestCase):
                       "RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, "
                       "RemoveIntuneManagementExtension, RemoveNetworkResidue, "
                       "RemoveProvisioningPackages, RemovePolicyTattoo, "
-                      "RemoveEnrollmentTaskCache, ExportCompressedCopy", SRC)
+                      "RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy", SRC)
         self.assertIn("-RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, "
                       "-RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, "
                       "-RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, "
                       "-RemoveNetworkResidue, -RemoveProvisioningPackages, "
                       "-RemovePolicyTattoo, -RemoveEnrollmentTaskCache, "
+                      "-RemoveTokenCache, "
                       "-ExportCompressedCopy), "
                       "the default-off", SRC)
         self.assertIn(
@@ -287,7 +288,7 @@ class PreviewAndMetaSwitchContract(unittest.TestCase):
                       "'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', "
                       "'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', "
                       "'RemoveProvisioningPackages', 'RemovePolicyTattoo', "
-                      "'RemoveEnrollmentTaskCache', 'WorkingCopyPath'", SRC)
+                      "'RemoveEnrollmentTaskCache', 'RemoveTokenCache', 'WorkingCopyPath'", SRC)
         self.assertIn(
             "opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), "
             "-RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue "
@@ -341,7 +342,7 @@ class ClaimsContract(unittest.TestCase):
 
     def test_claims_labels_sources_and_freshness(self):
         rows = self._rows()
-        self.assertEqual(len(rows), 194, "claims row count")
+        self.assertEqual(len(rows), 198, "claims row count")
         for cid, (label, host) in self.EXPECTED.items():
             self.assertIn(cid, rows, cid)
             row = rows[cid]

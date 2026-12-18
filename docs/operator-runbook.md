@@ -158,6 +158,20 @@ Manual recovery (conservative): close open handles; run `DISM /Get-MountedImageI
   - `-DisableEnrollmentUriHandler`: re-create the key tree from the
     `enrollment-uri-handler-prestate-*.json` snapshot (values only; security
     descriptors are not in the snapshot), or restore the working copy.
+- **28th-increment opt-in (per-action restore, offline or from evidence):**
+  - `-RemoveTokenCache`: per-user cached WAM/token-broker sign-in state is
+    **not restorable** - the bounded
+    `token-cache-prestate-<runid>.json` records only redacted profile
+    surface/kind/length/last-write metadata (token file contents are never
+    opened, read, hashed or copied, so the bytes were never captured), and
+    Windows regenerates the caches on the next sign-in (users re-authenticate;
+    `C-0069`/`C-0070` document the recreation). To restore a prior state,
+    restore the working copy and re-run, or re-populate the profile through
+    normal sign-in. Nothing outside the four inventoried surfaces
+    (`TokenBroker\Cache`, `OneAuth`, `IdentityCache`, bounded
+    `Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker`) was deleted; the machine
+    `CloudAPCache`, the BrokerPlugin package root and Credential Manager were
+    never touched.
 - **27th-increment opt-ins (per-action restore, offline or from evidence):**
   - `-RemoveNetworkResidue`: restore each deleted WLAN XML file and `rasphone.pbk`
     from the `network-residue-prestate-<runid>.json` snapshot (path, length,

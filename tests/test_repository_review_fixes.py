@@ -164,6 +164,7 @@ class P2Security(unittest.TestCase):
             "RemoveIntuneManagementExtension",
             "RemoveNetworkResidue", "RemoveProvisioningPackages",
             "RemovePolicyTattoo", "RemoveEnrollmentTaskCache",
+            "RemoveTokenCache",
             "ExportCompressedCopy",
         ]))
         self.assertIn("$NvramMode = 'Aggressive'", kitchen)
