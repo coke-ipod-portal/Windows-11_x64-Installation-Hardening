@@ -64,7 +64,11 @@ class ParamDeclarationContract(unittest.TestCase):
     def test_header_help_lists_the_switch(self):
         self.assertIn("-RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates,",
                       SRC)
-        self.assertIn("-RemoveLegacyMdmResidue, -ExportCompressedCopy)",
+        self.assertIn("-RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity,",
+                      SRC)
+        self.assertIn("-RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension,",
+                      SRC)
+        self.assertIn("-RemoveIntuneManagementExtension,\n    -ExportCompressedCopy)",
                       SRC)
 
 
@@ -243,9 +247,12 @@ class PreviewAndMetaSwitchContract(unittest.TestCase):
                       "-KitchenSink opts that one out", SRC)
         self.assertIn("DisableEnrollmentUriHandler, RemoveEnrollmentResidue, "
                       "RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, "
-                      "ExportCompressedCopy", SRC)
+                      "RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, "
+                      "RemoveIntuneManagementExtension, ExportCompressedCopy", SRC)
         self.assertIn("-RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, "
-                      "-RemoveLegacyMdmResidue, -ExportCompressedCopy), "
+                      "-RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, "
+                      "-RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, "
+                      "-ExportCompressedCopy), "
                       "the default-off", SRC)
         self.assertIn(
             "if (-not $PSBoundParameters.ContainsKey('RemoveMdmEnrollmentCertificates')) "
@@ -257,17 +264,42 @@ class PreviewAndMetaSwitchContract(unittest.TestCase):
                       "-KitchenSink opts that one out", SRC)
         self.assertIn("an explicit -RemoveLegacyMdmResidue:$false alongside "
                       "-KitchenSink opts that one out", SRC)
+        self.assertIn("if (-not $PSBoundParameters.ContainsKey('RemoveDeviceJoinIdentity')) "
+                      "{ $RemoveDeviceJoinIdentity = $true }", SRC)
+        self.assertIn("if (-not $PSBoundParameters.ContainsKey('RemoveAutopilotProfileResidue')) "
+                      "{ $RemoveAutopilotProfileResidue = $true }", SRC)
+        self.assertIn("if (-not $PSBoundParameters.ContainsKey('RemoveIntuneManagementExtension')) "
+                      "{ $RemoveIntuneManagementExtension = $true }", SRC)
+        self.assertIn("an explicit -RemoveDeviceJoinIdentity:$false alongside "
+                      "-KitchenSink opts that one out", SRC)
+        self.assertIn("an explicit -RemoveAutopilotProfileResidue:$false alongside "
+                      "-KitchenSink opts that one out", SRC)
+        self.assertIn("an explicit -RemoveIntuneManagementExtension:$false alongside "
+                      "-KitchenSink opts that one out", SRC)
 
     def test_ws1_keys_and_ws2_refusal(self):
         self.assertIn("'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', "
                       "'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', "
-                      "'WorkingCopyPath'", SRC)
+                      "'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', "
+                      "'RemoveIntuneManagementExtension', 'WorkingCopyPath'", SRC)
         self.assertIn(
             "opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), "
             "-RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue "
-            "(25th increment, issuer/target-guarded)", SRC)
+            "(25th increment, issuer/target-guarded), "
+            "-RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue and "
+            "-RemoveIntuneManagementExtension (26th increment, join/Autopilot/IME "
+            "target-guarded)", SRC)
 
     def test_skipped_line_when_not_selected(self):
+        self.assertIn(
+            "Device join identity removal skipped: opt-in switch not selected",
+            SRC)
+        self.assertIn(
+            "Autopilot profile residue removal skipped: opt-in switch not selected",
+            SRC)
+        self.assertIn(
+            "Intune Management Extension removal skipped: opt-in switch not selected",
+            SRC)
         self.assertIn(
             "Enrollment residue removal skipped: opt-in switch not selected",
             SRC)
@@ -303,7 +335,7 @@ class ClaimsContract(unittest.TestCase):
 
     def test_claims_labels_sources_and_freshness(self):
         rows = self._rows()
-        self.assertEqual(len(rows), 181, "claims row count")
+        self.assertEqual(len(rows), 188, "claims row count")
         for cid, (label, host) in self.EXPECTED.items():
             self.assertIn(cid, rows, cid)
             row = rows[cid]

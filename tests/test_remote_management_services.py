@@ -55,7 +55,9 @@ class ParamContract(unittest.TestCase):
             " DisableMdmPlatformServices, RemoveCompanyPortalAppx,"
             " DisableEnrollmentUriHandler, RemoveEnrollmentResidue,"
             " RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue,"
-            " ExportCompressedCopy, EnableUnverifiedWpbtValue", SRC)
+            " RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue,"
+            " RemoveIntuneManagementExtension, ExportCompressedCopy,"
+            " EnableUnverifiedWpbtValue", SRC)
         # HelpMessage documents opt-in semantics, the server divergence, and the
         # KitchenSink opt-out.
         self.assertIn("Presence-guarded: services absent from the image are"

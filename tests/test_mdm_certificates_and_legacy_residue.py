@@ -42,7 +42,7 @@ PREVIEW_TERMINAL = "Preview only: no log, backup, directory, mount or registry w
 
 CERT_START = "# --- Opt-in MDM enrollment-certificate removal"
 LEGACY_START = "# --- Opt-in legacy MDM residue removal"
-WS1_STREAM = "# WS1 is the outer stream"
+WS1_STREAM = "# --- Opt-in device join identity removal"
 
 EXPECTED_CLAIMS = {
     'C-0046': ('SOURCED', '2027-03-17'),
@@ -81,8 +81,8 @@ class ClaimsContract(unittest.TestCase):
         cls.by_id = {r[0]: r for r in cls.rows[1:]}
 
     def test_claims_pin_count(self):
-        # Pin tracks the directive-mandated claim additions (173 -> 181).
-        self.assertEqual(len(self.rows) - 1, 181)
+        # Pin tracks the directive-mandated claim additions (173 -> 188).
+        self.assertEqual(len(self.rows) - 1, 188)
 
     def test_every_25th_claim_present_with_label_and_recheck(self):
         for cid, (label, recheck) in EXPECTED_CLAIMS.items():

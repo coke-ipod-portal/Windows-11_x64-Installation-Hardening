@@ -33,7 +33,9 @@ PSScriptInfo
     -DisableEnrollmentTasks, -DisableMdmPlatformServices,
     -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler,
     -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates,
-    -RemoveLegacyMdmResidue, -ExportCompressedCopy), the default-off
+    -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity,
+    -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension,
+    -ExportCompressedCopy), the default-off
     catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
     the unverified options (-EnableUnverifiedWpbtValue,
@@ -175,6 +177,12 @@ param(
     [switch] $RemoveMdmEnrollmentCertificates,
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing legacy MDM/Intune agent residue from the offline SOFTWARE hive - anti-MDM framing, 25th increment: (a) the Microsoft\OnlineManagement key tree (claim C-0048 SOURCED: Microsoft Intune troubleshooting directs deleting HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\OnlineManagement and all sub keys when it exists); (b) the legacy Intune PC-agent MSI product key Classes\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95 (claim C-0049 SOURCED: same article directs deleting KEY_CLASSES_ROOT\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95 if it exists); (c) the MmpcEnrollmentFlag DWORD under Microsoft\Enrollments set to 0 (claim C-0050 SOURCED-THIRD-PARTY: Microsoft Tech Community thread documents data 0x00000002 as the enrolled state and that setting the value to 0 resolves re-enrollment - the Enrollments key itself and its GUID children are never touched here; those remain -RemoveEnrollmentResidue scope). Provisioning-package stores are deliberately out of scope for this switch: packages embedded in the Windows image always apply during OOBE regardless of signature (claim C-0052 SOURCED) and stand-alone packages are removable only through Settings > Accounts > Access work or school; recorded as not-addressed in docs/research-and-coverage-matrix.md. Presence-guarded per target (an absent target records NotApplicable), snapshot to evidence JSON before any write, reg.exe DELETE /f for key targets and reg.exe ADD DWORD 0 for the flag with before/after readback; zero targets anywhere records NotApplicable. Default off: legacy agent registration records are removed; restore = snapshot re-create or the working copy. Requires -EvidenceManifestPath or -LogPath for the evidence directory. Included by -KitchenSink; an explicit -RemoveLegacyMdmResidue:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemoveLegacyMdmResidue,
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing device join identity residue from the mounted image: delete the SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CDJ\\AAD subkey (claim C-0054 SOURCED: Microsoft Entra hybrid registration reads the tenant ID and domain name from this subkey), the SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin subtree (claim C-0059 SOURCED-THIRD-PARTY: Microsoft Q&A answers place workplace-join tenant info under the HKLM mirror of the HKCU path), and the SYSTEM control-set Control\\CloudDomainJoin\\JoinInfo and Control\\CloudDomainJoin\\TenantInfo subtrees (claim C-0058 SOURCED-THIRD-PARTY for JoinInfo; claim C-0055 SOURCED: Microsoft documents stale old-tenant values surviving under CloudDomainJoin\\TenantInfo after an improper unjoin). Presence-guarded per target; the CDJ parent, the CloudDomainJoin parent, and every other join key are preserved; snapshot to evidence JSON first, reg.exe DELETE /f per subtree, readback; zero targets anywhere stays NotApplicable. Default off: local join state is deleted (restore = working copy); server-side Entra/Intune device objects are never touched (Tier C) and dsregcmd /leave remains an operator-run endpoint procedure. Per-user HKCU WorkplaceJoin/NTUSER profiles are not addressed (documented). Included by -KitchenSink; an explicit -RemoveDeviceJoinIdentity:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveDeviceJoinIdentity,
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing tenant-bound Windows Autopilot profile residue from the mounted image: delete the documented value names AadTenantId, CloudAssignedTenantDomain, CloudAssignedTenantId, TenantMatched and CloudAssignedOobeConfig under SOFTWARE\\Microsoft\\Provisioning\\Diagnostics\\AutoPilot (claim C-0056 SOURCED: Microsoft documents this key as the store for profile settings received from the Autopilot deployment service), and delete the staged profile file Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json when present (claim C-0060 SOURCED: Microsoft documents the exact file name and its deletion by the existing-devices task sequence). Values-only under the registry key - the key itself and the IsAutopilotDisabled diagnostic value are never deleted; file target reparse-point guarded; snapshot to evidence JSON first, reg.exe DELETE /v per value plus Remove-Item for the exact-name file, readback; zero targets anywhere stays NotApplicable. Default off: Autopilot registration/assignment is server-side (Tier C, never changed) and undocumented AutopilotSettings/PolicyCache/APv2 surfaces are deliberately not written (third-party reverse-engineered, documented in docs). Restore = snapshot re-create or working copy. Included by -KitchenSink; an explicit -RemoveAutopilotProfileResidue:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveAutopilotProfileResidue,
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing Intune Management Extension (IME) agent files and registry state from the mounted image: delete the mounted-image directories Program Files (x86)\\Microsoft Intune Management Extension, Program Files\\Microsoft Intune Management Extension and ProgramData\\Microsoft\\IntuneManagementExtension when present (claim C-0057 SOURCED: Microsoft names the Program Files (x86) install directory via its config file and the ProgramData data/logs directory), plus the SOFTWARE\\Microsoft\\IntuneManagementExtension subtree (claim WS2-IME-006 UNVERIFIED community-consistent - stated as opt-in with no runtime-effect claim). Presence-guarded per target; reparse-point guarded; bounded metadata snapshot first; reg.exe DELETE /f for the registry subtree and Remove-Item for the directories; readback; zero targets anywhere stays NotApplicable. The IntuneManagementExtension SERVICE is NOT written here (use -DisableRemoteManagementServices; service disable is already SOURCED C-0027); Windows\\IMECache and per-user IME state are not addressed (documented). Default off: Win32 app/script deployment stops working (restore = working copy or Intune re-provision). Included by -KitchenSink; an explicit -RemoveIntuneManagementExtension:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveIntuneManagementExtension,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to exporting the committed servicing result to a sibling *-compressed.wim with DISM /Export-Image /Compress:Max /CheckIntegrity and reporting its SHA-256 (spec section 3 step 12), 21st increment. Additive only: the committed working copy is never modified; an existing destination is refused, never overwritten; a failed export leaves the committed copy intact. Default off: no extra compressed copy is produced (disk-cost opt-in). Included by -KitchenSink; an explicit -ExportCompressedCopy:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $ExportCompressedCopy,
@@ -264,7 +272,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -400,6 +408,9 @@ $script:EnrollmentUriHandlerEvidence = $null
 $script:EnrollmentResidueEvidence = $null
 $script:MdmEnrollmentCertificatesEvidence = $null
 $script:LegacyMdmResidueEvidence = $null
+$script:DeviceJoinIdentityEvidence = $null
+$script:AutopilotProfileResidueEvidence = $null
+$script:IntuneManagementExtensionEvidence = $null
 $script:OobeAnswersResult = $null
 $script:EnrollmentTaskResults = @()
 $script:WorkplacePageHideEvidence = $null
@@ -876,7 +887,7 @@ function Get-OfflineNestedWs2PhaseResults {
         [pscustomobject]@{ phase = 'Inventory'; status = $inventoryStatus; reason = if ($RunCompleted) { 'Finite offline file and hive inventories ran; no live join, service, current-user, or token state was simulated.' } else { 'Servicing did not complete; inventory completeness is unknown.' } },
         [pscustomobject]@{ phase = 'Plan'; status = $planStatus; reason = if ($RunCompleted) { 'Image policy catalogue was selected for this offline image; no incident-specific enrollment was selected.' } else { 'No complete offline plan result is available because servicing did not complete.' } },
         [pscustomobject]@{ phase = 'RiskGate'; status = $riskGateStatus; reason = $riskGateReason; checks = $offlineRiskChecks },
-        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings (no catalogue-less auto-clean); no live enrollment linkage exists offline. Enrollment registry residue, MDM enrollment certificates, and legacy agent residue are removable ONLY through the explicit evidence-guarded opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), -RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue (25th increment, issuer/target-guarded); WS2 itself never removes them.' },
+        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings (no catalogue-less auto-clean); no live enrollment linkage exists offline. Enrollment registry residue, MDM enrollment certificates, and legacy agent residue are removable ONLY through the explicit evidence-guarded opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), -RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue (25th increment, issuer/target-guarded), -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue and -RemoveIntuneManagementExtension (26th increment, join/Autopilot/IME target-guarded); WS2 itself never removes them.' },
         [pscustomobject]@{ phase = 'ReEnrollmentReduction'; status = $configurationStatus; reason = if (-not $ReductionAttempted -and $RunCompleted) { 'No enrollment-reduction catalogue rows were selected; nothing was applied.' } elseif ($Committed) { 'Only the configured offline policy catalogue was committed; it does not guarantee future enrollment prevention.' } elseif ($Discarded) { 'Policy writes were made only in the temporary mount and then discarded; no serviced-image policy state remains.' } else { 'No committed configuration result is available.' } },
         [pscustomobject]@{ phase = 'Verify'; status = $verifyStatus; reason = if (-not $VerificationEnabled) { 'Value verification was explicitly skipped.' } elseif (-not $RunCompleted) { 'Verification did not pass or the run did not complete.' } elseif (-not $ValuesSelected) { 'No catalogue values were selected; there was nothing to reread.' } elseif ($VerificationPassed) { 'Configured values were reread before unload; runtime/OOBE behavior remains unverified.' } else { 'Verification did not pass or the run did not complete.' } },
         [pscustomobject]@{ phase = 'Rollback'; status = $rollbackStatus; reason = if ($Discarded) { 'Mounted changes were discarded; this does not restore any live endpoint state.' } elseif ($Committed) { 'No rollback was performed; use the verified backup/working copy recovery procedure if needed.' } else { 'Rollback outcome is unknown because servicing did not complete.' } }
@@ -1180,6 +1191,120 @@ function Write-EvidenceManifest {
             evidence_label = 'SOURCED-THIRD-PARTY'
             goal        = 'G2'
             runtime_validation = 'R7 human gate: on a booted image confirm reg query shows no Microsoft\OnlineManagement tree, no legacy Intune PC-agent product key, and MmpcEnrollmentFlag = 0 or absent while Enrollments GUID children are unchanged; restore = snapshot re-create or working copy.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:DeviceJoinIdentityEvidence) {
+        $joinEv = $script:DeviceJoinIdentityEvidence
+        $joinBefore = ''
+        $joinAfter = ''
+        if ([string]$joinEv.result -eq 'AppliedOffline') {
+            $joinBefore = ([string]$joinEv.targets_applied) + ' device join identity subtree target(s) present (CDJ\\AAD, WorkplaceJoin, CloudDomainJoin JoinInfo/TenantInfo)'
+            $joinAfter = '0 surviving targets (before/after readback)'
+        }
+        elseif ([string]$joinEv.result -eq 'NotApplicable') {
+            $joinBefore = '0 device join identity subtree targets'
+            $joinAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $joinBefore = 'enumeration, snapshot, or readback incomplete'
+            $joinAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE + SYSTEM'
+            path        = 'Microsoft\\Windows\\CurrentVersion\\CDJ\\AAD; Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin; <CS>\\Control\\CloudDomainJoin\\JoinInfo; <CS>\\Control\\CloudDomainJoin\\TenantInfo'
+            name        = '(device join identity residue)'
+            type        = 'REG-KEY-TREE'
+            desired     = 'CDJ\\AAD absent; WorkplaceJoin absent; CloudDomainJoin JoinInfo/TenantInfo absent; CDJ and CloudDomainJoin parents untouched'
+            before      = $joinBefore
+            after       = $joinAfter
+            passed      = ([string]$joinEv.result -eq 'AppliedOffline')
+            note        = [string]$joinEv.note
+            result      = [string]$joinEv.result
+            catalogue_id = 'DEVICE-JOIN-IDENTITY-REMOVE'
+            claims      = @('C-0054', 'C-0055', 'C-0058', 'C-0059')
+            evidence_label = 'SOURCED'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm dsregcmd /status reports no local device-join tenant material and reg query shows the four subtrees absent while CDJ/CloudDomainJoin parents remain; restore = snapshot re-create or working copy; server-side Entra device objects unchanged (Tier C).'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:AutopilotProfileResidueEvidence) {
+        $apEv = $script:AutopilotProfileResidueEvidence
+        $apBefore = ''
+        $apAfter = ''
+        if ([string]$apEv.result -eq 'AppliedOffline') {
+            $apBefore = ([string]$apEv.targets_applied) + ' Autopilot profile residue target(s) present (documented Diagnostics\\AutoPilot values and/or staged AutopilotConfigurationFile.json)'
+            $apAfter = '0 surviving targets (before/after readback)'
+        }
+        elseif ([string]$apEv.result -eq 'NotApplicable') {
+            $apBefore = '0 Autopilot profile residue targets'
+            $apAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $apBefore = 'enumeration, snapshot, or readback incomplete'
+            $apAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE + FILE'
+            path        = 'Microsoft\\Provisioning\\Diagnostics\\AutoPilot values; Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json'
+            name        = '(Autopilot profile residue)'
+            type        = 'REG-VALUE + FILE'
+            desired     = 'AadTenantId/CloudAssignedTenantDomain/CloudAssignedTenantId/TenantMatched/CloudAssignedOobeConfig absent; staged profile file absent; key and IsAutopilotDisabled retained'
+            before      = $apBefore
+            after       = $apAfter
+            passed      = ([string]$apEv.result -eq 'AppliedOffline')
+            note        = [string]$apEv.note
+            result      = [string]$apEv.result
+            catalogue_id = 'AUTOPILOT-PROFILE-RESIDUE-REMOVE'
+            claims      = @('C-0056', 'C-0060')
+            evidence_label = 'SOURCED'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm the five documented values and the exact-name staged profile file are absent while IsAutopilotDisabled remains readable; restore = snapshot re-create or working copy; Autopilot registration/assignment stays server-side (Tier C).'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:IntuneManagementExtensionEvidence) {
+        $imeEv = $script:IntuneManagementExtensionEvidence
+        $imeBefore = ''
+        $imeAfter = ''
+        if ([string]$imeEv.result -eq 'AppliedOffline') {
+            $imeBefore = ([string]$imeEv.targets_applied) + ' Intune Management Extension target(s) present (agent directories and/or SOFTWARE\\Microsoft\\IntuneManagementExtension subtree)'
+            $imeAfter = '0 surviving targets (before/after readback)'
+        }
+        elseif ([string]$imeEv.result -eq 'NotApplicable') {
+            $imeBefore = '0 Intune Management Extension targets'
+            $imeAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $imeBefore = 'enumeration, snapshot, or readback incomplete'
+            $imeAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE + FILE'
+            path        = 'Microsoft\\IntuneManagementExtension subtree; Program Files (x86)\\Microsoft Intune Management Extension; Program Files\\Microsoft Intune Management Extension; ProgramData\\Microsoft\\IntuneManagementExtension'
+            name        = '(Intune Management Extension agent)'
+            type        = 'REG-KEY-TREE + DIRS'
+            desired     = 'IME registry subtree absent; agent directories absent; service and IMECache untouched'
+            before      = $imeBefore
+            after       = $imeAfter
+            passed      = ([string]$imeEv.result -eq 'AppliedOffline')
+            note        = [string]$imeEv.note
+            result      = [string]$imeEv.result
+            catalogue_id = 'INTUNE-MANAGEMENT-EXTENSION-REMOVE'
+            claims      = @('C-0057', 'WS2-IME-006')
+            evidence_label = 'SOURCED'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm the agent directories and SOFTWARE\\Microsoft\\IntuneManagementExtension are absent while the IntuneManagementExtension service key still exists only if -DisableRemoteManagementServices was not used; restore = working copy or Intune re-provision; registry-key basis for the subtree is WS2-IME-006 UNVERIFIED community-consistent (stated, no runtime-effect claim).'
             still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -4988,7 +5113,7 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
@@ -8992,6 +9117,9 @@ try {
         if (-not $PSBoundParameters.ContainsKey('RemoveEnrollmentResidue')) { $RemoveEnrollmentResidue = $true }
         if (-not $PSBoundParameters.ContainsKey('RemoveMdmEnrollmentCertificates')) { $RemoveMdmEnrollmentCertificates = $true }
         if (-not $PSBoundParameters.ContainsKey('RemoveLegacyMdmResidue')) { $RemoveLegacyMdmResidue = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveDeviceJoinIdentity')) { $RemoveDeviceJoinIdentity = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveAutopilotProfileResidue')) { $RemoveAutopilotProfileResidue = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveIntuneManagementExtension')) { $RemoveIntuneManagementExtension = $true }
         if (-not $PSBoundParameters.ContainsKey('SetOobeUnattendAnswers')) { $SetOobeUnattendAnswers = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentTasks')) { $DisableEnrollmentTasks = $true }
         if (-not $PSBoundParameters.ContainsKey('ExportCompressedCopy')) { $ExportCompressedCopy = $true }
@@ -9002,7 +9130,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
         if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
     Write-StatusLog 'WIM-Servicer-0.6.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
@@ -9229,6 +9357,15 @@ try {
         }
         if ($RemoveLegacyMdmResidue) {
             Write-StatusLog 'Would remove legacy MDM/Intune agent residue (delete Microsoft\OnlineManagement tree; delete Classes\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95 if present; set Microsoft\Enrollments MmpcEnrollmentFlag DWORD to 0 if present - Enrollments key and GUID children untouched; snapshot to evidence JSON first, reg.exe DELETE /f or reg.exe ADD with before/after readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($RemoveDeviceJoinIdentity) {
+            Write-StatusLog 'Would remove device join identity residue (delete SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CDJ\\AAD, SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin, and SYSTEM control-set Control\\CloudDomainJoin\\JoinInfo + TenantInfo subtrees when present - CDJ/CloudDomainJoin parents and all other join keys untouched; snapshot to evidence JSON first, reg.exe DELETE /f per subtree, readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($RemoveAutopilotProfileResidue) {
+            Write-StatusLog 'Would remove tenant-bound Autopilot profile residue (delete documented values AadTenantId/CloudAssignedTenantDomain/CloudAssignedTenantId/TenantMatched/CloudAssignedOobeConfig under SOFTWARE\\Microsoft\\Provisioning\\Diagnostics\\AutoPilot - key and IsAutopilotDisabled retained; delete staged file Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json when present; snapshot to evidence JSON first, reg.exe DELETE /v per value plus file delete, readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($RemoveIntuneManagementExtension) {
+            Write-StatusLog 'Would remove Intune Management Extension agent state (delete mounted-image Program Files (x86)\\Microsoft Intune Management Extension, Program Files\\Microsoft Intune Management Extension and ProgramData\\Microsoft\\IntuneManagementExtension directories plus SOFTWARE\\Microsoft\\IntuneManagementExtension subtree when present - service untouched, IMECache untouched; bounded metadata snapshot first, reg.exe DELETE /f plus Remove-Item, readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
         }
         if ($SetOobeUnattendAnswers) {
             Write-StatusLog 'Would write OOBE unattend answers (HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - create-or-merge with backup, validation and readback; opt-in, not executed under -WhatIf.' -Level Warning
@@ -11165,6 +11302,414 @@ try {
         }
         else {
             Write-StatusLog 'Legacy MDM residue removal skipped: opt-in switch not selected; SOFTWARE hive legacy agent residue unchanged.'
+        }
+
+        # --- Opt-in device join identity removal (26th increment, claims
+        # C-0054/C-0055/C-0058/C-0059): presence-guarded per target; CDJ and
+        # CloudDomainJoin parents and every other join key are preserved.
+        if ($RemoveDeviceJoinIdentity) {
+            $joinEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($joinEvidenceDir)) {
+                throw 'Device join identity removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $joinEvidenceDir -PathType Container)) {
+                throw "Device join identity evidence directory does not exist: '$joinEvidenceDir'."
+            }
+            $joinTargets = New-Object 'System.Collections.Generic.List[object]'
+            $joinScanBlocked = @()
+            $joinTargetSpecs = @(
+                @{ Hive = $script:SoftwareHiveName; Key = 'Microsoft\\Windows\\CurrentVersion\\CDJ\\AAD'; Label = 'cdj-aad' },
+                @{ Hive = $script:SoftwareHiveName; Key = 'Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin'; Label = 'workplacejoin' }
+            )
+            $joinControlSet = Get-OfflineControlSet -HiveName $script:SystemHiveName
+            if ([string]::IsNullOrWhiteSpace($joinControlSet)) {
+                $joinScanBlocked += 'active control set could not be resolved from the offline SYSTEM hive; CloudDomainJoin targets unprovable'
+            }
+            else {
+                $joinTargetSpecs += @{ Hive = $script:SystemHiveName; Key = ($joinControlSet + '\\Control\\CloudDomainJoin\\JoinInfo'); Label = 'cloud-domain-joininfo' }
+                $joinTargetSpecs += @{ Hive = $script:SystemHiveName; Key = ($joinControlSet + '\\Control\\CloudDomainJoin\\TenantInfo'); Label = 'cloud-domain-tenantinfo' }
+            }
+            foreach ($joinSpec in $joinTargetSpecs) {
+                $joinRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $joinSpec.Hive -KeyPath $joinSpec.Key -MaximumValues 64)
+                $joinPresent = $false
+                foreach ($joinRecord in $joinRecords) {
+                    if ($null -eq $joinRecord) { continue }
+                    $joinStatus = [string]$joinRecord.Status
+                    if ($joinStatus -eq 'Read' -or $joinStatus -eq 'KeyEmpty') { $joinPresent = $true }
+                    elseif ($joinStatus -eq 'ReadError') { $joinScanBlocked += ($joinSpec.Key + ' : ' + [string]$joinRecord.Error) }
+                    elseif ($joinStatus -eq 'LimitReached') { $joinScanBlocked += ($joinSpec.Key + ' : value limit reached; completeness unprovable') }
+                }
+                if ($joinPresent) { $joinTargets.Add($joinSpec) }
+            }
+            if ($joinScanBlocked.Count -gt 0) {
+                $script:DeviceJoinIdentityEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($joinScanBlocked -join ' ')) }
+                throw ('Device join identity pre-delete scan blocked (' + ($joinScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if ($joinTargets.Count -eq 0) {
+                $script:DeviceJoinIdentityEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No device join identity subtree targets (CDJ AAD, WorkplaceJoin, CloudDomainJoin JoinInfo/TenantInfo) present (NotApplicable; no write).' }
+                Write-StatusLog 'Device join identity: no join identity subtree targets present (NotApplicable; no write).'
+            }
+            else {
+                $joinSnapshotPath = Join-Path $joinEvidenceDir ("device-join-identity-prestate-" + $runId + ".json")
+                $joinSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                $joinSnapshotBlocked = @()
+                foreach ($joinTarget in $joinTargets) {
+                    $joinWalkQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                    $joinWalkQueue.Enqueue([string]$joinTarget.Key)
+                    $joinVisited = 0
+                    while ($joinWalkQueue.Count -gt 0) {
+                        $joinVisited++
+                        if ($joinVisited -gt 256) { $joinSnapshotBlocked += ([string]$joinTarget.Key + ' : snapshot walk visited-cap reached with keys remaining'); break }
+                        $joinCurrent = [string]$joinWalkQueue.Dequeue()
+                        $joinValues = @(Get-OfflineRegistryKeySnapshot -HiveName $joinTarget.Hive -KeyPath $joinCurrent -MaximumValues 64)
+                        foreach ($joinValue in $joinValues) {
+                            if ($null -eq $joinValue) { continue }
+                            if ($joinValue.Status -eq 'Read') {
+                                if ($joinSnapshotRecords.Count -ge 4096) { $joinSnapshotBlocked += ($joinCurrent + ' : snapshot record cap reached'); break }
+                                $joinSnapshotRecords.Add([ordered]@{ hive = [string]$joinTarget.Hive; key = $joinCurrent; value = [string]$joinValue.ValueName; kind = [string]$joinValue.Kind; data = $joinValue.Data })
+                            }
+                            elseif ($joinValue.Status -eq 'KeyEmpty') {
+                                $joinSnapshotRecords.Add([ordered]@{ hive = [string]$joinTarget.Hive; key = $joinCurrent; value = ''; kind = 'REG-KEY-EMPTY'; data = $null })
+                            }
+                            elseif ($joinValue.Status -eq 'ReadError' -or $joinValue.Status -eq 'LimitReached') {
+                                $joinSnapshotBlocked += ($joinCurrent + ' : ' + [string]$joinValue.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($joinSnapshotBlocked.Count -gt 0) { break }
+                        $joinSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $joinTarget.Hive -KeyPath $joinCurrent -MaximumSubKeys 64)
+                        foreach ($joinSub in $joinSubs) {
+                            if ($null -eq $joinSub) { continue }
+                            if ($joinSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$joinSub.SubKeyName)) {
+                                $joinWalkQueue.Enqueue($joinCurrent + '\\' + [string]$joinSub.SubKeyName)
+                            }
+                            elseif ($joinSub.Status -eq 'LimitReached' -or $joinSub.Status -eq 'ReadError') {
+                                $joinSnapshotBlocked += ($joinCurrent + ' : ' + [string]$joinSub.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($joinSnapshotBlocked.Count -gt 0) { break }
+                    }
+                    if ($joinSnapshotBlocked.Count -gt 0) { break }
+                }
+                if ($joinSnapshotBlocked.Count -gt 0) {
+                    $script:DeviceJoinIdentityEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Prestate snapshot incomplete: ' + ($joinSnapshotBlocked -join ' ')) }
+                    throw ('Device join identity prestate snapshot incomplete (' + ($joinSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
+                }
+                $utf8NoBomJoin = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($joinSnapshotPath, (ConvertTo-Json -InputObject @($joinSnapshotRecords) -Depth 6), $utf8NoBomJoin)
+                Write-StatusLog "Device join identity snapshot: $(@($joinSnapshotRecords).Count) record(s) for $(@($joinTargets).Count) subtree target(s) stored at '$joinSnapshotPath' before any write."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                foreach ($joinTarget in $joinTargets) {
+                    $joinHiveToken = 'SOFTWARE'
+                    if ([string]$joinTarget.Hive -eq $script:SystemHiveName) { $joinHiveToken = 'SYSTEM' }
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$([string]$joinTarget.Hive)\\$([string]$joinTarget.Key)", '/f') -Description ("reg.exe DELETE device join identity subtree (" + $joinHiveToken + ')')
+                }
+                $joinSurvivors = @()
+                foreach ($joinTarget in $joinTargets) {
+                    $joinKeyAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $joinTarget.Hive -KeyPath ([string]$joinTarget.Key) -MaximumValues 8)
+                    foreach ($joinKeyRecord in $joinKeyAfter) {
+                        if ($null -eq $joinKeyRecord) { continue }
+                        $joinKeyAfterStatus = [string]$joinKeyRecord.Status
+                        if ($joinKeyAfterStatus -eq 'Read' -or $joinKeyAfterStatus -eq 'KeyEmpty') {
+                            $joinSurvivors += ([string]$joinTarget.Key + ' : subtree survived delete')
+                        }
+                        elseif ($joinKeyAfterStatus -ne 'MissingOrInaccessible') {
+                            $joinSurvivors += ([string]$joinTarget.Key + ' : ' + $joinKeyAfterStatus + ' during readback')
+                        }
+                    }
+                }
+                if ($joinSurvivors.Count -gt 0) {
+                    $script:DeviceJoinIdentityEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $joinSnapshotPath; note = ('Survivor(s) after delete: ' + ($joinSurvivors -join ' ')) }
+                    throw ('Device join identity readback found survivor(s) (' + ($joinSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:DeviceJoinIdentityEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($joinTargets).Count; snapshot = $joinSnapshotPath; note = ('Removed ' + @($joinTargets).Count + ' join identity subtree target(s); CDJ and CloudDomainJoin parents untouched; per-user HKCU WorkplaceJoin not addressed (documented).') }
+                Write-StatusLog ("Device join identity: removed " + @($joinTargets).Count + " subtree target(s); readback clean. Snapshot: '$joinSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Device join identity removal skipped: opt-in switch not selected; SOFTWARE/SYSTEM join identity subtrees unchanged.'
+        }
+
+        # --- Opt-in Autopilot profile residue removal (26th increment, claims
+        # C-0056/C-0060): documented Diagnostics AutoPilot values only (the key
+        # and IsAutopilotDisabled are retained) plus the exact-name staged file.
+        if ($RemoveAutopilotProfileResidue) {
+            $apEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($apEvidenceDir)) {
+                throw 'Autopilot profile residue removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $apEvidenceDir -PathType Container)) {
+                throw "Autopilot profile residue evidence directory does not exist: '$apEvidenceDir'."
+            }
+            $apKeyPath = 'Microsoft\\Provisioning\\Diagnostics\\AutoPilot'
+            $apValueNames = @('AadTenantId', 'CloudAssignedTenantDomain', 'CloudAssignedTenantId', 'TenantMatched', 'CloudAssignedOobeConfig')
+            $apValueTargets = New-Object 'System.Collections.Generic.List[object]'
+            $apScanBlocked = @()
+            $apKeyRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $apKeyPath -MaximumValues 64)
+            foreach ($apKeyRecord in $apKeyRecords) {
+                if ($null -eq $apKeyRecord) { continue }
+                $apKeyStatus = [string]$apKeyRecord.Status
+                if ($apKeyStatus -eq 'ReadError') { $apScanBlocked += ($apKeyPath + ' : ' + [string]$apKeyRecord.Error) }
+                elseif ($apKeyStatus -eq 'LimitReached') { $apScanBlocked += ($apKeyPath + ' : value limit reached; completeness unprovable') }
+                elseif ($apKeyStatus -eq 'Read') {
+                    $apRecordName = [string]$apKeyRecord.ValueName
+                    if ($apValueNames -contains $apRecordName) {
+                        $apValueTargets.Add([ordered]@{ key = $apKeyPath; value = $apRecordName; kind = [string]$apKeyRecord.Kind; data = $apKeyRecord.Data })
+                    }
+                }
+            }
+            $apFileDir = $script:MountDirPath
+            $apFileWalk = 'ok'
+            foreach ($apPart in @('Windows', 'Provisioning', 'Autopilot')) {
+                $apFileDir = Join-Path $apFileDir $apPart
+                try {
+                    $apDirItem = Get-Item -LiteralPath $apFileDir -Force -ErrorAction Stop
+                    if ($null -eq $apDirItem -or -not $apDirItem.PSIsContainer) { $apFileWalk = 'unexpected-type'; break }
+                    if (($apDirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $apFileWalk = 'reparse-point'; break }
+                }
+                catch { $apFileWalk = 'missing'; break }
+            }
+            $apFilePath = ''
+            $apFilePresent = $false
+            if ($apFileWalk -eq 'ok') {
+                $apFilePath = Join-Path $apFileDir 'AutopilotConfigurationFile.json'
+                if (Test-Path -LiteralPath $apFilePath -PathType Leaf) {
+                    try {
+                        $apFileItem = Get-Item -LiteralPath $apFilePath -Force -ErrorAction Stop
+                        if (($apFileItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $apFileWalk = 'reparse-point' }
+                        else { $apFilePresent = $true }
+                    }
+                    catch { $apScanBlocked += ($apFilePath + ' : ' + $_.Exception.Message) }
+                }
+            }
+            elseif ($apFileWalk -eq 'reparse-point') {
+                $apScanBlocked += ('Windows\\Provisioning\\Autopilot : path component is a reparse point; staged profile file unprovable')
+            }
+            elseif ($apFileWalk -eq 'unexpected-type') {
+                $apScanBlocked += ('Windows\\Provisioning\\Autopilot : path component is not a directory; staged profile file unprovable')
+            }
+            if ($apScanBlocked.Count -gt 0) {
+                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($apScanBlocked -join ' ')) }
+                throw ('Autopilot profile residue pre-delete scan blocked (' + ($apScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if ($apValueTargets.Count -eq 0 -and -not $apFilePresent) {
+                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No Autopilot profile residue targets (documented Diagnostics AutoPilot values or staged AutopilotConfigurationFile.json) present (NotApplicable; no write).' }
+                Write-StatusLog 'Autopilot profile residue: no documented values or staged profile file present (NotApplicable; no write).'
+            }
+            else {
+                $apSnapshotPath = Join-Path $apEvidenceDir ("autopilot-profile-residue-prestate-" + $runId + ".json")
+                $apSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                foreach ($apValueTarget in $apValueTargets) {
+                    $apSnapshotRecords.Add([ordered]@{ kind = 'registry-value'; key = [string]$apValueTarget.key; value = [string]$apValueTarget.value; type = [string]$apValueTarget.kind; data = $apValueTarget.data })
+                }
+                $apFileSha = ''
+                $apFileLength = $null
+                if ($apFilePresent) {
+                    try {
+                        $apFileLength = (Get-Item -LiteralPath $apFilePath -Force -ErrorAction Stop).Length
+                        $apFileSha = [string](Get-ServicerFileHash -Path $apFilePath)
+                    }
+                    catch { $apFileSha = ''; $apFileLength = $null }
+                    $apSnapshotRecords.Add([ordered]@{ kind = 'file'; path = 'Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json'; length = $apFileLength; sha256 = $apFileSha })
+                }
+                $utf8NoBomAp = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($apSnapshotPath, (ConvertTo-Json -InputObject @($apSnapshotRecords) -Depth 6), $utf8NoBomAp)
+                Write-StatusLog "Autopilot profile residue snapshot: $(@($apSnapshotRecords).Count) record(s) for $(@($apValueTargets).Count) value target(s) and staged-file present=$apFilePresent stored at '$apSnapshotPath' before any write."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                foreach ($apValueTarget in $apValueTargets) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$($script:SoftwareHiveName)\\$([string]$apValueTarget.key)", '/v', [string]$apValueTarget.value, '/f') -Description 'reg.exe DELETE Autopilot profile residue value'
+                }
+                if ($apFilePresent) {
+                    Remove-Item -LiteralPath $apFilePath -Force -ErrorAction Stop
+                }
+                $apSurvivors = @()
+                $apAfterRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $apKeyPath -MaximumValues 64)
+                foreach ($apAfterRecord in $apAfterRecords) {
+                    if ($null -eq $apAfterRecord) { continue }
+                    if ([string]$apAfterRecord.Status -ne 'Read') { continue }
+                    $apAfterName = [string]$apAfterRecord.ValueName
+                    if ($apValueNames -contains $apAfterName) {
+                        $apSurvivors += ($apKeyPath + ' : value ' + $apAfterName + ' survived delete')
+                    }
+                }
+                if ($apFilePresent -and (Test-Path -LiteralPath $apFilePath -PathType Leaf)) {
+                    $apSurvivors += ('Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json : file survived delete')
+                }
+                if ($apSurvivors.Count -gt 0) {
+                    $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $apSnapshotPath; note = ('Survivor(s) after delete: ' + ($apSurvivors -join ' ')) }
+                    throw ('Autopilot profile residue readback found survivor(s) (' + ($apSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = (@($apValueTargets).Count + $(if ($apFilePresent) { 1 } else { 0 })); snapshot = $apSnapshotPath; note = ('Removed ' + @($apValueTargets).Count + ' documented value target(s) and staged profile file present=' + $apFilePresent + '; key and IsAutopilotDisabled retained; Autopilot registration/assignment unchanged (Tier C).') }
+                Write-StatusLog ("Autopilot profile residue: removed " + @($apValueTargets).Count + " documented value target(s), staged file present was " + $apFilePresent + "; readback clean. Snapshot: '$apSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Autopilot profile residue removal skipped: opt-in switch not selected; Diagnostics AutoPilot values and staged profile file unchanged.'
+        }
+
+        # --- Opt-in Intune Management Extension removal (26th increment, claims
+        # C-0057 SOURCED paths + WS2-IME-006 UNVERIFIED registry basis): agent
+        # directories and registry subtree only; service and IMECache untouched.
+        if ($RemoveIntuneManagementExtension) {
+            $imeEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($imeEvidenceDir)) {
+                throw 'Intune Management Extension removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $imeEvidenceDir -PathType Container)) {
+                throw "Intune Management Extension evidence directory does not exist: '$imeEvidenceDir'."
+            }
+            $imeRegPath = 'Microsoft\\IntuneManagementExtension'
+            $imeRegPresent = $false
+            $imeScanBlocked = @()
+            $imeRegRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $imeRegPath -MaximumValues 64)
+            foreach ($imeRegRecord in $imeRegRecords) {
+                if ($null -eq $imeRegRecord) { continue }
+                $imeRegStatus = [string]$imeRegRecord.Status
+                if ($imeRegStatus -eq 'Read' -or $imeRegStatus -eq 'KeyEmpty') { $imeRegPresent = $true }
+                elseif ($imeRegStatus -eq 'ReadError') { $imeScanBlocked += ($imeRegPath + ' : ' + [string]$imeRegRecord.Error) }
+                elseif ($imeRegStatus -eq 'LimitReached') { $imeScanBlocked += ($imeRegPath + ' : value limit reached; completeness unprovable') }
+            }
+            $imeDirSpecs = New-Object 'System.Collections.Generic.List[object]'
+            foreach ($imeDirRel in @('Program Files (x86)\\Microsoft Intune Management Extension', 'Program Files\\Microsoft Intune Management Extension', 'ProgramData\\Microsoft\\IntuneManagementExtension')) {
+                $imeDirAbs = $script:MountDirPath
+                $imeWalk = 'ok'
+                foreach ($imePart in ($imeDirRel -split '\\\\')) {
+                    $imeDirAbs = Join-Path $imeDirAbs $imePart
+                    try {
+                        $imeDirItem = Get-Item -LiteralPath $imeDirAbs -Force -ErrorAction Stop
+                        if ($null -eq $imeDirItem -or -not $imeDirItem.PSIsContainer) { $imeWalk = 'unexpected-type'; break }
+                        if (($imeDirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $imeWalk = 'reparse-point'; break }
+                    }
+                    catch { $imeWalk = 'missing'; break }
+                }
+                if ($imeWalk -eq 'ok') { $imeDirSpecs.Add([ordered]@{ rel = $imeDirRel; abs = $imeDirAbs }) }
+                elseif ($imeWalk -eq 'reparse-point') { $imeScanBlocked += ($imeDirRel + ' : path component is a reparse point; refusing to delete through a link') }
+                elseif ($imeWalk -eq 'unexpected-type') { $imeScanBlocked += ($imeDirRel + ' : path component is not a directory') }
+            }
+            if ($imeScanBlocked.Count -gt 0) {
+                $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($imeScanBlocked -join ' ')) }
+                throw ('Intune Management Extension pre-delete scan blocked (' + ($imeScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if (-not $imeRegPresent -and $imeDirSpecs.Count -eq 0) {
+                $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No Intune Management Extension targets (SOFTWARE subtree or agent directories) present (NotApplicable; no write).' }
+                Write-StatusLog 'Intune Management Extension: no agent registry subtree or directories present (NotApplicable; no write).'
+            }
+            else {
+                $imeSnapshotPath = Join-Path $imeEvidenceDir ("intune-management-extension-prestate-" + $runId + ".json")
+                $imeSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                $imeSnapshotBlocked = @()
+                if ($imeRegPresent) {
+                    $imeWalkQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                    $imeWalkQueue.Enqueue($imeRegPath)
+                    $imeVisited = 0
+                    while ($imeWalkQueue.Count -gt 0) {
+                        $imeVisited++
+                        if ($imeVisited -gt 256) { $imeSnapshotBlocked += ($imeRegPath + ' : snapshot walk visited-cap reached with keys remaining'); break }
+                        $imeCurrent = [string]$imeWalkQueue.Dequeue()
+                        $imeValues = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $imeCurrent -MaximumValues 64)
+                        foreach ($imeValue in $imeValues) {
+                            if ($null -eq $imeValue) { continue }
+                            if ($imeValue.Status -eq 'Read') {
+                                if ($imeSnapshotRecords.Count -ge 4096) { $imeSnapshotBlocked += ($imeCurrent + ' : snapshot record cap reached'); break }
+                                $imeSnapshotRecords.Add([ordered]@{ kind = 'registry-value'; key = $imeCurrent; value = [string]$imeValue.ValueName; type = [string]$imeValue.Kind; data = $imeValue.Data })
+                            }
+                            elseif ($imeValue.Status -eq 'KeyEmpty') {
+                                $imeSnapshotRecords.Add([ordered]@{ kind = 'registry-value'; key = $imeCurrent; value = ''; type = 'REG-KEY-EMPTY'; data = $null })
+                            }
+                            elseif ($imeValue.Status -eq 'ReadError' -or $imeValue.Status -eq 'LimitReached') {
+                                $imeSnapshotBlocked += ($imeCurrent + ' : ' + [string]$imeValue.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($imeSnapshotBlocked.Count -gt 0) { break }
+                        $imeSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $imeCurrent -MaximumSubKeys 64)
+                        foreach ($imeSub in $imeSubs) {
+                            if ($null -eq $imeSub) { continue }
+                            if ($imeSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$imeSub.SubKeyName)) {
+                                $imeWalkQueue.Enqueue($imeCurrent + '\\' + [string]$imeSub.SubKeyName)
+                            }
+                            elseif ($imeSub.Status -eq 'LimitReached' -or $imeSub.Status -eq 'ReadError') {
+                                $imeSnapshotBlocked += ($imeCurrent + ' : ' + [string]$imeSub.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($imeSnapshotBlocked.Count -gt 0) { break }
+                    }
+                }
+                foreach ($imeDirSpec in $imeDirSpecs) {
+                    $imeFileCount = 0
+                    $imeFileBytes = [long]0
+                    $imeFileSample = New-Object 'System.Collections.Generic.List[object]'
+                    $imeDirQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                    $imeDirQueue.Enqueue([string]$imeDirSpec.abs)
+                    $imeDirVisited = 0
+                    $imeFilesTruncated = $false
+                    while ($imeDirQueue.Count -gt 0) {
+                        $imeDirVisited++
+                        if ($imeDirVisited -gt 256) { $imeFilesTruncated = $true; break }
+                        $imeCurrentDir = [string]$imeDirQueue.Dequeue()
+                        try { $imeChildren = @(Get-ChildItem -LiteralPath $imeCurrentDir -Force -ErrorAction Stop) }
+                        catch { $imeSnapshotBlocked += ([string]$imeDirSpec.rel + ' : ' + $_.Exception.Message + ' during prestate snapshot'); break }
+                        foreach ($imeChild in $imeChildren) {
+                            if ($null -eq $imeChild) { continue }
+                            if ($imeChild.PSIsContainer) {
+                                if (($imeChild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                                    $imeSnapshotBlocked += ([string]$imeDirSpec.rel + ' : subdirectory reparse point encountered during prestate snapshot')
+                                    break
+                                }
+                                $imeDirQueue.Enqueue([string]$imeChild.FullName)
+                            }
+                            else {
+                                $imeFileCount++
+                                $imeFileBytes += [long]$imeChild.Length
+                                if ($imeFileSample.Count -lt 64) {
+                                    $imeFileSample.Add([ordered]@{ path = [string]$imeChild.FullName; length = [long]$imeChild.Length })
+                                }
+                                elseif (-not $imeFilesTruncated) { $imeFilesTruncated = $true }
+                            }
+                        }
+                        if ($imeSnapshotBlocked.Count -gt 0) { break }
+                    }
+                    if ($imeSnapshotBlocked.Count -gt 0) { break }
+                    $imeSnapshotRecords.Add([ordered]@{ kind = 'directory'; path = [string]$imeDirSpec.rel; file_count = $imeFileCount; total_bytes = $imeFileBytes; sample_truncated = $imeFilesTruncated; sample = @($imeFileSample) })
+                }
+                if ($imeSnapshotBlocked.Count -gt 0) {
+                    $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Prestate snapshot incomplete: ' + ($imeSnapshotBlocked -join ' ')) }
+                    throw ('Intune Management Extension prestate snapshot incomplete (' + ($imeSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
+                }
+                $utf8NoBomIme = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($imeSnapshotPath, (ConvertTo-Json -InputObject @($imeSnapshotRecords) -Depth 6), $utf8NoBomIme)
+                Write-StatusLog "Intune Management Extension snapshot: $(@($imeSnapshotRecords).Count) record(s) (registry present=$imeRegPresent, directories=$($imeDirSpecs.Count)) stored at '$imeSnapshotPath' before any write."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                if ($imeRegPresent) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$($script:SoftwareHiveName)\\$imeRegPath", '/f') -Description 'reg.exe DELETE Intune Management Extension subtree'
+                }
+                foreach ($imeDirSpec in $imeDirSpecs) {
+                    Remove-Item -LiteralPath ([string]$imeDirSpec.abs) -Recurse -Force -ErrorAction Stop
+                }
+                $imeSurvivors = @()
+                if ($imeRegPresent) {
+                    $imeRegAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $imeRegPath -MaximumValues 8)
+                    foreach ($imeRegAfterRecord in $imeRegAfter) {
+                        if ($null -eq $imeRegAfterRecord) { continue }
+                        $imeRegAfterStatus = [string]$imeRegAfterRecord.Status
+                        if ($imeRegAfterStatus -eq 'Read' -or $imeRegAfterStatus -eq 'KeyEmpty') { $imeSurvivors += ($imeRegPath + ' : subtree survived delete') }
+                        elseif ($imeRegAfterStatus -ne 'MissingOrInaccessible') { $imeSurvivors += ($imeRegPath + ' : ' + $imeRegAfterStatus + ' during readback') }
+                    }
+                }
+                foreach ($imeDirSpec in $imeDirSpecs) {
+                    if (Test-Path -LiteralPath ([string]$imeDirSpec.abs)) { $imeSurvivors += ([string]$imeDirSpec.rel + ' : directory survived delete') }
+                }
+                if ($imeSurvivors.Count -gt 0) {
+                    $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $imeSnapshotPath; note = ('Survivor(s) after delete: ' + ($imeSurvivors -join ' ')) }
+                    throw ('Intune Management Extension readback found survivor(s) (' + ($imeSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = (@($imeDirSpecs).Count + $(if ($imeRegPresent) { 1 } else { 0 })); snapshot = $imeSnapshotPath; note = ('Removed registry subtree present=' + $imeRegPresent + ' and ' + @($imeDirSpecs).Count + ' agent director(y/ies); service and IMECache untouched; registry basis WS2-IME-006 UNVERIFIED community-consistent.') }
+                Write-StatusLog ("Intune Management Extension: removed registry subtree present=" + $imeRegPresent + ", " + @($imeDirSpecs).Count + " director(y/ies); readback clean. Snapshot: '$imeSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Intune Management Extension removal skipped: opt-in switch not selected; agent registry subtree and directories unchanged.'
         }
 
         # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded

@@ -49,6 +49,7 @@ ENABLED = [
     "RemoveCompanyPortalAppx",
     "DisableEnrollmentUriHandler",
     "RemoveEnrollmentResidue", "RemoveMdmEnrollmentCertificates", "RemoveLegacyMdmResidue",
+    "RemoveDeviceJoinIdentity", "RemoveAutopilotProfileResidue", "RemoveIntuneManagementExtension",
     "ExportCompressedCopy",
     "EnableUnverifiedWpbtValue",
     "EnableUnverifiedWorkplaceJoinValue",
