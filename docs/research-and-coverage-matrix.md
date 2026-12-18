@@ -12,7 +12,7 @@ from cited facts. Static code presence is not runtime behavior.
 
 | ID | Goal | Implementation (file / function) | Tests | Label | Residual gap |
 |----|------|----------------------------------|-------|-------|--------------|
-| G1 | WPBT execution control (offline) | `WIM-Servicer-0.6.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
+| G1 | WPBT execution control (offline) | `WIM-Servicer-0.7.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
 | G2 | MDM / Entra / Workplace Join enrollment controls | Three sourced values: `AutoEnrollMDM=0`, `DisableRegistration=1` under MDM Policies; `BlockAADWorkplaceJoin=1` under WorkplaceJoin Policies; plus the built-in `Automatic-Device-Join` task disable (default-on behind `-SkipAntiMDM`, backup + readback), the opt-in `hide:ms-settings:workplace` page hide (`-EnableWorkplacePageHide`, absent-only), and the read-only `Get-OfflineMdmPolicyValueInventory` presence probe for all four researched MDM value names (elements detected, never written: claim `QN-MDM-ELEMENTS-075`) | catalogue/convergence tests + source contract + preview harness + Pester task fixtures | SOURCED mappings; SOURCED task role/disabled-state (C-0019/C-0020); SOURCED-THIRD-PARTY page token (C-0023) | Offline edit cannot guarantee non-enrollment; tenant/user/GPO/provisioning/firmware/online workflows may enable it. Task runtime non-execution and the Settings page token stay R7 observations. |
 | G3 | Persistence inventory (offline, read-only) | `Get-Offline*Inventory` finite file/hive surfaces including bounded provisioning-package metadata, plus the five QuickNote detection surfaces (MDM value-name presence, `EnrollmentState`/`ProviderID` aggregates, Autopilot diagnostics/profile file, hosts watchlist flags, `Registry.pol` presence) | source-contract ordering + negative controls; provisioning fixture authored, Windows execution gated; `tests/test_quicknote_coverage.py` redaction contracts + negative controls | VERIFIED-LOCAL code presence; INFERRED conventional package path | Not exhaustive; offline hive/files only. Package names redacted; content, attribution, and deletion out of scope. Detection proves presence/counts, never removal, containment, or enforcement. |
 | G4 | Network containment | Opt-in only: `-EgressBlockListPath` validates a bare-IP evidence-bearing list, embeds it in the WS2 plan, writes run-tagged `v2.30` outbound `Block` values under `FirewallPolicy\FirewallRules` after a full pre-write snapshot, and rereads every value; no default rules and still no generic or multi-tenant block list | source contract + Pester list/render fixtures + preview lines; BFE parse and enforcement are R7 | SOURCED precedence (C-0021); SOURCED-THIRD-PARTY string format (C-0022) | Shared Microsoft endpoints and bypasses still prevent a safe generic block list; format has no first-party contract, so runtime effect is observed only on a real boot. |
@@ -36,7 +36,7 @@ from cited facts. Static code presence is not runtime behavior.
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
 The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
 parameter sets. The legacy `Invoke-EnrollmentRemediation.ps1` compatibility shim was retired on
-2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.6.0.ps1` is the only WS2
+2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.7.0.ps1` is the only WS2
 entry point. Generic artifact removal remains `Blocked`; an image cannot
 establish incident-enrollment linkage or live state.
 
@@ -145,6 +145,13 @@ what the snippets do and do not show).
 | `C-0051` preserve MS-Organization-Access and other Intune-named certificates; only the CN=Microsoft Intune MDM Device CA-issued certificate goes | mertaliyilmaz.com guide, opened (chunks 0-1) | https://mertaliyilmaz.com/en/blog/hybrid-join-intune-re-enrollment/ | SOURCED-THIRD-PARTY | preservation enforced by issuer construction |
 | `C-0052` the provisioning engine "always applies provisioning packages embedded in the installed Windows image during Windows Setup OOBE pass regardless of whether the package is signed and trusted"; runtime settings include "bootstrapping MDM enrollment" | Microsoft Learn provisioning-how-it-works, opened (chunks 0-1) | https://learn.microsoft.com/en-us/windows/configuration/provisioning-packages/provisioning-how-it-works | SOURCED | ppkg writer not addressed this increment (settings-removal only; documented not-addressed) |
 | `C-0053` certificate BLOB = zero or more {PropertyID u32 LE, Reserved=0x01, Length u32 LE, Value} properties followed by the encoded certificate (reserved 8 bytes 0x20 00 00 00 01 00 00 00 + LE length + ASN.1 DER) | MS-GPEF Certificate BLOB / Properties / Encoding pages, opened in full | https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpef/46893d6d-bdfe-4ba7-8d7d-b509144e5fee | SOURCED | offline Blob parser walk contract; parse failure = preserve |
+| `C-0054` hybrid/registration reads land in `SOFTWARE\Microsoft\Windows\CurrentVersion\CDJ\AAD` (documented as the offline-readable location) | Learn FAQ set-up-enterprise-work-remotely, opened in full | https://learn.microsoft.com/en-us/troubleshoot/entra/entra-id/dir-dmns-obj/faq-set-up-enterprise-work-remotely | SOURCED | CDJ/AAD subtree is a documented join-identity target for the offline writer |
+| `C-0055` stale old-tenant `SYSTEM\ControlSet001\Control\CloudDomainJoin\TenantInfo\<TenantId>` keeps `AuthCodeUrl`/`AccessTokenUrl` and causes enroll error 80180002B until deleted | Learn windows10-enroll-error-80180002b, opened in full | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/windows10-enroll-error-80180002b | SOURCED | TenantInfo value subtree is a documented stale-residue target; path is control-set specific |
+| `C-0056` `HKLM\SOFTWARE\Microsoft\Provisioning\Diagnostics\Autopilot` diagnostic values (`AadTenantId`, `CloudAssignedTenantDomain`, `CloudAssignedTenantId`, `TenantMatched`, `CloudAssignedOobeConfig`, `IsAutopilotDisabled`) and event 163 Sysprep/Generalize removal | Learn autopilot troubleshooting-faq, opened in full | https://learn.microsoft.com/en-us/autopilot/troubleshooting-faq | SOURCED | exact five-name value delete list; `IsAutopilotDisabled` retained; key never deleted |
+| `C-0057` Intune Management Extension installs to `C:\Program Files (x86)\Microsoft Intune Management Extension` with data under `C:\ProgramData\Microsoft\IntuneManagementExtension` and the `IntuneManagementExtension` service; Microsoft auto-removal conditions documented | Learn management-extension-windows, opened in full | https://learn.microsoft.com/en-us/intune/device-management/tools/management-extension-windows | SOURCED | three agent-directory delete targets; service key deliberately out of this writer |
+| `C-0058` `SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo\<Guid>` carries `TenantId`/`UserEmail` for joined devices (community-observed) | ServerFault question 1106105, opened in full | https://serverfault.com/questions/1106105/check-windows-registry-to-see-if-host-is-joined-to-an-azure-ad-domain | SOURCED-THIRD-PARTY | JoinInfo subtree delete target under the active control set; parent never targeted |
+| `C-0059` `SOFTWARE\Microsoft\Windows NT\CurrentVersion\WorkplaceJoin\TenantInfo\<GUID>` is the documented tenant-info location (community Q&A; HKLM mirror of the HKCU WorkplaceJoin key) | Learn Answers 5768194, opened in full | https://learn.microsoft.com/en-us/answers/questions/5768194/tenant-id-location-for-intune-only-enrolled-device | SOURCED-THIRD-PARTY | WorkplaceJoin TenantInfo subtree delete target; Windows NT path is the one written |
+| `C-0060` the Autopilot hardware-hash file is exactly `AutopilotConfigurationFile.json` (ASCII/ANSI) with the documented JSON property table, and the `Prepare Windows for Capture` task-sequence step deletes that file | Learn autopilot existing-devices, opened in full | https://learn.microsoft.com/en-us/autopilot/existing-devices | SOURCED | exact-name staged-file delete target; Prepare-for-Capture precedent |
 
 Negative results recorded for the increment: no MDM-related DISM optional
 feature/capability; no enrollment protocol beyond `ms-device-enrollment:` and
@@ -169,10 +176,23 @@ settings-only removal, recorded as not-addressed with a plan; `MachineKeys` /
 `MmpcEnrollmentFlag` fix is value-only (the `Enrollments` parent and its GUID
 children are never written by the legacy switch).
 
+Negative results recorded for the 26th increment: the community-reverse-engineered
+`AutopilotSettings`/`PolicyCache` registry surfaces have no primary-source writer
+documentation - inventory/probe only, never deleted (delete scope stays the
+documented `Diagnostics\AutoPilot` value list plus the exact staged filename);
+`IsAutopilotDisabled` is retained by construction (documented as a diagnostic);
+the `IntuneManagementExtension` **service** key is out of the IME writer (owned by
+`-DisableRemoteManagementServices`) and `IMECache` is untouched; no additional
+join-identity carrier surfaced beyond the four documented subtrees (CDJ/AAD,
+WorkplaceJoin TenantInfo, CloudDomainJoin JoinInfo/TenantInfo); the staged
+`AutopilotConfigurationFile.json` is the only documented offline-deletable
+Autopilot file (no other provisioning file class applies); no live `dsregcmd`
+diagnostic is ever executed - join state is read from the offline hives only.
+
 ## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
 
 Research backing the first-boot emission (`New-WimServicerFirstBootPayload` in
-`WIM-Servicer-0.6.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
+`WIM-Servicer-0.7.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
 
 | Source title | Publisher | URL | Published / accessed | Exact claim used | Implementation location | Tests | Evidence label | Residual gaps |
 |---|---|---|---|---|---|---|---|---|

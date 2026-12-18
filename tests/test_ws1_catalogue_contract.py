@@ -26,7 +26,7 @@ from ws1_catalogue_schema import (  # noqa: E402
     load_claim_recheck_rows, load_json, validate_catalogue, CatalogueSchemaError,
 )
 
-PRODUCT = ROOT / "WIM-Servicer-0.6.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.7.0.ps1"
 GOLDEN_SETTINGS = load_json(GOLDEN)["settings"]
 SHIPPED = load_json(CATALOGUE)
 SHIPPED_SETTINGS = SHIPPED["settings"]

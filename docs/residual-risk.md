@@ -65,7 +65,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-0.6.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-0.7.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).
@@ -251,6 +251,32 @@ the runbook, and the research matrix. It does not certify production readiness.
   security descriptors); restore re-creates values, not ACLs. All three
   writers record bytes/absence only - enrollment sync failure, app absence and
   deep-link non-resolution are R7 observations on a disposable image.
+
+## Device join identity, Autopilot profile residue and Intune Management Extension (opt-ins, added 2026-12-17)
+
+- **Device-join identity removal (`-RemoveDeviceJoinIdentity`, dossier `AM-080`).** Default
+  off; presence-guarded per target; the `CDJ` and `CloudDomainJoin` parent keys are never
+  targets and the active control set must resolve or the run blocks. Residual risk: the
+  `JoinInfo`/`TenantInfo` semantics are `SOURCED-THIRD-PARTY` (`C-0058`/`C-0059`), so an
+  unusual tenant's join stack may store state outside the four subtrees (documented
+  inventory-only remainder); deleting join identity on an image that will rejoin is
+  intended loss, not drift. Runtime confirmation that `dsregcmd`-equivalent state is
+  cleared on a booted image is an R7 gate (the script itself never runs `dsregcmd`).
+- **Autopilot profile residue removal (`-RemoveAutopilotProfileResidue`, dossier `AM-081`).**
+  Default off; values-only delete of exactly the five documented names; the key and
+  `IsAutopilotDisabled` are retained by construction. Residual risk: community-reverse-engineered
+  `AutopilotSettings`/`PolicyCache` surfaces are never deleted (no primary-source writer
+  documentation - research negative), so residual assignment material outside the documented
+  value list can persist (inventory-only); Autopilot registration/assignment itself is
+  unchanged by design (Tier C). Runtime confirmation on a booted image is an R7 gate.
+- **Intune Management Extension removal (`-RemoveIntuneManagementExtension`, dossier `AM-082`).**
+  Default off; per-target presence guards with a component reparse-point walk; the
+  `IntuneManagementExtension` service key (owned by `-DisableRemoteManagementServices`) and
+  `IMECache` are untouched. Residual risk: the `SOFTWARE\Microsoft\IntuneManagementExtension`
+  subtree basis is `WS2-IME-006 UNVERIFIED community-consistent` - stated as opt-in, so an
+  image whose agent stored state elsewhere keeps an inventory-only remainder; any future
+  Intune onboarding reinstalls the agent (intended). Runtime confirmation of no agent
+  directories on a booted image is an R7 gate.
 
 ## MDM enrollment certificates and legacy agent residue (opt-ins, added 2026-12-17)
 

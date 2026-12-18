@@ -35,7 +35,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-0.6.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-0.7.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 README = ROOT / 'README.md'
 PREVIEW_TERMINAL = "Preview only: no log, backup, directory, mount or registry writes."
