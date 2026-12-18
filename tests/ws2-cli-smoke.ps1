@@ -5,7 +5,7 @@
     and every WS2 parameter, asserting the documented exit codes.
 
 .DESCRIPTION
-    Runs WIM-Servicer-0.3.0.ps1 as a CHILD POWERSHELL PROCESS for each WS2 phase
+    Runs WIM-Servicer-0.4.0.ps1 as a CHILD POWERSHELL PROCESS for each WS2 phase
     against a synthetic mounted-image fixture (dummy SYSTEM/SOFTWARE files), so the
     process exit code - not a PowerShell return value - is what gets asserted:
 
@@ -26,7 +26,7 @@ $repoRoot = $null
 if ($PSScriptRoot) { $repoRoot = Split-Path -Parent $PSScriptRoot }
 elseif ($PSCommandPath) { $repoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath) }
 else { $repoRoot = (Get-Location).Path }
-$scriptPath = Join-Path $repoRoot 'WIM-Servicer-0.3.0.ps1'
+$scriptPath = Join-Path $repoRoot 'WIM-Servicer-0.4.0.ps1'
 if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) { throw "product script not found: $scriptPath" }
 
 $failures = New-Object System.Collections.Generic.List[string]
