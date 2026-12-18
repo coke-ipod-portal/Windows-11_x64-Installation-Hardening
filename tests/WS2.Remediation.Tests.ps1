@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    Pester tests for the WS2 shared helper functions in WIM-Servicer-0.3.0.ps1.
+    Pester tests for the WS2 shared helper functions in WIM-Servicer-0.7.0.ps1.
 
 .DESCRIPTION
     R4 (Pester): this file covers the pure helpers and mocked adapter behavior defined in
-    the single production script (WIM-Servicer-0.3.0.ps1); destructive operations are not
+    the single production script (WIM-Servicer-0.7.0.ps1); destructive operations are not
     executed here. The separate WIM-Servicer.DotSource.Tests.ps1 covers mocked rollback,
     discovery and offline phase outcomes. Windows runtime and real endpoint/image coverage
     remain an R7 gate.
@@ -32,7 +32,7 @@ else { $global:WS2TestRepoRoot = (Get-Location).Path }
 # Note: Pester 5 discards functions defined during Discovery (file scope) before
 # executing Describe/It (Run scope). Each Describe block dot-sources the script
 # inside its own BeforeAll so functions and Mock targets share the Run scope.
-$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-0.3.0.ps1'
+$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-0.7.0.ps1'
 if (-not (Test-Path -LiteralPath $global:WS2ProductScript -PathType Leaf)) {
     throw ('WS2 product script not found: {0}' -f $global:WS2ProductScript)
 }
@@ -48,7 +48,7 @@ Describe 'WS2 product script dot-source' {
             'New-HardeningRunId', 'Get-Sha256FileHex', 'Get-Sha256StringHex', 'Add-FileLine',
             'Write-JsonEventLogLine', 'Write-HumanTranscriptLine', 'Export-EvidenceManifest',
             'Import-SettingsCatalogue', 'ConvertTo-RegistryValueSnapshot', 'Get-RegistryValueRestorePlan',
-            # adapter surface defined in WIM-Servicer-0.3.0.ps1
+            # adapter surface defined in WIM-Servicer-0.7.0.ps1
             'Assert-AllowListedPolicyValue', 'Read-RegistryPolicyValueState',
             'Save-RegistryPolicyValueSnapshot', 'Set-RegistryPolicyValueState',
             'Remove-RegistryPolicyValueState', 'Remove-NewEmptyRegistryPolicyKey',

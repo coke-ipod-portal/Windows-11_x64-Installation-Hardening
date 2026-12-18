@@ -24,7 +24,7 @@ import test_ws2_source_contract as ws2_contract  # noqa: E402
 import ws1_catalogue_schema as catalogue_schema  # noqa: E402
 
 REQUIRED_FILES = [
-    "WIM-Servicer-0.3.0.ps1",
+    "WIM-Servicer-0.7.0.ps1",
     "SPEC_WS1.md",
     "SPEC_WS2.md",
     "SPEC_STANDARDS.md",
@@ -110,7 +110,7 @@ def check_encoding() -> None:
     double_bom = []
     crlf = []
     undecodable = []
-    for path in [ROOT / "WIM-Servicer-0.3.0.ps1"]:
+    for path in [ROOT / "WIM-Servicer-0.7.0.ps1"]:
         raw = path.read_bytes()
         if not raw.startswith(b"\xef\xbb\xbf"):
             bad_bom.append(str(path.relative_to(ROOT)))
@@ -156,13 +156,13 @@ def _extract_payload_template(source_text: str) -> str:
 
 def check_banned_syntax() -> None:
     files = [
-        ROOT / "WIM-Servicer-0.3.0.ps1",
+        ROOT / "WIM-Servicer-0.7.0.ps1",
     ]
     hits = []
     payload_text = ""
     for path in files:
         text = ws2_contract.read_text(path)
-        if path.name == "WIM-Servicer-0.3.0.ps1":
+        if path.name == "WIM-Servicer-0.7.0.ps1":
             payload_text = _extract_payload_template(text)
         for label, offset in ws2_contract.find_banned(text):
             hits.append(f"{path.name}:{offset}:{label}")

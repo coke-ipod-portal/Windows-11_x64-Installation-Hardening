@@ -156,6 +156,157 @@ Evidence and limits:
   backup. WS2 does not implement service writes (tier mapping in
   `docs/ws2-artifact-matrix.md`).
 
+## 23rd increment: MDM platform surfaces (added 2026-12-17)
+
+The directive for this increment was recursive: disable/remove/set every
+applicable related Windows surface (apps, tasks, services, values, protocols,
+hooks, features) not already addressed within the anti-MDM framing. Research
+closed five threads (MicrosoftDocs service table, Microsoft Learn deep-link and
+WinDC pages, Microsoft Company Portal docs, the SySS HKCR observation, and the
+Patch My PC MMP-C article); the ADMX corpus, DISM optional features and the
+protocol surface were re-checked and yielded no additional writable class.
+Three opt-in writers shipped; the rest are recorded dispositions.
+
+- **MDM platform services (`-DisableMdmPlatformServices`, claims `C-0035`/
+  `C-0036`/`C-0037`).** Presence-guarded `Start = 4` (REG_DWORD) writes under
+  `SYSTEM\<CS>\Services\<name>` for exactly three names: `dmwappushservice`,
+  `DmEnrollmentSvc`, `dcsvc`. Same R3-exception pattern and mechanics as the
+  remote-management list above (explicit name list; boot-critical/never-disable
+  names excluded; `NotApplicable`/`Blocked`/`NoChange`/`WriteAttempted`/
+  `AppliedOffline`; readback mismatch refuses the commit; WhatIf discloses the
+  plan). MicrosoftDocs service guidelines (server table, ms.date 2024-08-22):
+  `dmwappushservice` is Manual with recommendation **OK to disable** and the
+  comment that the service is required on client devices for Intune, MDM and
+  similar management technologies and for Unified Write Filter ("Not needed for
+  Server"); `DmEnrollmentSvc` ("Performs Device Enrollment Activities for Device
+  Management") is Manual with **No guidance** - so the client-image disable is
+  operator-directed with the enrollment/push-sync loss stated, not a Microsoft
+  recommendation. `dcsvc` (WinDC engine) is `SOURCED-THIRD-PARTY`: Microsoft
+  Learn documents the Declared Configuration dual-enrollment contract but not
+  the service name; the name comes from the Patch My PC MMP-C article opened in
+  full ("Declared Configuration, powered by the WinDC service (dcsvc)").
+  Client divergence and reversion caveats: community reports say Windows may
+  revert a disabled `dmwappushservice` to `Manual (Triggered)` (KB4023057-era
+  machines) and that sysprep/"Getting Ready" flows may require it - recorded,
+  not silently resolved. Restore: set each recorded `Start` back to its
+  before-value from the run evidence (offline `reg add ... /t REG_DWORD`, or
+  live `sc config <name> start= ...`), or restore the pre-run image backup.
+- **Company Portal provisioned-appx removal (`-RemoveCompanyPortalAppx`,
+  claims `C-0031`/`C-0038`/`C-0039`).** `DISM /Image
+  /Remove-ProvisionedAppxPackage -PackageName:` for `Package Name` prefix
+  `Microsoft.CompanyPortal_`. Microsoft Learn documents Company Portal as the
+  app through which users enroll with Intune and install company apps on
+  Windows (Store assignment, LOB appxbundle, or Autopilot provisioning); the
+  exact package-family prefix is community-consistent and stays `UNVERIFIED`,
+  which is why the action is opt-in and the contract test pins a single
+  invocation inside the gate (no other prefix can match; `/Add-*` and
+  `/Remove-Capability` remain never-invoked). Evidence directory required:
+  pre-removal snapshot `companyportal-appx-prestate-<runid>.json`, fresh
+  `/Get-ProvisionedAppxPackages` readback, any residual package refuses the
+  commit. Provisioning record only - per-user registrations in existing
+  profiles are untouched; a fresh profile simply no longer gets the app (the
+  intended effect). Restore: working copy, or `/Add-ProvisionedAppxPackage`
+  from an operator-retained package source.
+- **Enrollment deep-link handler (`-DisableEnrollmentUriHandler`, claims
+  `C-0040`/`C-0041`).** Microsoft Learn (`mdm-enrollment-of-windows-devices`)
+  documents the `ms-device-enrollment:?mode={mode_name}` deep link as a
+  supported path into the built-in enrollment app (deep links execute only in
+  Internet Explorer or Microsoft Edge). The machine-side registration is
+  observed under `HKEY_CLASSES_ROOT\ms-device-enrollment` with default value
+  `URL:ms-device-enrollment` (SySS Tech Blog "Abusing MS Office Protos",
+  2022-01-31, full article opened; Windows 10 1809), which maps to
+  `SOFTWARE\Classes\ms-device-enrollment` in the offline SOFTWARE hive. The
+  opt-in walks the key tree with explicit bounds (visited < 512, tree < 256,
+  64 values and 64 subkeys per key), snapshots values to
+  `enrollment-uri-handler-prestate-<runid>.json`, runs `reg.exe DELETE /f`
+  after a GC collect, and proves key absence by readback (`Blocked` refuses
+  the commit; an absent key records `NotApplicable` - a manifest-based/AppX
+  registration would not appear as a Classes key and is recorded, never
+  guessed). Settings- and OOBE-based enrollment paths stay covered by the
+  policy rows. Restore: re-create keys/values from the snapshot JSON, or the
+  working copy. The snapshot records values only (no security descriptors).
+- **WinDC / declared configuration (dossier `AM-072`).** The engine service is
+  part of the three-name service list above; the `deviceenroller.exe
+  /DeclaredConfigurationRefresh` task under `EnterpriseMgmt` is covered by the
+  21st increment's `-DisableEnrollmentTasks`; `LinkedEnrollment` nodes are
+  inventoried read-only at WS1 and authorization-gated at WS2. WinDC requires a
+  second OMA-DM enrollment that depends on the primary MDM enrollment
+  (Microsoft Learn), so a server-side MMP-C enrollment cannot be removed
+  locally - Tier C, never claimed.
+- **Tenant toggle and Autopilot (`AM-073`/`AM-074`, LEAVE).** The
+  "Disable MDM enrollment when adding work or school account" slider is a
+  tenant-side setting (Tier C); the local equivalent is the GPO/policy row
+  path already written. Autopilot staged profiles (classic + device
+  preparation) stay read-only inventory at WS1, authorization-gated removal at
+  WS2, and payload-side NVRAM DeviceLink cleanup at W2; server-side
+  assignment/registration is never claimed removed.
+- **Negative research results (recorded so they are not re-litigated).** The
+  236-file vendored ADMX corpus (3,633 policies) contains no MDM-enrollment
+  policy beyond the four already mapped (`AutoEnrollMDM`,
+  `UseAADCredentialType`, `MDMApplicationId`, `DisableRegistration`) and no
+  policy value to disable the enrollment UI; no DISM optional feature or
+  capability corresponds to MDM; no enrollment protocol exists beyond
+  `ms-device-enrollment:` and `ms-settings:workplace`; `ms-settings:workplace`
+  is already covered by the `SettingsPageVisibility` hide row (UI-only).
+
+## 24th increment: enrollment residue, task root, fourth MDM service (added 2026-12-17)
+
+- **Enrollment residue removal (`-RemoveEnrollmentResidue`, claims
+  `C-0042`/`C-0043`).** Microsoft Learn (`mdm-diagnose-enrollment`, opened in
+  full 2026-12-17) documents that outdated entries under
+  `HKLM > Software > Microsoft > Enrollments` persist after a device has
+  unenrolled and that "A resolution to this issue is to remove the registry key
+  manually" (claim `C-0042`, SOURCED). The concrete per-root family on Windows
+  is documented by the community script `Remove-IntuneCurrentEnrollment.ps1`
+  (Steve Prentice, opened in full; eight roots plus the logger value; claim
+  `C-0043`, SOURCED-THIRD-PARTY): `Enrollments\{GUID}` and
+  `Enrollments\Status\{GUID}`, `EnterpriseResourceManager\Tracked\{GUID}`,
+  `PolicyManager\AdmxInstalled\{GUID}` and `PolicyManager\Providers\{GUID}`,
+  `Provisioning\OMADM\Accounts|Logger|Sessions\{GUID}`, plus
+  `Provisioning\OMADM\Logger\CurrentEnrollmentId` when its data matches a
+  deleted GUID. The opt-in requires the evidence directory, scans each root
+  first with a canonical `[8,4,4,4,12]` GUID filter (the housekeeping subkeys
+  `Context`/`Ownership`/`Status`/`ValidNodePaths` and every non-GUID child
+  never match, by construction), writes the bounded prestate snapshot to
+  `enrollment-residue-prestate-<runid>.json`, deletes only GUID keys with
+  `reg.exe DELETE /f` after a GC collect, and refuses the commit if any root
+  still reads a canonical GUID (or a read limit/error blocks the scan). Zero
+  GUID targets anywhere records `NotApplicable` and deletes nothing. Restore:
+  the snapshot JSON or the working copy. Out of scope for this switch (stated,
+  not silent): the Intune certificate-store entries named by the community
+  script (human-reviewed inventory), and the `EnterpriseMgmt` task files
+  (separate `-DisableEnrollmentTasks` opt-in).
+- **Fourth MDM platform service (`OMADMClient`, claim `C-0044`).** The same
+  Patch My PC MMP-C article (opened in full) names "the `OMADMClient` service"
+  as the MDM client service that handles OMA-DM sessions; community guidance
+  additionally ties its invocation to the `Schedule to run OMADMClient by
+  client` task. Added as the fourth presence-guarded target of
+  `-DisableMdmPlatformServices` with `Claim='C-0044'` and
+  `Label='SOURCED-THIRD-PARTY'` (same write pattern: before/after readback,
+  `Start=4`, boot-critical excluded). Limits recorded: the MicrosoftDocs
+  services table contains no `OMADMClient` row (0 rows fetched 2026-12-17) and
+  no `sc qc` output is archived - the service name is third-party-documented
+  only.
+- **Config Refresh task root (`EnterpriseMgmtNonCritical`, claim `C-0045`).**
+  The Microsoft Windows IT Pro Blog "Intro to Config Refresh" (opened in full
+  2026-12-17) documents that Config Refresh creates its scheduled task in the
+  `Microsoft/Windows/EnterpriseMgmtNonCritical` node (action =
+  `deviceenroller.exe`, default 90-minute cadence; registry state under
+  `Enrollments\<ID>\ConfigRefresh`). The 21st increment's
+  `-DisableEnrollmentTasks` now walks both roots (`EnterpriseMgmt` +
+  `EnterpriseMgmtNonCritical`) with per-root presence guards, per-file backup,
+  before/after proof and blocked-file refusal - same mechanism, second root.
+- **Negative research results, 24th increment (recorded so they are not
+  re-litigated).** The MicrosoftDocs system-services guidelines table
+  (full-table fetch 2026-12-17) says of `EntAppSvc`: Recommendation **"No
+  guidance"** (leave at default; the IoT-variant row's "OK to disable" is a
+  different product), and of `UevAgentService`: Recommendation **"Already
+  disabled"** (Startup type Disabled by default) - both recorded as dossier
+  `AM-076`/`AM-077` (LEAVE), no writes. `CredentialEnrollmentManagerUserSvc`
+  has no row in that table and no researched primary evidence on Windows 11
+  26100; the community CVE-2022-35841 disable advice for `EntAppSvc` is
+  community-tier and does not override Microsoft's table row.
+
 ## Sources
 
 - Microsoft, [Windows Autopilot registration overview](https://learn.microsoft.com/en-us/autopilot/registration-overview), opened 2026-12-10.
@@ -169,3 +320,15 @@ Evidence and limits:
 - Microsoft, [Diagnose MDM enrollment failures](https://learn.microsoft.com/en-us/windows/client-management/mdm-diagnose-enrollment), re-opened in full (3 chunks) 2026-12-15 for round-2; GPO/task/events/error-table content only, no `AutoEnrollMDM` path named (claim `MS-MDM-LEARN-DIAGNOSE-R2-058`).
 - Microsoft, [Troubleshooting Windows 10 Group Policy-based auto-enrollment in Intune](https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-auto-enrollment), opened in full (2 chunks, page last updated 2026-03-30) 2026-12-15; GPO policy name/location and task schedule only, no `AutoEnrollMDM` path named (claim `MS-MDM-LEARN-TROUBLESHOOT-R2-059`).
 - [MDM.admx (mxk/windows-secure-group-policy mirror)](https://github.com/mxk/windows-secure-group-policy/blob/main/PolicyDefinitions/MDM.admx), opened 2026-12-15; full file defines only the two Policies-key policies, `AutoEnrollMDM` enabled `1`/disabled `0`, `UseAADCredentialType` `1`/`2`, `clientExtension {7909AD9E-09EE-4247-BAB9-7029D5F0A278}` (claim `MS-MDM-ADMX-XML-R2-057`, third-party mirror of a Microsoft artifact).
+
+- MicrosoftDocs, [Security guidelines for disabling system services in Windows Server](https://github.com/MicrosoftDocs/windowsserverdocs/blob/main/WindowsServerDocs/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server.md), opened 2026-12-17; `dmwappushservice` Manual / "OK to disable" with the client-role comment, `DmEnrollmentSvc` Manual / "No guidance" (claims `C-0035`, `C-0036`; table is server-scoped, client divergence recorded).
+- Microsoft, [Add the Windows Company Portal app](https://learn.microsoft.com/en-us/intune/app-management/deployment/add-company-portal-windows) and [Company Portal download (id=108156)](https://www.microsoft.com/en-us/download/details.aspx?id=108156), opened 2026-12-17 (claims `C-0038`, `C-0039`).
+- Microsoft, [MDM enrollment of Windows devices](https://learn.microsoft.com/en-us/windows/client-management/mdm-enrollment-of-windows-devices), opened 2026-12-17; `ms-device-enrollment:?mode={mode_name}` deep link (claim `C-0040`).
+- SySS IT Security GmbH (Matthias Zoellner), [Abusing MS Office Protos](https://blog.syss.com/posts/abusing-ms-office-protos/), 2022-01-31, opened in full 2026-12-17; `HKCR\ms-device-enrollment` default `URL:ms-device-enrollment` (claim `C-0041`, SOURCED-THIRD-PARTY).
+- Microsoft, [Windows Declared Configuration](https://learn.microsoft.com/en-us/windows/client-management/declared-configuration), opened 2026-12-17; WinDC dual-enrollment contract (claim `C-0037` context).
+- Patch My PC (Rudy Ooms), [MMP-C: The Future of Windows Device Management with Intune](https://patchmypc.com/blog/mmp-c-the-future-of-windows-device-management-with-intune/), posted 2025-10-22, opened in full 2026-12-17; "Declared Configuration, powered by the WinDC service (dcsvc)" (claim `C-0037` service name, SOURCED-THIRD-PARTY); the same opened article names "the `OMADMClient` service" (claim `C-0044`).
+- Microsoft, [Diagnose MDM enrollment](https://learn.microsoft.com/en-us/windows/client-management/mdm-diagnose-enrollment), opened in full (2 chunks) 2026-12-17 for the 24th increment; outdated `Enrollments` entries persist after unenrollment, "remove the registry key manually" (claim `C-0042`, SOURCED).
+- Steve Prentice, [`Remove-IntuneCurrentEnrollment.ps1`](https://github.com/steve-prentice/powershell-scripts/blob/master/Remove-IntuneCurrentEnrollment.ps1), opened in full 2026-12-17; eight-root residue removal family plus `CurrentEnrollmentId` (claim `C-0043`, SOURCED-THIRD-PARTY; community script, not a Microsoft contract).
+- Admin365, [Fix "Device already set up in another organization" in Intune](https://admin365.blog/2026/10/16/fix-device-already-set-up-in-another-organization-in-intune/), opened in full 2026-12-17; GUID subkeys under `Enrollments`, housekeeping subkeys `Context`/`Ownership`/`Status`/`ValidNodePaths` to keep (corroboration for the residue filter design).
+- Microsoft, [Intro to Config Refresh](https://techcommunity.microsoft.com/blog/windows-itpro-blog/intro-to-config-refresh-%e2%80%93-a-refreshingly-new-mdm-feature/4176921), Windows IT Pro Blog, posted 2024-06-27, opened 2026-12-17; Config Refresh task in the `EnterpriseMgmtNonCritical` node and `ConfigRefresh` registry state (claim `C-0045`).
+- MicrosoftDocs, [Security guidelines for disabling system services](https://github.com/MicrosoftDocs/windowsserverdocs/blob/main/WindowsServerDocs/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server.md), full-table fetch 2026-12-17; `EntAppSvc` Manual / "No guidance", `UevAgentService` Disabled / "Already disabled" (dossier `AM-076`/`AM-077` research negatives).

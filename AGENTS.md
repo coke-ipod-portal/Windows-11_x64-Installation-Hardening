@@ -8,7 +8,7 @@ repository — see `docs/thread-agnostic-resume.md` for the design and research.
 ## What this repository is
 
 Offline-first Windows 11 x64 installation-image hardening: one PowerShell 5.1
-product file (`WIM-Servicer-0.3.0.ps1`, WS1 offline servicing + WS2
+product file (`WIM-Servicer-0.7.0.ps1`, WS1 offline servicing + WS2
 mounted-image adapter), a data-driven policy catalogue
 (`WIM-Servicer-Catalogue.json`), a stdlib-only LLM-agnostic CRSI optimizer
 (`optimizer/`), and a durable state system (`state/`) that carries all lessons
