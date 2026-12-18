@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-0.5.0.ps1").read_text(encoding="utf-8")
+SRC = (ROOT / "WIM-Servicer-0.6.0.ps1").read_text(encoding="utf-8")
 
 TARGETS = [
     ("WinRM", "C-0024"),
@@ -54,6 +54,7 @@ class ParamContract(unittest.TestCase):
             " SetOobeUnattendAnswers, DisableEnrollmentTasks,"
             " DisableMdmPlatformServices, RemoveCompanyPortalAppx,"
             " DisableEnrollmentUriHandler, RemoveEnrollmentResidue,"
+            " RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue,"
             " ExportCompressedCopy, EnableUnverifiedWpbtValue", SRC)
         # HelpMessage documents opt-in semantics, the server divergence, and the
         # KitchenSink opt-out.

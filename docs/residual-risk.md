@@ -65,7 +65,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-0.5.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-0.6.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).
@@ -251,6 +251,24 @@ the runbook, and the research matrix. It does not certify production readiness.
   security descriptors); restore re-creates values, not ACLs. All three
   writers record bytes/absence only - enrollment sync failure, app absence and
   deep-link non-resolution are R7 observations on a disposable image.
+
+## MDM enrollment certificates and legacy agent residue (opt-ins, added 2026-12-17)
+
+- **Enrollment-certificate removal (`-RemoveMdmEnrollmentCertificates`, dossier `AM-078`).** Default
+  off; requires the evidence directory; issuer-family match only (`CN=Microsoft Intune MDM
+  Device CA`, `CN=SC_Online_Issuing`); MS-Organization-Access and unparsable Blobs are
+  preserved by construction; snapshot + all-roots readback refuse the commit on any survivor.
+  Residual risk: `ProgramData\Microsoft\Crypto` / `MachineKeys` private-key containers are
+  deliberately not touched, so an orphaned key pair can remain after the issuer certificate is
+  removed (inventory-only exposure; no secret is exported). Runtime confirmation that no
+  enrollment-CA certificate remains on a booted image is an R7 gate.
+- **Legacy agent residue (`-RemoveLegacyMdmResidue`, dossier `AM-079`).** Default off;
+  presence-guarded per target; the `MmpcEnrollmentFlag` fix is value-only (DWORD 0) so the
+  `Enrollments` key and its GUID children stay `-RemoveEnrollmentResidue` scope; absent
+  targets record `NotApplicable`. Residual risk: the legacy MSI product-key delete removes
+  MSI registration only - any legacy Intune PC-agent program files on the image are outside
+  this switch's scope (Programs class recorded as not-addressed for binaries); provisioning
+  packages remain settings-removable only (`C-0052`).
 
 ## Enrollment residue removal, task root, fourth MDM service (opt-in, added 2026-12-17)
 

@@ -22,7 +22,7 @@ Defensive, offline-first hardening for Windows 11 x64 installation images. Think
 as a way to service an image you don't fully trust yet, without ever modifying the
 original in place. Build engineers use it. IR folks use it when they need a mounted
 image cleaned up before anyone boots it. Everything ships as one PowerShell file,
-`WIM-Servicer-0.5.0.ps1`, plus a data-driven policy catalogue
+`WIM-Servicer-0.6.0.ps1`, plus a data-driven policy catalogue
 (`WIM-Servicer-Catalogue.json`, 177 static rows) and the contract tests that keep both
 of them honest.
 
@@ -158,7 +158,7 @@ into the generated `state/CONTEXT_PACK.md`.
 ## Repository layout
 
 ```
-WIM-Servicer-0.5.0.ps1        Canonical WS1 + mounted-image-only nested WS2 implementation
+WIM-Servicer-0.6.0.ps1        Canonical WS1 + mounted-image-only nested WS2 implementation
                               (single production file; all shared helpers are functions inside it)
 WIM-Servicer-Catalogue.json   WS1 static offline-policy catalogue (177 rows, data-driven; see below)
 AGENTS.md                     Entry point for AI coding agents: resume + turn protocol, rules
@@ -233,15 +233,15 @@ The order we recommend, with the tier and window each step belongs to:
 WS1. Preview first, then a discard rehearsal against a copy:
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WhatIf   # preview, no writes
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WhatIf   # preview, no writes
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard
 ```
 
 WS1 again, this time committing for real. Hash-pinned to a vendor-published SHA-256,
 with a JSON-lines evidence manifest on the side:
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -ReferenceSha256 <64-hex> -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -ReferenceSha256 <64-hex> -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl
 ```
 
 WS2, against the image WS1 already mounted (we call it a WHIM). Inventory and Plan are
@@ -249,17 +249,17 @@ read-only. Keep the Plan JSON and its SHA-256 somewhere safe before you Apply. A
 writes only the curated local policy rows to the mounted SOFTWARE hive:
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -WhatIf
-.\WIM-Servicer-0.5.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
-.\WIM-Servicer-0.5.0.ps1 -Phase Plan -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
+.\WIM-Servicer-0.6.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -WhatIf
+.\WIM-Servicer-0.6.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
+.\WIM-Servicer-0.6.0.ps1 -Phase Plan -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
 # Apply only after reviewing the generated plan and recording its SHA-256:
-.\WIM-Servicer-0.5.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
-.\WIM-Servicer-0.5.0.ps1 -Phase Verify -ImageRoot C:\mount\whim
+.\WIM-Servicer-0.6.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
+.\WIM-Servicer-0.6.0.ps1 -Phase Verify -ImageRoot C:\mount\whim
 ```
 
 There is no live-endpoint quick start. Live WS2 was deliberately retired. The legacy
 compatibility shim `Invoke-EnrollmentRemediation.ps1` and the `src/*.psm1` test shims
-went away on 2026-12-15. All production logic lives in `WIM-Servicer-0.5.0.ps1`, and
+went away on 2026-12-15. All production logic lives in `WIM-Servicer-0.6.0.ps1`, and
 its `-Phase` mounted-image set is the only way into WS2.
 
 ### One-command verification
@@ -285,8 +285,8 @@ on a WS2 run, and the reverse too. The sets share only `-LogPath`, `-WhatIf`, an
 `-Confirm`. Need to hunt down a parameter?
 
 ```powershell
-Get-Help .\WIM-Servicer-0.5.0.ps1 -Detailed
-.\WIM-Servicer-0.5.0.ps1 -?                 # parameter sets and per-parameter help messages
+Get-Help .\WIM-Servicer-0.6.0.ps1 -Detailed
+.\WIM-Servicer-0.6.0.ps1 -?                 # parameter sets and per-parameter help messages
 ```
 
 ### Common to both parameter sets
@@ -337,6 +337,8 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-RemoveCompanyPortalAppx` | switch | Opt in (anti-MDM, 23rd increment) to removing provisioned Company Portal app packages with `DISM /Image /Remove-ProvisionedAppxPackage -PackageName:` for `Package Name` prefix `Microsoft.CompanyPortal_` (claims `C-0031`/`C-0038` `SOURCED`, `C-0039` `UNVERIFIED` community-consistent prefix). Requires an evidence directory (`-EvidenceManifestPath` or `-LogPath`): the pre-removal package list is snapshotted (`companyportal-appx-prestate-<runid>.json`), absence is read back with a fresh `/Get-ProvisionedAppxPackages`, and any failed removal refuses the commit. **Default off**: Company Portal is unavailable to new user profiles (per-user registrations untouched); restore = the working copy or re-provision from an operator-retained package source. Included by `-KitchenSink`. |
 | `-DisableEnrollmentUriHandler` | switch | Opt in (anti-MDM, 23rd increment) to deleting the machine-side `ms-device-enrollment:` deep-link protocol handler key (`SOFTWARE\Classes\ms-device-enrollment`) from the offline SOFTWARE hive (claims `C-0040` `SOURCED` Microsoft Learn deep-link contract, `C-0041` `SOURCED-THIRD-PARTY` HKCR registration observed). Requires an evidence directory: the whole key tree is snapshotted with a bounded walk (`enrollment-uri-handler-prestate-<runid>.json`), then `reg.exe DELETE /f`, then readback proves key absence (`Blocked` refuses the commit; absent key = `NotApplicable`, never guessed as a manifest-based registration). **Default off**: the built-in enrollment deep link stops launching; Settings/OOBE enrollment paths stay covered by the policy rows. Included by `-KitchenSink`. |
 | `-RemoveEnrollmentResidue` | switch | Opt in (anti-MDM, 24th increment) to removing MDM enrollment residue from the offline SOFTWARE hive: canonical-GUID subkey trees (shape `[8,4,4,4,12]`) under `Microsoft\\Enrollments`, `Microsoft\\Enrollments\\Status`, `Microsoft\\EnterpriseResourceManager\\Tracked`, `Microsoft\\PolicyManager\\AdmxInstalled`, `Microsoft\\PolicyManager\\Providers` and `Microsoft\\Provisioning\\OMADM\\Accounts/Logger/Sessions` (claims `C-0042` `SOURCED` Microsoft Learn diagnose-enrollment manual-removal of outdated enrollment entries, `C-0043` `SOURCED-THIRD-PARTY` per-GUID cleanup family with housekeeping preservation). Housekeeping subkeys (`Context`/`Ownership`/`Status`/`ValidNodePaths`) and every non-GUID child are preserved by construction; roots with no GUID child record `NotApplicable`. Requires an evidence directory: every targeted tree is snapshotted (`enrollment-residue-prestate-<runid>.json`), deleted with `reg.exe DELETE /f` per GUID key, and all roots are re-enumerated so any surviving GUID refuses the commit; the OMADM `Logger` `CurrentEnrollmentId` value is removed only when its data matches a GUID deleted in the same run. **Default off**: stale enrollment records that can block re-enrollment are removed; restore = the snapshot JSON or the working copy. Included by `-KitchenSink`. |
+| `-RemoveMdmEnrollmentCertificates` | switch | Opt in (anti-MDM, 25th increment) to removing MDM enrollment certificate entries from the offline SOFTWARE hive: entries under the machine and machine-policy `My` and `CA` `SystemCertificates` roots whose **issuer** matches the MDM enrollment CA family (`CN=Microsoft Intune MDM Device CA` or `CN=SC_Online_Issuing`) (claims `C-0046`/`C-0047` `SOURCED` Microsoft Learn disconnect/troubleshooting cert removal, `C-0051` `SOURCED-THIRD-PARTY` MS-Organization-Access preservation, `C-0053` `SOURCED` MS-GPEF Certificate BLOB encoding). Parse-guarded: every entry `Blob` is walked with the MS-GPEF record structure (fallback whole-blob load); entries that cannot be parsed are preserved, never deleted. Requires an evidence directory: matched entries are snapshotted (`mdm-enrollment-certificates-prestate-<runid>.json`, public metadata + DER base64), deleted with `reg.exe DELETE /f` per thumbprint subkey, and all four roots are re-enumerated so any surviving target or issuer-family certificate refuses the commit; zero matches record `NotApplicable`. **Default off**: enrollment-CA certificates are removed while `MS-Organization-Access` and unrelated issuers stay; restore = the snapshot JSON or the working copy; `ProgramData\Microsoft\Crypto` private-key containers are not touched (documented orphaned-key limit). Included by `-KitchenSink`. |
+| `-RemoveLegacyMdmResidue` | switch | Opt in (anti-MDM, 25th increment) to removing legacy MDM/Intune agent residue from the offline SOFTWARE hive: delete the `Microsoft\OnlineManagement` tree (claim `C-0048` `SOURCED`), delete the legacy Intune PC-agent MSI product key `Classes\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95` (claim `C-0049` `SOURCED`), and set `MmpcEnrollmentFlag` under `Microsoft\Enrollments` to `0` (claim `C-0050` `SOURCED-THIRD-PARTY`; value-only - the `Enrollments` key and its GUID children are never written here). Presence-guarded per target (absent = `NotApplicable`), bounded snapshot (`legacy-mdm-residue-prestate-<runid>.json`) before any write, `reg.exe DELETE /f` for key targets and `reg.exe ADD REG_DWORD 0` for the flag with before/after readback; zero targets record `NotApplicable`. Provisioning-package stores are out of scope (claim `C-0052`: OOBE always-apply, settings-removal only). **Default off**: legacy agent registration records are removed; restore = the snapshot JSON or the working copy. Included by `-KitchenSink`. |
 | `-ExportCompressedCopy` | switch | Opt in (spec section 3 step 12, 21st increment) to exporting the committed servicing result to a sibling `*-compressed.wim` with `DISM /Export-Image /Compress:Max /CheckIntegrity`, logging size and SHA-256. Additive only: the committed image is never modified, an existing destination is refused (never overwritten), a failed export leaves the committed copy intact, and the export runs only on the commit path. **Default off** (disk-cost opt-in). Included by `-KitchenSink`. |
 | `-EnableNoAutoReboot` | switch | Opt in to `NoAutoRebootWithLoggedOnUsers=1` (`W1-0131`). **Default off** since the repository review. |
 | `-AllowTelemetryValue <0\|1\|3>` | int, `0` | AllowTelemetry value (ValidateSet 0, 1, 3). |
@@ -350,7 +352,7 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-NvramMode <Off\|EnrollmentOnly\|Aggressive>` | string, `EnrollmentOnly` | UEFI NVRAM first-boot mode used with `-StageFirstBootPayload`. Payload-side classification only. WS1 itself never reads or writes firmware variables. `Aggressive` additionally requires `-ConfirmNvramAggressiveDeletion` (both supplied by `-KitchenSink`); without the acknowledgment the emitted config sets `nvram_aggressive_ack=false` and the payload runs `EnrollmentOnly`. |
 | `-ConfirmNvramAggressiveDeletion` | switch | The separate, deliberately awkward acknowledgment that `-NvramMode Aggressive` may delete secure-boot/Windows Boot Manager variables at first boot. Selecting the mode never confirms itself. | `-KitchenSink` supplies this acknowledgment together with `-NvramMode Aggressive` as part of its documented maximum scope; the emission gate itself is unchanged. |
 | `-StageFirstLogonTask` | switch | Opt-in W3. Also stages the first-logon task XML and marker along with the payload. Registration and execution stay `UNVERIFIED` until someone observes them on a real boot. |
-| `-KitchenSink` | switch | Convenience meta-switch: enables **every non-mutually-exclusive explicit opt-in** in one flag — the reversible capability switches (`-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`, `-EnableNetworkProtection`, `-DisableRemoteManagementServices`, `-SetOobeUnattendAnswers`, `-DisableEnrollmentTasks`, `-DisableMdmPlatformServices`, `-RemoveCompanyPortalAppx`, `-DisableEnrollmentUriHandler`, `-RemoveEnrollmentResidue`, `-ExportCompressedCopy`), the default-off catalogue gates (`-EnableBlockNtlm`, `-EnableCompatibilityPolicies`, `-EnableBiometricPolicy`, `-EnableRemoteManagementWinRM`, `-EnableNoAutoReboot`), the unverified options (`-EnableUnverifiedWpbtValue`, `-EnableUnverifiedWorkplaceJoinValue`, `-EnableUnsourcedCatalogueRows`; rows keep their evidence labels and limitations), and the destructive-write capabilities (`-StageFirstBootPayload`, `-StageFirstLogonTask`, `-ConfirmNvramAggressiveDeletion` with `-NvramMode Aggressive` — the emission gate still requires mode **and** acknowledgment, so a bare `-NvramMode Aggressive` run still downgrades). Never set: `Skip*` scope reducers (any operator-supplied `Skip*` still wins at catalogue-filter time), `-Discard` (mode selector), `-Force` (rejected), `-SkipVerification` (weakens verification), WS2-set parameters (`-Phase`/`-PlanPath`/authorizations/risk-gate), and operator-supplied value parameters (`-EgressBlockListPath` — values are never invented). The expansion is disclosed in the run log and fills only flags you did not name: an explicit `-<name>:$false` alongside `-KitchenSink` opts that one out, and an explicit `-NvramMode:<value>` keeps your mode. It also satisfies the commit-time `-Backup` requirement. Default off; preview with `-WhatIf` first. |
+| `-KitchenSink` | switch | Convenience meta-switch: enables **every non-mutually-exclusive explicit opt-in** in one flag — the reversible capability switches (`-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`, `-EnableNetworkProtection`, `-DisableRemoteManagementServices`, `-SetOobeUnattendAnswers`, `-DisableEnrollmentTasks`, `-DisableMdmPlatformServices`, `-RemoveCompanyPortalAppx`, `-DisableEnrollmentUriHandler`, `-RemoveEnrollmentResidue`, `-RemoveMdmEnrollmentCertificates`, `-RemoveLegacyMdmResidue`, `-ExportCompressedCopy`), the default-off catalogue gates (`-EnableBlockNtlm`, `-EnableCompatibilityPolicies`, `-EnableBiometricPolicy`, `-EnableRemoteManagementWinRM`, `-EnableNoAutoReboot`), the unverified options (`-EnableUnverifiedWpbtValue`, `-EnableUnverifiedWorkplaceJoinValue`, `-EnableUnsourcedCatalogueRows`; rows keep their evidence labels and limitations), and the destructive-write capabilities (`-StageFirstBootPayload`, `-StageFirstLogonTask`, `-ConfirmNvramAggressiveDeletion` with `-NvramMode Aggressive` — the emission gate still requires mode **and** acknowledgment, so a bare `-NvramMode Aggressive` run still downgrades). Never set: `Skip*` scope reducers (any operator-supplied `Skip*` still wins at catalogue-filter time), `-Discard` (mode selector), `-Force` (rejected), `-SkipVerification` (weakens verification), WS2-set parameters (`-Phase`/`-PlanPath`/authorizations/risk-gate), and operator-supplied value parameters (`-EgressBlockListPath` — values are never invented). The expansion is disclosed in the run log and fills only flags you did not name: an explicit `-<name>:$false` alongside `-KitchenSink` opts that one out, and an explicit `-NvramMode:<value>` keeps your mode. It also satisfies the commit-time `-Backup` requirement. Default off; preview with `-WhatIf` first. |
 | `-SkipVerification` | switch | Skips post-write verification **only in a discard rehearsal**. A commit with this switch is refused. |
 | `-Force` | switch | Rejected, see the common table. |
 
@@ -384,144 +386,144 @@ directory. `<64-hex>` and `<sha256>` are placeholders for real hex strings.
 **1. Find your parameters**
 
 ```powershell
-Get-Help .\WIM-Servicer-0.5.0.ps1 -Detailed
+Get-Help .\WIM-Servicer-0.6.0.ps1 -Detailed
 ```
 
 **2. List the indexes in a WIM (real run; index 0 lists and prompts)**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 0
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 0
 ```
 
 **3. Full preview. No writes, no DISM, no log files.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WhatIf
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WhatIf
 ```
 
 **4. Preview with a custom catalogue and a log path**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -CataloguePath C:\work\catalogue.json -LogPath C:\logs\ws1-preview.log -WhatIf
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -CataloguePath C:\work\catalogue.json -LogPath C:\logs\ws1-preview.log -WhatIf
 ```
 
 **5. Discard rehearsal. Backup, working copy, changes thrown away.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard
 ```
 
 **6. Real commit. Working copy, backup, approval prompt.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -Confirm
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -Confirm
 ```
 
 **7. Hash-pinned commit. Refuses to service an image whose SHA-256 doesn't match.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -ReferenceSha256 <64-hex>
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -ReferenceSha256 <64-hex>
 ```
 
 **8. Commit with a JSON-lines evidence manifest. Written once, never overwritten.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl
 ```
 
 **9. Custom mount and scratch directories**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -MountDir C:\mount\wim -ScratchDir C:\scratch\dism
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -MountDir C:\mount\wim -ScratchDir C:\scratch\dism
 ```
 
 **10. Skip a category. Each `-Skip*` switch pulls its rows out of the run.**
 
 ```powershell
 # Skip Edge policies only:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipEdge
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipEdge
 # Skip Windows AI policies only:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipWindowsAI
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipWindowsAI
 # Skip privacy/telemetry policies only:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipPrivacy
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipPrivacy
 # Skip anti-MDM policies only:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipAntiMDM
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipAntiMDM
 # Skip hardening policies only:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipHardening
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipHardening
 # Skip Windows Update policies only:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipWindowsUpdate
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipWindowsUpdate
 # Omit the Store auto-update restriction (existing policy untouched):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipStoreAutoUpdate
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipStoreAutoUpdate
 ```
 
 **11. Stack a few skips at once**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipEdge -SkipWindowsAI -SkipPrivacy -SkipAntiMDM
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -SkipEdge -SkipWindowsAI -SkipPrivacy -SkipAntiMDM
 ```
 
 **12. Tunables. Telemetry, delivery optimization, deferrals, update pin.**
 
 ```powershell
 # AllowTelemetry=1 (ValidateSet is 0, 1, or 3; default 0):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -AllowTelemetryValue 1
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -AllowTelemetryValue 1
 # Delivery Optimization mode 99 (ValidateSet 0,1,2,3,99,100; default 0):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -DODownloadMode 99
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -DODownloadMode 99
 # 45-day feature deferral, 7-day quality deferral, pinned to 24H2:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -DeferFeatureDays 45 -DeferQualityDays 7 -TargetReleaseVersionInfo 24H2
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -DeferFeatureDays 45 -DeferQualityDays 7 -TargetReleaseVersionInfo 24H2
 ```
 
 **13. Opt-ins. Unverified and unsourced rows stay off unless you ask by name.**
 
 ```powershell
 # Opt in to the UNVERIFIED WPBT value (presence ≠ suppression proof):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnverifiedWpbtValue
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnverifiedWpbtValue
 # Opt in to the UNVERIFIED autoWorkplaceJoin row (W1-0157):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnverifiedWorkplaceJoinValue
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnverifiedWorkplaceJoinValue
 # Opt in to rows with no primary-source mapping (excluded rows remain blocked):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnsourcedCatalogueRows
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnsourcedCatalogueRows
 # Opt in to Store AutoDownload=2 (may prevent Store app security updates):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableStoreAutoUpdateRestriction
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableStoreAutoUpdateRestriction
 # All four together. Each one is an explicit, logged operator decision:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnverifiedWpbtValue -EnableUnverifiedWorkplaceJoinValue -EnableUnsourcedCatalogueRows -EnableStoreAutoUpdateRestriction
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnverifiedWpbtValue -EnableUnverifiedWorkplaceJoinValue -EnableUnsourcedCatalogueRows -EnableStoreAutoUpdateRestriction
 ```
 
 **14. Discard rehearsal that skips post-write verification. Commit is refused with
 this switch.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -SkipVerification
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -SkipVerification
 ```
 
 **15. `-Force` gets rejected. Backups are never overwritten.**
 
 ```powershell
 # Throws immediately; shown here so the refusal is recognizable:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -Force
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -Force
 ```
 
 **16. Stage the first-boot payload during a real commit (Tier B, W2)**
 
 ```powershell
 # Default NVRAM mode (EnrollmentOnly):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload
 # Explicit Off (payload runs but never classifies/deletes NVRAM variables):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode Off
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode Off
 # Aggressive mode (payload may delete researched enrollment candidates AND secure-boot
 # variables after dump+readback; requires the separate confirmation switch):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode Aggressive -ConfirmNvramAggressiveDeletion
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode Aggressive -ConfirmNvramAggressiveDeletion
 # Opt-in W3 first-logon task XML + marker alongside the payload:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode EnrollmentOnly -StageFirstLogonTask
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -NvramMode EnrollmentOnly -StageFirstLogonTask
 # Preview of a staging run: prints the plan, writes nothing:
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -WhatIf
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -StageFirstBootPayload -WhatIf
 # Discard run: staging is recorded NotApplicable (it would be discarded with the changes):
-.\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -StageFirstBootPayload
+.\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -StageFirstBootPayload
 ```
 
 **17. Kitchen sink. Every WS1 switch class on one annotated run.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 `
+.\WIM-Servicer-0.6.0.ps1 `
   -ImageFile C:\images\install.wim `            # source (never modified in place)
   -Index 1 `                                     # target index
   -WorkingCopyPath C:\work\serviced.wim `        # mandatory for any commit
@@ -543,7 +545,7 @@ enables every non-mutually-exclusive explicit opt-in: the reversible capability
 switches (`-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`,
 `-EnableNetworkProtection`, `-DisableRemoteManagementServices`, `-SetOobeUnattendAnswers`,
 `-DisableEnrollmentTasks`, `-DisableMdmPlatformServices`, `-RemoveCompanyPortalAppx`,
-`-DisableEnrollmentUriHandler`, `-RemoveEnrollmentResidue`, `-ExportCompressedCopy`), the default-off catalogue gates (`-EnableBlockNtlm`,
+`-DisableEnrollmentUriHandler`, `-RemoveEnrollmentResidue`, `-RemoveMdmEnrollmentCertificates`, `-RemoveLegacyMdmResidue`, `-ExportCompressedCopy`), the default-off catalogue gates (`-EnableBlockNtlm`,
 `-EnableCompatibilityPolicies`, `-EnableBiometricPolicy`,
 `-EnableRemoteManagementWinRM`, `-EnableNoAutoReboot`), the unverified options
 (`-EnableUnverifiedWpbtValue`, `-EnableUnverifiedWorkplaceJoinValue`,
@@ -558,7 +560,7 @@ an explicit `-<name>:$false` opts one enabled flag back out, and an explicit
 `-NvramMode:<value>` keeps your mode. Preview first:
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 `
+.\WIM-Servicer-0.6.0.ps1 `
   -ImageFile C:\images\install.wim `
   -Index 1 `
   -WorkingCopyPath C:\work\serviced.wim `
@@ -579,45 +581,45 @@ the recovery acknowledgment. Miss one and it stops with a clear exit code.
 **18. Inventory, preview first. No hive loads, no output directory created.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -WhatIf
+.\WIM-Servicer-0.6.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -WhatIf
 ```
 
 **19. Inventory, real read-only run with artifacts**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
+.\WIM-Servicer-0.6.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
 ```
 
 **20. Inventory without certificate stores. Narrower, faster.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence -SkipCertificateInventory
+.\WIM-Servicer-0.6.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence -SkipCertificateInventory
 ```
 
 **21. Inventory with explicit hive-load aliases. Handy for debugging or parallel runs.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence -SystemHiveName OWH_SYS_demo -SoftwareHiveName OWH_SOFT_demo
+.\WIM-Servicer-0.6.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence -SystemHiveName OWH_SYS_demo -SoftwareHiveName OWH_SOFT_demo
 ```
 
 **22. Plan. Read-only, hash-bound to the inventory.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Plan -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
+.\WIM-Servicer-0.6.0.ps1 -Phase Plan -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
 ```
 
 **23. Apply, the full authorization chain. Review the plan and record its SHA-256
 first.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
+.\WIM-Servicer-0.6.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
 ```
 
 **24. Apply with a categorized risk-gate override instead of the recovery
 acknowledgment**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -RiskGateOverride -RiskGateOverrideReason DisposableLab -Confirm
+.\WIM-Servicer-0.6.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -RiskGateOverride -RiskGateOverrideReason DisposableLab -Confirm
 # Valid -RiskGateOverrideReason values: AuthorizedIRPlan | DisposableLab | OtherDocumentedReason
 # (omitting the reason is refused; so is -RiskGateOverride without the category)
 ```
@@ -625,14 +627,14 @@ acknowledgment**
 **25. Verify. Reread the offline hives after Apply.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Verify -ImageRoot C:\mount\whim
+.\WIM-Servicer-0.6.0.ps1 -Phase Verify -ImageRoot C:\mount\whim
 ```
 
 **26. Rollback. Working-copy restore path, gated on the recovery source or an
 override.**
 
 ```powershell
-.\WIM-Servicer-0.5.0.ps1 -Phase Rollback -ImageRoot C:\mount\whim -OfflineRecoverySourceAvailable -Confirm
+.\WIM-Servicer-0.6.0.ps1 -Phase Rollback -ImageRoot C:\mount\whim -OfflineRecoverySourceAvailable -Confirm
 ```
 
 **27. What each WS2 phase refuses without**
@@ -714,8 +716,11 @@ C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1 -Audit -Config C:
   (four service `Start=4` writes incl. `OMADMClient`), `-RemoveCompanyPortalAppx`
   (DISM removal of `Microsoft.CompanyPortal_*` provisioned packages),
   `-DisableEnrollmentUriHandler` (`reg.exe DELETE` of
-  `SOFTWARE\Classes\ms-device-enrollment`) and `-RemoveEnrollmentResidue`
-  (canonical-GUID `reg.exe DELETE` across the eight enrollment-residue roots) —
+  `SOFTWARE\Classes\ms-device-enrollment`), `-RemoveEnrollmentResidue`
+  (canonical-GUID `reg.exe DELETE` across the eight enrollment-residue roots),
+  `-RemoveMdmEnrollmentCertificates` (issuer-family certificate `reg.exe DELETE`
+  under the four `SystemCertificates` `My`/`CA` roots) and `-RemoveLegacyMdmResidue`
+  (`OnlineManagement`/legacy-MSI `reg.exe DELETE` plus `MmpcEnrollmentFlag = 0`) —
   are default-off, disclosed under `-WhatIf`, expanded by `-KitchenSink`,
   refused by WS2, and covered by
   [`docs/antimdm-artifact-dossier.md`](docs/antimdm-artifact-dossier.md)
@@ -797,7 +802,7 @@ The failure class and the offending step are recorded in the console log (and
 raises `$script:ExitCode = 1` if cleanup finds an orphaned hive, an unfinished mount,
 a commit or discard that was started and interrupted, or a failed cleanup-discard
 attempt. A mount directory that couldn't be removed logs a warning. It doesn't flip
-the exit code by itself. See the tail of `WIM-Servicer-0.5.0.ps1` for the exact
+the exit code by itself. See the tail of `WIM-Servicer-0.6.0.ps1` for the exact
 paths.
 
 Two paths are special and never take the commit path: `-WhatIf` preview, and an
@@ -852,7 +857,7 @@ Every class above is produced by mapping the failure-class marker thrown inside
 
 ### What it is and how to stage it
 
-The only permitted production artifact outside `WIM-Servicer-0.5.0.ps1` is the
+The only permitted production artifact outside `WIM-Servicer-0.6.0.ps1` is the
 first-boot payload. It's emitted from an in-file here-string so the servicer stays
 the single source of truth. The emitted payload never imports or dot-sources the
 servicer.
@@ -1221,7 +1226,7 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 713 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, `SetupComplete.cmd` chaining invocation contract, audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), and CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`) | **RUN — 737 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — current-branch Windows CI runs 50213033316 + 50213440810** (head `477e165`): WS1, WS2 and shim PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — current-branch Windows CI runs 50213033316 + 50213440810** (head `477e165`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses. PS 5.1 compatibility remains enforced by R1 plus the banned-construct detector; Pester `Should` is excluded from platform-command compatibility analysis as an external Pester assertion cmdlet. |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 177 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |

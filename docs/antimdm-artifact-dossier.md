@@ -1,6 +1,6 @@
 # Anti-MDM artifact dossier (WS1 offline image)
 
-Generated 2026-12-17 for `WIM-Servicer-0.5.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index). 24th increment: records 74 -> 77 (AM-075..AM-077); second REMOVE disposition (23rd increment: 68 -> 74, first REMOVE).
+Generated 2026-12-17 for `WIM-Servicer-0.6.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index). 24th increment: records 74 -> 77 (AM-075..AM-077); second REMOVE disposition (23rd increment: 68 -> 74, first REMOVE). 25th increment: records 77 -> 79 (AM-078/AM-079; REMOVE 2 -> 4).
 One record per artifact class from the specification section 0/2 enumeration: **REMOVE/DISABLE/SET/LEAVE**
 dispositions with mechanism, risk, confidence, functional loss, revert path, source and date.
 Absence of a row is not coverage: every enumerated class appears here. JSON: `antimdm-artifact-dossier.json`;
@@ -10,11 +10,11 @@ CSV: `antimdm-artifact-dossier.csv` (same records).
 
 | Disposition | Count |
 |---|---|
-| REMOVE | 2 |
+| REMOVE | 4 |
 | DISABLE | 6 |
 | SET | 18 |
 | LEAVE | 51 |
-| **Total** | **77** |
+| **Total** | **79** |
 
 Statuses: `implemented` (script performs it), `manual` (operator step, documented), `runtime-gate` (R7 first-boot observation), `recorded` (deliberate retention).
 
@@ -40,6 +40,14 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 | C-0043 | https://github.com/steve-prentice/powershell-scripts/blob/master/Remove-IntuneCurrentEnrollment.ps1 | 2026-12-17 |
 | C-0044 | https://patchmypc.com/blog/mmp-c-the-future-of-windows-device-management-with-intune/ | 2026-12-17 |
 | C-0045 | https://techcommunity.microsoft.com/blog/windows-itpro-blog/intro-to-config-refresh-%e2%80%93-a-refreshingly-new-mdm-feature/4176921 | 2026-12-17 |
+| C-0046 | https://learn.microsoft.com/en-us/windows/client-management/disconnecting-from-mdm-unenrollment | 2026-12-17 |
+| C-0047 | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-enrollment-errors | 2026-12-17 |
+| C-0048 | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-enrollment-errors | 2026-12-17 |
+| C-0049 | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-enrollment-errors | 2026-12-17 |
+| C-0050 | https://techcommunity.microsoft.com/discussions/microsoft-intune/intune-re-enrollment-registry-key-mmpcenrollmentflag/4423269 | 2026-12-17 |
+| C-0051 | https://mertaliyilmaz.com/en/blog/hybrid-join-intune-re-enrollment/ | 2026-12-17 |
+| C-0052 | https://learn.microsoft.com/en-us/windows/configuration/provisioning-packages/provisioning-how-it-works | 2026-12-17 |
+| C-0053 | https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpef/46893d6d-bdfe-4ba7-8d7d-b509144e5fee | 2026-12-17 |
 | row mappings | vendored ADMX corpus `vendor/admx` (per-row `source_mapping`) | 2026-12-15 |
 | mechanics | repository implementation + contract tests | 2026-12-15 |
 
@@ -124,6 +132,8 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 | AM-075 | cloud-identity-enrollment | MDM enrollment residue (canonical-GUID registry trees) | **REMOVE** | opt-in canonical [8,4,4,4,12] GUID-scoped deletion with bounded prestate snapshot, reg.exe DELETE /f per GUID key and all-roots zero-GUID readback; housekeeping and non-GUID children preserved by construction / -RemoveEnrollmentResidue (claims C-0042 SOURCED, C-0043 SOURCED-THIRD-PARTY) | low-medium (stale enrollment records removed - intended; GUID-only scope prevents housekeeping loss) | high for Microsoft manual-removal guidance; medium for the exact per-root family on Windows 11 26100 | stale enrollment metadata gone (intended) | restore from enrollment-residue-prestate-<runid>.json or working copy | implemented |
 | AM-076 | services | Enterprise App Management service (EntAppSvc) | **LEAVE** | no write; MicrosoftDocs table Recommendation = "No guidance" (leave at default); IoT-variant "OK to disable" is out of scope / n/a (24th increment research negative) | low (no change) | high (MicrosoftDocs table row) | none (service keeps default) | n/a (no write) | recorded |
 | AM-077 | services | User Experience Virtualization service (UevAgentService) | **LEAVE** | no write needed; MicrosoftDocs table Recommendation = "Already disabled" (default-disabled) / n/a (24th increment research negative) | low (no change) | high (MicrosoftDocs table row) | none (already disabled at default) | n/a (no write) | recorded |
+| AM-078 | cloud-identity-enrollment | MDM enrollment certificates (issuer-family certificate entries) | **REMOVE** | opt-in MS-GPEF Blob parse with issuer-family match (CN=Microsoft Intune MDM Device CA / CN=SC_Online_Issuing), public-metadata + DER snapshot, reg.exe DELETE per thumbprint subkey and all-roots readback; MS-Organization-Access and unparsable entries preserved by construction / -RemoveMdmEnrollmentCertificates (claims C-0046/C-0047 SOURCED, C-0051 SOURCED-THIRD-PARTY, C-0053 SOURCED) | low-medium (enrollment-CA certificates removed - intended; issuer match prevents device-identity loss) | high for Microsoft certificate-removal direction; medium for offline store shape | enrollment-CA certificates gone (intended); MS-Organization-Access retained | restore from mdm-enrollment-certificates-prestate-<runid>.json or working copy | implemented |
+| AM-079 | cloud-identity-enrollment | Legacy MDM/Intune agent residue (OnlineManagement tree, legacy PC-agent MSI product key, MmpcEnrollmentFlag) | **REMOVE** | opt-in presence-guarded delete of both key targets plus MmpcEnrollmentFlag set to DWORD 0 (value only; Enrollments key and GUID children never written), bounded snapshot and before/after readback / -RemoveLegacyMdmResidue (claims C-0048/C-0049 SOURCED, C-0050 SOURCED-THIRD-PARTY) | low-medium (legacy agent registration records removed - intended) | high for Microsoft manual steps; medium for MmpcEnrollmentFlag semantics | legacy agent records gone (intended); MmpcEnrollmentFlag becomes 0 | restore from legacy-mdm-residue-prestate-<runid>.json or working copy | implemented |
 
 ## Recursive closure (dependents of dependents)
 
@@ -135,6 +145,8 @@ Statuses: `implemented` (script performs it), `manual` (operator step, documente
 - Company Portal removal (AM-070) depends on the provisioned inventory (AM-014); the fresh `/Get-ProvisionedAppxPackages` readback is the recorded hop that refuses a commit while the package is still present.
 - Enrollment deep-link handler removal (AM-071) depends on the evidence-directory gate and the snapshot-before-delete order; an absent key records NotApplicable instead of guessing at a manifest-based registration.
 - Enrollment residue removal (AM-075) depends on the evidence-directory gate, the canonical-GUID shape guard (housekeeping/non-GUID children never match) and the all-roots readback; zero GUID targets anywhere records NotApplicable instead of deleting anything.
+- MDM enrollment certificate removal (AM-078) depends on the evidence-directory gate, the MS-GPEF parse guard (unparsable Blobs preserved), the issuer-family match (device-identity certificates never match) and the all-roots readback; zero matches anywhere records NotApplicable.
+- Legacy MDM residue removal (AM-079) depends on the evidence-directory gate, per-target presence guards (absent targets record NotApplicable), the value-only MmpcEnrollmentFlag write (Enrollments parent never written) and the before/after readback; zero targets anywhere records NotApplicable.
 
 ## Deliberately retained artifacts (spec section 2 requirement)
 

@@ -30,13 +30,13 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-0.5.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-0.6.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 README = ROOT / 'README.md'
 PREVIEW_TERMINAL = "Preview only: no log, backup, directory, mount or registry writes."
 
 BLOCK_START = "# --- Opt-in MDM enrollment-residue removal"
-BLOCK_END = "# WS1 is the outer stream"
+BLOCK_END = "# --- Opt-in MDM enrollment-certificate removal"
 
 
 def _slice(start, end):
@@ -62,7 +62,9 @@ class ParamDeclarationContract(unittest.TestCase):
         self.assertGreater(assignments[0], kitchen)
 
     def test_header_help_lists_the_switch(self):
-        self.assertIn("-RemoveEnrollmentResidue, -ExportCompressedCopy)",
+        self.assertIn("-RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates,",
+                      SRC)
+        self.assertIn("-RemoveLegacyMdmResidue, -ExportCompressedCopy)",
                       SRC)
 
 
@@ -240,16 +242,30 @@ class PreviewAndMetaSwitchContract(unittest.TestCase):
         self.assertIn("an explicit -RemoveEnrollmentResidue:$false alongside "
                       "-KitchenSink opts that one out", SRC)
         self.assertIn("DisableEnrollmentUriHandler, RemoveEnrollmentResidue, "
+                      "RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, "
                       "ExportCompressedCopy", SRC)
-        self.assertIn("-RemoveEnrollmentResidue, -ExportCompressedCopy), "
+        self.assertIn("-RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, "
+                      "-RemoveLegacyMdmResidue, -ExportCompressedCopy), "
                       "the default-off", SRC)
+        self.assertIn(
+            "if (-not $PSBoundParameters.ContainsKey('RemoveMdmEnrollmentCertificates')) "
+            "{ $RemoveMdmEnrollmentCertificates = $true }", SRC)
+        self.assertIn(
+            "if (-not $PSBoundParameters.ContainsKey('RemoveLegacyMdmResidue')) "
+            "{ $RemoveLegacyMdmResidue = $true }", SRC)
+        self.assertIn("an explicit -RemoveMdmEnrollmentCertificates:$false alongside "
+                      "-KitchenSink opts that one out", SRC)
+        self.assertIn("an explicit -RemoveLegacyMdmResidue:$false alongside "
+                      "-KitchenSink opts that one out", SRC)
 
     def test_ws1_keys_and_ws2_refusal(self):
         self.assertIn("'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', "
+                      "'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', "
                       "'WorkingCopyPath'", SRC)
         self.assertIn(
-            "opt-in -RemoveEnrollmentResidue (24th increment, GUID-scoped "
-            "with evidence snapshot)", SRC)
+            "opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), "
+            "-RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue "
+            "(25th increment, issuer/target-guarded)", SRC)
 
     def test_skipped_line_when_not_selected(self):
         self.assertIn(
@@ -287,7 +303,7 @@ class ClaimsContract(unittest.TestCase):
 
     def test_claims_labels_sources_and_freshness(self):
         rows = self._rows()
-        self.assertEqual(len(rows), 173, "claims row count")
+        self.assertEqual(len(rows), 181, "claims row count")
         for cid, (label, host) in self.EXPECTED.items():
             self.assertIn(cid, rows, cid)
             row = rows[cid]

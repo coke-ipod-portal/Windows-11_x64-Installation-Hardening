@@ -12,7 +12,7 @@ from cited facts. Static code presence is not runtime behavior.
 
 | ID | Goal | Implementation (file / function) | Tests | Label | Residual gap |
 |----|------|----------------------------------|-------|-------|--------------|
-| G1 | WPBT execution control (offline) | `WIM-Servicer-0.5.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
+| G1 | WPBT execution control (offline) | `WIM-Servicer-0.6.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
 | G2 | MDM / Entra / Workplace Join enrollment controls | Three sourced values: `AutoEnrollMDM=0`, `DisableRegistration=1` under MDM Policies; `BlockAADWorkplaceJoin=1` under WorkplaceJoin Policies; plus the built-in `Automatic-Device-Join` task disable (default-on behind `-SkipAntiMDM`, backup + readback), the opt-in `hide:ms-settings:workplace` page hide (`-EnableWorkplacePageHide`, absent-only), and the read-only `Get-OfflineMdmPolicyValueInventory` presence probe for all four researched MDM value names (elements detected, never written: claim `QN-MDM-ELEMENTS-075`) | catalogue/convergence tests + source contract + preview harness + Pester task fixtures | SOURCED mappings; SOURCED task role/disabled-state (C-0019/C-0020); SOURCED-THIRD-PARTY page token (C-0023) | Offline edit cannot guarantee non-enrollment; tenant/user/GPO/provisioning/firmware/online workflows may enable it. Task runtime non-execution and the Settings page token stay R7 observations. |
 | G3 | Persistence inventory (offline, read-only) | `Get-Offline*Inventory` finite file/hive surfaces including bounded provisioning-package metadata, plus the five QuickNote detection surfaces (MDM value-name presence, `EnrollmentState`/`ProviderID` aggregates, Autopilot diagnostics/profile file, hosts watchlist flags, `Registry.pol` presence) | source-contract ordering + negative controls; provisioning fixture authored, Windows execution gated; `tests/test_quicknote_coverage.py` redaction contracts + negative controls | VERIFIED-LOCAL code presence; INFERRED conventional package path | Not exhaustive; offline hive/files only. Package names redacted; content, attribution, and deletion out of scope. Detection proves presence/counts, never removal, containment, or enforcement. |
 | G4 | Network containment | Opt-in only: `-EgressBlockListPath` validates a bare-IP evidence-bearing list, embeds it in the WS2 plan, writes run-tagged `v2.30` outbound `Block` values under `FirewallPolicy\FirewallRules` after a full pre-write snapshot, and rereads every value; no default rules and still no generic or multi-tenant block list | source contract + Pester list/render fixtures + preview lines; BFE parse and enforcement are R7 | SOURCED precedence (C-0021); SOURCED-THIRD-PARTY string format (C-0022) | Shared Microsoft endpoints and bypasses still prevent a safe generic block list; format has no first-party contract, so runtime effect is observed only on a real boot. |
@@ -36,7 +36,7 @@ from cited facts. Static code presence is not runtime behavior.
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
 The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
 parameter sets. The legacy `Invoke-EnrollmentRemediation.ps1` compatibility shim was retired on
-2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.5.0.ps1` is the only WS2
+2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.6.0.ps1` is the only WS2
 entry point. Generic artifact removal remains `Blocked`; an image cannot
 establish incident-enrollment linkage or live state.
 
@@ -137,6 +137,14 @@ what the snippets do and do not show).
 | `C-0043` exact residue family: eight GUID roots (Enrollments+Status, EnterpriseResourceManager\Tracked, PolicyManager AdmxInstalled+Providers, Provisioning\OMADM Accounts/Logger/Sessions) + `Logger\CurrentEnrollmentId`; EnterpriseMgmt task-file COM deletion; Intune cert removal (out of scope here) | community script `Remove-IntuneCurrentEnrollment.ps1` (Steve Prentice), opened in full | https://github.com/steve-prentice/powershell-scripts/blob/master/Remove-IntuneCurrentEnrollment.ps1 | SOURCED-THIRD-PARTY | community script, not a Microsoft contract; offline write is GUID-shape-filtered with snapshot + readback refusal; certs and tasks deliberately not touched by this switch |
 | `C-0044` "the `OMADMClient` service" is the OMA-DM client service (MMP-C/WinDC ecosystem article) | Patch My PC MMP-C article opened in full | https://patchmypc.com/blog/mmp-c-the-future-of-windows-device-management-with-intune/ | SOURCED-THIRD-PARTY | fourth presence-guarded target of `-DisableMdmPlatformServices`; MicrosoftDocs table has no OMADMClient row (0 rows) and no `sc qc` proof is archived |
 | `C-0045` Config Refresh creates its scheduled task in `Microsoft/Windows/EnterpriseMgmtNonCritical` (action `deviceenroller.exe`, ~90-min cadence); state at `Enrollments\<ID>\ConfigRefresh` | Microsoft Windows IT Pro Blog "Intro to Config Refresh", opened 2026-12-17 | https://techcommunity.microsoft.com/blog/windows-itpro-blog/intro-to-config-refresh-%e2%80%93-a-refreshingly-new-mdm-feature/4176921 | SOURCED | second task root for `-DisableEnrollmentTasks` (presence-guarded, same XML mechanics as `C-0030`) |
+| `C-0046` MDM disconnection "Removes certificates that are configured by the MDM server" | Microsoft Learn disconnecting-from-mdm-unenrollment, opened in full | https://learn.microsoft.com/en-us/windows/client-management/disconnecting-from-mdm-unenrollment | SOURCED | supports issuer-family certificate removal as the offline equivalent |
+| `C-0047` cloned/prior enrollment blocks re-enrollment (hr 0x8007064c); "delete Sc_Online_Issuing certificate from Local Computer > Personal" | Microsoft Learn troubleshoot-windows-enrollment-errors, opened (chunks 0-1) | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-enrollment-errors | SOURCED | names the SC_Online_Issuing issuer family |
+| `C-0048` "delete HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\OnlineManagement and all sub keys" when present | same Microsoft Learn article, opened | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-enrollment-errors | SOURCED | exact legacy-tree delete instruction |
+| `C-0049` "delete KEY_CLASSES_ROOT\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95 if it exists" | same Microsoft Learn article, opened | https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/troubleshoot-windows-enrollment-errors | SOURCED | exact legacy MSI product-key instruction |
+| `C-0050` MmpcEnrollmentFlag data 0x00000002 = enrolled; set the value to 0 (or delete it) to clear | Microsoft Tech Community thread, opened | https://techcommunity.microsoft.com/discussions/microsoft-intune/intune-re-enrollment-registry-key-mmpcenrollmentflag/4423269 | SOURCED-THIRD-PARTY | value-only minimal fix chosen (set 0; parent never written) |
+| `C-0051` preserve MS-Organization-Access and other Intune-named certificates; only the CN=Microsoft Intune MDM Device CA-issued certificate goes | mertaliyilmaz.com guide, opened (chunks 0-1) | https://mertaliyilmaz.com/en/blog/hybrid-join-intune-re-enrollment/ | SOURCED-THIRD-PARTY | preservation enforced by issuer construction |
+| `C-0052` the provisioning engine "always applies provisioning packages embedded in the installed Windows image during Windows Setup OOBE pass regardless of whether the package is signed and trusted"; runtime settings include "bootstrapping MDM enrollment" | Microsoft Learn provisioning-how-it-works, opened (chunks 0-1) | https://learn.microsoft.com/en-us/windows/configuration/provisioning-packages/provisioning-how-it-works | SOURCED | ppkg writer not addressed this increment (settings-removal only; documented not-addressed) |
+| `C-0053` certificate BLOB = zero or more {PropertyID u32 LE, Reserved=0x01, Length u32 LE, Value} properties followed by the encoded certificate (reserved 8 bytes 0x20 00 00 00 01 00 00 00 + LE length + ASN.1 DER) | MS-GPEF Certificate BLOB / Properties / Encoding pages, opened in full | https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpef/46893d6d-bdfe-4ba7-8d7d-b509144e5fee | SOURCED | offline Blob parser walk contract; parse failure = preserve |
 
 Negative results recorded for the increment: no MDM-related DISM optional
 feature/capability; no enrollment protocol beyond `ms-device-enrollment:` and
@@ -150,10 +158,21 @@ system-services table (both LEAVE, dossier `AM-076`/`AM-077`); no
 `CredentialEnrollmentManagerUserSvc`; Config Refresh's registry state and
 DMClient CSP nodes are runtime/tenant-adjacent and stay inventory-only.
 
+Negative results recorded for the 25th increment: no additional built-in
+enrollment app/binary surfaced beyond the already-recorded `ms-device-enrollment:`
+handler (Programs class: nothing newly applicable); no file-extension carrier
+beyond `ms-device-enrollment:` (FileExtensions: nothing applicable); no
+provisioning-package writer added - `C-0052` documents OOBE always-apply and
+settings-only removal, recorded as not-addressed with a plan; `MachineKeys` /
+`ProgramData\Microsoft\Crypto` private-key containers are deliberately untouched
+(orphaned-key limit documented in the dossier and residual-risk); the
+`MmpcEnrollmentFlag` fix is value-only (the `Enrollments` parent and its GUID
+children are never written by the legacy switch).
+
 ## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
 
 Research backing the first-boot emission (`New-WimServicerFirstBootPayload` in
-`WIM-Servicer-0.5.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
+`WIM-Servicer-0.6.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
 
 | Source title | Publisher | URL | Published / accessed | Exact claim used | Implementation location | Tests | Evidence label | Residual gaps |
 |---|---|---|---|---|---|---|---|---|

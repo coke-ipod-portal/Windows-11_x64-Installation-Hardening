@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 0.5.0
+.VERSION 0.6.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -32,7 +32,8 @@ PSScriptInfo
     -DisableRemoteManagementServices, -SetOobeUnattendAnswers,
     -DisableEnrollmentTasks, -DisableMdmPlatformServices,
     -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler,
-    -RemoveEnrollmentResidue, -ExportCompressedCopy), the default-off
+    -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates,
+    -RemoveLegacyMdmResidue, -ExportCompressedCopy), the default-off
     catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies,
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
     the unverified options (-EnableUnverifiedWpbtValue,
@@ -50,13 +51,13 @@ PSScriptInfo
     out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
-    .\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-0.5.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-0.6.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -170,6 +171,10 @@ param(
     [switch] $DisableEnrollmentUriHandler,
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing MDM enrollment residue from the offline SOFTWARE hive: canonical-GUID subkey trees under Microsoft\Enrollments, Microsoft\Enrollments\Status, Microsoft\EnterpriseResourceManager\Tracked, Microsoft\PolicyManager\AdmxInstalled, Microsoft\PolicyManager\Providers, and Microsoft\Provisioning\OMADM\Accounts/Logger/Sessions - anti-MDM framing, 24th increment (claim C-0042 SOURCED: Microsoft Learn diagnose-enrollment documents manual removal of outdated enrollment entries under HKLM\SOFTWARE\Microsoft\Enrollments that survive unenrollment; claim C-0043 SOURCED-THIRD-PARTY: third-party removal scripts delete exactly this per-enrollment GUID family and preserve the housekeeping subkeys Context/Ownership/Status/ValidNodePaths). Shape-guarded: only subkeys matching the canonical [8,4,4,4,12] GUID shape are ever deleted - housekeeping subkeys and every non-GUID child (e.g. ExternallyManaged) are preserved by construction; roots with no GUID child record NotApplicable. Every targeted GUID key tree is snapshotted to evidence JSON first, deleted with reg.exe DELETE /f, and all roots are re-enumerated so any surviving GUID refuses the commit; the OMADM Logger CurrentEnrollmentId value is removed only when its data matches a GUID deleted in the same run (otherwise left and recorded). Default off: stale enrollment records that can block re-enrollment are removed; restore = re-create from the snapshot or the working copy. Requires -EvidenceManifestPath or -LogPath for the evidence directory. Included by -KitchenSink; an explicit -RemoveEnrollmentResidue:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemoveEnrollmentResidue,
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing MDM enrollment certificate entries from the offline SOFTWARE hive: certificate entries under the machine and machine-policy My and CA SystemCertificates stores whose ISSUER matches the MDM enrollment CA family (CN=Microsoft Intune MDM Device CA or CN=SC_Online_Issuing) - anti-MDM framing, 25th increment (claim C-0046 SOURCED: Microsoft documents that MDM disconnection removes certificates configured by the MDM server; claim C-0047 SOURCED: Microsoft Intune troubleshooting directs deleting the Intune cert issued by Sc_Online_Issuing from Local Computer Personal certificates to clear a previous/cloned-image enrollment that blocks re-enrollment; claim C-0051 SOURCED-THIRD-PARTY: MS-Organization-Access and other Intune-named certificates must be preserved - the issuer-family match preserves them by construction; claim C-0053 SOURCED: MS-GPEF Certificate BLOB encoding - property records then an encoded-certificate record with reserved bytes 0x20 00 00 00 01 00 00 00, a 4-byte little-endian length and the ASN.1 DER value). Parse-guarded: every entry Blob is walked with the MS-GPEF record structure (fallback: whole-blob X509 load); entries that cannot be parsed are preserved and recorded, never deleted. Matched entries are snapshotted to evidence JSON (public certificate metadata plus DER as base64), deleted with reg.exe DELETE /f per thumbprint subkey, and all four roots are re-enumerated so any surviving target subkey or parseable issuer-family certificate refuses the commit; zero matches anywhere records NotApplicable. Default off: enrollment certificates are removed while device-identity and unrelated certificates stay; restore = re-create from the snapshot or the working copy; private-key containers under ProgramData\Microsoft\Crypto are NOT touched (inventory only, orphaned-key limit stated in docs). Requires -EvidenceManifestPath or -LogPath for the evidence directory. Included by -KitchenSink; an explicit -RemoveMdmEnrollmentCertificates:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveMdmEnrollmentCertificates,
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing legacy MDM/Intune agent residue from the offline SOFTWARE hive - anti-MDM framing, 25th increment: (a) the Microsoft\OnlineManagement key tree (claim C-0048 SOURCED: Microsoft Intune troubleshooting directs deleting HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\OnlineManagement and all sub keys when it exists); (b) the legacy Intune PC-agent MSI product key Classes\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95 (claim C-0049 SOURCED: same article directs deleting KEY_CLASSES_ROOT\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95 if it exists); (c) the MmpcEnrollmentFlag DWORD under Microsoft\Enrollments set to 0 (claim C-0050 SOURCED-THIRD-PARTY: Microsoft Tech Community thread documents data 0x00000002 as the enrolled state and that setting the value to 0 resolves re-enrollment - the Enrollments key itself and its GUID children are never touched here; those remain -RemoveEnrollmentResidue scope). Provisioning-package stores are deliberately out of scope for this switch: packages embedded in the Windows image always apply during OOBE regardless of signature (claim C-0052 SOURCED) and stand-alone packages are removable only through Settings > Accounts > Access work or school; recorded as not-addressed in docs/research-and-coverage-matrix.md. Presence-guarded per target (an absent target records NotApplicable), snapshot to evidence JSON before any write, reg.exe DELETE /f for key targets and reg.exe ADD DWORD 0 for the flag with before/after readback; zero targets anywhere records NotApplicable. Default off: legacy agent registration records are removed; restore = snapshot re-create or the working copy. Requires -EvidenceManifestPath or -LogPath for the evidence directory. Included by -KitchenSink; an explicit -RemoveLegacyMdmResidue:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [switch] $RemoveLegacyMdmResidue,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to exporting the committed servicing result to a sibling *-compressed.wim with DISM /Export-Image /Compress:Max /CheckIntegrity and reporting its SHA-256 (spec section 3 step 12), 21st increment. Additive only: the committed working copy is never modified; an existing destination is refused, never overwritten; a failed export leaves the committed copy intact. Default off: no extra compressed copy is produced (disk-cost opt-in). Included by -KitchenSink; an explicit -ExportCompressedCopy:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $ExportCompressedCopy,
@@ -259,7 +264,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -393,6 +398,8 @@ $script:MdmPlatformServicesEvidence = @()
 $script:CompanyPortalAppxResults = @()
 $script:EnrollmentUriHandlerEvidence = $null
 $script:EnrollmentResidueEvidence = $null
+$script:MdmEnrollmentCertificatesEvidence = $null
+$script:LegacyMdmResidueEvidence = $null
 $script:OobeAnswersResult = $null
 $script:EnrollmentTaskResults = @()
 $script:WorkplacePageHideEvidence = $null
@@ -869,7 +876,7 @@ function Get-OfflineNestedWs2PhaseResults {
         [pscustomobject]@{ phase = 'Inventory'; status = $inventoryStatus; reason = if ($RunCompleted) { 'Finite offline file and hive inventories ran; no live join, service, current-user, or token state was simulated.' } else { 'Servicing did not complete; inventory completeness is unknown.' } },
         [pscustomobject]@{ phase = 'Plan'; status = $planStatus; reason = if ($RunCompleted) { 'Image policy catalogue was selected for this offline image; no incident-specific enrollment was selected.' } else { 'No complete offline plan result is available because servicing did not complete.' } },
         [pscustomobject]@{ phase = 'RiskGate'; status = $riskGateStatus; reason = $riskGateReason; checks = $offlineRiskChecks },
-        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings; no live enrollment linkage exists offline. Enrollment registry residue is removable only through the explicit opt-in -RemoveEnrollmentResidue (24th increment, GUID-scoped with evidence snapshot); WS2 itself never removes it.' },
+        [pscustomobject]@{ phase = 'ArtifactRemoval'; status = 'Blocked'; reason = 'WS1 never automatically removes provisioning packages, certificates, or persistence findings (no catalogue-less auto-clean); no live enrollment linkage exists offline. Enrollment registry residue, MDM enrollment certificates, and legacy agent residue are removable ONLY through the explicit evidence-guarded opt-ins -RemoveEnrollmentResidue (24th increment, GUID-scoped), -RemoveMdmEnrollmentCertificates and -RemoveLegacyMdmResidue (25th increment, issuer/target-guarded); WS2 itself never removes them.' },
         [pscustomobject]@{ phase = 'ReEnrollmentReduction'; status = $configurationStatus; reason = if (-not $ReductionAttempted -and $RunCompleted) { 'No enrollment-reduction catalogue rows were selected; nothing was applied.' } elseif ($Committed) { 'Only the configured offline policy catalogue was committed; it does not guarantee future enrollment prevention.' } elseif ($Discarded) { 'Policy writes were made only in the temporary mount and then discarded; no serviced-image policy state remains.' } else { 'No committed configuration result is available.' } },
         [pscustomobject]@{ phase = 'Verify'; status = $verifyStatus; reason = if (-not $VerificationEnabled) { 'Value verification was explicitly skipped.' } elseif (-not $RunCompleted) { 'Verification did not pass or the run did not complete.' } elseif (-not $ValuesSelected) { 'No catalogue values were selected; there was nothing to reread.' } elseif ($VerificationPassed) { 'Configured values were reread before unload; runtime/OOBE behavior remains unverified.' } else { 'Verification did not pass or the run did not complete.' } },
         [pscustomobject]@{ phase = 'Rollback'; status = $rollbackStatus; reason = if ($Discarded) { 'Mounted changes were discarded; this does not restore any live endpoint state.' } elseif ($Committed) { 'No rollback was performed; use the verified backup/working copy recovery procedure if needed.' } else { 'Rollback outcome is unknown because servicing did not complete.' } }
@@ -1097,6 +1104,82 @@ function Write-EvidenceManifest {
             evidence_label = 'SOURCED-THIRD-PARTY'
             goal        = 'G2'
             runtime_validation = 'R7 human gate: on a booted image confirm no canonical-GUID enrollment residue remains under the eight roots and that Settings > Accounts > Access work or school shows no stale enrollment; restore = snapshot JSON re-create or working copy.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:MdmEnrollmentCertificatesEvidence) {
+        $mdmCertEv = $script:MdmEnrollmentCertificatesEvidence
+        $mdmCertBefore = ''
+        $mdmCertAfter = ''
+        if ([string]$mdmCertEv.result -eq 'AppliedOffline') {
+            $mdmCertBefore = ([string]$mdmCertEv.matched) + ' issuer-family MDM enrollment certificate entrie(s) present across 4 SystemCertificates roots'
+            $mdmCertAfter = '0 surviving issuer-family entries (all-roots readback)'
+        }
+        elseif ([string]$mdmCertEv.result -eq 'NotApplicable') {
+            $mdmCertBefore = '0 issuer-family MDM enrollment certificate entries'
+            $mdmCertAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $mdmCertBefore = 'enumeration, parse, snapshot, or readback incomplete'
+            $mdmCertAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE'
+            path        = 'Microsoft\SystemCertificates (+ Policies\Microsoft\SystemCertificates) My/CA \Certificates entries'
+            name        = '(issuer-family certificate entries)'
+            type        = 'REG-KEY-TREE'
+            desired     = 'absent (issuer CN=Microsoft Intune MDM Device CA or CN=SC_Online_Issuing only; MS-Organization-Access and non-matching issuers preserved)'
+            before      = $mdmCertBefore
+            after       = $mdmCertAfter
+            passed      = ([string]$mdmCertEv.result -eq 'AppliedOffline')
+            note        = [string]$mdmCertEv.note
+            result      = [string]$mdmCertEv.result
+            catalogue_id = 'MDM-ENROLLMENT-CERTIFICATES-REMOVE'
+            claims      = @('C-0046', 'C-0047', 'C-0051', 'C-0053')
+            evidence_label = 'SOURCED-THIRD-PARTY'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm certlm.msc LocalMachine Personal holds no Microsoft Intune MDM Device CA or SC_Online_Issuing-issued certificate while MS-Organization-Access remains; restore = snapshot re-create or working copy.'
+            still_needs_runtime_validation = $true
+        }
+        $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
+    }
+
+    if ($null -ne $script:LegacyMdmResidueEvidence) {
+        $legacyEv = $script:LegacyMdmResidueEvidence
+        $legacyBefore = ''
+        $legacyAfter = ''
+        if ([string]$legacyEv.result -eq 'AppliedOffline') {
+            $legacyBefore = ([string]$legacyEv.targets_applied) + ' legacy MDM/Intune agent residue target(s) present (OnlineManagement tree, legacy MSI product key, MmpcEnrollmentFlag)'
+            $legacyAfter = '0 surviving targets (before/after readback)'
+        }
+        elseif ([string]$legacyEv.result -eq 'NotApplicable') {
+            $legacyBefore = '0 legacy MDM/Intune agent residue targets'
+            $legacyAfter = '0 (NotApplicable; no write)'
+        }
+        else {
+            $legacyBefore = 'enumeration, snapshot, or readback incomplete'
+            $legacyAfter = 'uncommitted (Blocked; run refuses to commit)'
+        }
+        $record = [ordered]@{
+            kind        = 'setting'
+            hive        = 'SOFTWARE'
+            path        = 'Microsoft\OnlineManagement; Classes\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95; Microsoft\Enrollments value MmpcEnrollmentFlag'
+            name        = '(legacy agent residue)'
+            type        = 'REG-KEY-TREE + REG-DWORD'
+            desired     = 'OnlineManagement absent; product key absent; MmpcEnrollmentFlag = 0 (Enrollments key and GUID children untouched)'
+            before      = $legacyBefore
+            after       = $legacyAfter
+            passed      = ([string]$legacyEv.result -eq 'AppliedOffline')
+            note        = [string]$legacyEv.note
+            result      = [string]$legacyEv.result
+            catalogue_id = 'LEGACY-MDM-RESIDUE-REMOVE'
+            claims      = @('C-0048', 'C-0049', 'C-0050')
+            evidence_label = 'SOURCED-THIRD-PARTY'
+            goal        = 'G2'
+            runtime_validation = 'R7 human gate: on a booted image confirm reg query shows no Microsoft\OnlineManagement tree, no legacy Intune PC-agent product key, and MmpcEnrollmentFlag = 0 or absent while Enrollments GUID children are unchanged; restore = snapshot re-create or working copy.'
             still_needs_runtime_validation = $true
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -1855,6 +1938,49 @@ function Get-OfflineShellFolderInventory {
     )) {
         Get-OfflineRegistryValueInventory -HiveName $HiveName -KeyPath $keyPath -KeyReader $KeyReader -MaximumValues $MaximumValues
     }
+}
+
+function Get-MdmEnrollmentCertificateFromBlob {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][byte[]] $Blob
+    )
+
+    # MS-GPEF Certificate BLOB (claims C-0046/C-0053): the blob is a sequence of
+    # {PropertyID u32 LE; Reserved u32 = 1; Length u32 LE; Value} records and the
+    # encoded-certificate record carries PropertyID 0x20 whose Value is the
+    # ASN.1 DER X.509 certificate. Walk the records for that Value; if no such
+    # record is found, try the whole blob (widely used registry-blob pattern).
+    # Returns an X509Certificate2, or $null when the blob cannot be parsed -
+    # callers must treat $null as preserved, never as deletable.
+    $derBytes = $null
+    $i = 0
+    while (($i + 12) -le $Blob.Length) {
+        $recordId = [BitConverter]::ToUInt32($Blob, $i)
+        $recordReserved = [BitConverter]::ToUInt32($Blob, $i + 4)
+        $recordLength = [BitConverter]::ToUInt32($Blob, $i + 8)
+        if ($recordId -eq 0x20 -and $recordReserved -eq 1 -and $recordLength -gt 0 -and (($i + 12 + $recordLength) -le $Blob.Length)) {
+            $derBytes = New-Object byte[] ([int]$recordLength)
+            [Array]::Copy($Blob, ($i + 12), $derBytes, 0, [int]$recordLength)
+            break
+        }
+        if ($recordLength -eq 0 -or (($i + 12 + $recordLength) -gt $Blob.Length)) { break }
+        $i = $i + 12 + $recordLength
+    }
+    if ($null -eq $derBytes) { $derBytes = $Blob }
+    $parsed = $null
+    try {
+        $parsed = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList (, $derBytes)
+    }
+    catch {
+        return $null
+    }
+    if ($null -eq $parsed) { return $null }
+    if ([string]::IsNullOrWhiteSpace([string]$parsed.Issuer)) {
+        $parsed.Reset()
+        return $null
+    }
+    return $parsed
 }
 
 function Get-OfflineCertificateInventory {
@@ -3970,7 +4096,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.5.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.6.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -4862,11 +4988,11 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.5.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.6.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -7113,7 +7239,7 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.5.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.6.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
     Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
     Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
@@ -7142,7 +7268,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '0.5.0'
+$script:PayloadVersion = '0.6.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -8390,7 +8516,7 @@ exit 0
     }
     $configObject = [ordered]@{
         schema                 = 'wimservicer-firstboot-config/1'
-        payload_version        = '0.5.0'
+        payload_version        = '0.6.0'
         servicer_sha256        = $ServicerSha256
         run_id                 = $RunId
         nvram_mode             = $NvramMode
@@ -8675,7 +8801,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.5.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.6.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -8864,6 +8990,8 @@ try {
         if (-not $PSBoundParameters.ContainsKey('RemoveCompanyPortalAppx')) { $RemoveCompanyPortalAppx = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentUriHandler')) { $DisableEnrollmentUriHandler = $true }
         if (-not $PSBoundParameters.ContainsKey('RemoveEnrollmentResidue')) { $RemoveEnrollmentResidue = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveMdmEnrollmentCertificates')) { $RemoveMdmEnrollmentCertificates = $true }
+        if (-not $PSBoundParameters.ContainsKey('RemoveLegacyMdmResidue')) { $RemoveLegacyMdmResidue = $true }
         if (-not $PSBoundParameters.ContainsKey('SetOobeUnattendAnswers')) { $SetOobeUnattendAnswers = $true }
         if (-not $PSBoundParameters.ContainsKey('DisableEnrollmentTasks')) { $DisableEnrollmentTasks = $true }
         if (-not $PSBoundParameters.ContainsKey('ExportCompressedCopy')) { $ExportCompressedCopy = $true }
@@ -8874,9 +9002,9 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
         if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-0.5.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-0.6.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"
@@ -9095,6 +9223,12 @@ try {
         }
         if ($RemoveEnrollmentResidue) {
             Write-StatusLog 'Would remove MDM enrollment residue (canonical-GUID subkey trees under Microsoft\Enrollments, Enrollments\Status, EnterpriseResourceManager\Tracked, PolicyManager\AdmxInstalled, PolicyManager\Providers and Provisioning\OMADM\Accounts/Logger/Sessions; housekeeping subkeys and non-GUID children preserved; snapshot to evidence JSON first, reg.exe DELETE /f per GUID, all-roots readback; no GUID anywhere stays NotApplicable; Logger CurrentEnrollmentId removed only when it matches a deleted GUID); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($RemoveMdmEnrollmentCertificates) {
+            Write-StatusLog 'Would remove MDM enrollment certificate entries (issuer-family match CN=Microsoft Intune MDM Device CA or CN=SC_Online_Issuing under the machine and machine-policy My and CA SystemCertificates stores; MS-Organization-Access and unparsable entries preserved; snapshot to evidence JSON first, reg.exe DELETE /f per thumbprint subkey, all-roots readback; zero matches anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
+        }
+        if ($RemoveLegacyMdmResidue) {
+            Write-StatusLog 'Would remove legacy MDM/Intune agent residue (delete Microsoft\OnlineManagement tree; delete Classes\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95 if present; set Microsoft\Enrollments MmpcEnrollmentFlag DWORD to 0 if present - Enrollments key and GUID children untouched; snapshot to evidence JSON first, reg.exe DELETE /f or reg.exe ADD with before/after readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
         }
         if ($SetOobeUnattendAnswers) {
             Write-StatusLog 'Would write OOBE unattend answers (HideEULAPage, HideOEMRegistrationScreen, HideOnlineAccountScreens, HideWirelessSetupInOOBE = true, ProtectYourPC = 3) into Windows\Panther\unattend.xml - create-or-merge with backup, validation and readback; opt-in, not executed under -WhatIf.' -Level Warning
@@ -10698,6 +10832,341 @@ try {
             Write-StatusLog 'Enrollment residue removal skipped: opt-in switch not selected; SOFTWARE hive enrollment residue unchanged.'
         }
 
+        # --- Opt-in MDM enrollment-certificate removal (25th increment,
+        # claims C-0046/C-0047/C-0051/C-0053): issuer-family guarded.
+        if ($RemoveMdmEnrollmentCertificates) {
+            $mdmCertEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($mdmCertEvidenceDir)) {
+                throw 'MDM enrollment certificate removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $mdmCertEvidenceDir -PathType Container)) {
+                throw "MDM enrollment certificate evidence directory does not exist: '$mdmCertEvidenceDir'."
+            }
+            # Issuer-family match (claims C-0046/C-0047): only certificates whose
+            # ISSUER carries one of the two documented MDM enrollment CA names are
+            # ever candidates. MS-Organization-Access and every other issuer are
+            # preserved by construction (claim C-0051).
+            $mdmCertIssuers = @('CN=Microsoft Intune MDM Device CA', 'CN=SC_Online_Issuing')
+            $mdmCertStoreRoots = @(
+                'Microsoft\\SystemCertificates\\My\\Certificates',
+                'Microsoft\\SystemCertificates\\CA\\Certificates',
+                'Policies\\Microsoft\\SystemCertificates\\My\\Certificates',
+                'Policies\\Microsoft\\SystemCertificates\\CA\\Certificates'
+            )
+            $mdmCertTargets = New-Object 'System.Collections.Generic.List[object]'
+            $mdmCertRootSummaries = New-Object 'System.Collections.Generic.List[object]'
+            $mdmCertPreserved = 0
+            $mdmCertUnparsed = 0
+            $mdmCertScanBlocked = @()
+            foreach ($mdmCertRoot in $mdmCertStoreRoots) {
+                $mdmCertRootStatus = 'unknown'
+                $mdmCertMatchedInRoot = 0
+                $mdmCertEntries = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $mdmCertRoot -MaximumSubKeys 128)
+                foreach ($mdmCertEntry in $mdmCertEntries) {
+                    if ($null -eq $mdmCertEntry) { continue }
+                    $mdmCertEntryStatus = [string]$mdmCertEntry.Status
+                    if ($mdmCertEntryStatus -eq 'MissingOrInaccessible') { if ($mdmCertRootStatus -ne 'present') { $mdmCertRootStatus = 'absent' }; continue }
+                    if ($mdmCertEntryStatus -eq 'KeyEmpty') { if ($mdmCertRootStatus -ne 'present') { $mdmCertRootStatus = 'empty' }; continue }
+                    if ($mdmCertEntryStatus -eq 'LimitReached') { $mdmCertRootStatus = 'LimitReached'; $mdmCertScanBlocked += ($mdmCertRoot + ' : subkey limit reached before enumeration completed; completeness unprovable.'); continue }
+                    if ($mdmCertEntryStatus -eq 'ReadError') { $mdmCertRootStatus = 'ReadError'; $mdmCertScanBlocked += ($mdmCertRoot + ' : ' + [string]$mdmCertEntry.Error); continue }
+                    if ($mdmCertEntryStatus -ne 'Read') { $mdmCertRootStatus = 'ReadError'; $mdmCertScanBlocked += ($mdmCertRoot + ' : unexpected entry status ' + $mdmCertEntryStatus); continue }
+                    if ($mdmCertRootStatus -ne 'LimitReached' -and $mdmCertRootStatus -ne 'ReadError') { $mdmCertRootStatus = 'present' }
+                    $mdmCertEntryName = [string]$mdmCertEntry.SubKeyName
+                    if ([string]::IsNullOrWhiteSpace($mdmCertEntryName) -or $mdmCertEntryName -notmatch '^[0-9A-Fa-f]{40}$') {
+                        $mdmCertUnparsed++
+                        continue
+                    }
+                    $mdmCertBlobData = $null
+                    $mdmCertBlobKind = ''
+                    $mdmCertValueRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath ($mdmCertRoot + '\' + $mdmCertEntryName) -MaximumValues 16)
+                    foreach ($mdmCertValueRecord in $mdmCertValueRecords) {
+                        if ($null -ne $mdmCertValueRecord -and [string]$mdmCertValueRecord.Status -eq 'Read' -and [string]$mdmCertValueRecord.ValueName -eq 'Blob') {
+                            $mdmCertBlobData = $mdmCertValueRecord.Data
+                            $mdmCertBlobKind = [string]$mdmCertValueRecord.Kind
+                        }
+                    }
+                    if ($mdmCertBlobKind -ne 'Binary' -or -not ($mdmCertBlobData -is [byte[]]) -or @($mdmCertBlobData).Count -lt 16) {
+                        $mdmCertUnparsed++
+                        continue
+                    }
+                    $mdmCertParsed = Get-MdmEnrollmentCertificateFromBlob -Blob ([byte[]]$mdmCertBlobData)
+                    if ($null -eq $mdmCertParsed) { $mdmCertUnparsed++; continue }
+                    $mdmCertIssuer = [string]$mdmCertParsed.Issuer
+                    $mdmCertIsTarget = $false
+                    foreach ($mdmCertIssuerFamily in $mdmCertIssuers) {
+                        if ($mdmCertIssuer -like ('*' + $mdmCertIssuerFamily + '*')) { $mdmCertIsTarget = $true; break }
+                    }
+                    if (-not $mdmCertIsTarget) { $mdmCertPreserved++; continue }
+                    if ($mdmCertTargets.Count -ge 128) {
+                        $mdmCertRootStatus = 'LimitReached'
+                        $mdmCertScanBlocked += ($mdmCertRoot + ' : matched-issuer target cap reached at 128; completeness unprovable.')
+                        continue
+                    }
+                    $mdmCertMatchedInRoot++
+                    $mdmCertTargets.Add([ordered]@{
+                        root          = $mdmCertRoot
+                        entry         = $mdmCertEntryName
+                        issuer        = $mdmCertIssuer
+                        subject       = [string]$mdmCertParsed.Subject
+                        thumbprint    = [string]$mdmCertParsed.Thumbprint
+                        not_after     = $mdmCertParsed.NotAfter.ToString('o')
+                        blob_base64   = [Convert]::ToBase64String([byte[]]$mdmCertBlobData)
+                    })
+                }
+                $mdmCertRootSummaries.Add([ordered]@{ root = $mdmCertRoot; status = $mdmCertRootStatus; matched = $mdmCertMatchedInRoot })
+            }
+            if ($mdmCertScanBlocked.Count -gt 0) {
+                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'Blocked'; roots = @($mdmCertRootSummaries); matched = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($mdmCertScanBlocked -join ' ')) }
+                throw ('MDM enrollment certificate pre-delete scan blocked (' + ($mdmCertScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if ($mdmCertTargets.Count -eq 0) {
+                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'NotApplicable'; roots = @($mdmCertRootSummaries); matched = 0; snapshot = ''; note = ('No issuer-family MDM enrollment certificate entries in any of the ' + @($mdmCertStoreRoots).Count + ' roots (NotApplicable; no write).') }
+                Write-StatusLog ('MDM enrollment certificates: no issuer-family MDM enrollment certificate entries in any of the ' + @($mdmCertStoreRoots).Count + ' roots (NotApplicable; no write).')
+            }
+            else {
+                $mdmCertSnapshotPath = Join-Path $mdmCertEvidenceDir ("mdm-enrollment-certificates-prestate-" + $runId + ".json")
+                $mdmCertSnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                foreach ($mdmCertTarget in $mdmCertTargets) {
+                    $mdmCertSnapshotRecords.Add([ordered]@{
+                        root        = [string]$mdmCertTarget.root
+                        entry       = [string]$mdmCertTarget.entry
+                        issuer      = [string]$mdmCertTarget.issuer
+                        subject     = [string]$mdmCertTarget.subject
+                        thumbprint  = [string]$mdmCertTarget.thumbprint
+                        not_after   = [string]$mdmCertTarget.not_after
+                        blob_base64 = [string]$mdmCertTarget.blob_base64
+                    })
+                }
+                $utf8NoBomCerts = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($mdmCertSnapshotPath, (ConvertTo-Json -InputObject @($mdmCertSnapshotRecords) -Depth 6), $utf8NoBomCerts)
+                Write-StatusLog "MDM enrollment certificate snapshot: $(@($mdmCertSnapshotRecords).Count) public certificate record(s) stored at '$mdmCertSnapshotPath' before any delete."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                foreach ($mdmCertTarget in $mdmCertTargets) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$($script:SoftwareHiveName)\\$($mdmCertTarget.root)\\$($mdmCertTarget.entry)", '/f') -Description 'reg.exe DELETE issuer-family MDM enrollment certificate entry'
+                }
+                # Readback: every target subkey gone and no parseable
+                # issuer-family certificate left in any root; any survivor (or
+                # unreadable root) refuses the commit.
+                $mdmCertSurvivors = @()
+                foreach ($mdmCertTarget in $mdmCertTargets) {
+                    $mdmCertTargetPathAfter = ([string]$mdmCertTarget.root + '\' + [string]$mdmCertTarget.entry)
+                    $mdmCertEntryAfter = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $mdmCertTargetPathAfter -MaximumSubKeys 4)
+                    foreach ($mdmCertEntryRecord in $mdmCertEntryAfter) {
+                        if ($null -eq $mdmCertEntryRecord) { continue }
+                        $mdmCertAfterStatus = [string]$mdmCertEntryRecord.Status
+                        if ($mdmCertAfterStatus -eq 'Read' -or $mdmCertAfterStatus -eq 'KeyEmpty') {
+                            $mdmCertSurvivors += ($mdmCertTargetPathAfter + ' : target subkey survived delete')
+                        }
+                        elseif ($mdmCertAfterStatus -ne 'MissingOrInaccessible') {
+                            $mdmCertSurvivors += ($mdmCertTargetPathAfter + ' : ' + $mdmCertAfterStatus + ' during readback')
+                        }
+                    }
+                }
+                foreach ($mdmCertRoot in $mdmCertStoreRoots) {
+                    $mdmCertEntriesAfter = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $mdmCertRoot -MaximumSubKeys 128)
+                    foreach ($mdmCertEntry in $mdmCertEntriesAfter) {
+                        if ($null -eq $mdmCertEntry) { continue }
+                        $mdmCertEntryStatus = [string]$mdmCertEntry.Status
+                        if ($mdmCertEntryStatus -eq 'LimitReached' -or $mdmCertEntryStatus -eq 'ReadError') {
+                            $mdmCertSurvivors += ($mdmCertRoot + ' : ' + $mdmCertEntryStatus + ' during readback')
+                            continue
+                        }
+                        if ($mdmCertEntryStatus -ne 'Read') { continue }
+                        $mdmCertEntryName = [string]$mdmCertEntry.SubKeyName
+                        if ([string]::IsNullOrWhiteSpace($mdmCertEntryName) -or $mdmCertEntryName -notmatch '^[0-9A-Fa-f]{40}$') { continue }
+                        $mdmCertBlobData = $null
+                        $mdmCertValueRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath ($mdmCertRoot + '\' + $mdmCertEntryName) -MaximumValues 16)
+                        foreach ($mdmCertValueRecord in $mdmCertValueRecords) {
+                            if ($null -ne $mdmCertValueRecord -and [string]$mdmCertValueRecord.Status -eq 'Read' -and [string]$mdmCertValueRecord.ValueName -eq 'Blob' -and $mdmCertValueRecord.Data -is [byte[]]) {
+                                $mdmCertBlobData = $mdmCertValueRecord.Data
+                            }
+                        }
+                        if ($null -eq $mdmCertBlobData) { continue }
+                        $mdmCertParsed = Get-MdmEnrollmentCertificateFromBlob -Blob ([byte[]]$mdmCertBlobData)
+                        if ($null -eq $mdmCertParsed) { continue }
+                        $mdmCertIssuer = [string]$mdmCertParsed.Issuer
+                        foreach ($mdmCertIssuerFamily in $mdmCertIssuers) {
+                            if ($mdmCertIssuer -like ('*' + $mdmCertIssuerFamily + '*')) {
+                                $mdmCertSurvivors += ($mdmCertRoot + '\' + $mdmCertEntryName + ' : issuer-family certificate survived delete')
+                                break
+                            }
+                        }
+                    }
+                }
+                if ($mdmCertSurvivors.Count -gt 0) {
+                    $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'Blocked'; roots = @($mdmCertRootSummaries); matched = @($mdmCertTargets).Count; snapshot = $mdmCertSnapshotPath; note = ('Survivor(s) after delete: ' + ($mdmCertSurvivors -join ' ')) }
+                    throw ('MDM enrollment certificate readback found survivor(s) (' + ($mdmCertSurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'AppliedOffline'; roots = @($mdmCertRootSummaries); matched = @($mdmCertTargets).Count; snapshot = $mdmCertSnapshotPath; note = ('Removed ' + @($mdmCertTargets).Count + ' issuer-family certificate entrie(s) across ' + @($mdmCertStoreRoots).Count + ' roots; preserved ' + $mdmCertPreserved + ' non-matching and ' + $mdmCertUnparsed + ' unparsable entrie(s); ProgramData\\Microsoft\\Crypto private-key containers untouched (documented orphaned-key limit).' }
+                Write-StatusLog ("MDM enrollment certificates: removed " + @($mdmCertTargets).Count + " issuer-family certificate entrie(s); preserved " + $mdmCertPreserved + " non-matching and " + $mdmCertUnparsed + " unparsable entrie(s); readback clean. Snapshot: '$mdmCertSnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'MDM enrollment certificate removal skipped: opt-in switch not selected; offline certificate stores unchanged.'
+        }
+
+        # --- Opt-in legacy MDM residue removal (25th increment, claims
+        # C-0048/C-0049/C-0050): presence-guarded per target.
+        if ($RemoveLegacyMdmResidue) {
+            $legacyEvidenceDir = Get-Ws1EvidenceDirectory
+            if ([string]::IsNullOrWhiteSpace($legacyEvidenceDir)) {
+                throw 'Legacy MDM residue removal requested but no evidence directory exists: set -EvidenceManifestPath or -LogPath so the prestate snapshot can be stored.'
+            }
+            if (-not (Test-Path -LiteralPath $legacyEvidenceDir -PathType Container)) {
+                throw "Legacy MDM residue evidence directory does not exist: '$legacyEvidenceDir'."
+            }
+            $legacyKeyTargets = New-Object 'System.Collections.Generic.List[object]'
+            $legacyValueTargets = New-Object 'System.Collections.Generic.List[object]'
+            $legacyScanBlocked = @()
+            # (a) Microsoft\OnlineManagement tree - claim C-0048 (Microsoft
+            # troubleshooting: delete the key and all its subkeys when present).
+            $legacyOnlinePath = 'Microsoft\\OnlineManagement'
+            $legacyOnlineRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $legacyOnlinePath -MaximumValues 64)
+            $legacyOnlinePresent = $false
+            foreach ($legacyOnlineRecord in $legacyOnlineRecords) {
+                if ($null -eq $legacyOnlineRecord) { continue }
+                $legacyOnlineStatus = [string]$legacyOnlineRecord.Status
+                if ($legacyOnlineStatus -eq 'Read' -or $legacyOnlineStatus -eq 'KeyEmpty') { $legacyOnlinePresent = $true }
+                elseif ($legacyOnlineStatus -eq 'ReadError') { $legacyScanBlocked += ($legacyOnlinePath + ' : ' + [string]$legacyOnlineRecord.Error) }
+                elseif ($legacyOnlineStatus -eq 'LimitReached') { $legacyScanBlocked += ($legacyOnlinePath + ' : value limit reached; completeness unprovable') }
+            }
+            if ($legacyOnlinePresent) { $legacyKeyTargets.Add($legacyOnlinePath) }
+            # (b) legacy Intune PC-agent MSI product key - claim C-0049
+            # (Microsoft troubleshooting: delete the product key when present).
+            $legacyProductPath = 'Classes\\Installer\\Products\\6985F0077D3EEB44AB6849B5D7913E95'
+            $legacyProductRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $legacyProductPath -MaximumValues 64)
+            $legacyProductPresent = $false
+            foreach ($legacyProductRecord in $legacyProductRecords) {
+                if ($null -eq $legacyProductRecord) { continue }
+                $legacyProductStatus = [string]$legacyProductRecord.Status
+                if ($legacyProductStatus -eq 'Read' -or $legacyProductStatus -eq 'KeyEmpty') { $legacyProductPresent = $true }
+                elseif ($legacyProductStatus -eq 'ReadError') { $legacyScanBlocked += ($legacyProductPath + ' : ' + [string]$legacyProductRecord.Error) }
+                elseif ($legacyProductStatus -eq 'LimitReached') { $legacyScanBlocked += ($legacyProductPath + ' : value limit reached; completeness unprovable') }
+            }
+            if ($legacyProductPresent) { $legacyKeyTargets.Add($legacyProductPath) }
+            # (c) MmpcEnrollmentFlag DWORD under Microsoft\Enrollments - claim
+            # C-0050: set to 0 only; the Enrollments key and its GUID children
+            # are never written here (those remain -RemoveEnrollmentResidue scope).
+            $legacyFlagKeyPath = 'Microsoft\\Enrollments'
+            $legacyFlagRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $legacyFlagKeyPath -MaximumValues 256)
+            foreach ($legacyFlagRecord in $legacyFlagRecords) {
+                if ($null -eq $legacyFlagRecord) { continue }
+                $legacyFlagStatus = [string]$legacyFlagRecord.Status
+                if ($legacyFlagStatus -eq 'LimitReached') { $legacyScanBlocked += ($legacyFlagKeyPath + ' : value limit reached; MmpcEnrollmentFlag presence unprovable'); continue }
+                if ($legacyFlagStatus -eq 'ReadError') { $legacyScanBlocked += ($legacyFlagKeyPath + ' : ' + [string]$legacyFlagRecord.Error); continue }
+                if ($legacyFlagStatus -ne 'Read') { continue }
+                if ([string]$legacyFlagRecord.ValueName -eq 'MmpcEnrollmentFlag') {
+                    $legacyValueTargets.Add([ordered]@{ key = $legacyFlagKeyPath; value = 'MmpcEnrollmentFlag'; kind = [string]$legacyFlagRecord.Kind; data = $legacyFlagRecord.Data })
+                }
+            }
+            if ($legacyScanBlocked.Count -gt 0) {
+                $script:LegacyMdmResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($legacyScanBlocked -join ' ')) }
+                throw ('Legacy MDM residue pre-delete scan blocked (' + ($legacyScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
+            }
+            if ($legacyKeyTargets.Count -eq 0 -and $legacyValueTargets.Count -eq 0) {
+                $script:LegacyMdmResidueEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No legacy MDM/Intune agent residue targets (OnlineManagement tree, legacy MSI product key, MmpcEnrollmentFlag) present (NotApplicable; no write).' }
+                Write-StatusLog 'Legacy MDM residue: no legacy MDM/Intune agent residue targets present (NotApplicable; no write).'
+            }
+            else {
+                $legacySnapshotPath = Join-Path $legacyEvidenceDir ("legacy-mdm-residue-prestate-" + $runId + ".json")
+                $legacySnapshotRecords = New-Object 'System.Collections.Generic.List[object]'
+                $legacySnapshotBlocked = @()
+                foreach ($legacyKeyTarget in $legacyKeyTargets) {
+                    $legacyWalkQueue = New-Object 'System.Collections.Generic.Queue[string]'
+                    $legacyWalkQueue.Enqueue($legacyKeyTarget)
+                    $legacyVisited = 0
+                    while ($legacyWalkQueue.Count -gt 0) {
+                        $legacyVisited++
+                        if ($legacyVisited -gt 256) { $legacySnapshotBlocked += ($legacyKeyTarget + ' : snapshot walk visited-cap reached with keys remaining'); break }
+                        $legacyCurrent = [string]$legacyWalkQueue.Dequeue()
+                        $legacyValues = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $legacyCurrent -MaximumValues 64)
+                        foreach ($legacyValue in $legacyValues) {
+                            if ($null -eq $legacyValue) { continue }
+                            if ($legacyValue.Status -eq 'Read') {
+                                if ($legacySnapshotRecords.Count -ge 4096) { $legacySnapshotBlocked += ($legacyCurrent + ' : snapshot record cap reached'); break }
+                                $legacySnapshotRecords.Add([ordered]@{ key = $legacyCurrent; value = [string]$legacyValue.ValueName; kind = [string]$legacyValue.Kind; data = $legacyValue.Data })
+                            }
+                            elseif ($legacyValue.Status -eq 'KeyEmpty') {
+                                $legacySnapshotRecords.Add([ordered]@{ key = $legacyCurrent; value = ''; kind = 'REG-KEY-EMPTY'; data = $null })
+                            }
+                            elseif ($legacyValue.Status -eq 'ReadError' -or $legacyValue.Status -eq 'LimitReached') {
+                                $legacySnapshotBlocked += ($legacyCurrent + ' : ' + [string]$legacyValue.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($legacySnapshotBlocked.Count -gt 0) { break }
+                        $legacySubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $legacyCurrent -MaximumSubKeys 64)
+                        foreach ($legacySub in $legacySubs) {
+                            if ($null -eq $legacySub) { continue }
+                            if ($legacySub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$legacySub.SubKeyName)) {
+                                $legacyWalkQueue.Enqueue($legacyCurrent + '\\' + [string]$legacySub.SubKeyName)
+                            }
+                            elseif ($legacySub.Status -eq 'LimitReached' -or $legacySub.Status -eq 'ReadError') {
+                                $legacySnapshotBlocked += ($legacyCurrent + ' : ' + [string]$legacySub.Status + ' during prestate snapshot')
+                            }
+                        }
+                        if ($legacySnapshotBlocked.Count -gt 0) { break }
+                    }
+                    if ($legacySnapshotBlocked.Count -gt 0) { break }
+                }
+                foreach ($legacyValueTarget in $legacyValueTargets) {
+                    $legacySnapshotRecords.Add([ordered]@{ key = [string]$legacyValueTarget.key; value = [string]$legacyValueTarget.value; kind = [string]$legacyValueTarget.kind; data = $legacyValueTarget.data })
+                }
+                if ($legacySnapshotBlocked.Count -gt 0) {
+                    $script:LegacyMdmResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Prestate snapshot incomplete: ' + ($legacySnapshotBlocked -join ' ')) }
+                    throw ('Legacy MDM residue prestate snapshot incomplete (' + ($legacySnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
+                }
+                $utf8NoBomLegacy = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($legacySnapshotPath, (ConvertTo-Json -InputObject @($legacySnapshotRecords) -Depth 6), $utf8NoBomLegacy)
+                Write-StatusLog "Legacy MDM residue snapshot: $(@($legacySnapshotRecords).Count) record(s) for $(@($legacyKeyTargets).Count) key target(s) and $(@($legacyValueTargets).Count) value target(s) stored at '$legacySnapshotPath' before any write."
+                [System.GC]::Collect()
+                [System.GC]::WaitForPendingFinalizers()
+                foreach ($legacyKeyTarget in $legacyKeyTargets) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$($script:SoftwareHiveName)\\$legacyKeyTarget", '/f') -Description 'reg.exe DELETE legacy MDM residue key'
+                }
+                foreach ($legacyValueTarget in $legacyValueTargets) {
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('ADD', "HKLM\\$($script:SoftwareHiveName)\\$($legacyValueTarget.key)", '/v', [string]$legacyValueTarget.value, '/t', 'REG_DWORD', '/d', '0', '/f') -Description 'reg.exe ADD MmpcEnrollmentFlag = 0'
+                }
+                # Readback: key targets gone and every value target reads 0.
+                $legacySurvivors = @()
+                foreach ($legacyKeyTarget in $legacyKeyTargets) {
+                    $legacyKeyAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $legacyKeyTarget -MaximumValues 8)
+                    foreach ($legacyKeyRecord in $legacyKeyAfter) {
+                        if ($null -eq $legacyKeyRecord) { continue }
+                        $legacyKeyAfterStatus = [string]$legacyKeyRecord.Status
+                        if ($legacyKeyAfterStatus -eq 'Read' -or $legacyKeyAfterStatus -eq 'KeyEmpty') {
+                            $legacySurvivors += ($legacyKeyTarget + ' : key survived delete')
+                        }
+                        elseif ($legacyKeyAfterStatus -ne 'MissingOrInaccessible') {
+                            $legacySurvivors += ($legacyKeyTarget + ' : ' + $legacyKeyAfterStatus + ' during readback')
+                        }
+                    }
+                }
+                foreach ($legacyValueTarget in $legacyValueTargets) {
+                    $legacyFlagAfter = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath ([string]$legacyValueTarget.key) -MaximumValues 256)
+                    $legacyFlagVerified = $false
+                    foreach ($legacyFlagAfterRecord in $legacyFlagAfter) {
+                        if ($null -eq $legacyFlagAfterRecord) { continue }
+                        if ([string]$legacyFlagAfterRecord.Status -eq 'Read' -and [string]$legacyFlagAfterRecord.ValueName -eq 'MmpcEnrollmentFlag') {
+                            $legacyFlagData = [string]$legacyFlagAfterRecord.Data
+                            if ($legacyFlagData -eq '0') { $legacyFlagVerified = $true }
+                            else { $legacySurvivors += ([string]$legacyValueTarget.key + ' : MmpcEnrollmentFlag data is ' + $legacyFlagData + ' after write') }
+                        }
+                    }
+                    if (-not $legacyFlagVerified) { $legacySurvivors += ([string]$legacyValueTarget.key + ' : MmpcEnrollmentFlag missing or not 0 after write') }
+                }
+                if ($legacySurvivors.Count -gt 0) {
+                    $script:LegacyMdmResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $legacySnapshotPath; note = ('Survivor(s) after write: ' + ($legacySurvivors -join ' ')) }
+                    throw ('Legacy MDM residue readback found survivor(s) (' + ($legacySurvivors -join ' ') + '); refusing to commit.')
+                }
+                $script:LegacyMdmResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = (@($legacyKeyTargets).Count + @($legacyValueTargets).Count); snapshot = $legacySnapshotPath; note = ('Removed ' + @($legacyKeyTargets).Count + ' key target(s) and set ' + @($legacyValueTargets).Count + ' value target(s) to 0; Enrollments key and GUID children untouched.') }
+                Write-StatusLog ("Legacy MDM residue: removed " + @($legacyKeyTargets).Count + " key target(s), set " + @($legacyValueTargets).Count + " value target(s) to 0; readback clean. Snapshot: '$legacySnapshotPath'.") -Level Success
+            }
+        }
+        else {
+            Write-StatusLog 'Legacy MDM residue removal skipped: opt-in switch not selected; SOFTWARE hive legacy agent residue unchanged.'
+        }
+
         # WS1 is the outer stream: each WS2 phase is invoked or truthfully recorded
         # here (Inventoried/Planned/AppliedOffline/StagedFirstBoot/NotApplicable/
         # DeferredBlocked/Blocked); nothing is silently skipped.
@@ -11002,7 +11471,7 @@ finally {
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
-                    script_version            = '0.5.0'
+                    script_version            = '0.6.0'
                     script_path               = $PSCommandPath
                     script_sha256             = $scriptHash
                     started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
