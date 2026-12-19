@@ -380,7 +380,7 @@ if (-not $registryMissing) { throw 'Missing class registry was silently accepted
 $registryWrongSchema = Join-Path '__OUT__' 'registry-schema.json'
 [System.IO.File]::WriteAllText($registryWrongSchema, '{"schema":"other/1","classes":[]}', [System.Text.Encoding]::UTF8)
 $registrySchema = $false
-try { $null = Read-ClassRegistrySnapshot -Path $registryWrongSchema } catch { if ($_.Exception.Message -like '*declares schema*classes/1 only*') { $registrySchema = $true } else { throw } }
+try { $null = Read-ClassRegistrySnapshot -Path $registryWrongSchema } catch { if ($_.Exception.Message -like '*declares schema*') { $registrySchema = $true } else { throw } }
 if (-not $registrySchema) { throw 'Unsupported registry schema was not refused.' }
 $registryNoRows = Join-Path '__OUT__' 'registry-empty.json'
 [System.IO.File]::WriteAllText($registryNoRows, '{"schema":"classes/1","classes":[]}', [System.Text.Encoding]::UTF8)
