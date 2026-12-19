@@ -43,6 +43,49 @@ disposition count is claimed anywhere in this repository. `tests/test_class_regi
 enforces the schema, the CLAIMS provenance match, the coverage invariants, and the
 `state/PROBLEMS.jsonl` attachment of all 12-hex `state/LEDGER.jsonl` fingerprints.
 
+Per-class coverage table (every registry class; `Coverage status` is copied
+from the normative `state/COVERAGE.json`, which `tests/test_section24_invariants.py`
+keeps in lockstep - spec section 24.7 invariant 3 requires every class ID to
+appear in this goal matrix):
+
+| Class | Name | Coverage status | Residual / reason |
+|---|---|---|---|
+| C01 | Join identity | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C02 | MDM enrollment state | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C03 | PolicyManager tattoo | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C04 | Autopilot state | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C05 | Provisioning packages | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C06 | EnterpriseMgmt tasks | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C07 | Other scheduled tasks | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C08 | Services | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C09 | Drivers and DriverStore | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C10 | Provisioned APPX | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C11 | APPX per-user registration | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C12 | Package types | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C13 | MSI and legacy installs | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C14 | Protocol handlers | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C15 | Shell and program hooks | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C16 | File associations and default apps | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C17 | COM registrations | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C18 | Network hooks | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C19 | VPN and RAS | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C20 | Proxy and WinHTTP | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C21 | Wi-Fi profiles | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C22 | Firewall rules | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C23 | Certificates | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C24 | Management agents | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C25 | Optional features | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C26 | Defender pushed state | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C27 | WDAC and AppLocker | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C28 | Token metadata | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C29 | Accounts and groups | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C30 | Event channel config | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C31 | Printers and ports | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C32 | Autopilot v2 UEFI variables | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C33 | DFCI variables | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C34 | Setup and workflow scripts | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C35 | Work/school account residue | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+
 ## Nested WS1/WS2 applicability crosswalk
 
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.

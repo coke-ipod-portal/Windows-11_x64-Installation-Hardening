@@ -55,6 +55,37 @@ only records which class owns which category. `state/COVERAGE.json` marks all cl
 | 14 DFCI variables | C33 | DFCI variables |
 | 15 First-boot staging surface | C34 | Setup and workflow scripts |
 
+The numbered categories above do not exhaust the registry. The remaining 21
+classes are mapped here so **every registry class ID appears in this matrix**
+(spec section 24.7 invariant 3). "Registry-normative" means this matrix has no
+row for the class: its `Locators`, `Enumeration`, `Disposition`, `Tier` and
+`Window` in `catalog/classes.json` govern its G3 read-only inventory, and
+`state/COVERAGE.json` carries its coverage status.
+
+| Registry class | Class name | Where this matrix addresses it |
+|---|---|---|
+| C04 | Autopilot state | Target end-state row "Autopilot (classic + device preparation local state)" |
+| C08 | Services | Target end-state row "Services" |
+| C09 | Drivers and DriverStore | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C10 | Provisioned APPX | Target end-state row "Provisioned Appx / capabilities (WS1-only)" |
+| C11 | APPX per-user registration | Target end-state row "Provisioned Appx / capabilities (WS1-only)" (per-user registration is Tier B/C runtime) |
+| C12 | Package types | Target end-state row "Provisioned Appx / capabilities (WS1-only)" (framework/dependency limits) |
+| C13 | MSI and legacy installs | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C14 | Protocol handlers | Target end-state row "Enrollment deep-link handler (23rd increment)" covers the `ms-device-enrollment` member; other protocol handlers stay registry-normative |
+| C15 | Shell and program hooks | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C16 | File associations and default apps | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C17 | COM registrations | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C18 | Network hooks | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" covers the `hosts` member (see Network containment); WFP/DNS/NRPT members stay registry-normative |
+| C19 | VPN and RAS | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" |
+| C20 | Proxy and WinHTTP | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" |
+| C21 | Wi-Fi profiles | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" |
+| C22 | Firewall rules | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" |
+| C25 | Optional features | Target end-state row "Provisioned Appx / capabilities (WS1-only)" |
+| C26 | Defender pushed state | Target end-state row "Policy tattoo & security baselines" |
+| C27 | WDAC and AppLocker | Target end-state row "Policy tattoo & security baselines" |
+| C29 | Accounts and groups | Target end-state row "Accounts & provisioning packages" |
+| C31 | Printers and ports | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+
 ## IR boundaries (mandatory)
 
 - This is **not** a complete APT response. Preserve evidence first; suspected nation-state compromise
