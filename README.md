@@ -1349,6 +1349,6 @@ evidence and recovery. **Start here** before any Windows or lab execution.
 
 [Propagation checklist skeleton](docs/CHECKLIST.md) is the fixed 12-area completion
 contract for repository-wide propagation (spec section 23). Stage 9 is in progress in
-area order: Areas 1-4 are filled (28 of 84 markers, every filled line citing its
-`change_id` from `state/DELTA.jsonl`), 56 markers remain open, and no readiness is
+area order: Areas 1-5 are filled (35 of 84 markers, every filled line citing its
+`change_id` from `state/DELTA.jsonl`), 49 markers remain open, and no readiness is
 claimed until stage 9 fills or resolves every one.
