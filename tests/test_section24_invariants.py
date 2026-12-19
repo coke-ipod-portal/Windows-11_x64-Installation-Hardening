@@ -1,4 +1,12 @@
-"""Spec section 24.7 propagation invariants 3 and 5 (portable, R0).
+"""Spec section 24.7 propagation invariants 2, 3, 5 and 7 (portable, R0).
+
+Invariant 2 (exit-code reachability): the README exit-code tables and every
+executable exit path in WIM-Servicer-0.9.0.ps1 agree bidirectionally - the WS1
+table documents exactly the binary values the WS1 paths assign/exit, the WS2
+table documents exactly the ``$ExitCode`` hashtable, every numeric exit value
+anywhere in the file stays inside the two tables, every documented WS2 code is
+reachable (catch-chain literal or ``$ExitCode.<key>`` usage), and the WS2
+remediation function never returns a bare numeric literal.
 
 Invariant 3: every class ID in the component-class registry appears in the WS2
 artifact matrix AND in the goal (research-and-coverage) matrix, and neither
@@ -15,6 +23,12 @@ git-tracked markdown file. Link semantics enforced here:
   the target markdown file (lowercase, punctuation stripped, spaces to hyphens);
 - ``http(s)://`` and ``mailto:`` targets are out of scope for this invariant.
 
+Invariant 7 (single normative statement): each Safety-contracts bullet in
+README.md - the normative home for the safety rules - occurs (whitespace-
+normalized) in exactly one tracked markdown file. Other documents may link or
+paraphrase the rules, but copying a statement creates a second normative
+source and fails.
+
 Every check carries a negative control proving it detects malformed input.
 """
 import json
@@ -28,6 +42,10 @@ REGISTRY = ROOT / "catalog" / "classes.json"
 COVERAGE = ROOT / "state" / "COVERAGE.json"
 WS2_MATRIX = ROOT / "docs" / "ws2-artifact-matrix.md"
 GOAL_MATRIX = ROOT / "docs" / "research-and-coverage-matrix.md"
+
+PRODUCT = ROOT / "WIM-Servicer-0.9.0.ps1"
+README = ROOT / "README.md"
+SAFETY_HEADING = "## Safety contracts (both workstreams)"
 
 CLASS_TOKEN_RE = re.compile(r"\bC\d{2}\b")
 LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
@@ -113,6 +131,176 @@ def scan_dead_links(source, text):
         else:
             dead.append((str(source), target, "anchor-on-non-markdown"))
     return dead
+
+
+def _readme_exit_region(start_heading, end_pattern):
+    text = README.read_text(encoding="utf-8")
+    start = text.index(start_heading)
+    end_match = re.search(end_pattern, text[start:])
+    end = start + end_match.start() if end_match else len(text)
+    region = text[start:end]
+    return {int(m.group(1)) for m in re.finditer(r"(?m)^\|\s*(\d+)\s*\|", region)}
+
+
+def readme_exit_tables():
+    """(WS1, WS2) documented exit-code sets from the README Exit codes tables."""
+    ws1 = _readme_exit_region(
+        "## Exit codes\n", r"(?m)^### WS2 phases\s*$")
+    ws2 = _readme_exit_region(
+        "### WS2 phases\n", r"(?m)^##\s+\S")
+    return ws1, ws2
+
+
+def product_exit_facts():
+    """Every executable exit-code fact extracted from the product script."""
+    text = PRODUCT.read_text(encoding="utf-8-sig")
+    facts = {}
+    table_block = re.search(r"\$ExitCode = @\{(.*?)\}", text, re.S)
+    facts["ws2_table"] = {
+        key: int(value)
+        for key, value in re.findall(r"(\w+)\s*=\s*(\d+)", table_block.group(1))
+    }
+    facts["literal_exits"] = {
+        int(m.group(1)) for m in re.finditer(r"(?m)^\s*exit\s+(\d+)\b", text)
+    }
+    facts["script_exit_assigns"] = {
+        int(m.group(1))
+        for m in re.finditer(r"\$script:ExitCode\s*=\s*(\d+)\b", text)
+    }
+    facts["restore_assigns"] = {
+        int(m.group(1))
+        for m in re.finditer(r"\$restoreExit\s*=\s*(\d+)\b", text)
+    }
+    facts["dispatcher_codes"] = {
+        int(m.group(1))
+        for m in re.finditer(r"\$ws2FailureCode\s*=\s*(\d+)\b", text)
+    }
+    used_keys = {m.group(1) for m in re.finditer(r"\$ExitCode\.(\w+)", text)}
+    facts["table_key_usages"] = used_keys
+    facts["phase_exit_key_assigns"] = {
+        m.group(1)
+        for m in re.finditer(r"\$phaseExitCode\s*=\s*\$ExitCode\.(\w+)", text)
+    }
+    facts["phase_exit_literal_assigns"] = {
+        int(m.group(1))
+        for m in re.finditer(r"\$phaseExitCode\s*=\s*(\d+)\b", text)
+    }
+    # Invoke-WS2OfflineRemediation body: no bare numeric returns.
+    fn_start = text.index("function Invoke-WS2OfflineRemediation")
+    fn_end = text.index("\nfunction ", fn_start + 10)
+    fn_body = text[fn_start:fn_end]
+    facts["bare_numeric_returns"] = {
+        int(m.group(1)) for m in re.finditer(r"(?m)^\s*return\s+(\d+)\b", fn_body)
+    }
+    facts["fn_returns_phase_exit"] = bool(
+        re.search(r"(?m)^\s*return\s+\$phaseExitCode\s*$", fn_body))
+    return facts
+
+
+def assert_exit_code_contract(ws1_table, ws2_table, facts, label=""):
+    """Core of invariant 2 (shared with negative controls)."""
+    where = label or "exit-code contract"
+    ws2_values = set(facts["ws2_table"].values())
+    # Bidirectional: README WS1 table == WS1 executable values.
+    ws1_values = (facts["script_exit_assigns"] | facts["literal_exits"]
+                  | facts["restore_assigns"])
+    if ws1_table != ws1_values:
+        raise AssertionError(
+            f"invariant 2: {where}: WS1 table {sorted(ws1_table)} != "
+            f"WS1 executable values {sorted(ws1_values)}")
+    # Bidirectional: README WS2 table == the $ExitCode hashtable.
+    if ws2_table != ws2_values:
+        raise AssertionError(
+            f"invariant 2: {where}: WS2 table {sorted(ws2_table)} != "
+            f"$ExitCode hashtable {sorted(ws2_values)}")
+    # No undocumented numeric exit anywhere.
+    all_values = (ws1_values | facts["dispatcher_codes"]
+                  | facts["phase_exit_literal_assigns"])
+    undocumented = all_values - ws1_table - ws2_table
+    if undocumented:
+        raise AssertionError(
+            f"invariant 2: {where}: undocumented exit codes returned: "
+            f"{sorted(undocumented)}")
+    # Every documented WS2 code is reachable: 0 via Success, others via a
+    # catch-chain literal or an $ExitCode.<key> usage / phase assignment.
+    used_values = {facts["ws2_table"][k] for k in facts["table_key_usages"]
+                   if k in facts["ws2_table"]}
+    phantom_keys = facts["table_key_usages"] - set(facts["ws2_table"])
+    if phantom_keys:
+        raise AssertionError(
+            f"invariant 2: {where}: $ExitCode keys not in the table: "
+            f"{sorted(phantom_keys)}")
+    reachable = facts["dispatcher_codes"] | used_values
+    unreachable = ws2_table - {0} - reachable
+    if unreachable:
+        raise AssertionError(
+            f"invariant 2: {where}: documented WS2 codes with no reachable "
+            f"path: {sorted(unreachable)}")
+    for key in facts["phase_exit_key_assigns"]:
+        if key not in facts["ws2_table"]:
+            raise AssertionError(
+                f"invariant 2: {where}: $phaseExitCode assigned from unknown "
+                f"key {key}")
+    if facts["phase_exit_literal_assigns"] - ws2_table:
+        raise AssertionError(
+            f"invariant 2: {where}: $phaseExitCode literal outside the table: "
+            f"{sorted(facts['phase_exit_literal_assigns'] - ws2_table)}")
+    if facts["bare_numeric_returns"]:
+        raise AssertionError(
+            f"invariant 2: {where}: Invoke-WS2OfflineRemediation returns bare "
+            f"numerics {sorted(facts['bare_numeric_returns'])}")
+    if not facts["fn_returns_phase_exit"]:
+        raise AssertionError(
+            f"invariant 2: {where}: Invoke-WS2OfflineRemediation must return "
+            f"$phaseExitCode")
+
+
+def safety_section_statements():
+    """Whitespace-normalized bullet statements of README's Safety contracts."""
+    text = README.read_text(encoding="utf-8")
+    start = text.index(SAFETY_HEADING)
+    end_match = re.search(r"(?m)^##\s+\S", text[start + 10:])
+    section = text[start:start + 10 + end_match.start()] if end_match else text[start:]
+    statements, current = [], None
+    for line in section.splitlines():
+        if line.startswith("- "):
+            if current is not None:
+                statements.append(" ".join(current))
+            current = [line[2:]]
+        elif current is not None and line[:1] in (" ", "\t") and line.strip():
+            current.append(line.strip())
+        elif current is not None:
+            statements.append(" ".join(current))
+            current = None
+    if current is not None:
+        statements.append(" ".join(current))
+    return [re.sub(r"\s+", " ", s).strip() for s in statements]
+
+
+def tracked_markdown_contents(extra_edits=None):
+    """Normalized contents of every tracked markdown file, with optional
+    {relative_path: appended_text} edits applied in memory (for controls)."""
+    contents = {}
+    for path in tracked_markdown():
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        rel = str(path.relative_to(ROOT))
+        if extra_edits and rel in extra_edits:
+            text += extra_edits[rel]
+        contents[rel] = re.sub(r"\s+", " ", text)
+    return contents
+
+
+def assert_single_normative_home(statements, contents, label=""):
+    """Core of invariant 7 (shared with negative controls)."""
+    where = label or "safety statements"
+    for statement in statements:
+        homes = [rel for rel, text in contents.items() if statement in text]
+        if len(homes) != 1:
+            raise AssertionError(
+                f"invariant 7: {where}: statement has {len(homes)} homes "
+                f"{homes}: {statement[:80]!r}")
 
 
 def assert_ids_present(text, ids, label):
@@ -225,6 +413,59 @@ class Invariant5LinkResolution(unittest.TestCase):
             "[a](README.md#L1) [b](docs/ws2-artifact-matrix.md) [c](https://example.com/x) [d](README.md)",
         )
         self.assertEqual(dead, [])
+
+
+class Invariant2ExitCodeReachability(unittest.TestCase):
+    def test_exit_code_tables_match_code_bidirectionally(self):
+        ws1_table, ws2_table = readme_exit_tables()
+        self.assertEqual(ws1_table, {0, 1})
+        self.assertEqual(ws2_table, {0, 10, 11, 12, 13, 14, 15, 16, 17, 18})
+        assert_exit_code_contract(ws1_table, ws2_table, product_exit_facts())
+
+    def test_negative_control_bogus_readme_row_is_detected(self):
+        ws1_table, ws2_table = readme_exit_tables()
+        with self.assertRaises(AssertionError):
+            assert_exit_code_contract(ws1_table, ws2_table | {19},
+                                      product_exit_facts(), "bogus row")
+
+    def test_negative_control_code_table_drift_is_detected(self):
+        ws1_table, ws2_table = readme_exit_tables()
+        facts = product_exit_facts()
+        del facts["ws2_table"]["VerifyUnresolved"]  # code loses 16
+        with self.assertRaises(AssertionError):
+            assert_exit_code_contract(ws1_table, ws2_table, facts, "drift")
+
+    def test_negative_control_undocumented_dispatcher_code_is_detected(self):
+        ws1_table, ws2_table = readme_exit_tables()
+        facts = product_exit_facts()
+        facts["dispatcher_codes"] = facts["dispatcher_codes"] | {21}
+        with self.assertRaises(AssertionError):
+            assert_exit_code_contract(ws1_table, ws2_table, facts, "undocumented")
+
+
+class Invariant7SingleNormativeStatement(unittest.TestCase):
+    def test_safety_contract_statements_have_one_home(self):
+        statements = safety_section_statements()
+        self.assertGreaterEqual(
+            len(statements), 18,
+            "Safety contracts section must keep its rule statements")
+        assert_single_normative_home(statements, tracked_markdown_contents())
+
+    def test_negative_control_copied_statement_is_detected(self):
+        statements = safety_section_statements()
+        victim = statements[0]
+        contents = tracked_markdown_contents(
+            extra_edits={"docs/operator-runbook.md": "\n- " + victim + "\n"})
+        with self.assertRaises(AssertionError):
+            assert_single_normative_home(statements, contents, "copied")
+
+    def test_positive_control_reworded_pointer_does_not_trip(self):
+        statements = safety_section_statements()
+        paraphrase = statements[0].replace("requires", "needs", 1)
+        self.assertNotEqual(paraphrase, statements[0])
+        contents = tracked_markdown_contents(
+            extra_edits={"docs/operator-runbook.md": "\n- See README: " + paraphrase + "\n"})
+        assert_single_normative_home(statements, contents, "paraphrase")
 
 
 if __name__ == "__main__":
