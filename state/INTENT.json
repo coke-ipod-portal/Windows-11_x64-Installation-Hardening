@@ -12,5 +12,15 @@
   "rationale": "Section 6 requires the exit-code table to be a deliverable with a test asserting every documented code is reachable and no undocumented code is returned - no test existed, and the README/code pair had never been mechanically compared. Section 24.7 lists invariants 2, 7 and 9 as pre-stage-9 items; recon showed 2 and 7 hold today (they are enforceable immediately) while 9 fails (31 params undocumented) and therefore needs a product-help edit that deserves its own increment.",
   "evidence_labels": "EXPECTED for all planned work (planned in this file before execution); VERIFIED labels attach only to executed results (pytest exit code, turn_check, verify.py, resume_brief, CI run conclusions) in the closeout records.",
   "next_slice": "SECTION24-INV9-001 - add the 31 missing .PARAMETER entries to the WIM-Servicer-0.9.0.ps1 comment-based help (descriptions sourced from code context and existing README prose, BOM preserved) and add the bidirectional help<->param-block parity test (recon: 75 script params, 31 absent from help, 0 phantom help mentions).",
-  "scope_bounds": "No product file edits in this increment (INV9 is deferred to the next one); no stage-9, registry, or enumeration work; no weakening or deletion of existing tests; no branch create/switch/merge/force-push; append-only state files; never claim unexecuted results."
+  "scope_bounds": "No product file edits in this increment (INV9 is deferred to the next one); no stage-9, registry, or enumeration work; no weakening or deletion of existing tests; no branch create/switch/merge/force-push; append-only state files; never claim unexecuted results.",
+  "status": "COMPLETED",
+  "receipts": {
+    "tests": "905 OK(5)",
+    "validate_state": "OK (LEDGER 178 / CLAIMS 201 / DELTA 5)",
+    "turn_check": "--fast 0, --mutate 0",
+    "verify": "20 passed + 1 explicit skip",
+    "resume_brief": "PASS",
+    "content_commit": "8cba620",
+    "ci_pair": "50456618803 (push) + 50456621834 (pull_request), both success 5/5"
+  }
 }
