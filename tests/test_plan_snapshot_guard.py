@@ -57,6 +57,47 @@ class PlanSnapshotGuardTests(unittest.TestCase):
         damaged = self.adapter.replace(markers[2], "$true", 1)
         self.assertFalse(all(marker in damaged for marker in markers))
 
+    def test_plan_binds_class_registry_and_coverage_hashes_before_any_hive_load(self):
+        """Spec sections 8/13: plan binds registry+coverage hashes; Apply refuses drift."""
+        adapter_markers = (
+            "$registryBinding = Get-WS2PlanRegistryBinding",
+            "ClassRegistryPath = $registryBinding.ClassRegistryPath",
+            "ClassRegistrySha256 = $registryBinding.ClassRegistrySha256",
+            "CoveragePath = $registryBinding.CoveragePath",
+            "CoverageSha256 = $registryBinding.CoverageSha256",
+            "Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan",
+        )
+        source_markers = (
+            "function Get-WS2PlanRegistryBinding {",
+            "function Assert-WS2PlanRegistryBinding {",
+            "reviewed Plan carries no ClassRegistrySha256 binding",
+            "reviewed Plan carries no CoverageSha256 binding",
+            "component-class registry hash differs from the reviewed Plan",
+            "coverage artifact hash differs from the reviewed Plan",
+            "component-class registry not found:",
+            "coverage artifact not found:",
+        )
+        self.assertTrue(all(marker in self.adapter for marker in adapter_markers))
+        self.assertTrue(all(marker in self.source for marker in source_markers))
+        # The Apply refusal runs before any hive is loaded (pre-mount gate).
+        gate = self.adapter.find("Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan")
+        hive_mount = self.adapter.find("Mount-OfflineHive -HiveName $script:SystemHiveName")
+        self.assertGreater(gate, 0)
+        self.assertLess(gate, hive_mount)
+        # The Plan phase computes the binding before the plan object is built.
+        binding = self.adapter.find("$registryBinding = Get-WS2PlanRegistryBinding")
+        plan_build = self.adapter.find("$plan = [pscustomobject]@{")
+        self.assertLess(binding, plan_build)
+        # Negative control: stripping the Apply gate invalidates the contract.
+        damaged = self.adapter.replace(
+            "Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan", "$true", 1)
+        self.assertFalse(all(marker in damaged for marker in adapter_markers))
+        # Negative control: renaming the refusal message invalidates the source contract.
+        damaged_source = self.source.replace(
+            "component-class registry hash differs from the reviewed Plan",
+            "registry drift tolerated", 1)
+        self.assertFalse(all(marker in damaged_source for marker in source_markers))
+
     def test_offline_writes_are_explicitly_authorized_and_shouldprocess_gated(self):
         auth = "Offline WS2 Apply refused: -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite are both required."
         should = "$PSCmdlet.ShouldProcess(($ImageRoot + '\\\\Windows\\\\System32\\\\config\\\\SOFTWARE')"

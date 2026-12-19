@@ -6297,6 +6297,62 @@ function Invoke-Ws1NestedWs2Phases {
     }
 }
 
+function Get-WS2PlanRegistryBinding {
+    [CmdletBinding()]
+    param()
+
+    # Spec section 8/13: every WS2 plan binds the component-class registry and the
+    # coverage record by SHA-256 so Apply can refuse either file changing after
+    # review. Both files ship adjacent to the script; a missing file refuses the
+    # Plan phase (PlanFailed) instead of writing an unbound plan. Read-only: bytes
+    # are hashed, never modified. (Slice CLASS-REGISTRY-PLANBIND-002.)
+    $classRegistryFile = Join-Path $PSScriptRoot 'catalog\classes.json'
+    $coverageFile = Join-Path $PSScriptRoot 'state\COVERAGE.json'
+    if (-not (Test-Path -LiteralPath $classRegistryFile -PathType Leaf)) {
+        throw "Offline WS2 Plan: component-class registry not found: '$classRegistryFile'. (PlanFailed)"
+    }
+    if (-not (Test-Path -LiteralPath $coverageFile -PathType Leaf)) {
+        throw "Offline WS2 Plan: coverage artifact not found: '$coverageFile'. (PlanFailed)"
+    }
+    return [pscustomobject]@{
+        ClassRegistryPath = $classRegistryFile
+        ClassRegistrySha256 = (Get-Sha256FileHex -Path $classRegistryFile)
+        CoveragePath = $coverageFile
+        CoverageSha256 = (Get-Sha256FileHex -Path $coverageFile)
+    }
+}
+
+function Assert-WS2PlanRegistryBinding {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $ReviewedPlan
+    )
+
+    # Spec section 8: refuse to run against a registry (or coverage record) whose
+    # hash differs from the reviewed plan's binding, and refuse a plan that carries
+    # no binding at all (an older plan cannot skip the check by omitting the field).
+    # Every failure is a PhaseGate-class refusal; the caller runs this before any
+    # hive is loaded, so a changed file never reaches Apply. (Slice
+    # CLASS-REGISTRY-PLANBIND-002.)
+    $planRegistry = $null
+    $planCoverage = $null
+    if ($ReviewedPlan.PSObject.Properties['ClassRegistrySha256']) { $planRegistry = [string]$ReviewedPlan.ClassRegistrySha256 }
+    if ($ReviewedPlan.PSObject.Properties['CoverageSha256']) { $planCoverage = [string]$ReviewedPlan.CoverageSha256 }
+    if ([string]::IsNullOrWhiteSpace($planRegistry)) {
+        throw 'Offline WS2 Apply refused: reviewed Plan carries no ClassRegistrySha256 binding (re-run Plan with this build). (PhaseGate)'
+    }
+    if ([string]::IsNullOrWhiteSpace($planCoverage)) {
+        throw 'Offline WS2 Apply refused: reviewed Plan carries no CoverageSha256 binding (re-run Plan with this build). (PhaseGate)'
+    }
+    $current = Get-WS2PlanRegistryBinding
+    if ($planRegistry -ine $current.ClassRegistrySha256) {
+        throw "Offline WS2 Apply refused: component-class registry hash differs from the reviewed Plan (plan $planRegistry, current $($current.ClassRegistrySha256)). Re-run Plan. (PhaseGate)"
+    }
+    if ($planCoverage -ine $current.CoverageSha256) {
+        throw "Offline WS2 Apply refused: coverage artifact hash differs from the reviewed Plan (plan $planCoverage, current $($current.CoverageSha256)). Re-run Plan. (PhaseGate)"
+    }
+}
+
 function Invoke-WS2OfflineRemediation {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
@@ -6474,6 +6530,10 @@ function Invoke-WS2OfflineRemediation {
         if ([string]$reviewedPlan.ImageRoot -ne $currentImageRoot) {
             throw 'Offline WS2 Apply refused: reviewed Plan targets a different mounted-image path. (PhaseGate)'
         }
+        # Spec section 8: refuse a plan whose component-class registry or coverage
+        # binding is absent or no longer matches the current files - still before
+        # any hive is loaded. (Slice CLASS-REGISTRY-PLANBIND-002.)
+        Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan
     }
 
     $writeUtf8New = {
@@ -6599,12 +6659,20 @@ function Invoke-WS2OfflineRemediation {
             $offlinePolicies += @{ Hive = 'SOFTWARE'; Path = $relPath; Name = [string]$row.Name; Type = 'REG_DWORD'; Data = $row.Data; Category = 'AntiMDM'; OriginalLine = 0; CatalogueId = ('WS2-OFFLINE-' + [string]$row.Claim); Claims = @([string]$row.Claim) }
         }
         if ($Phase -eq 'Plan') {
+            # Spec sections 8/13: bind the registry + coverage hashes into the plan
+            # itself; a missing file refuses the Plan phase (PlanFailed) rather than
+            # writing an unbound plan. (Slice CLASS-REGISTRY-PLANBIND-002.)
+            $registryBinding = Get-WS2PlanRegistryBinding
             $plan = [pscustomobject]@{
                 RunId = $script:RunId
                 Phase = 'Plan'
                 Target = 'mounted-image'
                 ImageRoot = $currentImageRoot
                 InventoryHash = if ($invHash) { $invHash } else { $null }
+                ClassRegistryPath = $registryBinding.ClassRegistryPath
+                ClassRegistrySha256 = $registryBinding.ClassRegistrySha256
+                CoveragePath = $registryBinding.CoveragePath
+                CoverageSha256 = $registryBinding.CoverageSha256
                 ApplicableReEnrollmentReduction = @($reductionRows | ForEach-Object { [pscustomobject]$_ })
                 EgressBlockRules = @($egressRules | ForEach-Object { [pscustomobject]$_ })
                 TaskActions = @([pscustomobject]@{
@@ -13151,6 +13219,16 @@ finally {
                 $classRegHash = $null
                 $classRegSchema = $null
                 $classRegRows = $null
+                # Spec section 7 step 11 / G7: the manifest also carries the coverage
+                # record's location and hash (null-safe like class_registry_*; a
+                # missing state/COVERAGE.json records null, never a stale digest).
+                $coveragePathWs1 = $null
+                $coverageHashWs1 = $null
+                $coverageFileWs1 = Join-Path $PSScriptRoot 'state\COVERAGE.json'
+                if (Test-Path -LiteralPath $coverageFileWs1 -PathType Leaf) {
+                    $coveragePathWs1 = $coverageFileWs1
+                    $coverageHashWs1 = Get-Sha256FileHex -Path $coverageFileWs1
+                }
                 if ($null -ne $script:ClassRegistrySnapshot) {
                     $classRegPath = $script:ClassRegistrySnapshot.Path
                     $classRegHash = $script:ClassRegistrySnapshot.Sha256
@@ -13189,6 +13267,8 @@ finally {
                     class_registry_sha256      = $classRegHash
                     class_registry_schema      = $classRegSchema
                     class_registry_rows        = $classRegRows
+                    coverage_path              = $coveragePathWs1
+                    coverage_sha256            = $coverageHashWs1
                     settings_total            = $script:EvidenceRows.Count
                     catalogue_unverified_rows = $unverifiedIds
                     catalogue_unverified_detail = @($script:CatalogueUnverifiedRows)

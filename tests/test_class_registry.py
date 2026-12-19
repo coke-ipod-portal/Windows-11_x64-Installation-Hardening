@@ -311,6 +311,22 @@ class CoverageContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disposition_counts must be empty"):
             self._validate_coverage(bad)
 
+    def test_manifest_records_coverage_location_and_hash(self):
+        """G7 / spec section 7 step 11: the WS1 evidence manifest carries the
+        coverage record pointer and hash beside class_registry_*; null-safe when
+        state/COVERAGE.json is absent (never a stale digest)."""
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("coverage_path              = $coveragePathWs1", text)
+        self.assertIn("coverage_sha256            = $coverageHashWs1", text)
+        self.assertIn(
+            "$coverageFileWs1 = Join-Path $PSScriptRoot 'state\\COVERAGE.json'", text)
+        self.assertIn("$coveragePathWs1 = $null", text)
+        self.assertIn("$coverageHashWs1 = $null", text)
+        self.assertIn(
+            "if (Test-Path -LiteralPath $coverageFileWs1 -PathType Leaf)", text)
+        # The hash comes from the same byte-accurate helper as class_registry_*.
+        self.assertIn("$coverageHashWs1 = Get-Sha256FileHex -Path $coverageFileWs1", text)
+
     @staticmethod
     def _validate_coverage(cov):
         """Coverage contract used by the negative controls above."""
