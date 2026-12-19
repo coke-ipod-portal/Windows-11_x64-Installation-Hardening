@@ -13,7 +13,7 @@
     "All 35 classes remain not-enumerable; no enumeration or write claim is made; R7 stays gate:human."
   ],
   "rollback": "Additive changes isolated on the current session branch, reversible per commit; the open PR #32 remains the merge vehicle (operator-only); no source WIM, live endpoint, firmware, or tenant was touched; ledger/DELTA/claims history is append-only.",
-  "final_status": "IN_PROGRESS",
+  "final_status": "COMPLETED",
   "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human. Current session branch arena/5576eaa1-windows-11-x64-installation-ha @ 657ef38 (merge of PR #31); PR #32 OPEN (operator merge only); CI at head 11767a6 runs 50444191288 + 50444194846 both green 5/5.",
   "next_slice": {
     "id": "CLASS-SWEEP-EXEC-002",
