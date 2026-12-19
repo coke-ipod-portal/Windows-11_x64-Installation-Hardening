@@ -1,0 +1,12 @@
+TURN RECEIPT
+  slice:     STAGE9-CHK05-001 - stage-9 Area 5 (NVRAM dump, deletion, survival, restore) filled; now known: the checklist carries the executable dump/restore contract (wimservicer-nvram-dump/1, mandatory -RestoreNvramHash, content-verified readback, retained-copy restore after self-cleanup)
+  class:     none (docs/state only; 35 classes stay not-enumerable, gate:human)
+  tier:      n/a (documentation propagation; the filled steps exercise B/W2 NVRAM staging at R7)
+  changed:   docs/CHECKLIST.md, state/MARKERS.json, README.md, state/DELTA.jsonl, state/LEDGER.jsonl, state/STATE.md, state/TURNLOG.md, state/HANDOFF.md, state/INTENT.json, state/BLOCKERS.md, state/PLATFORM.md, tests/test_review_fixes.py
+  verified:  python3 -m unittest discover -s tests -> Ran 914, OK (skipped=5) (VERIFIED-LOCAL, CPython 3.11.2); python3 tools/validate_state.py -> valid; turn_check --fast 0 + --mutate 0; verify.py -> 20 pass + 1 skip; CI: content head 18323f1 runs 50520168655 (push) + 50520194964 (pull_request) green 5/5
+  not run:   R1/R2/R4/R5/R5b locally (no PowerShell runtime; CI is the evidence); Area 5 itself NOT executed (fill documents the contract, does not claim the run); R7 human gates; real DISM/mount/boot/firmware/lab tenant
+  claims:    none added (fill cites CHG-0003; CLAIMS 201 unchanged)
+  problems:  none opened; P8 scope applied proactively (branch pins moved together at the first closeout on this branch)
+  learning:  none (no failure; no new fingerprint)
+  blocked:   CLASS-SWEEP-EXEC-002 (gate:human, Windows); 7 QUEUE items unchanged (all blocked)
+  next:      STAGE9-CHK06-001 - fill Area 6 (enrollment-path testing against a lab tenant) from the C-section lab-tenant artifacts, then areas in order (49 markers open)
