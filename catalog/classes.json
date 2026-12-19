@@ -1,0 +1,1030 @@
+{
+  "schema": "classes/1",
+  "description": "Component-class registry (spec section 8/9). One row per class; locator claims and disposition claims are recorded separately with their evidence labels. Rows are research leads until a run records executed enumeration evidence; coverage lives in state/COVERAGE.json.",
+  "classes": [
+    {
+      "Id": "C01",
+      "Name": "Join identity",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CDJ\\AAD\\*",
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin\\*",
+        "<controlset>\\Control\\CloudDomainJoin\\JoinInfo\\*",
+        "<controlset>\\Control\\CloudDomainJoin\\TenantInfo\\*"
+      ],
+      "Enumeration": "Load SYSTEM and SOFTWARE under unique temporary hive names; resolve the active control set from SYSTEM\\Select; enumerate immediate subkeys and value names under each locator with the offline key reader; record presence only (identifiers redacted to hash form). Sweep wiring pending CLASS-SWEEP-EXEC-002.",
+      "LinkagePredicate": "Subkey or value data matches a discovered tenant ID or IdP domain from the selected enrollment (positive evidence); an install/enrollment timestamp inside the enrollment window requires a corroborating second signal.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0054",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "Default off: join-identity deletion runs only with -RemoveDeviceJoinIdentity (KitchenSink opts in); otherwise the class is retained through a reviewed -ClassRegistryPath copy with Disposition=retain.",
+      "Limitations": [
+        "Per-user HKCU WorkplaceJoin and NTUSER profile state is not addressed offline (documented limit of an image target).",
+        "Server-side Entra/Intune device records are Tier C and never touched; dsregcmd /leave remains an operator-run endpoint procedure.",
+        "Offline deletion proves bytes only; join behavior after boot is an R7 observation."
+      ]
+    },
+    {
+      "Id": "C02",
+      "Name": "MDM enrollment state",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\Enrollments\\*",
+        "SOFTWARE\\Microsoft\\Enrollments\\Status",
+        "SOFTWARE\\Microsoft\\Enrollments\\Overridden",
+        "SOFTWARE\\Microsoft\\Provisioning\\OMADM\\Accounts\\*",
+        "SOFTWARE\\Microsoft\\EnterpriseResourceManager\\Tracked\\*"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive: presence/count of immediate Enrollments subkeys plus aggregate EnrollmentState/ProviderID counts via Get-OfflineEnrollmentStateInventory (entry names and identity values are never emitted); OMADM Accounts presence through the offline key reader.",
+      "LinkagePredicate": "Canonical [8,4,4,4,12] GUID subkey whose ProviderID is 'MS DM Server' or whose values match the selected enrollment's provider, UPN or enrollment type; housekeeping subkeys Context, Ownership, Status and ValidNodePaths are never linkage candidates.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (community-consistent)",
+        "disposition": "SOURCED"
+      },
+      "ClaimsId": {
+        "locator": "WS2-MDM-REG-003",
+        "disposition": "C-0042"
+      },
+      "SkipHow": "-RemoveEnrollmentResidue (default off; canonical-GUID-scoped with snapshot and readback; KitchenSink opts in).",
+      "Limitations": [
+        "The Enrollments parent key and housekeeping subkeys Context, Ownership, Status and ValidNodePaths are never deleted.",
+        "MmpcEnrollmentFlag clearing and OnlineManagement/legacy agent trees are -RemoveLegacyMdmResidue scope, not this class.",
+        "Presence/count probes never prove absence of enrollment state elsewhere; missing or limit-reached is not clean."
+      ]
+    },
+    {
+      "Id": "C03",
+      "Name": "PolicyManager tattoo",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\*",
+        "SOFTWARE\\Microsoft\\PolicyManager\\providers\\*",
+        "SOFTWARE\\Microsoft\\PolicyManager\\AdmxInstalled\\Providers\\*"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive: enumerate immediate Area subkeys under current\\device and provider GUID subkeys with the offline key reader; presence/count only (value data not emitted).",
+      "LinkagePredicate": "Provider subkey GUID matches a discovered enrollment GUID, or current\\device values carry tenant-pushed provenance corroborated by a second signal; Policies\\Software keys overlapping the hardening catalogue are never auto-deleted.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED-THIRD-PARTY",
+        "disposition": "SOURCED-THIRD-PARTY"
+      },
+      "ClaimsId": {
+        "locator": "C-0064",
+        "disposition": "C-0065"
+      },
+      "SkipHow": "-RemovePolicyTattoo (default off; KitchenSink opts in); the Policies-key half of the community workaround is deliberately not automated.",
+      "Limitations": [
+        "Community workaround, not vendor guidance; offline deletion proves bytes only (whether the OS re-derives values from remaining sources is an R7 observation).",
+        "providers\\AdmxInstalled trees remain -RemoveEnrollmentResidue scope.",
+        "SOFTWARE\\Policies keys with attribution overlap to the hardening catalogue are operator review, never auto-deleted."
+      ]
+    },
+    {
+      "Id": "C04",
+      "Name": "Autopilot state",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\Provisioning\\AutopilotSettings\\*",
+        "SOFTWARE\\Microsoft\\Provisioning\\Diagnostics\\AutoPilot",
+        "SOFTWARE\\Microsoft\\Windows\\Autopilot\\EnrollmentStatusTracking\\*",
+        "Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive presence/count (value data never emitted) for AutopilotSettings, Diagnostics\\Autopilot and EnrollmentStatusTracking via the offline key reader; exact-name file presence and length for AutopilotConfigurationFile.json via Get-OfflineAutopilotDiagnosticsInventory.",
+      "LinkagePredicate": "CloudAssignedTenantId, CloudAssignedTenantDomain or AadTenantId value matches a discovered tenant ID or domain name, or the staged file/diagnostics corroborate the same tenant; IsAutopilotDisabled alone is a diagnostic read, never a linkage signal.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0056",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "-RemoveAutopilotProfileResidue (default off; KitchenSink opts in); IsAutopilotDisabled is retained by the writer.",
+      "Limitations": [
+        "Exact staged-file deletion is SOURCED (C-0060); removal of the five documented registry values is INFERRED from the locator claim.",
+        "Autopilot registration, assignment and device-preparation association stay server-side (Tier C; MS-AUTOPILOT-REG-018, MS-AUTOPILOT-PREP-019).",
+        "EnrollmentStatusTracking subkey names can contain a user SID; presence/count only, never emitted."
+      ]
+    },
+    {
+      "Id": "C05",
+      "Name": "Provisioning packages",
+      "Locators": [
+        "ProgramData\\Microsoft\\Provisioning\\*.ppkg",
+        "ProgramData\\Microsoft\\Provisioning\\Packages\\*.ppkg",
+        "Windows\\Provisioning\\Packages\\*.ppkg",
+        "Recovery\\Customizations\\*.ppkg"
+      ],
+      "Enumeration": "Bounded directory metadata only (redacted filename, extension, length, status; contents never opened) via Get-OfflineProvisioningPackageInventory and Get-OfflineProgramDataProvisioningInventory; DISM provisioned-Appx listing is C10, not this class.",
+      "LinkagePredicate": "Package issuer/source metadata or an enrollment-window timestamp plus a corroborating second signal ties the package to the selected enrollment; presence alone is never linkage (a staged .ppkg can force enrollment while its bulk token is valid).",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "UNVERIFIED"
+      },
+      "ClaimsId": {
+        "locator": "C-0052",
+        "disposition": "QN-PPKG-FORCE-068"
+      },
+      "SkipHow": "-RemoveProvisioningPackages (default off; Recovery\\Customizations and ProgramData roots only; KitchenSink opts in).",
+      "Limitations": [
+        "Packages embedded in the Windows image always apply during OOBE regardless of signature (C-0052); removal stops future provisioning only.",
+        "Runtime registered packages remain a Settings operator step; package presence does not prove enrollment linkage.",
+        "Contents are never opened, parsed, hashed or executed; missing or limit-reached is not clean."
+      ]
+    },
+    {
+      "Id": "C06",
+      "Name": "EnterpriseMgmt tasks",
+      "Locators": [
+        "Windows\\System32\\Tasks\\Microsoft\\Windows\\EnterpriseMgmt\\*",
+        "Windows\\System32\\Tasks\\Microsoft\\Windows\\EnterpriseMgmtNonCritical\\*",
+        "<controlset>\\Schedule\\TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmt\\*",
+        "<controlset>\\Schedule\\TaskCache\\Tasks\\{GUID}"
+      ],
+      "Enumeration": "Bounded walk of Windows\\System32\\Tasks (reparse points skipped, XML parsed) via Get-OfflineScheduledTaskInventory; matching TaskCache Tree and Tasks entries (Id, Index, SD, Path) read from the loaded SYSTEM hive.",
+      "LinkagePredicate": "Task path contains a discovered enrollment GUID, or the task author, URI or action carries enrollment-scoped provenance matching the selected enrollment.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0030",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "-RemoveEnrollmentTaskCache and -DisableEnrollmentTasks (both default off; KitchenSink opts in for the former).",
+      "Limitations": [
+        "Removing a task XML file without its TaskCache Tree/Tasks entries can leave a task that fails to load; both must move together (TASKCACHE-STRUCT-001).",
+        "Inbox tasks outside enrollment GUID paths are C07 scope and are retained by default.",
+        "Task presence does not prove current enrollment; linkage requires the GUID or author match."
+      ]
+    },
+    {
+      "Id": "C07",
+      "Name": "Other scheduled tasks",
+      "Locators": [
+        "Windows\\System32\\Tasks\\* (whole tree outside Microsoft\\Windows inbox paths)"
+      ],
+      "Enumeration": "Same bounded task-tree walk as C06 over the whole Windows\\System32\\Tasks tree, excluding Microsoft\\Windows inbox paths; URI, principal, action and argument metadata recorded read-only (bounded, reparse-skipped).",
+      "LinkagePredicate": "Task author, action binary or argument contains a tenant host or tenant directory signal matching the selected enrollment, with a corroborating second signal.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "VERIFIED-LOCAL",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "LOCAL-G3-INVENTORY-SCOPE-021",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No class-scope switch exists yet; the class is enumerated read-only and excluded only through a reviewed -ClassRegistryPath copy whose row sets Disposition=retain (recorded in the run manifest).",
+      "Limitations": [
+        "Inbox tasks under Microsoft\\Windows are keep-list members regardless of linkage.",
+        "Recursion is bounded (depth cap 2, visited-set keyed by classId+locator) and widens inventory only, never authorization.",
+        "Extracted command arguments can contain sensitive values; protect logs as system evidence."
+      ]
+    },
+    {
+      "Id": "C08",
+      "Name": "Services",
+      "Locators": [
+        "<controlset>\\Services\\* (ImagePath, Start, ServiceDll, DependOnService)"
+      ],
+      "Enumeration": "Loaded SYSTEM hive at the resolved control set: raw values read at each Services child and immediate Parameters subkeys via Get-OfflineServiceInventory (bounded; no recursive arbitrary-subkey walk, no driver classification).",
+      "LinkagePredicate": "ImagePath or ServiceDll resolves under a tenant-owned directory or publisher matching the selected enrollment, corroborated by an install timestamp inside the enrollment window.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "VERIFIED-LOCAL",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "LOCAL-G3-INVENTORY-SCOPE-021",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "Opt-in Start=4 writes are separate switches (-DisableRemoteManagementServices, -DisableMdmPlatformServices, both default off); class-level exclusion only through a reviewed -ClassRegistryPath copy.",
+      "Limitations": [
+        "Boot-critical services and drivers are keep-list members; a service change is Tier A only when the service is not boot-critical.",
+        "Service writes are presence-guarded with before/after readback; dependency breaks are operator risk.",
+        "Missing, inaccessible or limit-reached service reads are not clean."
+      ]
+    },
+    {
+      "Id": "C09",
+      "Name": "Drivers and DriverStore",
+      "Locators": [
+        "<controlset>\\Services type 1/2 driver services",
+        "Windows\\System32\\DriverStore\\FileRepository\\*"
+      ],
+      "Enumeration": "Read-only: service type values under the resolved control set plus bounded DriverStore FileRepository directory metadata; no file removal, no driver ranking, no driver-store pruning.",
+      "LinkagePredicate": "Publisher or install date inside the enrollment window with a corroborating second signal.",
+      "Disposition": "inventory-only",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "boot-critical",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "inventory-only by design: no switch exists and none is planned without a schema-valid registry row change with evidence and a CLAIMS ID.",
+      "Limitations": [
+        "Default disposition is empty: enumeration only; DriverStore pruning is never automated (boot-critical risk).",
+        "A zero-member result is a finding only when the locators and queries executed are recorded.",
+        "Boot-critical safety class: any future disposition change requires an explicit registry row update and authorization.",
+        "The service-type probe under the resolved control set is VERIFIED-LOCAL (LOCAL-G3-INVENTORY-SCOPE-021); the DriverStore FileRepository locator is a prior-knowledge lead, not an executed probe."
+      ]
+    },
+    {
+      "Id": "C10",
+      "Name": "Provisioned APPX",
+      "Locators": [
+        "DISM /Image:<mount> /Get-ProvisionedAppxPackages",
+        "offline AppRepository",
+        "offline StateRepository"
+      ],
+      "Enumeration": "DISM /Image:<mount> /Get-ProvisionedAppxPackages (documented offline -Path form; claim C-0031) for package full names and publishers; offline AppRepository/StateRepository presence metadata only, never registration-state interpretation.",
+      "LinkagePredicate": "Package full-name publisher or tenant-published source matches the selected enrollment; Company Portal presence alone is not tenant linkage.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0031",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "-RemoveCompanyPortalAppx (default off, prefix-gated) is the only implemented provisioned-removal switch; every other package needs a reviewed -ClassRegistryPath copy.",
+      "Limitations": [
+        "Offline provisioned-package removal stops future provisioning; it does not clean per-user registration for an already-imaged profile (that is C11, Tier B/C).",
+        "Framework and resource packages with live dependents are C12 keep-list members; removal breaks consumers.",
+        "Zero matches records NotApplicable; package presence does not prove tenant delivery."
+      ]
+    },
+    {
+      "Id": "C11",
+      "Name": "APPX per-user registration",
+      "Locators": [
+        "ProgramData\\Microsoft\\Windows\\AppRepository\\*",
+        "per-profile AppxManifest and registration state under Users\\*"
+      ],
+      "Enumeration": "Presence/count metadata only under the offline AppRepository and conventional per-profile registration paths (bounded, reparse-skipped); no registration state is interpreted as live and no user hive is loaded by this class.",
+      "LinkagePredicate": "Registration tied to a provisioning entry removed from this image (same package family) plus enrollment-window corroboration.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "B",
+      "Window": "W3",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No offline switch exists; per-user cleanup is Tier B staged work only (future payload step at W3) and is never executed at service time.",
+      "Limitations": [
+        "Offline provisioned-package removal (C10) does not clean per-user registration for an already-imaged profile.",
+        "Per-user cleanup requires a loaded profile (W3); members with no safe staged equivalent return a Tier C guarded refusal, never a simulated success.",
+        "AppRepository offline state semantics are UNVERIFIED on the target build (recheck via primary source before any write)."
+      ]
+    },
+    {
+      "Id": "C12",
+      "Name": "Package types",
+      "Locators": [
+        "framework, resource, bundle, optional and main package families as classified from C10 records"
+      ],
+      "Enumeration": "Classify each C10 DISM record by package type from the documented PackageName/Version lines; no separate probe runs for this class.",
+      "LinkagePredicate": "Not applicable: dependent analysis precedes any framework removal regardless of linkage.",
+      "Disposition": "retain",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "boot-critical",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0031",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "retain always; no skip mechanism is needed because no removal exists.",
+      "Limitations": [
+        "Removing a framework package before resolving dependents breaks consumers; framework/resource packages with live dependents are keep-list members.",
+        "WinSxS-referenced payloads are keep-list regardless of linkage.",
+        "Boot-critical safety class: any future disposition change requires an explicit registry row update."
+      ]
+    },
+    {
+      "Id": "C13",
+      "Name": "MSI and legacy installs",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",
+        "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",
+        "install directories referenced by those rows"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive: enumerate Uninstall subkeys in both views and read DisplayName, Publisher, InstallDate and InstallLocation value names read-only (bounded).",
+      "LinkagePredicate": "Publisher or product code matches the selected enrollment's management agent, with an install date inside the enrollment window.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No class switch; removal of the legacy Intune PC-agent product registration is -RemoveLegacyMdmResidue scope (default off).",
+      "Limitations": [
+        "The legacy Intune PC-agent product key (Installer\\Products\\6985F0077D3EEB44AB6849B5D7913E95) is SOURCED (C-0049) and is -RemoveLegacyMdmResidue scope.",
+        "Uninstall-key presence proves bytes only; install directories are never recursively removed by this class.",
+        "Offline enumeration cannot prove which product a user still needs; linkage is mandatory before any removal candidate."
+      ]
+    },
+    {
+      "Id": "C14",
+      "Name": "Protocol handlers",
+      "Locators": [
+        "SOFTWARE\\Classes\\*\\URL Protocol",
+        "SOFTWARE\\Classes\\*\\shell\\open\\command",
+        "SOFTWARE\\RegisteredApplications",
+        "Software\\Classes in the loaded Default User NTUSER.DAT (per-user mirror)"
+      ],
+      "Enumeration": "HKCR does not exist offline: resolve every HKCR reference to SOFTWARE\\Classes in the loaded machine hive and Software\\Classes in the loaded Default User hive; enumerate URL Protocol values and RegisteredApplications names read-only (bounded).",
+      "LinkagePredicate": "Command path publisher or tenant host matches the selected enrollment.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "SOURCED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "C-0040"
+      },
+      "SkipHow": "-DisableEnrollmentUriHandler (default off, presence-guarded snapshot) removes only SOFTWARE\\Classes\\ms-device-enrollment; other handlers are retention-only.",
+      "Limitations": [
+        "Only the ms-device-enrollment handler has an implemented, sourced removal; the class default stays retain-unless-linked.",
+        "HKCR does not exist offline; both machine and Default User Classes views must be resolved and recorded.",
+        "A manifest-based registration cannot be verified offline and is recorded, never guessed.",
+        "The ms-device-enrollment machine-side Classes registration is SOURCED-THIRD-PARTY (C-0041); generic URL Protocol, RegisteredApplications and per-user Classes roots are prior-knowledge leads pending primary-source verification."
+      ]
+    },
+    {
+      "Id": "C15",
+      "Name": "Shell and program hooks",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows (AppInit_DLLs)",
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options",
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Notify",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Browser Helper Objects",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ShellServiceObjectDelayLoad",
+        "SOFTWARE\\Classes\\AllFileSystemObjects\\ShellIconOverlayIdentifiers",
+        "SOFTWARE\\Classes\\Folder\\ContextMenuHandlers\\* and other named ContextMenuHandlers roots",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppPaths\\*"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive bounded reads: IFEO root and immediate children via Get-OfflineRegistryPathInventory, AppInit values via the named-value reader, plus bounded reads of the named hook subtrees (read-only, no DLL resolution or loading).",
+      "LinkagePredicate": "CLSID target path or DLL path resolves under a tenant directory or publisher matching the selected enrollment.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No class-scope switch exists yet; the class is enumerated read-only and excluded only through a reviewed -ClassRegistryPath copy whose row sets Disposition=retain (recorded in the run manifest).",
+      "Limitations": [
+        "No DLL is followed or loaded; classification is path-string comparison only.",
+        "Inbox hooks without tenant signal are keep-list members.",
+        "Bounded reads can hit limits; a limit-reached result is not clean.",
+        "The IFEO and AppInit probes are VERIFIED-LOCAL (LOCAL-G3-INVENTORY-SCOPE-021); the remaining hook-subtree locators are prior-knowledge leads pending primary-source verification."
+      ]
+    },
+    {
+      "Id": "C16",
+      "Name": "File associations and default apps",
+      "Locators": [
+        "SOFTWARE\\Classes\\Applications",
+        "SOFTWARE\\Classes\\OpenWithProgids",
+        "Default User Software\\Classes\\Explorer\\FileExts"
+      ],
+      "Enumeration": "Loaded machine SOFTWARE hive plus Default User NTUSER.DAT: enumerate Applications, OpenWithProgids and FileExts children read-only (bounded).",
+      "LinkagePredicate": "Owning package or program matches a removed or linked member from C10 or C13.",
+      "Disposition": "inventory-only",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "inventory-only; no switch exists because no association is ever rewritten offline.",
+      "Limitations": [
+        "Default-user changes affect only profiles created afterward.",
+        "Inventory-only: no file association is rewritten, deleted or re-pointed by this class.",
+        "Per-user FileExts state for existing profiles is not addressable offline (Tier B/C at best)."
+      ]
+    },
+    {
+      "Id": "C17",
+      "Name": "COM registrations",
+      "Locators": [
+        "SOFTWARE\\Classes\\CLSID",
+        "SOFTWARE\\Classes\\Interface",
+        "SOFTWARE\\Classes\\TypeLib",
+        "SOFTWARE\\Classes\\AppID"
+      ],
+      "Enumeration": "Loaded machine SOFTWARE hive and Default User Classes: bounded enumeration of the four roots' immediate children; InprocServer32 path values read only when present and bounded.",
+      "LinkagePredicate": "InprocServer path publisher or directory matches the selected enrollment.",
+      "Disposition": "inventory-only",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "inventory-only; no switch exists because no CLSID is registered or unregistered offline.",
+      "Limitations": [
+        "COM registration counts are bounded; a limit-reached result is not clean.",
+        "MS-Organization-Access and inbox CLSIDs are keep-list members.",
+        "Undocumented binary blob values (Actions/Triggers-style) are never parsed by this class."
+      ]
+    },
+    {
+      "Id": "C18",
+      "Name": "Network hooks",
+      "Locators": [
+        "<controlset>\\Services\\Tcpip\\Parameters\\WinSock\\Catalog_Entries*",
+        "WFP callout provider registrations",
+        "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient\\DnsPolicyConfig and NameServerPolicy (NRPT)",
+        "Windows\\System32\\drivers\\etc\\hosts"
+      ],
+      "Enumeration": "Loaded SYSTEM and SOFTWARE hives read-only for WinSock catalog, WFP callout and DNS policy keys; hosts file bounded read (512 KiB) via Get-OfflineHostsFileInventory emitting researched-hostname 0/1 flags only (host lines never emitted).",
+      "LinkagePredicate": "Provider name or DLL path matches the selected enrollment's infrastructure; hosts flags are presence signals only, never effective-blocking claims.",
+      "Disposition": "inventory-only",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "security",
+      "Evidence": {
+        "locator": "UNVERIFIED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "QN-ENROLL-ENDPOINTS-067",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "inventory-only; the product never modifies hosts, WinSock, WFP or NRPT offline (network containment is not implemented as a class disposition).",
+      "Limitations": [
+        "Domain, IP and DNS controls cannot separate attacker-dedicated infrastructure from shared Microsoft multi-tenant endpoints without breaking Windows Update, Entra ID or Microsoft 365 (spec section 18).",
+        "A hosts flag proves a staged attempt, never effective blocking (DoH and direct-IP bypass lookups up).",
+        "No firewall or proxy write is derived from this class."
+      ]
+    },
+    {
+      "Id": "C19",
+      "Name": "VPN and RAS",
+      "Locators": [
+        "ProgramData\\Microsoft\\Network\\Connections\\Pbk\\rasphone.pbk",
+        "<controlset or SOFTWARE>\\RemoteAccess\\Ras\\*",
+        "per-user %APPDATA%\\Microsoft\\Network\\Connections\\Pbk under offline profiles"
+      ],
+      "Enumeration": "Bounded file metadata for the machine phonebook (entry contents never emitted) plus SOFTWARE Ras key reads through the offline key reader; per-user profile folders enumerated with reparse guards.",
+      "LinkagePredicate": "Phonebook owner or tunnel endpoint matches the selected enrollment's infrastructure.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED-THIRD-PARTY",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0063",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "-RemoveNetworkResidue (default off; KitchenSink opts in).",
+      "Limitations": [
+        "The Windows-managed _hiddenPbk phonebook is deliberately excluded.",
+        "VPN-client-added entries and adapters are outside this class (uninstall remains an operator step).",
+        "Offline file deletion equivalence to runtime removal is UNVERIFIED until observed on a booted image (R7)."
+      ]
+    },
+    {
+      "Id": "C20",
+      "Name": "Proxy and WinHTTP",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Internet Settings (machine values)",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\Connections (WinHttpSettings and mirrors)",
+        "WOW6432Node mirror of Internet Settings"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive value-name presence for machine WinINet and WinHTTP proxy values (typed presence only; proxy host data compared in-memory for linkage and never emitted).",
+      "LinkagePredicate": "Proxy host in value data matches the selected enrollment's infrastructure (compared in-memory, never emitted).",
+      "Disposition": "remove",
+      "Tier": "C",
+      "Window": "n/a",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0066",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No offline switch writes proxy values; runtime reset is the documented operator step (netsh winhttp reset proxy / Internet Options in docs/operator-runbook.md); exclusion only through a reviewed -ClassRegistryPath copy.",
+      "Limitations": [
+        "C-0066 (SOURCED) records Microsoft engineering guidance that WinHttpSettings must not be edited manually; the default remove disposition therefore executes as a Tier C guarded refusal (Blocked with reason) until a sourced offline writer or staged runtime step exists.",
+        "WinINET per-user proxies on offline profiles are inventory-only (user hive scope).",
+        "Never simulate a proxy removal: an offline value delete that runtime components re-derive is not claimed as containment."
+      ]
+    },
+    {
+      "Id": "C21",
+      "Name": "Wi-Fi profiles",
+      "Locators": [
+        "ProgramData\\Microsoft\\Wlansvc\\Profiles\\Interfaces\\*\\*.xml",
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles\\*"
+      ],
+      "Enumeration": "Bounded directory walk of interface GUID folders emitting profile XML filename and length metadata only (redacted, no XML content) plus NetworkList\\Profiles immediate subkey presence/count (names not emitted).",
+      "LinkagePredicate": "SSID or profile owner metadata matches the selected enrollment's infrastructure with a corroborating second signal.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED-THIRD-PARTY",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0061",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "-RemoveNetworkResidue (default off; KitchenSink opts in).",
+      "Limitations": [
+        "The Wlansvc path is community-documented, not a Microsoft contract; offline deletion equivalence to netsh wlan delete is UNVERIFIED until R7.",
+        "NetworkList\\Signatures and sibling keys are deliberately out of scope.",
+        "Profile presence does not prove tenant delivery; linkage is mandatory before any removal candidate."
+      ]
+    },
+    {
+      "Id": "C22",
+      "Name": "Firewall rules",
+      "Locators": [
+        "<controlset>\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules (v2.30|... strings)",
+        "<controlset>\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\StandardProfile, DomainProfile, PublicProfile"
+      ],
+      "Enumeration": "Loaded SYSTEM hive: raw value reads from FirewallRules plus profile default keys via Get-OfflineFirewallRuleInventory (no semantic evaluation, no effective-policy computation).",
+      "LinkagePredicate": "Rule group, name tag or program path contains a tenant host or directory signal matching the selected enrollment.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "security",
+      "Evidence": {
+        "locator": "VERIFIED-LOCAL",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "LOCAL-G3-INVENTORY-SCOPE-021",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No removal switch exists; egress-block rules are additions only behind an operator-supplied -EgressBlockListPath (values are never invented); exclusion only through a reviewed -ClassRegistryPath copy.",
+      "Limitations": [
+        "A firewall write is Tier A only after an authorized export; Base Filtering Engine restart is handled at first boot.",
+        "Offline parsing does not evaluate effective policy; the intended-versus-effective diff is a runtime (R7) observation.",
+        "Default and Microsoft rules are keep-list members; only positively linked rules are removal candidates."
+      ]
+    },
+    {
+      "Id": "C23",
+      "Name": "Certificates",
+      "Locators": [
+        "offline machine SystemCertificates stores MY, ROOT, CA, TrustedPeople (machine and machine-policy roots)",
+        "ProgramData\\Microsoft\\Crypto\\RSA\\MachineKeys",
+        "ProgramData\\Microsoft\\Crypto\\Keys"
+      ],
+      "Enumeration": "Loaded offline machine stores: certificate entry subkey names listed via Get-OfflineCertificateInventory (names only); Blob parsing only behind -RemoveMdmEnrollmentCertificates (MS-GPEF layout, C-0053); key containers as directory metadata only.",
+      "LinkagePredicate": "Issuer chain contains the enrollment CA family (Microsoft Intune MDM Device CA or SC_Online_Issuing) or an enrollment EKU plus enrollment-window corroboration; MS-Organization-Access and Microsoft roots required for servicing and Update are keep-list.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "security",
+      "Evidence": {
+        "locator": "UNVERIFIED (community-consistent)",
+        "disposition": "SOURCED"
+      },
+      "ClaimsId": {
+        "locator": "WS2-MDM-CERT-004",
+        "disposition": "C-0046"
+      },
+      "SkipHow": "-RemoveMdmEnrollmentCertificates (default off; issuer-family parse-guarded; KitchenSink opts in).",
+      "Limitations": [
+        "Removing a certificate whose private-key container survives orphans the container unless both go; machine key containers are inventory-only and private keys are never exported.",
+        "Enrollment-delivered trusted roots in ROOT are flagged prominently but require linkage before any trust change; Microsoft roots required for servicing and Update are keep-list.",
+        "Issuer names vary by tenant/date; entries that cannot be parsed are preserved and recorded, never deleted."
+      ]
+    },
+    {
+      "Id": "C24",
+      "Name": "Management agents",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\IntuneManagementExtension\\*",
+        "C:\\Program Files (x86)\\Microsoft Intune Management Extension\\*",
+        "ProgramData\\Microsoft\\IntuneManagementExtension\\*",
+        "<controlset>\\Services: IntuneManagementExtension, CcmExec, OMADMClient, dcsvc, dmwappushservice, DmEnrollmentSvc"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive subtree presence/count plus bounded file and directory metadata at the install and ProgramData paths; service key reads (Start, ImagePath) under the resolved control set.",
+      "LinkagePredicate": "Install path, service ImagePath or MSI product matches a known management agent delivered for the selected enrollment; agent presence alone is not tenant linkage.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "C-0057",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "-RemoveIntuneManagementExtension (default off; KitchenSink opts in) plus the separate service switches -DisableRemoteManagementServices and -DisableMdmPlatformServices (both default off).",
+      "Limitations": [
+        "Windows\\IMECache and per-user IME state are not addressed.",
+        "Service disable (Start=4) is separate from file and registry removal; absent targets record NotApplicable (C-0027 is UNVERIFIED; C-0035, C-0036, C-0044 are SOURCED for the named services).",
+        "Agent presence does not prove current tenant control; linkage and authorization are still required before any removal."
+      ]
+    },
+    {
+      "Id": "C25",
+      "Name": "Optional features",
+      "Locators": [
+        "DISM /Image:<mount> /Get-FeatureInfo -Name <feature>",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing feature state"
+      ],
+      "Enumeration": "DISM /Image:<mount> /Get-FeatureInfo per the documented offline form (read-only) plus CBS feature state presence from the loaded SOFTWARE hive; no feature is ever added or removed.",
+      "LinkagePredicate": "Not applicable: feature names are inbox capabilities; no tenant linkage predicate applies by default.",
+      "Disposition": "inventory-only",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "inventory-only; DISM feature changes are out of scope for this product.",
+      "Limitations": [
+        "Feature enable or disable is never performed; inventory only.",
+        "Offline feature state may differ from runtime state (CBS servicing is an R7 observation).",
+        "A zero-member or limit-reached result is not clean without recorded queries."
+      ]
+    },
+    {
+      "Id": "C26",
+      "Name": "Defender pushed state",
+      "Locators": [
+        "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\* (policy, exclusions, ASR)",
+        "SOFTWARE\\Policies\\Microsoft\\Windows Defender Security Center\\*",
+        "SOFTWARE\\Policies\\Microsoft\\Windows\\LAPS\\* and Windows Hello for Business policy keys",
+        "BitLocker escrow markers (FVE metadata keys, presence only)"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive bounded reads of the Defender policy, exclusion and ASR subtrees plus LAPS, WHfB and BitLocker escrow marker value names (presence only; no secret or recovery material read).",
+      "LinkagePredicate": "Policy provenance ties to the selected enrollment (provider or enrollment GUID corroboration); inbox defaults with no tenant signal are unrelated.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "security",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "retain-unless-linked with no removal switch; any future change needs a catalogue row with evidence, a CLAIMS ID and an explicit authorization (Defender control values already catalogued: DEFENDER-PUA-001, DEFENDER-NP-001).",
+      "Limitations": [
+        "Local policy does not protect against a malicious local administrator; domain GPO or MDM policy may override local policy.",
+        "BitLocker escrow markers are reported with a key-rotation recommendation through authorized procedures; recovery material is never read or printed.",
+        "ASR, update-ring, LAPS and WHfB values are inbox-hardening catalogue scope unless provenance ties them to the enrollment."
+      ]
+    },
+    {
+      "Id": "C27",
+      "Name": "WDAC and AppLocker",
+      "Locators": [
+        "<controlset>\\CI\\Policy",
+        "SOFTWARE\\Policies\\Microsoft\\Windows\\SRP\\Policies",
+        "SOFTWARE\\Policies\\Microsoft\\Windows\\AppLocker"
+      ],
+      "Enumeration": "Loaded SYSTEM and SOFTWARE hives: presence/count of policy subtrees and policy ID value names (no policy binary parsing, no signature evaluation).",
+      "LinkagePredicate": "Policy ID or publisher rule names match the selected enrollment's delivery; default attribution is unrelated.",
+      "Disposition": "inventory-only",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "security",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "inventory-only; security-policy removal is never automated.",
+      "Limitations": [
+        "CI policy binaries are not parsed offline; presence and count only.",
+        "Removing a security policy could weaken the endpoint; inventory-only by design (safety class: security).",
+        "Runtime enforcement state is not observable from an offline image."
+      ]
+    },
+    {
+      "Id": "C28",
+      "Name": "Token metadata",
+      "Locators": [
+        "per-user %LOCALAPPDATA%\\Microsoft\\TokenBroker\\Cache\\*.tbres under offline profiles",
+        "per-user %LOCALAPPDATA%\\Microsoft\\OneAuth and IdentityCache folders",
+        "per-user %LOCALAPPDATA%\\Packages\\Microsoft.AAD.BrokerPlugin_*\\AC\\TokenBroker subtrees",
+        "machine Windows\\System32\\config\\systemprofile\\...\\CloudAPCache (presence/count only)"
+      ],
+      "Enumeration": "Bounded presence/count metadata for the four per-user cache surfaces across offline profiles (profile IDs redacted; Get-OfflineTokenBrokerInventory) plus machine CloudAPCache directory count; token files are never opened, read, hashed or copied.",
+      "LinkagePredicate": "Cache surface belongs to a profile whose account context matches the selected enrollment (path-context attribution only; no token contents are ever read).",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "security",
+      "Evidence": {
+        "locator": "SOURCED-THIRD-PARTY",
+        "disposition": "SOURCED-THIRD-PARTY"
+      },
+      "ClaimsId": {
+        "locator": "TOKENBROKER-PATH-001",
+        "disposition": "C-0068"
+      },
+      "SkipHow": "-RemoveTokenCache (default off; the four per-user surfaces only; KitchenSink opts in).",
+      "Limitations": [
+        "The machine CloudAPCache store, the BrokerPlugin package root, CloudExperienceHost and Credential Manager are never deletion targets (no sourced safe-removal procedure; queue TOKENCACHE-CLOUDAP-001).",
+        "Token contents are never read, exported or hashed; presence does not prove token validity, recency or account linkage.",
+        "Missing or limit-reached is not clean; cleared caches regenerate and users re-authenticate."
+      ]
+    },
+    {
+      "Id": "C29",
+      "Name": "Accounts and groups",
+      "Locators": [
+        "offline SAM hive Users and Groups subkeys",
+        "local administrator group membership value names"
+      ],
+      "Enumeration": "Offline SAM hive read-only under a unique temporary alias when required: enumerate Users and Groups subkey names only (SID/RID material reduced to hash form); membership value names bounded; no account is created, renamed or deleted.",
+      "LinkagePredicate": "Account name or creation window matches the selected enrollment's operator or UPN pattern with a corroborating second signal.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "security",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No class-scope switch exists yet; the class is enumerated read-only and excluded only through a reviewed -ClassRegistryPath copy whose row sets Disposition=retain (recorded in the run manifest).",
+      "Limitations": [
+        "No account mutation exists or is planned without action-specific authorization; the break-glass local administrator path must be preserved (risk gate).",
+        "Account changes on a running endpoint are Tier B/C and are never automated from an image.",
+        "Offline SAM enumeration on a mounted image is UNVERIFIED on the target build (R7)."
+      ]
+    },
+    {
+      "Id": "C30",
+      "Name": "Event channel config",
+      "Locators": [
+        "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-AAD%4Operational.evtx",
+        "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Admin.evtx and %4Operational.evtx",
+        "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-Provisioning-Diagnostics-Provider%4Admin.evtx",
+        "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Autopilot.evtx"
+      ],
+      "Enumeration": "File presence, length and last-write metadata for the five researched channel files via Get-OfflineEventLogInventory; channels are never opened, parsed, exported or copied.",
+      "LinkagePredicate": "Not applicable: channel names are inbox diagnostics; channel presence is not enrollment evidence.",
+      "Disposition": "inventory-only",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "EVENTLOG-PATH-001",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "inventory-only; channel configuration is never changed offline.",
+      "Limitations": [
+        "An absent file is not proof a channel is disabled or empty; channels beyond the researched five are not inventoried.",
+        "Event contents are runtime state (Tier B/C at best) and are never read offline.",
+        "Channel names vary by Windows build; re-verify against the target build before relying on absence."
+      ]
+    },
+    {
+      "Id": "C31",
+      "Name": "Printers and ports",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Print\\Printers",
+        "Windows\\System32\\spool\\drivers"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive Print\\Printers immediate subkey and value reads plus bounded spool driver directory metadata (read-only; no spooler interaction, no driver loading).",
+      "LinkagePredicate": "Server host or driver publisher matches the selected enrollment's infrastructure.",
+      "Disposition": "retain-unless-linked",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (prior-knowledge)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "CLASS-LOCATOR-LEADS-117",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No class-scope switch exists yet; the class is enumerated read-only and excluded only through a reviewed -ClassRegistryPath copy whose row sets Disposition=retain (recorded in the run manifest).",
+      "Limitations": [
+        "No spooler service interaction offline; driver files are never deleted.",
+        "Inbox printers without tenant signal are keep-list members.",
+        "Bounded reads can hit limits; a limit-reached result is not clean."
+      ]
+    },
+    {
+      "Id": "C32",
+      "Name": "Autopilot v2 UEFI variables",
+      "Locators": [
+        "UEFI namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}: DeviceLinkId, DeviceLinkJwtCompressed, DeviceLinkJwtLastWrite, DeviceLinkCreationTimeUtc (endpoint NVRAM only)"
+      ],
+      "Enumeration": "Endpoint NVRAM only (never image bytes): NtEnumerateSystemEnvironmentValueEx (undocumented; documented fallback plus bcdedit /enum firmware) with a curated candidate-list fallback; absence is unprovable when enumeration is unavailable.",
+      "LinkagePredicate": "Variable presence in the verified Device Link namespace is the member signal; the payload dumps raw bytes before any deletion (presence plus namespace match).",
+      "Disposition": "remove",
+      "Tier": "B",
+      "Window": "W2",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "SOURCED"
+      },
+      "ClaimsId": {
+        "locator": "NVRAM-DEVICELINK-002",
+        "disposition": "APDP-ASSOC-PERSIST-009"
+      },
+      "SkipHow": "NVRAM work runs only when -StageFirstBootPayload stages the payload (default off); -NvramMode Off|EnrollmentOnly|Aggressive selects the mode (EnrollmentOnly default when staged; Aggressive requires -ConfirmNvramAggressiveDeletion); the payload performs a mandatory pre-delete dump.",
+      "Limitations": [
+        "NVRAM lives on the endpoint: only the action can be baked into the image; the data cannot.",
+        "Clearing the four variables removes only the local association (no TPM reset, no server-side record deletion); a still-enrolled provider may re-associate on its next check-in (server-side removal is Tier C).",
+        "Firmware-locked or write-protected variables return DeferredBlocked or Blocked with the exact error, never a success.",
+        "Device association requires TPM 2.0 and is unsupported on VMs (APDP-ASSOC-PERSIST-009)."
+      ]
+    },
+    {
+      "Id": "C33",
+      "Name": "DFCI variables",
+      "Locators": [
+        "UEFI namespace {D41C8C24-3F5E-4EF4-8FDD-073E1866CD01} (DfciSettings)",
+        "UEFI namespace {DE6A8726-05DF-43CE-B600-92BD5D286CFD} (DfciAuthProvision)",
+        "UEFI namespace {3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B} (DfciPermission)",
+        "UEFI namespace {4123A1A9-6F50-4B58-9C3D-56FC24C6C89E} (DfciDeviceId)"
+      ],
+      "Enumeration": "Endpoint NVRAM only: enumeration as C32; only the four verified DFCI namespace GUIDs are candidates (NVRAM-DFCI-VARS-006) - per-vendor GUIDs beyond these classify unknown and are never wildcard-deleted.",
+      "LinkagePredicate": "Variable presence inside a verified DFCI namespace is the member signal (namespace match; no DFCI_* wildcard rule).",
+      "Disposition": "remove",
+      "Tier": "B",
+      "Window": "W2",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "SOURCED-THIRD-PARTY"
+      },
+      "ClaimsId": {
+        "locator": "NVRAM-DFCI-VARS-006",
+        "disposition": "NVRAM-DFCI-VARS-003"
+      },
+      "SkipHow": "NVRAM work runs only when -StageFirstBootPayload stages the payload (default off); -NvramMode selects the mode (EnrollmentOnly default when staged; Aggressive requires -ConfirmNvramAggressiveDeletion); mandatory pre-delete dump before any deletion.",
+      "Limitations": [
+        "Erasing DFCI-class variables is reported in the field as causing the device to re-register with Autopilot: a deliberate state change, not a cleanup.",
+        "DFCI prerequisites and device eligibility are vendor-managed (MS-WPBT-DFCI-010); profile assignment can lock a device beyond repair - deletion is opt-in-by-mode only after the dump.",
+        "Firmware may lock DFCI writes (Blocked with the exact error); boot-critical NVRAM neighbors (BootOrder, Boot####, Secure Boot variables) are never touched by this class."
+      ]
+    },
+    {
+      "Id": "C34",
+      "Name": "Setup and workflow scripts",
+      "Locators": [
+        "Windows\\Setup\\Scripts\\* (SetupComplete.cmd and siblings)",
+        "Windows\\Panther\\unattend.xml",
+        "unattend RunSynchronous (specialize and oobeSystem passes)",
+        "FirstLogonCommands"
+      ],
+      "Enumeration": "Bounded file presence, length and metadata for Setup\\Scripts and Panther files; unattend.xml parsed only for element presence (no answer secret emission); no script is ever executed by the inventory.",
+      "LinkagePredicate": "Script content or authored path contains tenant-specific material matching the selected enrollment (compared in-memory; sensitive fields redacted before any record).",
+      "Disposition": "inventory-only",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "SOURCED",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "SETUPCOMPLETE-RUNTIME-004",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "inventory-only for third-party content; the servicer's own staged payload chain (create-or-chain with a preserved OEM copy) is documented separately in README.md and docs/operator-runbook.md.",
+      "Limitations": [
+        "SetupComplete.cmd semantics (SYSTEM context, no exit-code verification, no reboot from within) are SOURCED (SETUPCOMPLETE-RUNTIME-004).",
+        "Existing OEM or setup scripts are preserved and chained, never overwritten.",
+        "An unattend.xml merge that cannot be validated records DeferredBlocked and relies on SetupComplete alone."
+      ]
+    },
+    {
+      "Id": "C35",
+      "Name": "Work/school account residue",
+      "Locators": [
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AAD\\Accounts\\*",
+        "SOFTWARE\\Microsoft\\IdentityCRL\\*",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\TokenBroker\\Accounts\\*"
+      ],
+      "Enumeration": "Loaded SOFTWARE hive bounded subtree presence/count for the three locators through the offline key reader (value data not emitted; identifiers reduced to hash form).",
+      "LinkagePredicate": "Tenant ID or account material matches the selected enrollment.",
+      "Disposition": "remove",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED (community-consistent)",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "WS2-PERUSER-008",
+        "disposition": "CLASS-DISPOSITION-SPEC9-116"
+      },
+      "SkipHow": "No dedicated switch exists yet; machine TokenBroker\\Accounts files are never -RemoveTokenCache targets; exclusion only through a reviewed -ClassRegistryPath copy with Disposition=retain.",
+      "Limitations": [
+        "Per-user work/school account state lives in user hives and is Tier B/C (a loaded profile is required); this class covers machine-hive residue only.",
+        "Server-side account and tenant records are Tier C and never claimed as removed.",
+        "Machine TokenBroker\\Accounts stays inventory-only until a sourced removal procedure exists (same evidence bar as TOKENCACHE-CLOUDAP-001)."
+      ]
+    }
+  ]
+}

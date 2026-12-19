@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 0.8.0
+.VERSION 0.9.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -19,6 +19,10 @@ PSScriptInfo
     This does not create local Group Policy
     objects, guarantee policy enforcement, or block every enrollment or AI path.
     Review README.md and the policy catalog before use. Test a disposable image.
+    The component-class registry (catalog\classes.json, schema classes/1) is read
+    on every offline run; its SHA-256 is recorded in the evidence manifest, and
+    the version declaration sites (file name, $Script:Version, manifest
+    script_version, payload banner) must agree or the run aborts at preflight.
     A commit requires -WorkingCopyPath naming a new WIM destination; the source
     image is copied and hash-verified before servicing, and DISM commits only to
     that working copy. In-place source-image commits are refused.
@@ -56,13 +60,13 @@ PSScriptInfo
     out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
 .EXAMPLE
-    .\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -84,6 +88,10 @@ param(
     [Alias('CatalogPath')]
     [ValidateNotNullOrEmpty()]
     [string] $CataloguePath,
+
+    [Parameter(Mandatory = $false, HelpMessage = 'Optional component-class registry JSON path (schema classes/1); defaults to catalog\classes.json next to the script. Its SHA-256 is recorded in the evidence manifest; a registry that fails schema validation refuses the run before any write.', ParameterSetName = 'OfflineImage')]
+    [ValidateNotNullOrEmpty()]
+    [string] $ClassRegistryPath,
 
     [Parameter(Mandatory = $false, Position = 1, HelpMessage = 'Image index to service (1-based). 0 = list and prompt on real runs; preview requires a positive index.', ParameterSetName = 'OfflineImage')]
     [ValidateRange(0, 2147483647)]
@@ -376,6 +384,10 @@ $script:DiscardAttempted = $false
 $script:DiscardCompleted = $false
 $script:OperationCompleted = $false
 $script:ExitCode = 0
+# Version contract (spec section 1): file name, this constant, the evidence
+# manifest script_version and the emitted payload banner must agree or the run
+# aborts at preflight (Assert-VersionDeclarationAgreement).
+$Script:Version = '0.9.0'
 $script:SourceSha256 = $null
 $script:SourceImageFile = $null
 $script:SourceRecoveryVerified = $null
@@ -461,6 +473,7 @@ $script:DefaultUserHiveName = 'OWH_USR_' + $runId
 $script:TargetMetadata = [ordered]@{ status = 'not-read' }
 $script:DefaultUserProfileSummary = [ordered]@{ status = 'not-read' }
 $script:ImageShapeClassification = [ordered]@{ Shape = 'unclassified'; SignalCount = 0; Evidence = @() }
+$script:ClassRegistrySnapshot = $null
 $script:RegExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\reg.exe' } else { $null }
 $script:DismExe = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\dism.exe' } else { $null }
 
@@ -4433,7 +4446,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.8.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.9.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -4840,6 +4853,111 @@ function New-HardeningRunId {
 # These helpers compute the digest directly with the .NET crypto stack, so they are
 # immune to ShouldProcess state while returning the same uppercase hex as
 # Get-FileHash -Algorithm SHA256.
+function Read-ClassRegistrySnapshot {
+    [CmdletBinding()]
+    param([AllowEmptyString()][string] $Path)
+
+    # Component-class registry (spec section 8): schema classes/1, one row per
+    # class (C01..Cnn). Same capture discipline as the settings catalogue: raw
+    # bytes once, SHA-256 from those bytes, strict UTF-8 parse of the same
+    # snapshot. The hash is recorded in the evidence manifest so a later plan
+    # can refuse a registry that differs from the one this run reviewed. This
+    # reader validates structure only; evidence labels and CLAIMS resolution
+    # are repository-side contracts (tests/test_class_registry.py).
+    if (-not [string]::IsNullOrEmpty($Path) -and [string]::IsNullOrWhiteSpace($Path)) { throw 'ClassRegistryPath must not contain only whitespace.' }
+    $registryFile = if ([string]::IsNullOrEmpty($Path)) { Join-Path $PSScriptRoot 'catalog\classes.json' } else { $Path }
+    $registryFile = Get-FileSystemProviderPath -Path $registryFile
+    $registryFile = [System.IO.Path]::GetFullPath($registryFile)
+    if ([System.IO.Path]::GetExtension($registryFile) -ine '.json') { throw "ClassRegistryPath must name a .json file: '$registryFile'." }
+    if (-not (Test-Path -LiteralPath $registryFile -PathType Leaf)) { throw "Component-class registry not found: '$registryFile'. Supply an existing JSON registry; the default is catalog\classes.json next to WIM-Servicer-0.9.0.ps1." }
+    Assert-NoReparsePointPath -Path $registryFile -Label 'ClassRegistryPath'
+    $bytes = [System.IO.File]::ReadAllBytes($registryFile)
+    if ($bytes.Length -eq 0) { throw "Component-class registry is empty: '$registryFile'." }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $digest = $sha.ComputeHash($bytes) }
+    finally { $sha.Dispose() }
+    $hash = ([System.BitConverter]::ToString($digest) -replace '-', '').ToUpperInvariant()
+    $offset = 0
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $offset = 3 }
+    $utf8 = [System.Text.UTF8Encoding]::new($true, $true)
+    try { $text = $utf8.GetString($bytes, $offset, $bytes.Length - $offset) }
+    catch { throw "Component-class registry '$registryFile' is not valid UTF-8: $($_.Exception.Message)" }
+    $trimmedText = $text.TrimStart()
+    if ($trimmedText.Length -eq 0 -or $trimmedText[0] -ne '{') { throw "Component-class registry '$registryFile' must be a JSON object." }
+    try { $registryJson = $text | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw "Component-class registry '$registryFile' is not valid JSON: $($_.Exception.Message)" }
+    if ($null -eq $registryJson -or $registryJson -isnot [pscustomobject]) { throw "Component-class registry '$registryFile' must be a JSON object." }
+    if ($registryJson.PSObject.Properties.Name -notcontains 'schema') { throw "Component-class registry '$registryFile' is missing 'schema'." }
+    if ([string]$registryJson.schema -cne 'classes/1') { throw "Component-class registry '$registryFile' declares schema '$([string]$registryJson.schema)'; this script implements 'classes/1' only." }
+    if ($registryJson.PSObject.Properties.Name -notcontains 'classes') { throw "Component-class registry '$registryFile' is missing 'classes'." }
+    if ($null -eq $registryJson.classes -or $registryJson.classes -isnot [array]) { throw "Component-class registry '$registryFile' 'classes' must be an array." }
+    $registryRows = @($registryJson.classes)
+    if ($registryRows.Count -eq 0) { throw "Component-class registry '$registryFile' contains no class rows." }
+    $requiredFields = @('Id', 'Name', 'Locators', 'Enumeration', 'LinkagePredicate', 'Disposition', 'Tier', 'Window', 'SafetyClass', 'Evidence', 'ClaimsId', 'SkipHow', 'Limitations')
+    $allowedDispositions = @('remove', 'set', 'retain', 'retain-unless-linked', 'inventory-only')
+    $allowedTiers = @('A', 'B', 'C')
+    $allowedWindows = @('W1', 'W2', 'W3', 'n/a')
+    $allowedSafety = @('boot-critical', 'security', 'functional', 'cosmetic')
+    $seenIds = @{}
+    foreach ($row in $registryRows) {
+        if ($null -eq $row -or $row -isnot [pscustomobject]) { throw "Component-class registry '$registryFile' contains a non-object class row." }
+        foreach ($field in $requiredFields) {
+            if ($row.PSObject.Properties.Name -notcontains $field) { throw "Component-class registry '$registryFile' class row is missing required field '$field'." }
+        }
+        $rowId = [string]$row.Id
+        if ($rowId -cnotmatch '^C\d{2}$') { throw "Component-class registry '$registryFile' class row Id '$rowId' must match Cnn." }
+        if ($seenIds.ContainsKey($rowId)) { throw "Component-class registry '$registryFile' carries a duplicate class Id '$rowId'." }
+        $seenIds[$rowId] = $true
+        if (-not $allowedDispositions.Contains([string]$row.Disposition)) { throw "Component-class registry '$registryFile' class '$rowId' has an invalid Disposition '$([string]$row.Disposition)'." }
+        if (-not $allowedTiers.Contains([string]$row.Tier)) { throw "Component-class registry '$registryFile' class '$rowId' has an invalid Tier '$([string]$row.Tier)'." }
+        if (-not $allowedWindows.Contains([string]$row.Window)) { throw "Component-class registry '$registryFile' class '$rowId' has an invalid Window '$([string]$row.Window)'." }
+        if (-not $allowedSafety.Contains([string]$row.SafetyClass)) { throw "Component-class registry '$registryFile' class '$rowId' has an invalid SafetyClass '$([string]$row.SafetyClass)'." }
+        if ([string]::IsNullOrWhiteSpace([string]$row.Name) -or [string]::IsNullOrWhiteSpace([string]$row.Enumeration) -or [string]::IsNullOrWhiteSpace([string]$row.LinkagePredicate) -or [string]::IsNullOrWhiteSpace([string]$row.SkipHow)) {
+            throw "Component-class registry '$registryFile' class '$rowId' has an empty Name/Enumeration/LinkagePredicate/SkipHow."
+        }
+        if ($row.Locators -isnot [array] -or @($row.Locators).Count -eq 0) { throw "Component-class registry '$registryFile' class '$rowId' Locators must be a non-empty array." }
+        if ($row.Limitations -isnot [array] -or @($row.Limitations).Count -eq 0) { throw "Component-class registry '$registryFile' class '$rowId' Limitations must be a non-empty array." }
+        foreach ($side in @('locator', 'disposition')) {
+            if ($row.Evidence.PSObject.Properties.Name -notcontains $side -or [string]::IsNullOrWhiteSpace([string]$row.Evidence.$side)) { throw "Component-class registry '$registryFile' class '$rowId' Evidence.$side is required." }
+            if ($row.ClaimsId.PSObject.Properties.Name -notcontains $side -or [string]::IsNullOrWhiteSpace([string]$row.ClaimsId.$side)) { throw "Component-class registry '$registryFile' class '$rowId' ClaimsId.$side is required." }
+        }
+    }
+    return [pscustomobject]@{ Path = $registryFile; Sha256 = $hash; SchemaVersion = 'classes/1'; RowCount = $registryRows.Count; Document = $registryJson }
+}
+
+function Assert-VersionDeclarationAgreement {
+    [CmdletBinding()]
+    param()
+
+    # Version contract (spec section 1): the file name, $Script:Version, the
+    # evidence-manifest script_version and the emitted payload banner must all
+    # carry the same version, or the run aborts before any work with exit 1.
+    # The manifest field is checked by source inspection because it must
+    # reference the $Script:Version constant rather than a literal. Read-only:
+    # it reads this script's own bytes and performs no write in -WhatIf.
+    $problems = @()
+    $scriptPath = [string]$PSCommandPath
+    if ([string]::IsNullOrWhiteSpace($scriptPath)) { $scriptPath = [string]$MyInvocation.MyCommand.Path }
+    if ([string]::IsNullOrWhiteSpace($scriptPath)) {
+        throw 'Version declaration agreement cannot be verified: the script path is unknown.'
+    }
+    $expectedFile = 'WIM-Servicer-' + $Script:Version + '.ps1'
+    $actualFile = [System.IO.Path]::GetFileName($scriptPath)
+    if ($actualFile -cne $expectedFile) { $problems += "file name '$actualFile' does not match `$Script:Version '$Script:Version' (expected '$expectedFile')" }
+    $source = [System.IO.File]::ReadAllText($scriptPath)
+    $helpMatch = [regex]::Match($source, '(?m)^\.VERSION[ \t]+(\d+\.\d+\.\d+)[ \t]*$')
+    if (-not $helpMatch.Success) { $problems += 'comment-based help .VERSION line not found' }
+    elseif ($helpMatch.Groups[1].Value -cne $Script:Version) { $problems += ".VERSION '$($helpMatch.Groups[1].Value)' does not match `$Script:Version '$Script:Version'" }
+    $payloadMatch = [regex]::Match($source, "(?m)^\`$script:PayloadVersion[ \t]+=[ \t]+'(\d+\.\d+\.\d+)'[ \t]*$")
+    if (-not $payloadMatch.Success) { $problems += '$script:PayloadVersion assignment not found' }
+    elseif ($payloadMatch.Groups[1].Value -cne $Script:Version) { $problems += "payload version '$($payloadMatch.Groups[1].Value)' does not match `$Script:Version '$Script:Version'" }
+    $bannerMatch = [regex]::Match($source, 'Emitted by WIM-Servicer-(\d+\.\d+\.\d+)\.ps1')
+    if (-not $bannerMatch.Success) { $problems += 'payload banner version not found' }
+    elseif ($bannerMatch.Groups[1].Value -cne $Script:Version) { $problems += "payload banner version '$($bannerMatch.Groups[1].Value)' does not match `$Script:Version '$Script:Version'" }
+    if ($source -notmatch 'script_version[ \t]+=[ \t]+\$Script:Version') { $problems += 'evidence-manifest script_version does not reference $Script:Version' }
+    if ($problems.Count -gt 0) { throw ('Version declaration sites disagree: ' + ($problems -join '; ') + '.') }
+}
+
 function Get-FileHashSha256Hex {
     [CmdletBinding()]
     param(
@@ -5325,11 +5443,11 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', 'RemoveProvisioningPackages', 'RemovePolicyTattoo', 'RemoveEnrollmentTaskCache', 'RemoveTokenCache', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', 'RemoveProvisioningPackages', 'RemovePolicyTattoo', 'RemoveEnrollmentTaskCache', 'RemoveTokenCache', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'ClassRegistryPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.8.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.9.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -7576,7 +7694,7 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.8.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.9.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
     Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
     Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
@@ -7605,7 +7723,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '0.8.0'
+$script:PayloadVersion = '0.9.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -8853,7 +8971,7 @@ exit 0
     }
     $configObject = [ordered]@{
         schema                 = 'wimservicer-firstboot-config/1'
-        payload_version        = '0.8.0'
+        payload_version        = '0.9.0'
         servicer_sha256        = $ServicerSha256
         run_id                 = $RunId
         nvram_mode             = $NvramMode
@@ -9138,7 +9256,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.8.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.9.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -9257,6 +9375,9 @@ exit 0
 # Dot-sourcing exposes definitions only; no operation is dispatched in that invocation mode.
 # No dispatch, native command, output or exit is permitted in that invocation mode.
 if ($MyInvocation.InvocationName -ne '.') {
+    # Version contract (spec section 1): abort with exit 1 before any work if
+    # the four declaration sites disagree. Read-only; runs for WS1 and WS2.
+    Assert-VersionDeclarationAgreement
     if ($PSCmdlet.ParameterSetName -eq 'OfflineRemediation') {
         $offlineParameters = @{}
         foreach ($key in $PSBoundParameters.Keys) { $offlineParameters[$key] = $PSBoundParameters[$key] }
@@ -9349,7 +9470,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
         Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-0.8.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-0.9.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"
@@ -9479,6 +9600,8 @@ try {
     # Preview is deliberately before every filesystem or registry write, including logging.
     $script:CatalogueSnapshot = Read-OfflineCatalogueSnapshot -Path $CataloguePath
     Write-StatusLog "Catalogue: '$($script:CatalogueSnapshot.Path)' SHA-256 $($script:CatalogueSnapshot.Sha256) (schema $($script:CatalogueSnapshot.SchemaVersion))."
+    $script:ClassRegistrySnapshot = Read-ClassRegistrySnapshot -Path $ClassRegistryPath
+    Write-StatusLog "Class registry: '$($script:ClassRegistrySnapshot.Path)' SHA-256 $($script:ClassRegistrySnapshot.Sha256) ($($script:ClassRegistrySnapshot.RowCount) classes, schema $($script:ClassRegistrySnapshot.SchemaVersion))."
     $catalog = @(Get-PolicyCatalog -Snapshot $script:CatalogueSnapshot)
     $script:CatalogueSelectedCount = $catalog.Count
     # Egress block list: parsed and validated while the run is still read-only, so a
@@ -13024,6 +13147,16 @@ finally {
                 # strings: an inline subexpression between array elements is easy to get
                 # wrong and harder to review than a named variable.
                 $unverifiedIds = @($script:CatalogueUnverifiedRows | ForEach-Object { $_.Id })
+                $classRegPath = $null
+                $classRegHash = $null
+                $classRegSchema = $null
+                $classRegRows = $null
+                if ($null -ne $script:ClassRegistrySnapshot) {
+                    $classRegPath = $script:ClassRegistrySnapshot.Path
+                    $classRegHash = $script:ClassRegistrySnapshot.Sha256
+                    $classRegSchema = $script:ClassRegistrySnapshot.SchemaVersion
+                    $classRegRows = $script:ClassRegistrySnapshot.RowCount
+                }
                 $unverifiedLimitation = if ($unverifiedIds.Count -gt 0) {
                     'Catalogue rows applied with an UNVERIFIED evidence label: ' + ($unverifiedIds -join ', ')
                 }
@@ -13033,7 +13166,7 @@ finally {
                 $run = [ordered]@{
                     schema                    = 'ws1-evidence-manifest/1'
                     run_id                    = $runId
-                    script_version            = '0.8.0'
+                    script_version            = $Script:Version
                     script_path               = $PSCommandPath
                     script_sha256             = $scriptHash
                     started_utc               = $script:StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
@@ -13052,6 +13185,10 @@ finally {
                     catalogue_path            = $catPath
                     catalogue_sha256          = $catHash
                     catalogue_schema_version  = $catSchema
+                    class_registry_path        = $classRegPath
+                    class_registry_sha256      = $classRegHash
+                    class_registry_schema      = $classRegSchema
+                    class_registry_rows        = $classRegRows
                     settings_total            = $script:EvidenceRows.Count
                     catalogue_unverified_rows = $unverifiedIds
                     catalogue_unverified_detail = @($script:CatalogueUnverifiedRows)

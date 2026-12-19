@@ -1,6 +1,6 @@
 # Anti-MDM artifact dossier (WS1 offline image)
 
-Generated 2026-12-17 for `WIM-Servicer-0.8.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index). 24th increment: records 74 -> 77 (AM-075..AM-077); second REMOVE disposition (23rd increment: 68 -> 74, first REMOVE). 25th increment: records 77 -> 79 (AM-078/AM-079; REMOVE 2 -> 4). 26th increment: records 79 -> 82 (AM-080..AM-082; REMOVE 4 -> 7). 27th increment: records 82 -> 86 (AM-083..AM-086; REMOVE 7 -> 11). 28th increment: records 86 -> 87 (AM-087; REMOVE 11 -> 12).
+Generated 2026-12-17 for `WIM-Servicer-0.9.0.ps1` against a Windows 11 x64 offline image (build scope: WS1 mounted index). 24th increment: records 74 -> 77 (AM-075..AM-077); second REMOVE disposition (23rd increment: 68 -> 74, first REMOVE). 25th increment: records 77 -> 79 (AM-078/AM-079; REMOVE 2 -> 4). 26th increment: records 79 -> 82 (AM-080..AM-082; REMOVE 4 -> 7). 27th increment: records 82 -> 86 (AM-083..AM-086; REMOVE 7 -> 11). 28th increment: records 86 -> 87 (AM-087; REMOVE 11 -> 12).
 One record per artifact class from the specification section 0/2 enumeration: **REMOVE/DISABLE/SET/LEAVE**
 dispositions with mechanism, risk, confidence, functional loss, revert path, source and date.
 Absence of a row is not coverage: every enumerated class appears here. JSON: `antimdm-artifact-dossier.json`;

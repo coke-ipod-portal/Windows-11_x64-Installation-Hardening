@@ -4,7 +4,7 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.8.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.9.0.ps1"
 
 
 def offline_adapter(source):

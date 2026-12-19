@@ -29,6 +29,32 @@ complete or behaviorally equivalent to a live endpoint. The only WS2 writes are 
 local Policies values also used by WS1; generic artifact removal remains prohibited. See the phase
 mapping below for shared helpers and offline limitations.
 
+## Component-class registry cross-reference (added 2026-12-19)
+
+`catalog/classes.json` (schema `classes/1`) is the normative component-class list; the
+category rows above map to its class IDs as follows. Membership, locators, linkage
+predicates and dispositions are defined by the registry, not by this matrix; this table
+only records which class owns which category. `state/COVERAGE.json` marks all classes
+`not-enumerable` until a Windows enumeration run executes (`gate:human`).
+
+| Matrix category | Registry class | Class name |
+|---|---|---|
+| 1 Entra join / registration | C01 | Join identity |
+| 2 MDM enrollment | C02 | MDM enrollment state |
+| 3 OMADM accounts | C02 | MDM enrollment state |
+| 4 Enrollment scheduled tasks | C06, C07 | EnterpriseMgmt tasks; other scheduled tasks |
+| 5 MDM device certificates | C23 | Certificates |
+| 6 Root / intermediate CAs | C23 | Certificates |
+| 7 Management agent / IME | C24 | Management agents |
+| 8 Pushed policies | C03 | PolicyManager tattoo |
+| 9 Per-user WAM / Workplace Join / token caches | C28, C35, C01 | Token metadata; work/school account residue; join identity |
+| 10 Provisioning packages | C05 | Provisioning packages |
+| 11 Event logs | C30 | Event channel config |
+| 12 Re-enrollment policy values | (catalogue policy rows, not a component class) | - |
+| 13 Autopilot device association (UEFI) | C32 | Autopilot v2 UEFI variables |
+| 14 DFCI variables | C33 | DFCI variables |
+| 15 First-boot staging surface | C34 | Setup and workflow scripts |
+
 ## IR boundaries (mandatory)
 
 - This is **not** a complete APT response. Preserve evidence first; suspected nation-state compromise

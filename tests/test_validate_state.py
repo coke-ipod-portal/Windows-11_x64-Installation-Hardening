@@ -11,6 +11,7 @@ from tools.validate_state import (
     validate,
     validate_document_limits,
     validate_ledger,
+    validate_problems,
     validate_queue,
 )
 
@@ -22,6 +23,45 @@ class ValidateStateTests(unittest.TestCase):
                "fp": "0123456789ab", "status": "fixed"}
         row.update(overrides)
         return row
+
+    @staticmethod
+    def problem_row(problem_id="P1", **overrides):
+        row = {
+            "problem_id": problem_id,
+            "name": "fixture root-cause hypothesis",
+            "opened_round": 1,
+            "scope": "state",
+            "aliases": [],
+            "merged_into": None,
+            "fingerprints": ["0123456789ab"],
+            "attempts": [
+                {
+                    "round": 1,
+                    "accepted": True,
+                    "change": "fixture enforcement retained",
+                    "files": ["tests/test_validate_state.py"],
+                    "rationale": "fixture rationale",
+                    "scope": "state",
+                    "predicted": ["fixture prediction"],
+                    "observed": {"fixed": [], "missed": [], "passed": 1, "total": 1},
+                    "evidence_label": "VERIFIED-LOCAL",
+                    "enforcement": "test",
+                    "superseded_by": None,
+                }
+            ],
+        }
+        row.update(overrides)
+        return row
+
+    def write_problems(self, root: Path, rows) -> Path:
+        path = root / "state" / "PROBLEMS.jsonl"
+        path.write_text(
+            "".join(
+                json.dumps(row, separators=(",", ":")) + "\n" for row in rows
+            ),
+            encoding="utf-8",
+        )
+        return path
 
     def write_ledger(self, root: Path, rows) -> Path:
         path = root / "state" / "LEDGER.jsonl"
@@ -53,6 +93,10 @@ class ValidateStateTests(unittest.TestCase):
                 "recheck_by",
             ])
             writer.writerows(claim_rows)
+        (state / "PROBLEMS.jsonl").write_text(
+            json.dumps(self.problem_row(), separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
 
     def test_accepts_eleven_column_claim(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -346,6 +390,110 @@ class ValidateStateTests(unittest.TestCase):
                 ],
             )
             validate(root)
+
+    # --- PROBLEMS.jsonl problem-memory contract (section 4) ---
+
+    def test_problems_accept_a_valid_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            validate_problems(root)
+
+    def test_problems_reject_missing_file_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            (root / "state" / "PROBLEMS.jsonl").unlink()
+            with self.assertRaisesRegex(ValueError, "PROBLEMS.jsonl is missing"):
+                validate_problems(root)
+
+    def test_problems_reject_duplicate_problem_id_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_problems(root, [self.problem_row(), self.problem_row(fingerprints=["aaaaaaaaaaaa"])])
+            with self.assertRaisesRegex(ValueError, "duplicate problem_id"):
+                validate_problems(root)
+
+    def test_problems_reject_bad_scope_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_problems(root, [self.problem_row(scope="nonsense")])
+            with self.assertRaisesRegex(ValueError, "is not one of"):
+                validate_problems(root)
+
+    def test_problems_reject_attempt_missing_predicted_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            bad = self.problem_row()
+            del bad["attempts"][0]["predicted"]
+            self.write_problems(root, [bad])
+            with self.assertRaisesRegex(ValueError, "missing required fields: predicted"):
+                validate_problems(root)
+
+    def test_problems_reject_backwards_rounds_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            bad = self.problem_row()
+            second = json.loads(json.dumps(bad["attempts"][0]))
+            second["round"] = 0
+            bad["attempts"] = [bad["attempts"][0], second]
+            bad["attempts"][1]["round"] = 0
+            # round 1 then round 0 is backwards; round must stay >= 1 so use 2 then 1
+            bad["attempts"][0]["round"] = 2
+            bad["attempts"][1]["round"] = 1
+            self.write_problems(root, [bad])
+            with self.assertRaisesRegex(ValueError, "goes backwards in time"):
+                validate_problems(root)
+
+    def test_problems_reject_duplicate_fingerprint_across_problems_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_problems(
+                root,
+                [self.problem_row("P1"), self.problem_row("P2")],
+            )
+            with self.assertRaisesRegex(ValueError, "attached to more than one problem"):
+                validate_problems(root)
+
+    def test_problems_reject_dangling_merged_into_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_problems(root, [self.problem_row(merged_into="P9")])
+            with self.assertRaisesRegex(ValueError, "unknown problem"):
+                validate_problems(root)
+
+    def test_problems_reject_malformed_fingerprint_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            self.write_problems(root, [self.problem_row(fingerprints=["not-hex"])])
+            with self.assertRaisesRegex(ValueError, "12 lowercase hex characters"):
+                validate_problems(root)
+
+    def test_problems_reject_pass_greater_than_total_negative_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            bad = self.problem_row()
+            bad["attempts"][0]["observed"] = {"fixed": [], "missed": [], "passed": 2, "total": 1}
+            self.write_problems(root, [bad])
+            with self.assertRaisesRegex(ValueError, "passed exceeds total"):
+                validate_problems(root)
+
+    def test_validate_runs_problems_contract_last(self):
+        # The full validate() entry point must include the problem-memory contract.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_state(root, [])
+            (root / "state" / "PROBLEMS.jsonl").unlink()
+            with self.assertRaisesRegex(ValueError, "PROBLEMS.jsonl is missing"):
+                validate(root)
 
 
 if __name__ == "__main__":

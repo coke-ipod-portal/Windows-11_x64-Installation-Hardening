@@ -379,7 +379,7 @@
         }
         @{
             Id = 'S35'
-            Glob = 'WIM-Servicer-0.8.0.ps1'
+            Glob = 'WIM-Servicer-0.9.0.ps1'
             Kind = 'code'
             Consumes = @('version-bump', 'parameter-change', 'exit-code', 'class-change', 'tier-change', 'guard', 'test', 'schema', 'evidence-label', 'doc-new', 'doc-superseded')
             Applicability = 'always'
@@ -441,6 +441,39 @@
             Authority = 'derived'
             UpdateMode = 'edit'
             Verifier = 'tests/test_crsi_optimizer.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S41'
+            Glob = 'catalog/classes.json'
+            Kind = 'registry'
+            Consumes = @('class-change', 'tier-change', 'schema', 'evidence-label', 'doc-new')
+            Applicability = 'always'
+            Authority = 'normative'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_class_registry.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S42'
+            Glob = 'state/COVERAGE.json'
+            Kind = 'state'
+            Consumes = @('class-change', 'tier-change', 'schema', 'evidence-label')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_class_registry.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S43'
+            Glob = 'state/PROBLEMS.jsonl'
+            Kind = 'state'
+            Consumes = @('doc-new', 'schema', 'guard', 'test', 'evidence-label')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_class_registry.py'
             CoverageStatus = 'enumerated'
         }
     )
