@@ -1,6 +1,6 @@
 # Consolidated human-validation checklist (propagation skeleton)
 
-> **STAGE 9 IN PROGRESS — 14 of 84 markers filled (Areas 1-2), 70 open.** This document is
+> **STAGE 9 IN PROGRESS — 21 of 84 markers filled (Areas 1-3), 63 open.** This document is
 > the fixed-area completion contract for repository-wide propagation (spec section 23).
 > Each remaining `<!-- propagate:CHK-NN:slot -->` marker is filled by exactly one
 > `change_id` from `state/DELTA.jsonl` during stage 9, or resolved `not-applicable` with
@@ -38,13 +38,13 @@ record the failure. Retain all evidence before any recovery that overwrites stat
 - **recovery:** 1) Stop and preserve the source image unchanged. 2) If a mount is live, discard it explicitly or restore a known-good copy/backup and verify its hash; use documented DISM recovery for that specific mount, never global cleanup blindly. 3) Read the exact failure from the log and manifest before any rerun. 4) Resume only from a verified working copy with all B1-B5 evidence retained; otherwise record the failure as a blocker. (change: CHG-0003)
 
 ### Area 3 — Payload audit before deployment
-<!-- propagate:CHK-03:command -->
-<!-- propagate:CHK-03:observation -->
-<!-- propagate:CHK-03:passfail -->
-<!-- propagate:CHK-03:timeout -->
-<!-- propagate:CHK-03:abort -->
-<!-- propagate:CHK-03:evidence -->
-<!-- propagate:CHK-03:recovery -->
+- **command:** Before any real deployment: (1) on the staged mount verify emission byte-stability per `docs/human-validation-checklist.md` B9 - emit `WimServicer-FirstBoot.ps1` twice with the same servicer hash and compare bytes and `PayloadSha256`, confirm a pre-existing `SetupComplete.cmd` survives as `SetupComplete.cmd.oem.<sha256-12>` chained first with `exit /b 0` last, and confirm `-WhatIf` creates nothing; (2) on a booted disposable VM, copy the emitted payload and config (`C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1`, `WimServicer-Config.json`) and run elevated: `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File WimServicer-FirstBoot.ps1 -Audit -Config C:\Windows\Setup\Scripts\WimServicer\WimServicer-Config.json`. Ordered detail: README "Payload audit" and R7 steps B9-B10. (change: CHG-0003)
+- **observation:** The `-Audit` run is read-only: `Windows\Logs\WimServicer\report-<runid>.json` (mirrored under `ProgramData\WimServicer\`) shows overall `audit`, per-step statuses, and the NVRAM enumeration method with its classification plan, with `events.jsonl` alongside; `ProgramData\WimServicer\state.json` is absent after the audit; before/after listings of `ProgramData\WimServicer` show only the audit's own evidence files; the two fixed-hash emissions produced byte-identical payloads with equal `PayloadSha256`. (change: CHG-0003)
+- **passfail:** PASS = audit report present with overall `audit` and per-step outcomes backed by readback evidence, `state.json` absent, no NVRAM/registry/service mutation observable, emissions byte-identical for a fixed servicer hash, preserved original chained first, chain ending in `exit /b 0`. FAIL = any marker file created by the audit, any NVRAM/registry/service write, a missing or malformed report, a step claiming success without readback evidence, any byte difference across fixed-hash emissions, a missing preserved `SetupComplete.cmd` original, or a chain not ending in `exit /b 0`. (change: CHG-0003)
+- **timeout:** 20 minutes for the emission and staging checks (B9) plus 20 minutes for the elevated `-Audit` run (B10) - a 40-minute area budget. (change: CHG-0003)
+- **abort:** Stop on any audit-created `state.json`, any observed NVRAM/registry/service mutation, a missing or malformed report, a step claiming success without readback evidence, a byte difference across fixed-hash emissions, a missing preserved original, or a chain not ending in `exit /b 0`; do not proceed to a real deployment. (change: CHG-0003)
+- **evidence:** Retain in the operator evidence directory, prefixed with the UTC date-time: the audit `report-<runid>.json`, `events.jsonl`, before/after listings of `ProgramData\WimServicer`, the two compared payload bytes with their `PayloadSha256`, the preserved `SetupComplete.cmd.oem.<sha256-12>` copy and the emitted chain, and the captured stdout. (change: CHG-0003)
+- **recovery:** 1) Revert the disposable VM to its snapshot. 2) If the staging was on the inspected copy, delete the staged `WimServicer\` directory and restore the preserved `SetupComplete.cmd` from `.oem.<hash12>`. 3) Do not proceed to a real deployment. 4) Fix the defect, then re-run the audit only against a fresh snapshot; record the failure and the rerun result. (change: CHG-0003)
 
 ### Area 4 — Boot the serviced image and confirm runtime state
 <!-- propagate:CHK-04:command -->
