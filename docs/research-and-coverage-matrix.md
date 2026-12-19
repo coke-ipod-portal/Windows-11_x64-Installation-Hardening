@@ -12,7 +12,7 @@ from cited facts. Static code presence is not runtime behavior.
 
 | ID | Goal | Implementation (file / function) | Tests | Label | Residual gap |
 |----|------|----------------------------------|-------|-------|--------------|
-| G1 | WPBT execution control (offline) | `WIM-Servicer-0.8.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
+| G1 | WPBT execution control (offline) | `WIM-Servicer-0.9.0.ps1` `-EnableUnverifiedWpbtValue` opt-in writes `DisableWpbtExecution` DWORD 1 under active offline SYSTEM control set; default off | source contract + preview harness; byte readback when explicitly requested | UNVERIFIED (community-consistent) | Microsoft has not documented OS-side behavior for this build; readback proves bytes only, not suppression. Firmware/ESP/SPI payloads untouched. WPBT remains an intentional catalogue exception because schema is SOFTWARE-only. |
 | G2 | MDM / Entra / Workplace Join enrollment controls | Three sourced values: `AutoEnrollMDM=0`, `DisableRegistration=1` under MDM Policies; `BlockAADWorkplaceJoin=1` under WorkplaceJoin Policies; plus the built-in `Automatic-Device-Join` task disable (default-on behind `-SkipAntiMDM`, backup + readback), the opt-in `hide:ms-settings:workplace` page hide (`-EnableWorkplacePageHide`, absent-only), and the read-only `Get-OfflineMdmPolicyValueInventory` presence probe for all four researched MDM value names (elements detected, never written: claim `QN-MDM-ELEMENTS-075`) | catalogue/convergence tests + source contract + preview harness + Pester task fixtures | SOURCED mappings; SOURCED task role/disabled-state (C-0019/C-0020); SOURCED-THIRD-PARTY page token (C-0023) | Offline edit cannot guarantee non-enrollment; tenant/user/GPO/provisioning/firmware/online workflows may enable it. Task runtime non-execution and the Settings page token stay R7 observations. |
 | G3 | Persistence inventory (offline, read-only) | `Get-Offline*Inventory` finite file/hive surfaces including bounded provisioning-package metadata, plus the five QuickNote detection surfaces (MDM value-name presence, `EnrollmentState`/`ProviderID` aggregates, Autopilot diagnostics/profile file, hosts watchlist flags, `Registry.pol` presence) | source-contract ordering + negative controls; provisioning fixture authored, Windows execution gated; `tests/test_quicknote_coverage.py` redaction contracts + negative controls | VERIFIED-LOCAL code presence; INFERRED conventional package path | Not exhaustive; offline hive/files only. Package names redacted; content, attribution, and deletion out of scope. Detection proves presence/counts, never removal, containment, or enforcement. |
 | G4 | Network containment | Opt-in only: `-EgressBlockListPath` validates a bare-IP evidence-bearing list, embeds it in the WS2 plan, writes run-tagged `v2.30` outbound `Block` values under `FirewallPolicy\FirewallRules` after a full pre-write snapshot, and rereads every value; no default rules and still no generic or multi-tenant block list | source contract + Pester list/render fixtures + preview lines; BFE parse and enforcement are R7 | SOURCED precedence (C-0021); SOURCED-THIRD-PARTY string format (C-0022) | Shared Microsoft endpoints and bypasses still prevent a safe generic block list; format has no first-party contract, so runtime effect is observed only on a real boot. |
@@ -22,21 +22,76 @@ from cited facts. Static code presence is not runtime behavior.
 | G8 | WPBT vs DFCI vs firmware distinction | implementation comments, `docs/antimdm-scope.md` | documentation/source checks | INFERRED from Microsoft DFCI sources | DFCI is device/tenant managed and out of WIM scope. |
 | G9 | Runbook | `docs/operator-runbook.md` | documentation checks | VERIFIED-LOCAL | Human-gated items remain. |
 | WS2-INV | Mounted-image inventory | `Invoke-WS2OfflineRemediation` calls bounded `Get-Offline*Inventory` against mounted files and loaded offline hives, including the five detection surfaces wired into the WS2 bundle (`MdmPolicyValues`, `EnrollmentDetection`, `AutopilotDiagnostics`, `Hosts`, `LocalPolicyFiles`) | `test_single_file_architecture`, portable source contracts, `test_quicknote_coverage` wiring assertions; Pester Windows gate | VERIFIED-LOCAL (static) | Does not establish live join, tenant, token, running-service, current-user, or event-log state. No incident identifiers. Detection records are aggregates/presence only. |
-| WS2-PLAN | Image-applicable plan | `Invoke-WS2OfflineRemediation` plan binds policy rows to normalized mounted-image path and inventory hash, then writes `ws2-offline-plan.json` | plan/hash source contracts + negative controls | VERIFIED-LOCAL (static) | Not an incident enrollment plan; no live artifact linkage or selected enrollment. |
+| WS2-PLAN | Image-applicable plan | `Invoke-WS2OfflineRemediation` plan binds policy rows to normalized mounted-image path and inventory hash, plus the component-class registry and coverage record SHA-256 (`Get-WS2PlanRegistryBinding`), then writes `ws2-offline-plan.json`; Apply refuses a missing or drifted binding before any hive loads (`Assert-WS2PlanRegistryBinding`) | plan/hash source contracts + negative controls + Pester binding tests | VERIFIED-LOCAL (static) | Not an incident enrollment plan; no live artifact linkage or selected enrollment. |
 | WS2-RISK | Offline recovery gate | `Get-WS2OfflineRiskGateSummary` requires recovery-source acknowledgment or categorized override | source contract + negative controls | VERIFIED-LOCAL (static) | Mount/hive/working-copy checks are not a live risk assessment; sign-in, network, tenant, and EDR risks are unassessable offline. |
-| WS2-APPLY | Apply local configuration only | Requires reviewed Plan path/hash, matching current inventory, exact allowlisted rows, offline authorization, recovery acknowledgment, and `ShouldProcess`; `Add-OfflinePolicyValue` writes only three sourced values | static guards + authored Pester parameter/dot-source tests; Windows runtime gate | SOURCED mappings; VERIFIED-LOCAL static code | No artifact removal, unenrollment, or tenant action. Actual hive behavior requires Windows. |
+| WS2-APPLY | Apply local configuration only | Requires reviewed Plan path/hash, matching current inventory and registry/coverage bindings, exact allowlisted rows, offline authorization, recovery acknowledgment, and `ShouldProcess`; `Add-OfflinePolicyValue` writes only three sourced values | static guards + authored Pester parameter/dot-source tests; Windows runtime gate | SOURCED mappings; VERIFIED-LOCAL static code | No artifact removal, unenrollment, or tenant action. Actual hive behavior requires Windows. |
 | WS2-VERIFY | Offline readback | `Test-OfflinePolicyValue` rereads mounted SOFTWARE rows; hives dismounted in `finally` | source-contract and cleanup guard tests | VERIFIED-LOCAL static | Does not prove OOBE, runtime policy processing, or server-side state. |
 | WS2-ROLLBACK | Image-level recovery | Discard mount or restore verified WS1 working copy; no local live-artifact restore | source-contract tests | VERIFIED-LOCAL static | No server-side enrollment recreation or endpoint rollback. |
 | WS2-REENROLL | Re-enrollment reduction | `Get-WS2ReEnrollmentPolicyRows` drives three sourced rows also in WS1 catalogue | `test_offline_ws2_reduction_converges_with_ws1_antimdm_catalogue` + negative control | SOURCED mappings; VERIFIED-LOCAL catalogue subset | Only local policy state converges; no guaranteed prevention or runtime claim. |
 | WS2-WARN | IR warning and tenant boundary | `Show-IrWarning`; README warning and mounted-image-only clarification | portable exact-warning/source checks; Pester authored, Windows gate | VERIFIED-LOCAL source | Warning is not an APT response, authorization, or live incident action. |
 | WS2-NET | Network containment | Opt-in egress block path: `Get-EgressBlockRulesFromList` -> plan `EgressBlockRules` -> `Add-OfflineEgressBlockRule` snapshot/write/readback -> `Test-OfflineEgressBlockRule -NormalizeRunTag` at Verify; default run writes nothing | `test_egress_block_and_antimdm` + Pester validation/render fixtures | SOURCED-THIRD-PARTY format (C-0022), SOURCED precedence (C-0021) | No default block list, no DNS/hostname targeting, BFE load of offline-written values unverified until R7. |
 
+### Component-class registry cross-reference (G3, added 2026-12-19)
+
+The normative component-class list for G3 and every other goal is `catalog/classes.json`
+(schema `classes/1`, classes C01..C35): each row fixes `Id`, `Locators`, `Enumeration`,
+`LinkagePredicate`, `Disposition`, `Tier`, `Window`, `SafetyClass`, evidence labels and
+`ClaimsId` pointers that resolve into `state/CLAIMS.csv`. `state/COVERAGE.json` pins the
+registry SHA-256 and records that **every class is `not-enumerable` in this environment**
+(no Windows host, DISM or mounted image exists here; `gate:human`), so no member count or
+disposition count is claimed anywhere in this repository. `tests/test_class_registry.py`
+enforces the schema, the CLAIMS provenance match, the coverage invariants, and the
+`state/PROBLEMS.jsonl` attachment of all 12-hex `state/LEDGER.jsonl` fingerprints.
+
+Per-class coverage table (every registry class; `Coverage status` is copied
+from the normative `state/COVERAGE.json`, which `tests/test_section24_invariants.py`
+keeps in lockstep - spec section 24.7 invariant 3 requires every class ID to
+appear in this goal matrix):
+
+| Class | Name | Coverage status | Residual / reason |
+|---|---|---|---|
+| C01 | Join identity | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C02 | MDM enrollment state | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C03 | PolicyManager tattoo | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C04 | Autopilot state | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C05 | Provisioning packages | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C06 | EnterpriseMgmt tasks | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C07 | Other scheduled tasks | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C08 | Services | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C09 | Drivers and DriverStore | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C10 | Provisioned APPX | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C11 | APPX per-user registration | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C12 | Package types | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C13 | MSI and legacy installs | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C14 | Protocol handlers | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C15 | Shell and program hooks | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C16 | File associations and default apps | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C17 | COM registrations | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C18 | Network hooks | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C19 | VPN and RAS | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C20 | Proxy and WinHTTP | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C21 | Wi-Fi profiles | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C22 | Firewall rules | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C23 | Certificates | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C24 | Management agents | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C25 | Optional features | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C26 | Defender pushed state | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C27 | WDAC and AppLocker | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C28 | Token metadata | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C29 | Accounts and groups | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C30 | Event channel config | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C31 | Printers and ports | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C32 | Autopilot v2 UEFI variables | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C33 | DFCI variables | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C34 | Setup and workflow scripts | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C35 | Work/school account residue | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+
 ## Nested WS1/WS2 applicability crosswalk
 
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
 The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
 parameter sets. The legacy `Invoke-EnrollmentRemediation.ps1` compatibility shim was retired on
-2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.8.0.ps1` is the only WS2
+2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-0.9.0.ps1` is the only WS2
 entry point. Generic artifact removal remains `Blocked`; an image cannot
 establish incident-enrollment linkage or live state.
 
@@ -239,7 +294,7 @@ hashed or fetched while researching or implementing this increment.
 ## Tier B first-boot payload and UEFI NVRAM sources (added 2026-12-15)
 
 Research backing the first-boot emission (`New-WimServicerFirstBootPayload` in
-`WIM-Servicer-0.8.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
+`WIM-Servicer-0.9.0.ps1`) and the payload's NVRAM step. Claim IDs live in `state/CLAIMS.csv`.
 
 | Source title | Publisher | URL | Published / accessed | Exact claim used | Implementation location | Tests | Evidence label | Residual gaps |
 |---|---|---|---|---|---|---|---|---|

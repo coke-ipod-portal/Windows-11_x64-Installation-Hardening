@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate durable state JSON, the LEDGER.jsonl row contract, and the claims CSV."""
+"""Validate durable state JSON, the LEDGER.jsonl row contract, the claims CSV, and the PROBLEMS.jsonl problem memory."""
 import csv
 import json
 import re
@@ -182,6 +182,175 @@ def validate_ledger(root=ROOT):
             raise ValueError(f"LEDGER.jsonl line {line_number} carries fp but no status")
 
 
+# Section 4 problem-memory contract. The five spec examples (image_shape,
+# build_ubr, class_id, tier, runtime) are extended with tooling/state/ci so
+# repository-tooling problems are not misfiled as runtime problems; the
+# reconciliation is recorded in state/INTENT.json for this increment.
+PROBLEM_SCOPES = frozenset(
+    {"image_shape", "build_ubr", "class_id", "tier", "runtime", "tooling", "state", "ci"}
+)
+PROBLEM_ID_RE = re.compile(r"^P\d{1,3}$")
+PROBLEM_FP_RE = re.compile(r"^[0-9a-f]{12}$")
+
+
+def _require_non_empty_str(value, context):
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{context} must be a non-empty string")
+
+
+def validate_problem_attempt(attempt, context):
+    """Enforce the section 4 attempt sub-contract on one attempts[] entry."""
+    if not isinstance(attempt, dict):
+        raise ValueError(f"{context} must be a JSON object")
+    required = {
+        "round", "accepted", "change", "files", "rationale", "scope",
+        "predicted", "observed", "evidence_label", "enforcement", "superseded_by",
+    }
+    missing = sorted(required - set(attempt))
+    if missing:
+        raise ValueError(f"{context} is missing required fields: {', '.join(missing)}")
+    if not isinstance(attempt["round"], int) or isinstance(attempt["round"], bool) or attempt["round"] < 1:
+        raise ValueError(f"{context}.round must be an integer >= 1")
+    if not isinstance(attempt["accepted"], bool):
+        raise ValueError(f"{context}.accepted must be a boolean")
+    for field in ("change", "rationale", "scope", "evidence_label", "enforcement"):
+        _require_non_empty_str(attempt[field], f"{context}.{field}")
+    files = attempt["files"]
+    if not isinstance(files, list) or not files or not all(
+        isinstance(item, str) and item for item in files
+    ):
+        raise ValueError(f"{context}.files must be a non-empty array of strings")
+    predicted = attempt["predicted"]
+    if not isinstance(predicted, list) or not all(
+        isinstance(item, str) and item for item in predicted
+    ):
+        raise ValueError(f"{context}.predicted must be an array of strings")
+    observed = attempt["observed"]
+    if not isinstance(observed, dict):
+        raise ValueError(f"{context}.observed must be an object")
+    for list_field in ("fixed", "missed"):
+        if list_field in observed and (
+            not isinstance(observed[list_field], list)
+            or not all(isinstance(item, str) for item in observed[list_field])
+        ):
+            raise ValueError(f"{context}.observed.{list_field} must be an array of strings")
+    for count_field in ("passed", "total"):
+        if count_field in observed and (
+            not isinstance(observed[count_field], int)
+            or isinstance(observed[count_field], bool)
+            or observed[count_field] < 0
+        ):
+            raise ValueError(f"{context}.observed.{count_field} must be an integer >= 0")
+    if "passed" in observed and "total" in observed and observed["passed"] > observed["total"]:
+        raise ValueError(f"{context}.observed passed exceeds total")
+
+
+def validate_problems(root=ROOT):
+    """Enforce the append-only state/PROBLEMS.jsonl problem-memory contract.
+
+    Rows are problem-keyed (spec section 4): unique stable problem_id, a
+    root-cause name, an opened round, a scope, and at least one attempt whose
+    fields carry the prediction and the observed outcome. Fingerprints, when
+    present, are 12 lowercase hex characters and may attach to only one problem.
+    Cross-row coverage (every LEDGER fingerprint attached somewhere) is enforced
+    by tests/test_class_registry.py against the real repository files.
+    """
+    path = root / "state" / "PROBLEMS.jsonl"
+    if not path.exists():
+        raise ValueError("PROBLEMS.jsonl is missing")
+    raw = path.read_bytes()
+    if b"\r" in raw:
+        raise ValueError("PROBLEMS.jsonl must use LF line endings; found CR byte")
+    if raw and not raw.endswith(b"\n"):
+        raise ValueError("PROBLEMS.jsonl must end with a trailing newline")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError("PROBLEMS.jsonl is not valid UTF-8") from error
+
+    rows = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            raise ValueError(f"PROBLEMS.jsonl line {line_number} is blank")
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"PROBLEMS.jsonl line {line_number} is not valid JSON") from error
+        if not isinstance(row, dict):
+            raise ValueError(f"PROBLEMS.jsonl line {line_number} is not a JSON object")
+        rows.append((line_number, row))
+
+    seen_ids = set()
+    seen_fps = set()
+    for line_number, row in rows:
+        context = f"PROBLEMS.jsonl line {line_number}"
+        problem_id = row.get("problem_id")
+        if not isinstance(problem_id, str) or not PROBLEM_ID_RE.match(problem_id):
+            raise ValueError(f"{context} has an invalid problem_id {problem_id!r}")
+        if problem_id in seen_ids:
+            raise ValueError(f"{context} has a duplicate problem_id {problem_id!r}")
+        seen_ids.add(problem_id)
+        _require_non_empty_str(row.get("name"), f"{context}.name")
+        opened = row.get("opened_round")
+        if not isinstance(opened, int) or isinstance(opened, bool) or opened < 1:
+            raise ValueError(f"{context}.opened_round must be an integer >= 1")
+        scope = row.get("scope")
+        if scope not in PROBLEM_SCOPES:
+            raise ValueError(
+                f"{context}.scope {scope!r} is not one of {sorted(PROBLEM_SCOPES)}"
+            )
+        aliases = row.get("aliases", [])
+        if not isinstance(aliases, list) or not all(
+            isinstance(item, str) and item for item in aliases
+        ):
+            raise ValueError(f"{context}.aliases must be an array of strings")
+        merged_into = row.get("merged_into", None)
+        if merged_into is not None and (
+            not isinstance(merged_into, str) or not merged_into
+        ):
+            raise ValueError(f"{context}.merged_into must be null or a problem_id string")
+        fingerprints = row.get("fingerprints", [])
+        if not isinstance(fingerprints, list):
+            raise ValueError(f"{context}.fingerprints must be an array")
+        for fp in fingerprints:
+            if not isinstance(fp, str) or not PROBLEM_FP_RE.match(fp):
+                raise ValueError(f"{context} fingerprint {fp!r} must be 12 lowercase hex characters")
+            if fp in seen_fps:
+                raise ValueError(f"{context} fingerprint {fp!r} is attached to more than one problem")
+            seen_fps.add(fp)
+        attempts = row.get("attempts")
+        if not isinstance(attempts, list) or not attempts:
+            raise ValueError(f"{context}.attempts must be a non-empty array")
+        last_round = 0
+        for index, attempt in enumerate(attempts):
+            attempt_context = f"{context}.attempts[{index}]"
+            validate_problem_attempt(attempt, attempt_context)
+            if attempt["round"] < last_round:
+                raise ValueError(f"{attempt_context}.round goes backwards in time")
+            last_round = attempt["round"]
+            superseded_by = attempt["superseded_by"]
+            if superseded_by is not None and (
+                not isinstance(superseded_by, str) or not superseded_by
+            ):
+                raise ValueError(
+                    f"{attempt_context}.superseded_by must be null or a problem_id string"
+                )
+
+    # merged_into and superseded_by pointers must resolve to a problem in this file.
+    for line_number, row in rows:
+        context = f"PROBLEMS.jsonl line {line_number}"
+        merged_into = row.get("merged_into")
+        if merged_into is not None and merged_into not in seen_ids:
+            raise ValueError(f"{context}.merged_into references unknown problem {merged_into!r}")
+        for index, attempt in enumerate(row.get("attempts", [])):
+            superseded_by = attempt.get("superseded_by")
+            if superseded_by is not None and superseded_by not in seen_ids:
+                raise ValueError(
+                    f"{context}.attempts[{index}].superseded_by references unknown problem "
+                    f"{superseded_by!r}"
+                )
+
+
 def validate(root=ROOT):
     with (root / "state" / "QUEUE.json").open(encoding="utf-8") as stream:
         validate_queue(json.load(stream))
@@ -232,6 +401,9 @@ def validate(root=ROOT):
                     f"CLAIMS.csv line {line_number} label {row[2]!r} is time-sensitive "
                     "and requires recheck_by (section 5: default 90 days)"
                 )
+
+    # Problem memory runs last so earlier contracts surface first in fixtures.
+    validate_problems(root)
 
 
 if __name__ == "__main__":

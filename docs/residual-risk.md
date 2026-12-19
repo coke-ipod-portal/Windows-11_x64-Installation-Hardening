@@ -65,7 +65,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-0.8.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-0.9.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).
@@ -392,6 +392,21 @@ the runbook, and the research matrix. It does not certify production readiness.
   `Windows.CloudExperienceHost_*`, Credential Manager and Event log surfaces
   are never targeted. Full record: `docs/antimdm-artifact-dossier.md` entry
   `AM-087`.
+
+## Component-class registry coverage (added 2026-12-19)
+
+`state/COVERAGE.json` records the coverage truth for `catalog/classes.json`: **all 35
+classes (C01..C35) are `not-enumerable`** in this repository's environment. No Windows
+host, DISM or mounted image exists in the sandbox (capability probe:
+`state/PLATFORM.md`), so no enumeration query for any class has executed and every
+`member_count` is null with empty `disposition_counts`. Consequences an operator must
+not blur: (a) absence of a class's residue in any report here would be unproven, not
+proven clean; (b) `Disposition` values in the registry are reviewed defaults with
+evidence labels (`INFERRED`/`SOURCED`/`UNVERIFIED ...` per row), not observed removal
+outcomes; (c) Tier C and per-user/Tier B classes (C20 WinHTTP guarded refusal, C11/C28
+per-user, C32/C33 endpoint NVRAM) stay out of any offline mutation claim by design.
+Enumeration and per-class counts are `gate:human` stage-9+ work against a disposable
+real image.
 
 ## Scope boundaries
 

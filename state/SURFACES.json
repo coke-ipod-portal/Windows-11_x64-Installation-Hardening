@@ -2,7 +2,7 @@
   "schema": "surfaces/1",
   "generated": "2026-12-19",
   "source": "catalog/surfaces.psd1",
-  "surface_count": 40,
+  "surface_count": 43,
   "surfaces": [
     {
       "Id": "S01",
@@ -553,7 +553,7 @@
     },
     {
       "Id": "S35",
-      "Glob": "WIM-Servicer-0.8.0.ps1",
+      "Glob": "WIM-Servicer-0.9.0.ps1",
       "Kind": "code",
       "Consumes": [
         "version-bump",
@@ -650,11 +650,61 @@
       "UpdateMode": "edit",
       "Verifier": "tests/test_crsi_optimizer.py",
       "CoverageStatus": "enumerated"
+    },
+    {
+      "Id": "S41",
+      "Glob": "catalog/classes.json",
+      "Kind": "registry",
+      "Consumes": [
+        "class-change",
+        "tier-change",
+        "schema",
+        "evidence-label",
+        "doc-new"
+      ],
+      "Applicability": "always",
+      "Authority": "normative",
+      "UpdateMode": "edit",
+      "Verifier": "tests/test_class_registry.py",
+      "CoverageStatus": "enumerated"
+    },
+    {
+      "Id": "S42",
+      "Glob": "state/COVERAGE.json",
+      "Kind": "state",
+      "Consumes": [
+        "class-change",
+        "tier-change",
+        "schema",
+        "evidence-label"
+      ],
+      "Applicability": "always",
+      "Authority": "derived",
+      "UpdateMode": "edit",
+      "Verifier": "tests/test_class_registry.py",
+      "CoverageStatus": "enumerated"
+    },
+    {
+      "Id": "S43",
+      "Glob": "state/PROBLEMS.jsonl",
+      "Kind": "state",
+      "Consumes": [
+        "doc-new",
+        "schema",
+        "guard",
+        "test",
+        "evidence-label"
+      ],
+      "Applicability": "always",
+      "Authority": "evidence",
+      "UpdateMode": "edit",
+      "Verifier": "tests/test_class_registry.py",
+      "CoverageStatus": "enumerated"
     }
   ],
   "cross_references": {
     "coverage_artifact": "state/COVERAGE.json",
-    "coverage_status": "pending-stage-2",
+    "coverage_status": "present-stage-2",
     "markers_artifact": "state/MARKERS.json",
     "delta_artifact": "state/DELTA.jsonl"
   }

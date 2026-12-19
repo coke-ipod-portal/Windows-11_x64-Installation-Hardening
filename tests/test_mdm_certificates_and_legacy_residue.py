@@ -35,7 +35,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-0.8.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-0.9.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 README = ROOT / 'README.md'
 PREVIEW_TERMINAL = "Preview only: no log, backup, directory, mount or registry writes."
@@ -81,8 +81,8 @@ class ClaimsContract(unittest.TestCase):
         cls.by_id = {r[0]: r for r in cls.rows[1:]}
 
     def test_claims_pin_count(self):
-        # Pin tracks the directive-mandated claim additions (173 -> 198).
-        self.assertEqual(len(self.rows) - 1, 198)
+        # Pin tracks the directive-mandated claim additions (173 -> 198 -> 201).
+        self.assertEqual(len(self.rows) - 1, 201)
 
     def test_every_25th_claim_present_with_label_and_recheck(self):
         for cid, (label, recheck) in EXPECTED_CLAIMS.items():

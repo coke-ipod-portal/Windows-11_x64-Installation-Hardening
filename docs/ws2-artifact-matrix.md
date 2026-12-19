@@ -29,6 +29,63 @@ complete or behaviorally equivalent to a live endpoint. The only WS2 writes are 
 local Policies values also used by WS1; generic artifact removal remains prohibited. See the phase
 mapping below for shared helpers and offline limitations.
 
+## Component-class registry cross-reference (added 2026-12-19)
+
+`catalog/classes.json` (schema `classes/1`) is the normative component-class list; the
+category rows above map to its class IDs as follows. Membership, locators, linkage
+predicates and dispositions are defined by the registry, not by this matrix; this table
+only records which class owns which category. `state/COVERAGE.json` marks all classes
+`not-enumerable` until a Windows enumeration run executes (`gate:human`).
+
+| Matrix category | Registry class | Class name |
+|---|---|---|
+| 1 Entra join / registration | C01 | Join identity |
+| 2 MDM enrollment | C02 | MDM enrollment state |
+| 3 OMADM accounts | C02 | MDM enrollment state |
+| 4 Enrollment scheduled tasks | C06, C07 | EnterpriseMgmt tasks; other scheduled tasks |
+| 5 MDM device certificates | C23 | Certificates |
+| 6 Root / intermediate CAs | C23 | Certificates |
+| 7 Management agent / IME | C24 | Management agents |
+| 8 Pushed policies | C03 | PolicyManager tattoo |
+| 9 Per-user WAM / Workplace Join / token caches | C28, C35, C01 | Token metadata; work/school account residue; join identity |
+| 10 Provisioning packages | C05 | Provisioning packages |
+| 11 Event logs | C30 | Event channel config |
+| 12 Re-enrollment policy values | (catalogue policy rows, not a component class) | - |
+| 13 Autopilot device association (UEFI) | C32 | Autopilot v2 UEFI variables |
+| 14 DFCI variables | C33 | DFCI variables |
+| 15 First-boot staging surface | C34 | Setup and workflow scripts |
+
+The numbered categories above do not exhaust the registry. The remaining 21
+classes are mapped here so **every registry class ID appears in this matrix**
+(spec section 24.7 invariant 3). "Registry-normative" means this matrix has no
+row for the class: its `Locators`, `Enumeration`, `Disposition`, `Tier` and
+`Window` in `catalog/classes.json` govern its G3 read-only inventory, and
+`state/COVERAGE.json` carries its coverage status.
+
+| Registry class | Class name | Where this matrix addresses it |
+|---|---|---|
+| C04 | Autopilot state | Target end-state row "Autopilot (classic + device preparation local state)" |
+| C08 | Services | Target end-state row "Services" |
+| C09 | Drivers and DriverStore | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C10 | Provisioned APPX | Target end-state row "Provisioned Appx / capabilities (WS1-only)" |
+| C11 | APPX per-user registration | Target end-state row "Provisioned Appx / capabilities (WS1-only)" (per-user registration is Tier B/C runtime) |
+| C12 | Package types | Target end-state row "Provisioned Appx / capabilities (WS1-only)" (framework/dependency limits) |
+| C13 | MSI and legacy installs | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C14 | Protocol handlers | Target end-state row "Enrollment deep-link handler (23rd increment)" covers the `ms-device-enrollment` member; other protocol handlers stay registry-normative |
+| C15 | Shell and program hooks | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C16 | File associations and default apps | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C17 | COM registrations | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+| C18 | Network hooks | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" covers the `hosts` member (see Network containment); WFP/DNS/NRPT members stay registry-normative |
+| C19 | VPN and RAS | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" |
+| C20 | Proxy and WinHTTP | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" |
+| C21 | Wi-Fi profiles | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" |
+| C22 | Firewall rules | Target end-state row "Network residue (Wi-Fi/VPN/proxy/firewall)" |
+| C25 | Optional features | Target end-state row "Provisioned Appx / capabilities (WS1-only)" |
+| C26 | Defender pushed state | Target end-state row "Policy tattoo & security baselines" |
+| C27 | WDAC and AppLocker | Target end-state row "Policy tattoo & security baselines" |
+| C29 | Accounts and groups | Target end-state row "Accounts & provisioning packages" |
+| C31 | Printers and ports | Not addressed by a row here; registry-normative WS1 read-only inventory (G3) |
+
 ## IR boundaries (mandatory)
 
 - This is **not** a complete APT response. Preserve evidence first; suspected nation-state compromise
@@ -49,9 +106,9 @@ file/hive inventory and image-applicable configuration work; it does not fabrica
 | WS2 phase | Live-machine path | Mounted-image path | Shared logic / convergence | What cannot be done offline |
 |---|---|---|---|---|
 | Inventory | Not implemented; live endpoint execution retired. | Read-only `Get-Offline*Inventory` of the mounted file tree and loaded SYSTEM/SOFTWARE hives; optional JSON report plus digest. | Reuses WS1's offline inventory and hive readers; no incident-selection semantics. | Current join/tenant state, tokens/WAM, current user, running services, event logs, or live policy state. |
-| Plan | Not implemented. | Hash-bound, image-root-bound configuration plan containing only curated policy rows; no incident identifiers or enrollment selection. | Same `Get-WS2ReEnrollmentPolicyRows` catalogue, evidence labels, and offline inventory hash. | Linkage of artifacts to an active live enrollment or plan of local endpoint removal. |
+| Plan | Not implemented. | Hash-bound (inventory + component-class registry + coverage SHA-256), image-root-bound configuration plan containing only curated policy rows; no incident identifiers or enrollment selection. | Same `Get-WS2ReEnrollmentPolicyRows` catalogue, evidence labels, and offline inventory hash. | Linkage of artifacts to an active live enrollment or plan of local endpoint removal. |
 | Risk gate | Not implemented. | `Get-WS2OfflineRiskGateSummary` checks/records an operator acknowledgment of an independent image recovery source, mount/hive cleanup, and commit/discard recovery. | Shared general refusal mechanics only; live sign-in risk is not reused. | Sign-in, account lockout, management, BitLocker escrow, network/VPN, and EDR risk. |
-| Apply | Not implemented. | Requires reviewed `-PlanPath` + matching `-PlanHash`, matching current offline inventory, explicit offline policy authorizations, recovery-source gate, `ShouldProcess`, and writes only the three allowlisted values. Artifact deletion is refused/not implemented. | Same policy row helper and offline add/readback validators as WS1. | Unenrollment, join leave, tenant-side changes, incident-specific artifact removal, runtime behaviors. |
+| Apply | Not implemented. | Requires reviewed `-PlanPath` + matching `-PlanHash`, matching current offline inventory, component-class registry, and coverage hashes, explicit offline policy authorizations, recovery-source gate, `ShouldProcess`, and writes only the three allowlisted values. Artifact deletion is refused/not implemented. | Same policy row helper and offline add/readback validators as WS1. | Unenrollment, join leave, tenant-side changes, incident-specific artifact removal, runtime behaviors. |
 | Re-enrollment reduction | Not implemented. | Writes `AutoEnrollMDM=0`, `DisableRegistration=1`, and `BlockAADWorkplaceJoin=1` only to the mounted SOFTWARE hive. | Same three sourced Policies rows as WS1; subset of WS1 AntiMDM catalogue. | Guaranteed enrollment prevention or control over user, domain, provisioning, firmware, or online tenant workflows. |
 | Verify | Not implemented. | Rereads the three values from the mounted SOFTWARE hive and reports pass/fail; hives are unloaded in `finally`. | `Test-OfflinePolicyValue` and same row definitions as Apply. | Runtime effectiveness, boot/OOBE behavior, or server-side state. |
 | Rollback | Not implemented. | Discard the mount or restore the verified WS1 working copy; no live artifact rollback is claimed. | WS1 image recovery path. | Recreating server-side enrollment or undoing runtime actions that have not occurred. |

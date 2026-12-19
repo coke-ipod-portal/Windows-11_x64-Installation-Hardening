@@ -1,6 +1,6 @@
-# Operator runbook: WIM-Servicer-0.8.0.ps1 (offline WIM servicing)
+# Operator runbook: WIM-Servicer-0.9.0.ps1 (offline WIM servicing)
 
-**Status:** operator guidance tied to the current script (`WIM-Servicer-0.8.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remains not run.
+**Status:** operator guidance tied to the current script (`WIM-Servicer-0.9.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remains not run.
 
 ## 1) Scope (binding, unless explicitly changed)
 
@@ -34,6 +34,18 @@ The 177 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 - The three WindowsAI rows (`DisableImageCreator` / `DisableCocreator` / `DisableGenerativeFill`) inherit a non-`Policies\...` path convention (`Microsoft\Windows\CurrentVersion\Policies\Paint`) from the pre-refactor script and are preserved verbatim, not silently normalized. **Confirm the intended path with the operator before production use** (see claim `WS1-CATALOGUE-PAINT-001`).
 - Adding/editing rows: edit `WIM-Servicer-Catalogue.json` or an explicitly reviewed custom file (never the inline globals). The loader re-validates the captured snapshot on every run (schema, contiguous positions, path/name non-empty, type/data consistency, unique hive+path+name, contiguous position slots 0..162) and **throws** on any violation rather than applying a partially-populated catalogue. Always re-run `python3 verify.py` (or, for a narrower rerun, `python3 tools/turn_check.py --fast`) after editing the catalogue.
 
+The component-class registry (`catalog/classes.json`, schema `classes/1`, classes
+C01..C35) is read on every offline run; WS1 accepts `-ClassRegistryPath <path>` (defaults
+to `catalog\classes.json` next to the script) with the same path discipline as
+`-CataloguePath`: FileSystem provider, existing normal `.json` leaf, no reparse points,
+strict UTF-8, and a schema/row-shape validation (`classes/1`, unique `Cnn` IDs, required
+fields and enum values) that refuses the run before any write. The manifest envelope
+records `class_registry_path`, `class_registry_sha256`, `class_registry_schema` and
+`class_registry_rows`, so a later plan can detect that the registry changed since this
+run was reviewed. WS2 rejects this offline-only parameter. Coverage truth for the
+registry lives in `state/COVERAGE.json` (all classes `not-enumerable` until a Windows
+enumeration run executes).
+
 ## 3) Prerequisites (operator/human gate)
 
 - Windows host, elevated PowerShell ("Run as administrator"), **Windows PowerShell 5.1 Desktop x64** (script enforces). DISM available (`$env:SystemRoot\System32\dism.exe`) and must support the target image.
@@ -60,7 +72,7 @@ The 177 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 
 ```powershell
 # Preview only: no log, backup, directory, mount, or registry writes.
-.\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WhatIf
+.\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WhatIf
 ```
 
 Expected: script validates host/admin/args, accepts the positive operator-supplied index without native DISM enumeration/metadata validation, prints plan (including omissions and planned paths), lists "Would set ..." entries, prints `Preview only: no log, backup, directory, mount or registry writes.` and exits without creating script-owned log/backup/working-copy/mount/registry changes. It emits `Preview: no native DISM command is invoked`. An omitted/zero index is refused before prompting; a positive index is not evidence of validity. If you pass `-LogPath` with `-WhatIf`, preview still performs no script-owned writes. For maximum scope in one flag, add `-KitchenSink`: the run log discloses `-KitchenSink enabled maximum explicit opt-ins: ...` listing every expanded switch (reversible capability switches, default-off catalogue gates, unverified options, and the destructive-write staging `-StageFirstBootPayload`/`-StageFirstLogonTask`/`-ConfirmNvramAggressiveDeletion` with `-NvramMode Aggressive`), and the plan shows each resulting line (WPBT opt-in write, first-boot emission plan, gated catalogue rows). Every expanded flag can be opted back out with an explicit `-<name>:$false`, and an explicit `-NvramMode:<value>` keeps your mode; `Skip*`, `-Discard`, `-Force`, `-SkipVerification`, WS2-set parameters, and operator-supplied values such as `-EgressBlockListPath` are never set.
@@ -68,7 +80,7 @@ Expected: script validates host/admin/args, accepts the positive operator-suppli
 ## 6) Discard rehearsal (real servicing, no commit), recommended before commit
 
 ```powershell
-.\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
+.\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
 ```
 
 Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerShell preference; script sets confirm behavior only after approval for cleanup safety), creates `<WorkingCopyPath>.bak` (fails if it exists) and verifies SHA-256 match before mount, mounts image, performs read-only inventories, loads/unloads hives, applies registry writes to mounted offline hives, verifies readback (unless `-SkipVerification`), unloads hives before unmount, then DISM unmounts with `/Discard`. Source WIM content should remain unchanged; verify by comparing source hash before/after. Treat "DISM reported successful discard" as requiring your own hash/check before use.
@@ -76,7 +88,7 @@ Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerSh
 ## 7) Apply (commit), only after preview, discard rehearsal and backups check out
 
 ```powershell
-.\WIM-Servicer-0.8.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -LogPath C:\logs\wim-servicer-apply.log -Confirm
+.\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -LogPath C:\logs\wim-servicer-apply.log -Confirm
 ```
 
 Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Commit /CheckIntegrity` (only when not `-Discard` and not `-WhatIf`). The commit is applied to `C:\work\serviced.wim`; the source `install-copy.wim` remains unchanged. `-Confirm` (or `-WhatIf`) is required by the confirmation contract for commit-capable runs; without an approved `ShouldProcess` decision the script exits without mounting or writing. The log reports writes/verification counts and `committed: True`. A failed verification refuses commit (`throw` before commit path). A failed hive unload is treated as error and commit is not taken.

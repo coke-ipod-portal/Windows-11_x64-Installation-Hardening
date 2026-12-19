@@ -8,7 +8,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.8.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-0.9.0.ps1"
 POWERSHELL_HARNESS = ROOT / "tests" / "parse-powershell51.ps1"
 
 
@@ -663,7 +663,7 @@ class PowerShellSourceContractTests(unittest.TestCase):
 
     def test_product_ps1_preserves_utf8_bom(self):
         raw = PRODUCT.read_bytes()
-        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "WIM-Servicer-0.8.0.ps1 must retain UTF-8 BOM (edit tools may strip it)")
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "WIM-Servicer-0.9.0.ps1 must retain UTF-8 BOM (edit tools may strip it)")
 
     def test_product_ps1_bom_guard_rejects_stripped_bom_negative_control(self):
         raw = PRODUCT.read_bytes()

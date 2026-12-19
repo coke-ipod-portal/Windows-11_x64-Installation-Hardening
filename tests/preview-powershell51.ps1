@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$scriptPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\WIM-Servicer-0.8.0.ps1'))
+$scriptPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\WIM-Servicer-0.9.0.ps1'))
 if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
     throw "Product script not found: $scriptPath"
 }
@@ -592,6 +592,13 @@ try {
     if (-not (Test-ServicerPathEquals -Actual $envelope.image_file -Path $manifestWorkingCopyPath) -and $envelope.image_file -cne $manifestCopyExpected) { throw "Manifest image_file does not match the working-copy target: '$($envelope.image_file)' (expected '$manifestWorkingCopyPath' or '$manifestCopyExpected')." }
     if (-not (Test-ServicerPathEquals -Actual $envelope.catalogue_path -Path $catalogueCopy) -or $envelope.catalogue_sha256 -cne $catalogueHash -or $envelope.catalogue_schema_version -cne '1') { throw "Manifest catalogue path/hash/schema did not match the captured custom file: '$($envelope.catalogue_path)' (expected '$catalogueCopy' or '$catalogueExpectedPath'); '$($envelope.catalogue_sha256)' (expected '$catalogueHash'); '$($envelope.catalogue_schema_version)'." }
     Assert-EqualSha256 -Expected $catalogueHash -Actual (Get-FileHash -LiteralPath $catalogueCopy -Algorithm SHA256 -ErrorAction Stop).Hash -Context 'Custom catalogue after manifest run'
+    $classRegistrySource = Join-Path $PSScriptRoot '..\catalog\classes.json'
+    $classRegistryHash = (Get-FileHash -LiteralPath $classRegistrySource -Algorithm SHA256 -ErrorAction Stop).Hash
+    if ($envelope.PSObject.Properties.Name -notcontains 'class_registry_sha256' -or [string]::IsNullOrWhiteSpace([string]$envelope.class_registry_sha256)) { throw 'Manifest class_registry_sha256 is missing.' }
+    if ($envelope.class_registry_sha256 -cne $classRegistryHash) { throw "Manifest class_registry_sha256 '$($envelope.class_registry_sha256)' does not match catalog\classes.json '$classRegistryHash'." }
+    if ($envelope.class_registry_schema -ne 'classes/1') { throw "Manifest class_registry_schema unexpected: '$($envelope.class_registry_schema)'." }
+    $classRegistryExpectedRows = @((Get-Content -LiteralPath $classRegistrySource -Raw -Encoding UTF8 | ConvertFrom-Json).classes).Count
+    if ($envelope.class_registry_rows -ne $classRegistryExpectedRows) { throw "Manifest class_registry_rows '$($envelope.class_registry_rows)' does not match catalog\classes.json ($classRegistryExpectedRows)." }
     for ($li = 1; $li -lt $manifestLines.Count; $li++) {
         $null = $manifestLines[$li] | ConvertFrom-Json
     }

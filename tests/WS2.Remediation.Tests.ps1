@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    Pester tests for the WS2 shared helper functions in WIM-Servicer-0.8.0.ps1.
+    Pester tests for the WS2 shared helper functions in WIM-Servicer-0.9.0.ps1.
 
 .DESCRIPTION
     R4 (Pester): this file covers the pure helpers and mocked adapter behavior defined in
-    the single production script (WIM-Servicer-0.8.0.ps1); destructive operations are not
+    the single production script (WIM-Servicer-0.9.0.ps1); destructive operations are not
     executed here. The separate WIM-Servicer.DotSource.Tests.ps1 covers mocked rollback,
     discovery and offline phase outcomes. Windows runtime and real endpoint/image coverage
     remain an R7 gate.
@@ -32,7 +32,7 @@ else { $global:WS2TestRepoRoot = (Get-Location).Path }
 # Note: Pester 5 discards functions defined during Discovery (file scope) before
 # executing Describe/It (Run scope). Each Describe block dot-sources the script
 # inside its own BeforeAll so functions and Mock targets share the Run scope.
-$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-0.8.0.ps1'
+$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-0.9.0.ps1'
 if (-not (Test-Path -LiteralPath $global:WS2ProductScript -PathType Leaf)) {
     throw ('WS2 product script not found: {0}' -f $global:WS2ProductScript)
 }
@@ -46,9 +46,10 @@ Describe 'WS2 product script dot-source' {
     It 'loads the product script and exposes every required function' {
         $requiredCommandNames = @(
             'New-HardeningRunId', 'Get-Sha256FileHex', 'Get-Sha256StringHex', 'Add-FileLine',
+            'Get-WS2PlanRegistryBinding', 'Assert-WS2PlanRegistryBinding',
             'Write-JsonEventLogLine', 'Write-HumanTranscriptLine', 'Export-EvidenceManifest',
             'Import-SettingsCatalogue', 'ConvertTo-RegistryValueSnapshot', 'Get-RegistryValueRestorePlan',
-            # adapter surface defined in WIM-Servicer-0.8.0.ps1
+            # adapter surface defined in WIM-Servicer-0.9.0.ps1
             'Assert-AllowListedPolicyValue', 'Read-RegistryPolicyValueState',
             'Save-RegistryPolicyValueSnapshot', 'Set-RegistryPolicyValueState',
             'Remove-RegistryPolicyValueState', 'Remove-NewEmptyRegistryPolicyKey',
@@ -534,5 +535,106 @@ Describe 'Get-PolicyCatalog default-off gates (review P3, P4-14)' {
         $EnableRemoteManagementWinRM = $false
         $ids2 = Get-TestCatalogueIds
         $ids2 | Should -Not -Contain 'W1-0134'
+    }
+}
+
+
+Describe 'WS2 plan registry and coverage binding (spec sections 8/13)' {
+    BeforeAll {
+        # Dot-source in Run scope (same pattern as the shared-helper Describe).
+        . $global:WS2ProductScript
+        if (-not (Get-Command -Name Get-WS2PlanRegistryBinding -CommandType Function -ErrorAction SilentlyContinue)) {
+            throw 'Get-WS2PlanRegistryBinding failed to load inside BeforeAll.'
+        }
+    }
+
+    It 'Get-WS2PlanRegistryBinding returns the current registry and coverage hashes' {
+        $binding = Get-WS2PlanRegistryBinding
+        $binding.ClassRegistrySha256 | Should -Match '^[0-9a-f]{64}$'
+        $binding.CoverageSha256 | Should -Match '^[0-9a-f]{64}$'
+        $regFile = Join-Path $global:WS2TestRepoRoot 'catalog\classes.json'
+        $covFile = Join-Path $global:WS2TestRepoRoot 'state\COVERAGE.json'
+        (Get-FileHash -LiteralPath $regFile -Algorithm SHA256).Hash.ToLowerInvariant() |
+            Should -Be $binding.ClassRegistrySha256
+        (Get-FileHash -LiteralPath $covFile -Algorithm SHA256).Hash.ToLowerInvariant() |
+            Should -Be $binding.CoverageSha256
+        $binding.ClassRegistryPath | Should -Be $regFile
+        $binding.CoveragePath | Should -Be $covFile
+    }
+
+    It 'Assert-WS2PlanRegistryBinding accepts a plan bound to the current files' {
+        $binding = Get-WS2PlanRegistryBinding
+        $plan = [pscustomobject]@{
+            ClassRegistrySha256 = $binding.ClassRegistrySha256
+            CoverageSha256 = $binding.CoverageSha256
+        }
+        { Assert-WS2PlanRegistryBinding -ReviewedPlan $plan } | Should -Not -Throw
+    }
+
+    It 'Assert-WS2PlanRegistryBinding refuses a plan with no binding (negative control)' {
+        $plan = [pscustomobject]@{ Phase = 'Plan' }
+        { Assert-WS2PlanRegistryBinding -ReviewedPlan $plan } |
+            Should -Throw '*carries no ClassRegistrySha256 binding*'
+        $planRegistryOnly = [pscustomobject]@{ ClassRegistrySha256 = ('0' * 64) }
+        { Assert-WS2PlanRegistryBinding -ReviewedPlan $planRegistryOnly } |
+            Should -Throw '*carries no CoverageSha256 binding*'
+    }
+
+    It 'Assert-WS2PlanRegistryBinding refuses a tampered registry hash (negative control)' {
+        $binding = Get-WS2PlanRegistryBinding
+        $tampered = '0' * 64
+        if ($tampered -ieq $binding.ClassRegistrySha256) { $tampered = '1' * 64 }
+        $plan = [pscustomobject]@{
+            ClassRegistrySha256 = $tampered
+            CoverageSha256 = $binding.CoverageSha256
+        }
+        { Assert-WS2PlanRegistryBinding -ReviewedPlan $plan } |
+            Should -Throw '*component-class registry hash differs*'
+    }
+
+    It 'Assert-WS2PlanRegistryBinding refuses a tampered coverage hash (negative control)' {
+        $binding = Get-WS2PlanRegistryBinding
+        $tampered = '0' * 64
+        if ($tampered -ieq $binding.CoverageSha256) { $tampered = '1' * 64 }
+        $plan = [pscustomobject]@{
+            ClassRegistrySha256 = $binding.ClassRegistrySha256
+            CoverageSha256 = $tampered
+        }
+        { Assert-WS2PlanRegistryBinding -ReviewedPlan $plan } |
+            Should -Throw '*coverage artifact hash differs*'
+    }
+
+    It 'Get-WS2PlanRegistryBinding refuses (PlanFailed) when the registry file is missing' {
+        # Real refusal path: dot-source a scratch COPY of the product so the
+        # helper's $PSScriptRoot resolves to a root with no catalog\classes.json,
+        # then restore the repo copy so later assertions hash the real files.
+        $scratch = Join-Path $env:TEMP ('ws2-bind-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $scratch -Force | Out-Null
+        try {
+            Copy-Item -LiteralPath $global:WS2ProductScript -Destination (Join-Path $scratch 'WIM-Servicer-0.9.0.ps1')
+            { . (Join-Path $scratch 'WIM-Servicer-0.9.0.ps1'); Get-WS2PlanRegistryBinding } |
+                Should -Throw '*component-class registry not found*'
+        }
+        finally {
+            Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+            . $global:WS2ProductScript
+        }
+    }
+
+    It 'Get-WS2PlanRegistryBinding refuses (PlanFailed) when the coverage artifact is missing' {
+        # Scratch root WITH a registry file but WITHOUT state\COVERAGE.json:
+        # the coverage refusal is the second guard in the same helper.
+        $scratch = Join-Path $env:TEMP ('ws2-cov-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path (Join-Path $scratch 'catalog') -Force | Out-Null
+        try {
+            Copy-Item -LiteralPath $global:WS2ProductScript -Destination (Join-Path $scratch 'WIM-Servicer-0.9.0.ps1')
+            Copy-Item -LiteralPath (Join-Path $global:WS2TestRepoRoot 'catalog\classes.json') -Destination (Join-Path $scratch 'catalog\classes.json')
+            { . (Join-Path $scratch 'WIM-Servicer-0.9.0.ps1'); Get-WS2PlanRegistryBinding } |
+                Should -Throw '*coverage artifact not found*'
+        }
+        finally {
+            Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+            . $global:WS2ProductScript
+        }
     }
 }

@@ -17,7 +17,7 @@ from ws1_catalogue_schema import EXPECTED_STATIC_ROWS, load_catalogue
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGUE = ROOT / 'WIM-Servicer-Catalogue.json'
 README = ROOT / 'README.md'
-SCRIPT = ROOT / 'WIM-Servicer-0.8.0.ps1'
+SCRIPT = ROOT / 'WIM-Servicer-0.9.0.ps1'
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 
 

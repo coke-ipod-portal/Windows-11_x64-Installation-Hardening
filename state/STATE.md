@@ -1,23 +1,18 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice — 29th increment (2026-12-19): spec section 23/24 stage-0 propagation scaffolding (854 tests); PR #31 OPEN
+## Current slice — 38th increment (2026-12-19): stage-9 Area 4 checklist fill (914 tests); PR #32 OPEN
 
-**Directive:** standing defensive-Windows-engineering spec re-read. The repository was stale relative to spec sections 23/24: it had no surface registry, no fixed-area checklist skeleton, no marker inventory, and no change manifest. Close the stage-0 gap with documentation/contract artifacts only; no production behavior changes. Spec-precedence and safety rules unchanged (never restructure working code merely to match a prompt).
+**Directive:** standing defensive-Windows-engineering spec re-read. Stage 9 proceeds one area per batch (section 24.6); Area 4 (boot the serviced image and confirm runtime state) was the next open area and its execution contract exists in R7 checklist B6-B7. Fill it from committed artifacts, flip its inventory state, keep the fill-state contracts green, and repoint CI pins to the new content pair.
 
-**Intake:** clean tree on `arena/c8ee6ee3-windows-11-x64-installation-ha` @ base `330b811` (merge of PR #30). Baseline battery green before any edit: 835 tests OK(5), `validate_state` 0, `turn_check --fast` 0 + `--mutate` 0, `verify.py` 20 pass + 1 skip, optimizer `run --suite all` 100.0/100.0, `resume_brief` PASS. Prior state files cited `arena/d5451532-…`; after the green current-branch pair the branch/CI pins were repointed to `arena/c8ee6ee3-…` / `7973e59` (ledger `IMPL-CI-REPOINT-29-2026-12-19`, queue `STATE-REFRESH-BRANCH-001` closed). CI at head: `7973e59` runs `50431419805` + `50431455415` (push + pull_request, both green 5/5).
+**Intake:** clean - HEAD `cc11eb5` (37th closeout), tree empty, HANDOFF matched gh reality (PR #32 at head `cc11eb5`, 10/10 green, both closeout runs success), resume PASS; no P8 anomaly this turn. PROBLEMS read in full (P1..P13, all accepted; P8 stays at 4 attempts).
 
-**Implemented (documentation/contract only):**
-- `catalog/surfaces.psd1` — 40 surface rows, schema `surfaces/1`, required fields `Id/Glob/Kind/Consumes/Applicability/Authority/UpdateMode/Verifier/CoverageStatus`; normative for propagation.
-- `state/SURFACES.json` — persisted enumeration mirroring the registry, with cross-references to `state/COVERAGE.json` (pending stage 2), `state/MARKERS.json`, `state/DELTA.jsonl`.
-- `docs/CHECKLIST.md` — the fixed 12-area skeleton from spec section 23 with 84 `<!-- propagate:CHK-NN:slot -->` markers (7 slots per area) plus the required scaffolding. All markers open by design; no readiness claimed.
-- `state/MARKERS.json` — 84 open marker entries with per-slot legitimate change kinds and `manifest_sha256` over the canonical entry list (`e41ccadc8a778a90…`).
-- `state/DELTA.jsonl` — `CHG-0001` derived from ledger row `IMPL-PROP-STAGE0-29-2026-12-19`; status `propagated`; surfaces `S10/S23/S31/S32/S33`.
-- `tests/test_propagation_stage0.py` — 19 contracts with negative controls (missing field, unknown enum, broken glob, duplicate id, malformed marker, missing marker, destination-less DELTA row, invalid DELTA status).
+**Implemented:**
+- `docs/CHECKLIST.md`: banner -> "Stage 9 in progress - 28 of 84 filled (Areas 1-4), 56 open"; Area 4's seven markers replaced by seven `**slot:**` lines sourced from B6-B7 - command sequences the B6 attach/boot/OOBE/sign-in action on a disposable VM and the B7 runtime readback (manifest/catalogue path-type-data comparison with `reg query`, `gpresult`/`rsop.msc` only where applicable, Event Viewer channel enumeration on the exact build before inspection); observation/passfail state the B6/B7 criteria (recorded observations not establishing compatibility or enrollment prevention, match/mismatch/not-applicable per setting, no absent-events-as-proof); timeout uses the documented 60+20-minute budgets; abort/evidence/recovery give ordered steps with identifier redaction; every line ends `(change: CHG-0003)`.
+- `state/MARKERS.json`: CHK-04 entries -> state `filled` + change_id `CHG-0003`; `manifest_sha256` recomputed (56 open / 28 filled; 84/12 unchanged).
+- README propagation paragraph -> Areas 1-4 filled, 56 open. Fill-state tests needed no change (area-agnostic); count pin stays **914**.
 
-**Data/contracts:** no catalogue, dossier, claim, class, or code change. LEDGER 171 -> **172**. CLAIMS stays **198**. QUEUE **7** (all blocked). README R0 pin 835 -> **854**; README docs list gains `docs/CHECKLIST.md` and `catalog/surfaces.psd1`; `verify.py` required-deliverables gains the six new artifacts.
+**Data:** DELTA `CHG-0010` (S10,S01,S39); ledger `IMPL-STAGE9-CHK04-38-2026-12-19` (LEDGER **183** / DELTA **10**); CLAIMS **201** unchanged; QUEUE 7 blocked; no catalogue/COVERAGE changes (35 `not-enumerable`, gate:human).
 
-**Receipts (local, this turn):** **854 tests OK(5)** (835 + 19); `validate_state` OK (LEDGER **172** / CLAIMS **198**); `turn_check --fast` 0 + `--mutate` 0; `verify.py` **20 PASS + 1 SKIP**; optimizer `run --suite all` final **100.0/100.0**; `resume_brief` PASS; README pin **854**; GUARDS 20/20; `git diff --check` clean. No PowerShell runtime locally, so R1/R2/R4/R5/R5b remain windows-latest CI rungs; R7 remains gate:human.
+**Receipts (local):** 914 tests OK(5); validate OK; turn_check --fast 0 + --mutate 0; verify 20+1; resume PASS; `git diff --check` clean. Content commit `d355e96` push run `50499706236` + pull_request `50499711967` both green 5/5.
 
-**Limitations:** the stage-0 skeleton intentionally leaves all 84 markers open; invariant "zero propagate markers remain" is a stage-9/10 stop condition, not a stage-0 claim. `state/COVERAGE.json`, `state/PROBLEMS.jsonl`, and the C01..C35 class registry do not exist yet (queue `CLASS-REGISTRY-COVERAGE-001`). No checklist step was executed.
-
-**Human validation (29th):** no new runtime surface; the stage-0 contracts are static and portable. Existing R7 checklist B1..B23 is unchanged.
+**Next:** closeout repoint + `STAGE9-CHK05-001` (Area 5 NVRAM fill) per `state/INTENT.json`; `CLASS-SWEEP-EXEC-002` stays Windows-gated; operator merge of PR #32 (operator-only); 56 markers remain open (no readiness claimed).

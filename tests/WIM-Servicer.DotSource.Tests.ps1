@@ -27,7 +27,7 @@ function global:Invoke-WimPesterChild {
 
 Describe 'WIM-Servicer dot-source is definitions-only' {
     It 'loads without dispatching an operation or writing into the isolated directory' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         if (-not (Test-Path -LiteralPath $productPath -PathType Leaf)) { throw 'WIM product script missing.' }
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
@@ -63,7 +63,7 @@ Describe 'WIM-Servicer dot-source is definitions-only' {
     }
 
     It 'accepts every real catalogue path and rejects traversal/provider/unauthorized paths without a hive' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'catalogue-path-guard.ps1'
@@ -98,7 +98,7 @@ foreach ($path in $bad) {
     }
 
     It 'rejects crossing OfflineImage and mounted-WIM parameter sets, and permits only a valid mounted-WIM preview' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         if (-not (Test-Path -LiteralPath $productPath -PathType Leaf)) { throw 'WIM product script missing.' }
         if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
@@ -158,7 +158,7 @@ foreach ($path in $bad) {
 
 Describe 'WS1 offline risk manifest and phase outcomes' {
     It 'writes reserved manifests from ordered and ordinary run dictionaries' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'ws1-manifest-dictionary'
         New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
@@ -192,7 +192,7 @@ if ($ordinary.Count -ne 1 -or ($ordinary[0] | ConvertFrom-Json).run_id -ne 'ordi
     }
 
     It 'serializes passing and failing risk checks and distinguishes discard, commit and empty selection' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'ws1-phase-contract'
         New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
@@ -249,7 +249,7 @@ if ($verify.status -ne 'Blocked') { throw 'Interrupted verification was not bloc
 
 Describe 'WS1 strict preview suppresses native DISM index inspection' {
     It 'does not invoke native index functions during preview and retains real validation' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'strict-preview.ps1'
         $wrapperText = @'
@@ -280,7 +280,7 @@ if ($index -ne 1 -or $global:Ws1IndexMockCalls -ne 2) { throw 'Real servicing di
 
 Describe 'WS1 catalogue snapshot binds planning and apply evidence' {
     It 'uses one explicit file snapshot and refuses invalid paths without native operations' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'catalogue-snapshot'
@@ -367,9 +367,34 @@ if (-not $provider) { throw 'Non-filesystem catalogue provider was accepted.' }
 $live = $false
 try { Assert-NotWs1Parameters -BoundParameters @{ CataloguePath = $copy } } catch { if ($_.Exception.Message -like "*WS2 refuses WS1 parameter '-CataloguePath'*" ) { $live = $true } else { throw } }
 if (-not $live) { throw 'WS2 accepted an offline catalogue path.' }
+$liveRegistry = $false
+try { Assert-NotWs1Parameters -BoundParameters @{ ClassRegistryPath = $copy } } catch { if ($_.Exception.Message -like "*WS2 refuses WS1 parameter '-ClassRegistryPath'*" ) { $liveRegistry = $true } else { throw } }
+if (-not $liveRegistry) { throw 'WS2 accepted a component-class registry path.' }
+$registryShipped = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath('__REGISTRY__')
+$registryDefault = Read-ClassRegistrySnapshot
+$registryExpectedRows = @((Get-Content -LiteralPath $registryShipped -Raw -Encoding UTF8 | ConvertFrom-Json).classes).Count
+if ($registryDefault.Path -ne $registryShipped -or $registryDefault.Sha256 -ne (Get-FileHash -LiteralPath $registryShipped -Algorithm SHA256 -ErrorAction Stop).Hash -or $registryDefault.SchemaVersion -ne 'classes/1' -or $registryDefault.RowCount -ne $registryExpectedRows) { throw 'Default did not select the adjacent shipped component-class registry.' }
+$registryMissing = $false
+try { $null = Read-ClassRegistrySnapshot -Path (Join-Path '__OUT__' 'missing-registry.json') } catch { if ($_.Exception.Message -like '*Component-class registry not found*') { $registryMissing = $true } else { throw } }
+if (-not $registryMissing) { throw 'Missing class registry was silently accepted.' }
+$registryWrongSchema = Join-Path '__OUT__' 'registry-schema.json'
+[System.IO.File]::WriteAllText($registryWrongSchema, '{"schema":"other/1","classes":[]}', [System.Text.Encoding]::UTF8)
+$registrySchema = $false
+try { $null = Read-ClassRegistrySnapshot -Path $registryWrongSchema } catch { if ($_.Exception.Message -like '*declares schema*') { $registrySchema = $true } else { throw } }
+if (-not $registrySchema) { throw 'Unsupported registry schema was not refused.' }
+$registryNoRows = Join-Path '__OUT__' 'registry-empty.json'
+[System.IO.File]::WriteAllText($registryNoRows, '{"schema":"classes/1","classes":[]}', [System.Text.Encoding]::UTF8)
+$registryEmpty = $false
+try { $null = Read-ClassRegistrySnapshot -Path $registryNoRows } catch { if ($_.Exception.Message -like '*contains no class rows*') { $registryEmpty = $true } else { throw } }
+if (-not $registryEmpty) { throw 'A registry without class rows was accepted.' }
+$registryNotObject = Join-Path '__OUT__' 'registry-array.json'
+[System.IO.File]::WriteAllText($registryNotObject, '[{"schema":"classes/1"}]', [System.Text.Encoding]::UTF8)
+$registryArray = $false
+try { $null = Read-ClassRegistrySnapshot -Path $registryNotObject } catch { if ($_.Exception.Message -like '*must be a JSON object*') { $registryArray = $true } else { throw } }
+if (-not $registryArray) { throw 'A top-level array was accepted as a class registry.' }
 [Console]::WriteLine('CATALOGUE_SNAPSHOT_MOCK_OK')
 '@
-        $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__CATALOGUE__', $cataloguePath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
+        $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__CATALOGUE__', $cataloguePath.Replace("'", "''")).Replace('__REGISTRY__', (Join-Path $global:WimDotSourceRepoRoot 'catalog\classes.json').Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
         [System.IO.File]::WriteAllText($wrapper, $wrapperText, [System.Text.Encoding]::UTF8)
         $global:LASTEXITCODE = 0
         $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
@@ -381,7 +406,7 @@ if (-not $live) { throw 'WS2 accepted an offline catalogue path.' }
 
 Describe 'WS1 default-user catalogue rows and hive/scope contract' {
     It 'selects HKCU rows as default-user and refuses hive/scope mismatches' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'default-user-catalogue'
@@ -441,7 +466,7 @@ if (-not $threw) { throw 'HKCU row with machine scope was not refused by hive/sc
 
 Describe 'WS2 mounted-image incident-response warning' {
     It 'prints the required IR caution and states that WS2 only targets a mounted image' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'ir-warning.ps1'
         $wrapperText = @'
@@ -467,7 +492,7 @@ if ($text -match 'This tool only targets a live endpoint') { throw 'Negative con
 
 Describe 'WS1 offline provisioning package metadata inventory' {
     It 'bounds immediate package metadata, redacts names and never opens contents or follows links' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.8.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-0.9.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $root = Join-Path $TestDrive 'provisioning-inventory'
         New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null

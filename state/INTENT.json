@@ -1,30 +1,17 @@
 {
-  "schema": "intent/1",
-  "task": "Maintain single-file WIM-Servicer-0.8.0.ps1 (WS1 + nested WS2), CRSI+SIM optimizer as the autonomous offline work driver, section 5/18 state guards, R4/R5/R5b CI gates, honest state/R7 docs, and the section 23/24 propagation contracts.",
-  "current_slice": "29th increment (2026-12-19): spec section 23/24 stage 0. The repository had no surface registry, no fixed-area checklist skeleton, no marker inventory, and no change manifest; the class registry and state/COVERAGE.json are also absent and are recorded as the next slice. This increment is documentation/contract only and changes no production behavior. (1) catalog/surfaces.psd1: 40 surface rows (schema surfaces/1) with Id/Glob/Kind/Consumes/Applicability/Authority/UpdateMode/Verifier/CoverageStatus, mirrored to state/SURFACES.json with cross-references to state/COVERAGE.json (pending stage 2), state/MARKERS.json and state/DELTA.jsonl. (2) docs/CHECKLIST.md: the fixed 12-area skeleton from spec section 23 with 84 propagate markers (7 slots per area) plus the required scaffolding; all markers open by design. (3) state/MARKERS.json: 84 open marker entries with per-slot legitimate change kinds and a manifest_sha256 over the canonical entry list. (4) state/DELTA.jsonl: CHG-0001 derived from ledger row IMPL-PROP-STAGE0-29-2026-12-19, status propagated, surfaces S10/S23/S31/S32/S33. (5) tests/test_propagation_stage0.py: 19 contracts with negative controls for missing fields, unknown enums, broken globs, duplicate ids, malformed/missing markers, and destination-less/invalid-status DELTA rows. No checklist step is claimed performed; markers stay open until stage 9.",
-  "scope": "Single-file WIM-Servicer-0.8.0.ps1 (plus emitted first-boot payload here-string); stdlib-only optimizer/; state integrity gates under tools/ and tests/; propagation contracts under catalog/ and state/; no live-endpoint path.",
-  "acceptance_checks": [
-    "python3 -m unittest discover -s tests passes (854 tests incl. the 19 stage-0 propagation contracts; README count == discovery).",
-    "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip, and the required-deliverable list covers catalog/surfaces.psd1, docs/CHECKLIST.md, state/SURFACES.json, state/MARKERS.json, state/DELTA.jsonl, tests/test_propagation_stage0.py.",
-    "python3 tools/validate_state.py exits 0 including ledger (172 rows) and claims (198 rows) rules.",
-    "python3 tools/turn_check.py --mutate passes all four negative controls and the optimizer all-suite held-out curve reaches 100.0.",
-    "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5) for the content and repoint commits; head 7973e59 runs 50431419805 + 50431455415 both green 5/5.",
-    "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
+  "increment": "STAGE9-CHK04-001",
+  "intent": "Stage-9 fill, fourth batch (section 24.6, one area per batch): fill all seven CHK-04 slots (Area 4 - boot the serviced image and confirm runtime state) in docs/CHECKLIST.md with content derived from docs/human-validation-checklist.md steps B6-B7 (attach serviced working copy to a disposable VM, boot/OOBE/sign-in observation; runtime readback of manifest/catalogue settings with gpresult/rsop.msc only where applicable and build-local event-channel enumeration) and the README first-boot section; cite change_id CHG-0003 in every filled line; flip the seven CHK-04 entries in state/MARKERS.json from open to filled and recompute the inventory hash; update the CHECKLIST banner and README propagation paragraph to 28 of 84 filled / 56 open.",
+  "deliverables": [
+    "docs/CHECKLIST.md: banner -> 28 of 84 filled (Areas 1-4), 56 open; Area 4's seven markers replaced by seven **slot:** lines ending (change: CHG-0003) - command sequences the B6 attach/boot/OOBE/sign-in action and the B7 runtime readback (manifest/catalogue path-type-data comparison, gpresult/rsop.msc only where applicable, Event Viewer channel enumeration on the exact build first), observation/passfail state the B6/B7 criteria (recorded observations not establishing compatibility or enrollment prevention, match/mismatch/not-applicable per setting, no absent-events-as-proof), timeout uses the documented 60+20-minute budgets, abort/evidence/recovery give ordered steps with real paths",
+    "state/MARKERS.json: CHK-04 entries -> state filled + change_id CHG-0003; manifest_sha256 recomputed (56 open / 28 filled; 84/12 unchanged)",
+    "README.md: propagation-skeleton paragraph -> Areas 1-4 filled, 56 open; test-count pin unchanged at 914 (fill-state contracts area-agnostic)",
+    "state/DELTA.jsonl CHG-0010 (S10,S01,S39) + state/LEDGER.jsonl IMPL-STAGE9-CHK04-38-2026-12-19 (append-only)",
+    "Closeout: HANDOFF/STATE/TURNLOG Turn 38/INTENT COMPLETED/BLOCKERS CI repoint; green CI pairs at content and closeout heads"
   ],
-  "rollback": "All changes are isolated on the current session branch and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. The PR opened from this branch at closeout is the merge vehicle; closing it (operator-only) reverses the external write.",
-  "final_status": "IN_PROGRESS",
-  "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human. Current session branch arena/c8ee6ee3-windows-11-x64-installation-ha @ 330b811; content commit 7973e59; PR #31 OPEN; CI at head runs 50431419805 + 50431455415 both green 5/5. Prior-session branch citations were repointed on 2026-12-19.",
-  "next_slice": {
-    "id": "CLASS-REGISTRY-COVERAGE-001",
-    "title": "Implement the C01..C35 component-class registry and the state/COVERAGE.json coverage contract",
-    "goal": "G3",
-    "tier": "A (read-only enumeration)",
-    "acceptance_checks": [
-      "catalog/classes.json (or .psd1) carries schema-valid rows C01..C35 with Id/Name/Locators/Enumeration/LinkagePredicate/Disposition/Tier/Window/SafetyClass/Evidence/ClaimsId/SkipHow and the section 9 required Limitations",
-      "state/COVERAGE.json records per-class status, member count, disposition counts, evidence pointer and residual, cross-referenced from state/SURFACES.json",
-      "state/PROBLEMS.jsonl exists with the section 4 problem-memory row contract and the inherited problems re-keyed",
-      "Tests prove every class terminates in exactly one coverage status, every member has a disposition, and the registry hash is pinned into the run manifest"
-    ],
-    "rollback": "Additive data/test artifacts on the current session branch; reversible per commit."
-  }
+  "rationale": "Stage 9 proceeds in area order; Area 4 is next. CHG-0003 is the cited change because B6/B7's readback compares against the manifest evidence fields and PhaseGate guards it introduced - the machinery these steps exercise - and its kinds (guard, test, evidence-label, doc-new) fit all seven slot change_kinds; the fill content itself comes from the committed R7 checklist B6-B7 and README first-boot section, the artifacts the steps will actually exercise. No product code changes; the fill documents the contract and does not claim execution.",
+  "evidence_labels": "EXPECTED for planned work (recorded before execution); VERIFIED labels attach only to executed results in closeout records. Per-slot change-kind lists remain advisory (state/DELTA.jsonl carries no kind field) - recorded, not silently assumed.",
+  "next_slice": "STAGE9-CHK05-001 - fill Area 5 (NVRAM dump, deletion, survival, restore), then areas in order (56 markers open after this batch); CLASS-SWEEP-EXEC-002 stays queued as the Windows-gated slice.",
+  "scope_bounds": "Stage 9 only (no product code, no behavior change); one area per batch; no marker regeneration; no readiness claim while any marker is open; no branch create/switch/merge/force-push; append-only state files; never claim a checklist step was executed; intake was clean this turn (HEAD cc11eb5, no P8 anomaly).",
+  "status": "COMPLETED",
+  "receipts": "914 tests OK(5); validate OK (LEDGER 183 / CLAIMS 201 / DELTA 10); turn_check --fast 0 + --mutate 0; verify 20+1; resume PASS; git diff --check clean; content commit d355e96 push run 50499706236 + pull_request run 50499711967 both green 5/5; Area 4 seven filled lines each cite CHG-0003; markers 28 filled / 56 open; README pin 914 tests; intake clean (HEAD cc11eb5); closeout repoint to the d355e96 pair."
 }

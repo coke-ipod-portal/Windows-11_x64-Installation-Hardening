@@ -6,8 +6,10 @@ fixed-area checklist skeleton (`docs/CHECKLIST.md`), the marker inventory
 (`state/MARKERS.json`), and the change manifest (`state/DELTA.jsonl`).
 
 They do NOT execute PowerShell and do NOT claim that any checklist step has been
-performed. At stage 0 every marker is open by design; readiness is claimed only
-after stage 9 fills or resolves every marker.
+performed. Markers move from `open` to `filled`/`resolved-na` only through the
+stage-9 protocol (content line ending in `(change: <change_id>)`, inventory state
+flipped in the same increment); readiness is claimed only after every marker has
+left `open`.
 """
 from __future__ import annotations
 
@@ -41,6 +43,10 @@ AREAS = tuple(f"CHK-{index:02d}" for index in range(1, 13))
 MARKER_RE = re.compile(
     r"^<!-- propagate:(CHK-\d\d):(%s) -->$" % "|".join(SLOTS)
 )
+FILLED_RE = re.compile(
+    r"^- \*\*(%s):\*\* .*\(change: (CHG-\d{4})\)$" % "|".join(SLOTS)
+)
+NA_RE = re.compile(r"^- not-applicable: \S")
 SLOT_KINDS = {
     "command": ["parameter-change", "exit-code", "class-change", "tier-change", "guard", "test", "doc-new"],
     "observation": ["class-change", "tier-change", "evidence-label", "doc-new"],
@@ -226,33 +232,101 @@ def check_surface_rows(surfaces):
 
 
 def parse_checklist(text: str):
-    """Return (areas, markers) or raise AssertionError on a malformed skeleton."""
+    """Classify every area as exactly one complete state (spec 24.7 invariant 12).
+
+    Returns ``(areas, open_markers, states)``:
+
+    - ``areas``: area headings in document order;
+    - ``open_markers``: ``[(CHK-id, slot)]`` for markers still open, in document
+      order (the canonical inventory order for open entries);
+    - ``states``: ``{CHK-id: {"kind": "open"|"filled"|"na",
+      "slots": [(slot, change_id_or_None)], "predicate": str|None}}``.
+
+    An area must be exactly one of: seven open markers in slot order, seven
+    filled slot lines in slot order each ending in ``(change: CHG-xxxx)``, or a
+    single ``not-applicable`` line. Mixed or partial areas raise AssertionError.
+    """
     lines = text.splitlines()
     areas = []
+    open_markers = []
+    states = {}
+    current_id = None
     markers = []
-    current = None
-    pending_slots = None
+    filled = []
+    na_lines = []
+
+    def close_block():
+        if current_id is None:
+            return
+        if markers and (filled or na_lines):
+            raise AssertionError(
+                f"{current_id} mixes open markers with filled/not-applicable content")
+        if na_lines and filled:
+            raise AssertionError(
+                f"{current_id} mixes not-applicable with filled content")
+        if na_lines:
+            if len(na_lines) != 1:
+                raise AssertionError(
+                    f"{current_id} has {len(na_lines)} not-applicable lines; expected 1")
+            states[current_id] = {"kind": "na", "slots": [],
+                                  "predicate": na_lines[0]}
+            return
+        source = filled if filled else markers
+        if len(source) != 7:
+            raise AssertionError(
+                f"{current_id} has {len(source)} slots; expected 7")
+        # markers entries are (CHK-id, slot); filled entries are (slot, change_id)
+        slots = [entry[0] if filled else entry[1] for entry in source]
+        if slots != list(SLOTS):
+            raise AssertionError(
+                f"{current_id} slot order/content wrong: {slots}")
+        if filled:
+            states[current_id] = {"kind": "filled", "slots": filled,
+                                  "predicate": None}
+        else:
+            states[current_id] = {"kind": "open",
+                                  "slots": [(slot, None) for slot in slots],
+                                  "predicate": None}
+            open_markers.extend((current_id, slot) for slot in slots)
+
     for line in lines:
         stripped = line.strip()
-        heading = re.match(r"^### (Area \d+ — .+)$", stripped)
+        heading = re.match(r"^### (Area (\d+) — .+)$", stripped)
         if heading:
-            if pending_slots is not None and len(pending_slots) != 7:
-                raise AssertionError(f"area {current} has {len(pending_slots)} markers; expected 7")
-            current = heading.group(1)
-            areas.append(current)
-            pending_slots = []
+            close_block()
+            areas.append(heading.group(1))
+            number = int(heading.group(2))
+            current_id = f"CHK-{number:02d}"
+            if current_id in states:
+                raise AssertionError(f"duplicate area heading for {current_id}")
+            markers, filled, na_lines = [], [], []
             continue
         marker = MARKER_RE.match(stripped)
         if marker:
-            if current is None:
+            if current_id is None:
                 raise AssertionError("marker appears before any area heading")
-            pending_slots.append((marker.group(1), marker.group(2)))
+            if marker.group(1) != current_id:
+                raise AssertionError(
+                    f"marker {marker.group(1)} appears inside {current_id}")
             markers.append((marker.group(1), marker.group(2)))
-        elif stripped.startswith("<!-- propagate:"):
+            continue
+        if stripped.startswith("<!-- propagate:"):
             raise AssertionError(f"malformed propagate marker: {stripped!r}")
-    if pending_slots is not None and len(pending_slots) != 7:
-        raise AssertionError(f"area {current} has {len(pending_slots)} markers; expected 7")
-    return areas, markers
+        if current_id is None:
+            continue
+        slot_line = FILLED_RE.match(stripped)
+        if slot_line:
+            filled.append((slot_line.group(1), slot_line.group(2)))
+            continue
+        if stripped.startswith("- **"):
+            raise AssertionError(
+                f"malformed or uncited filled slot line in {current_id}: {stripped[:70]!r}")
+        if NA_RE.match(stripped):
+            na_lines.append(stripped[len("- not-applicable: "):])
+    close_block()
+    if not states:
+        raise AssertionError("no area headings found")
+    return areas, open_markers, states
 
 
 def canonical_marker_entries(markers):
@@ -350,21 +424,29 @@ class SurfaceRegistryTests(unittest.TestCase):
 class ChecklistSkeletonTests(unittest.TestCase):
     def setUp(self):
         self.text = CHECKLIST.read_text(encoding="utf-8")
+        self.areas, self.open_markers, self.states = parse_checklist(self.text)
 
     def test_twelve_areas_and_eighty_four_markers(self):
-        areas, markers = parse_checklist(self.text)
-        self.assertEqual(len(areas), 12)
-        self.assertEqual(len(markers), 84)
-        numbers = {re.match(r"^Area (\d+) — ", area).group(1) for area in areas}
+        """Every area is one complete state and all 84 slots stay accounted for."""
+        self.assertEqual(len(self.areas), 12)
+        numbers = {re.match(r"^Area (\d+) — ", area).group(1) for area in self.areas}
         self.assertEqual(numbers, {str(index) for index in range(1, 13)})
+        self.assertEqual(set(self.states), set(AREAS))
+        total = sum(
+            7 if state["kind"] == "na" else len(state["slots"])
+            for state in self.states.values()
+        )
+        self.assertEqual(total, 84)
+        for area_id, state in self.states.items():
+            self.assertIn(state["kind"], {"open", "filled", "na"}, area_id)
 
     def test_every_area_carries_all_seven_slots_in_order(self):
-        areas, markers = parse_checklist(self.text)
-        by_area = {}
-        for area, slot in markers:
-            by_area.setdefault(area, []).append(slot)
-        for area in AREAS:
-            self.assertEqual(by_area[area], list(SLOTS), f"{area} slot order/content wrong")
+        for area_id, state in self.states.items():
+            if state["kind"] == "na":
+                self.assertTrue(state["predicate"], f"{area_id} na line lacks predicate")
+                continue
+            slots = [slot for slot, _ in state["slots"]]
+            self.assertEqual(slots, list(SLOTS), f"{area_id} slot order/content wrong")
 
     def test_scaffolding_sections_present(self):
         for heading in (
@@ -374,39 +456,137 @@ class ChecklistSkeletonTests(unittest.TestCase):
             self.assertIn(heading, self.text)
 
     def test_negative_control_malformed_marker_is_rejected(self):
+        live = re.search(r"<!-- propagate:(CHK-\d\d):command -->", self.text)
+        self.assertIsNotNone(live, "no live open command marker to corrupt")
         mutated = self.text.replace(
-            "<!-- propagate:CHK-01:command -->",
-            "<!-- propagate:CHK-01:cmd -->",
+            live.group(0),
+            f"<!-- propagate:{live.group(1)}:cmd -->",
             1,
         )
         with self.assertRaises(AssertionError):
             parse_checklist(mutated)
 
     def test_negative_control_missing_marker_is_rejected(self):
-        mutated = self.text.replace("<!-- propagate:CHK-01:timeout -->\n", "", 1)
+        live = re.search(r"<!-- propagate:CHK-\d\d:\w+ -->\n", self.text)
+        self.assertIsNotNone(live, "no live open marker to delete")
+        mutated = self.text.replace(live.group(0), "", 1)
         with self.assertRaises(AssertionError):
             parse_checklist(mutated)
+
+    def test_negative_control_partial_filled_area_is_rejected(self):
+        """Deleting one filled slot line must fail invariant 12 (no partial areas)."""
+        line = re.search(
+            r"^- \*\*timeout:\*\* .*\(change: CHG-\d{4}\)$",
+            self.text, re.M,
+        )
+        self.assertIsNotNone(line)
+        mutated = self.text.replace(line.group(0) + "\n", "", 1)
+        with self.assertRaises(AssertionError):
+            parse_checklist(mutated)
+
+    def test_negative_control_uncited_filled_line_is_rejected(self):
+        """A filled slot line without its change citation must fail."""
+        line = re.search(
+            r"^- \*\*abort:\*\* .*\(change: CHG-\d{4}\)$",
+            self.text, re.M,
+        )
+        self.assertIsNotNone(line)
+        stripped = re.sub(r" \(change: CHG-\d{4}\)$", "", line.group(0))
+        mutated = self.text.replace(line.group(0), stripped, 1)
+        with self.assertRaises(AssertionError):
+            parse_checklist(mutated)
+
+    def test_negative_control_mixed_marker_and_filled_is_rejected(self):
+        """An area mixing an open marker with filled content must fail."""
+        heading = re.search(r"^### Area 1 — .+$", self.text, re.M)
+        self.assertIsNotNone(heading)
+        mutated = self.text.replace(
+            heading.group(0) + "\n",
+            heading.group(0) + "\n<!-- propagate:CHK-01:command -->\n",
+            1,
+        )
+        with self.assertRaises(AssertionError):
+            parse_checklist(mutated)
+
+
+def load_delta_ids():
+    return {
+        json.loads(line)["change_id"]
+        for line in DELTA_JSONL.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    }
+
+
+def assert_inventory_matches(payload, states, open_markers, delta_ids):
+    """Inventory and document must describe the same fill state (invariant 14).
+
+    Shared core: the real test runs it against the committed artifacts; the
+    negative control runs it against a deliberately drifted copy.
+    """
+    entries = payload.get("markers", [])
+    canonical = [(area, slot) for area in AREAS for slot in SLOTS]
+    actual = [(entry["area"], entry["slot"]) for entry in entries]
+    if actual != canonical:
+        raise AssertionError("state/MARKERS.json is not in canonical area/slot order")
+    doc_open = [
+        (entry["area"], entry["slot"]) for entry in entries
+        if entry.get("state") == "open"
+    ]
+    if doc_open != list(open_markers):
+        raise AssertionError(
+            "open inventory entries drifted from the markers still in docs/CHECKLIST.md")
+    for entry in entries:
+        state = entry.get("state")
+        area_id, slot = entry["area"], entry["slot"]
+        area_state = states.get(area_id)
+        if area_state is None:
+            raise AssertionError(f"{area_id} missing from the checklist document")
+        if state == "filled":
+            if area_state["kind"] != "filled":
+                raise AssertionError(
+                    f"{entry['marker']} marked filled but {area_id} is {area_state['kind']}")
+            if (slot, entry.get("change_id")) not in area_state["slots"]:
+                raise AssertionError(
+                    f"{entry['marker']} change_id does not match its filled line")
+            if entry.get("change_id") not in delta_ids:
+                raise AssertionError(
+                    f"{entry['marker']} cites {entry.get('change_id')!r} absent from state/DELTA.jsonl")
+        elif state == "open":
+            if area_state["kind"] != "open":
+                raise AssertionError(
+                    f"{entry['marker']} marked open but {area_id} is {area_state['kind']}")
+        elif state == "resolved-na":
+            if area_state["kind"] != "na":
+                raise AssertionError(
+                    f"{entry['marker']} marked resolved-na but {area_id} is not na")
+        else:
+            raise AssertionError(f"{entry['marker']} has invalid state {state!r}")
 
 
 class MarkerInventoryTests(unittest.TestCase):
     def setUp(self):
         self.payload = json.loads(MARKERS_JSON.read_text(encoding="utf-8"))
+        _, self.open_markers, self.states = parse_checklist(
+            CHECKLIST.read_text(encoding="utf-8"))
 
     def test_inventory_matches_checklist(self):
-        _, markers = parse_checklist(CHECKLIST.read_text(encoding="utf-8"))
         entries = self.payload.get("markers", [])
         self.assertEqual(len(entries), 84)
-        self.assertEqual(
-            [(entry["area"], entry["slot"]) for entry in entries],
-            markers,
-            "state/MARKERS.json drifted from docs/CHECKLIST.md",
-        )
+        assert_inventory_matches(
+            self.payload, self.states, self.open_markers, load_delta_ids())
 
-    def test_inventory_is_hashed_and_open(self):
+    def test_inventory_is_hashed_and_typed(self):
         entries = self.payload["markers"]
+        delta_ids = load_delta_ids()
         for entry in entries:
-            self.assertEqual(entry["state"], "open")
-            self.assertIsNone(entry["change_id"])
+            self.assertIn(entry["state"], {"open", "filled", "resolved-na"})
+            if entry["state"] == "open":
+                self.assertIsNone(entry["change_id"])
+            elif entry["state"] == "filled":
+                self.assertRegex(entry["change_id"], r"^CHG-\d{4}$")
+                self.assertIn(entry["change_id"], delta_ids)
+            else:
+                self.assertIsNone(entry["change_id"])
             self.assertIn(entry["slot"], SLOT_KINDS)
             for kind in entry["change_kinds"]:
                 self.assertIn(kind, ALLOWED_CHANGE_KINDS)
@@ -420,6 +600,17 @@ class MarkerInventoryTests(unittest.TestCase):
     def test_inventory_area_count(self):
         self.assertEqual(self.payload.get("area_count"), 12)
         self.assertEqual(self.payload.get("marker_count"), 84)
+
+    def test_negative_control_inventory_state_drift_is_detected(self):
+        """Flipping one inventory state away from the document must fail."""
+        mutated = json.loads(json.dumps(self.payload))
+        entry = next(
+            e for e in mutated["markers"] if e["marker"] == "CHK-01:command")
+        entry["state"] = "open"
+        entry["change_id"] = None
+        with self.assertRaises(AssertionError):
+            assert_inventory_matches(
+                mutated, self.states, self.open_markers, load_delta_ids())
 
 
 class DeltaManifestTests(unittest.TestCase):
