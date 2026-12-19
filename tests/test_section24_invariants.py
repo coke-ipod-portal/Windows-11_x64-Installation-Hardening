@@ -29,6 +29,11 @@ normalized) in exactly one tracked markdown file. Other documents may link or
 paraphrase the rules, but copying a statement creates a second normative
 source and fails.
 
+Invariant 9 (help/parameter parity): every ``.PARAMETER`` entry in the
+product's comment-based help names a parameter that exists in the script
+``param()`` block, and every script parameter is present in the help block
+either as a ``.PARAMETER`` entry or as a word-boundary ``-Name`` mention.
+
 Every check carries a negative control proving it detects malformed input.
 """
 import json
@@ -415,6 +420,69 @@ class Invariant5LinkResolution(unittest.TestCase):
         self.assertEqual(dead, [])
 
 
+PARAM_BLOCK_RE = re.compile(r"\[CmdletBinding[^\]]*\]\s*\r?\nparam\(")
+PARAM_NAME_RE = re.compile(r"(?m)^\s*(?:\[[^\]]+\]\s*)*\$(\w+)")
+HELP_PARAM_RE = re.compile(r"(?m)^\.PARAMETER\s+(\w+)\s*$")
+HELP_MENTION_RE_TMPL = r"(?<![\w-])-{name}(?![\w-])"
+
+
+def script_param_names():
+    """Parameter names declared in the product script's param() block."""
+    text = PRODUCT.read_text(encoding="utf-8-sig")
+    match = PARAM_BLOCK_RE.search(text)
+    if match is None:
+        raise AssertionError("product param() block not found")
+    start = text.index("(", match.end() - 1)
+    depth = 0
+    for pos in range(start, len(text)):
+        if text[pos] == "(":
+            depth += 1
+        elif text[pos] == ")":
+            depth -= 1
+            if depth == 0:
+                break
+    else:
+        raise AssertionError("product param() block not closed")
+    return PARAM_NAME_RE.findall(text[start + 1:pos])
+
+
+def script_help_block():
+    """The product's comment-based help block (from .SYNOPSIS to its #>)."""
+    text = PRODUCT.read_text(encoding="utf-8-sig")
+    start = text.index(".SYNOPSIS")
+    end = text.index("#>", start)
+    return text[start:end]
+
+
+def assert_no_phantom_help_parameters(help_text, param_names, label=""):
+    """Core of invariant 9 direction 1 (shared with negative controls)."""
+    where = label or "help block"
+    declared = HELP_PARAM_RE.findall(help_text)
+    if not declared:
+        raise AssertionError(
+            f"invariant 9: {where}: help block declares no .PARAMETER entries")
+    phantoms = sorted(set(declared) - set(param_names))
+    if phantoms:
+        raise AssertionError(
+            f"invariant 9: {where}: .PARAMETER entries with no script "
+            f"parameter: {phantoms}")
+
+
+def assert_every_parameter_documented(help_text, param_names, label=""):
+    """Core of invariant 9 direction 2 (shared with negative controls)."""
+    where = label or "help block"
+    declared = set(HELP_PARAM_RE.findall(help_text))
+    missing = []
+    for name in param_names:
+        mentioned = re.search(HELP_MENTION_RE_TMPL.format(name=name), help_text)
+        if not mentioned and name not in declared:
+            missing.append(name)
+    if missing:
+        raise AssertionError(
+            f"invariant 9: {where}: script parameters absent from help: "
+            f"{missing}")
+
+
 class Invariant2ExitCodeReachability(unittest.TestCase):
     def test_exit_code_tables_match_code_bidirectionally(self):
         ws1_table, ws2_table = readme_exit_tables()
@@ -466,6 +534,45 @@ class Invariant7SingleNormativeStatement(unittest.TestCase):
         contents = tracked_markdown_contents(
             extra_edits={"docs/operator-runbook.md": "\n- See README: " + paraphrase + "\n"})
         assert_single_normative_home(statements, contents, "paraphrase")
+
+
+class Invariant9HelpParameterParity(unittest.TestCase):
+    def test_help_declares_no_phantom_parameters(self):
+        assert_no_phantom_help_parameters(script_help_block(),
+                                          script_param_names())
+
+    def test_every_script_parameter_appears_in_help(self):
+        assert_every_parameter_documented(script_help_block(),
+                                          script_param_names())
+
+    def test_negative_control_phantom_help_parameter_is_detected(self):
+        mutated = script_help_block() + ".PARAMETER NotARealParameter\n    x\n"
+        with self.assertRaises(AssertionError):
+            assert_no_phantom_help_parameters(mutated, script_param_names(),
+                                              "phantom")
+
+    def test_negative_control_undocumented_parameter_is_detected(self):
+        help_text = script_help_block()
+        # Pick a parameter whose ONLY help presence is its .PARAMETER entry
+        # (no -Name mention anywhere else), then drop that entry.
+        for victim in HELP_PARAM_RE.findall(help_text):
+            if not re.search(HELP_MENTION_RE_TMPL.format(name=victim),
+                             help_text):
+                break
+        else:
+            self.fail("no entry-only parameter available as control victim")
+        mutated = re.sub(r"(?m)^\.PARAMETER " + victim + r"\n(    .*\n)+",
+                         "", help_text, count=1)
+        self.assertNotEqual(mutated, help_text)
+        self.assertNotIn(f".PARAMETER {victim}\n", mutated)
+        with self.assertRaises(AssertionError):
+            assert_every_parameter_documented(mutated, script_param_names(),
+                                              "undocumented")
+
+    def test_positive_control_synthetic_parity_passes(self):
+        help_text = ".SYNOPSIS\n    x\n.PARAMETER Alpha\n    a\n.PARAMETER Beta\n    b\n#>"
+        assert_no_phantom_help_parameters(help_text, ["Alpha", "Beta"])
+        assert_every_parameter_documented(help_text, ["Alpha", "Beta"])
 
 
 if __name__ == "__main__":

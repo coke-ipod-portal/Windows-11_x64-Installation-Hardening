@@ -59,6 +59,68 @@ PSScriptInfo
     An explicit -<name>:$false alongside -KitchenSink opts that one flag
     out, and an explicit -NvramMode:<value> keeps the operator's mode.
     KitchenSink also satisfies the commit-time -Backup requirement.
+.PARAMETER CataloguePath
+    Custom settings catalogue JSON (alias -CatalogPath). Defaults to WIM-Servicer-Catalogue.json next to the script; must resolve through the FileSystem provider to an existing normal .json leaf.
+.PARAMETER ClassRegistryPath
+    Component-class registry JSON (schema classes/1). Defaults to catalog\classes.json next to the script; must resolve through the FileSystem provider to an existing normal .json leaf.
+.PARAMETER MountDir
+    Optional mount directory for the selected index. It must be empty; DISM refuses a non-empty mount point.
+.PARAMETER ScratchDir
+    Optional local DISM scratch directory. It must be empty.
+.PARAMETER SkipEdge
+    Skip Edge policy catalogue rows for this run.
+.PARAMETER SkipWindowsAI
+    Skip Windows AI policy catalogue rows for this run.
+.PARAMETER SkipPrivacy
+    Skip privacy and telemetry policy catalogue rows for this run.
+.PARAMETER SkipAntiMDM
+    Skip anti-MDM policy catalogue rows and the built-in Automatic-Device-Join task disable for this run.
+.PARAMETER SkipHardening
+    Skip hardening policy catalogue rows for this run.
+.PARAMETER SkipWindowsUpdate
+    Skip Windows Update policy catalogue rows for this run.
+.PARAMETER SkipStoreAutoUpdate
+    Omit the Store automatic app-update restriction; an existing policy is never cleared by this switch.
+.PARAMETER AllowTelemetryValue
+    Value written for the AllowTelemetry policy row when privacy rows apply (default 0). 0 is supported only on Enterprise/Education/Server and may behave as 1 elsewhere; the run logs that caveat (3 permits optional diagnostic data).
+.PARAMETER DODownloadMode
+    Delivery Optimization download-mode value (default 0, HTTP only). The run warns on 99/100 (offline or deprecated bypass) and on 1/2/3 (peer-to-peer).
+.PARAMETER DeferFeatureDays
+    Days to defer feature updates via DeferFeatureUpdatesPeriodInDays (default 30).
+.PARAMETER DeferQualityDays
+    Days to defer quality updates via DeferQualityUpdatesPeriodInDays (default 0).
+.PARAMETER TargetReleaseVersionInfo
+    When set, writes the TargetReleaseVersionInfo REG_SZ that pins the Windows Update target release version (catalogue id PARAM-TRV-INFO).
+.PARAMETER LogPath
+    Optional log file path; the console log is mirrored there.
+.PARAMETER ReferenceSha256
+    When supplied, the computed source image SHA-256 must match it (upper-invariant compare) or the run aborts before servicing.
+.PARAMETER EvidenceManifestPath
+    Explicit path for the evidence manifest JSON. It must be a new path (never overwritten) and must not be the image, its backup, or the log file; several backup-dependent actions require it or -LogPath to define the evidence directory.
+.PARAMETER OutputDirectory
+    Mounted-image WS2 directory for inventory, plan and evidence output; a mounted image path is refused.
+.PARAMETER PlanPath
+    Mounted-image WS2 path to the phase plan JSON; required together with -PlanHash for the Apply, Verify and Rollback phases.
+.PARAMETER PlanHash
+    Mounted-image WS2 expected SHA-256 of the plan file; both this and the plan path must be supplied for Apply, Verify and Rollback, and a mismatch refuses the phase.
+.PARAMETER OfflineRecoverySourceAvailable
+    Risk-gate acknowledgment that an independent image recovery source (backup or reinstall media) is available; an enforced gate without this or a categorized override refuses offline Apply.
+.PARAMETER RiskGateOverride
+    Categorized override for the enforced risk gate; requires -RiskGateOverrideReason and records an operator-override state instead of the recovery-source acknowledgment.
+.PARAMETER RiskGateOverrideReason
+    Required justification paired with -RiskGateOverride from the supported categories (AuthorizedIRPlan, DisposableLab, OtherDocumentedReason); recorded in the gate summary.
+.PARAMETER InventoryPath
+    Declared on the WS2 parameter set for interface stability. The current offline implementation does not read it. Do not rely on it.
+.PARAMETER SkipCertificateInventory
+    Mounted-image WS2: omit the offline certificate-store sweep from the Inventory phase.
+.PARAMETER SystemHiveName
+    Mounted-image WS2: optional alias for the temporary offline SYSTEM hive; defaults to a run-scoped unique alias.
+.PARAMETER SoftwareHiveName
+    Mounted-image WS2: optional alias for the temporary offline SOFTWARE hive; defaults to a run-scoped unique alias.
+.PARAMETER AuthorizeOfflineApply
+    Required with -AuthorizeOfflinePolicyWrite for a non-preview WS2 Apply phase: explicit authorization for the offline apply actions.
+.PARAMETER AuthorizeOfflinePolicyWrite
+    Required with -AuthorizeOfflineApply for a non-preview WS2 Apply phase: explicit authorization for policy-value writes.
 .EXAMPLE
     .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE

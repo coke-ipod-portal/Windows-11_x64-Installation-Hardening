@@ -1,26 +1,16 @@
 {
-  "increment": "SECTION24-INV27-001",
-  "intent": "Enforce two more section 24.7 invariants whose conditions hold today: invariant 2 (exit-code reachability - the README exit-code tables and every executable exit path in WIM-Servicer-0.9.0.ps1 agree bidirectionally, every documented code is reachable through the dispatcher or an ExitCode-table assignment, and no undocumented numeric code is returned) and invariant 7 (every rule has exactly one normative statement - the 18 Safety-contracts bullets in README.md are each reproduced in exactly one tracked markdown file, so any other document that copies a statement rather than pointing at it fails). Invariant 9 remains recorded-open: its condition FAILS today (31 of 75 script parameters have no mention in comment-based help), so its slice must pair a .PARAMETER parity test with a product help fix; that is the next slice, not this one.",
+  "increment": "SECTION24-INV9-001",
+  "intent": "Enforce section 24.7 invariant 9 (help/parameter parity): every parameter in comment-based help exists in the script param block, and every script parameter appears in help. Recon showed the condition FAILS today: 75 script parameters, zero .PARAMETER entries in the help block, and 31 parameters never mentioned. The fix pairs a product help edit (add exactly the 31 missing .PARAMETER entries, descriptions grounded in README parameter rows and observed code paths) with a bidirectional parity test plus negative and positive controls.",
   "deliverables": [
-    "tests/test_section24_invariants.py: invariant-2 core test (WS1 {0,1} and WS2 {0,10..18} README table rows == code tables/literals; dispatcher catch-chain literals and every $ExitCode.<key> usage inside bounds; each documented non-zero code reachable; no bare numeric return from Invoke-WS2OfflineRemediation) plus three negative controls (bogus README row 19; code table losing VerifyUnresolved=16; dispatcher returning undocumented 21)",
-    "tests/test_section24_invariants.py: invariant-7 core test (each of the 18 Safety-contracts bullet statements, whitespace-normalized, occurs in exactly one tracked .md file) plus a negative control (copying a statement into another tracked doc fails) and a positive control (the current tree passes and a reworded paraphrase in another doc does not trip)",
-    "README.md R0 pin bump for the new test count",
-    "state/DELTA.json CHG-0005 entry and state/LEDGER.jsonl IMPL row (append-only)",
-    "Closeout: state/HANDOFF.md (25 non-blank max), state/STATE.json, state/TURNLOG.md Turn 33, state/INTENT.json final COMPLETED, state/BLOCKERS.json CI repoint to the new content head",
-    "CI run pairs observed at the content head and at the closeout head (both branches green before closeout; operator merge is BLOCKED)"
+    "WIM-Servicer-0.9.0.ps1: 31 .PARAMETER entries inserted into the comment-based help block before the first .EXAMPLE (BOM preserved, LF, ASCII, no behavior change; descriptions sourced from README parameter rows or observed code paths - CataloguePath/ClassRegistryPath/MountDir/ScratchDir/LogPath port README wording; Skip* port README category wording; AllowTelemetryValue/DODownloadMode/Defer*/TargetReleaseVersionInfo/ReferenceSha256/EvidenceManifestPath from catalogue-row and preflight code; OutputDirectory/PlanPath/PlanHash/InventoryPath/SkipCertificateInventory/SystemHiveName/SoftwareHiveName/AuthorizeOffline* from the WS2 dispatcher; OfflineRecoverySourceAvailable/RiskGateOverride/RiskGateOverrideReason from Get-WS2OfflineRiskGateSummary)",
+    "tests/test_section24_invariants.py: invariant-9 cores (phantom check - every help .PARAMETER name exists in the param block; coverage check - every param name is mentioned in the help block) + negative controls (injected phantom entry; removed .PARAMETER entry) + positive control (synthetic help/param set passing both cores)",
+    "README.md: R0 row documents invariant 9; count pin 905 -> new count",
+    "state/DELTA.jsonl CHG-0006 (S35 product, S01 README, S39 tests) and state/LEDGER.jsonl IMPL-SECTION24-INV9-34-2026-12-19 (append-only)",
+    "Closeout: state/HANDOFF.md (<=25 non-blank), state/STATE.md, state/TURNLOG.md Turn 34, state/INTENT.json final COMPLETED, state/BLOCKERS.json CI repoint; CI run pairs observed green at content head and closeout head",
+    "PROBLEMS.jsonl P8 attempt recording the 34th-intake environment event (fresh shallow clone left the local branch ref at base 657ef38 with the work overlaid as uncommitted files; recovery = fetch + byte-verify every untracked file against the remote blob + reset --hard, verified by clean status and resume PASS)"
   ],
-  "rationale": "Section 6 requires the exit-code table to be a deliverable with a test asserting every documented code is reachable and no undocumented code is returned - no test existed, and the README/code pair had never been mechanically compared. Section 24.7 lists invariants 2, 7 and 9 as pre-stage-9 items; recon showed 2 and 7 hold today (they are enforceable immediately) while 9 fails (31 params undocumented) and therefore needs a product-help edit that deserves its own increment.",
-  "evidence_labels": "EXPECTED for all planned work (planned in this file before execution); VERIFIED labels attach only to executed results (pytest exit code, turn_check, verify.py, resume_brief, CI run conclusions) in the closeout records.",
-  "next_slice": "SECTION24-INV9-001 - add the 31 missing .PARAMETER entries to the WIM-Servicer-0.9.0.ps1 comment-based help (descriptions sourced from code context and existing README prose, BOM preserved) and add the bidirectional help<->param-block parity test (recon: 75 script params, 31 absent from help, 0 phantom help mentions).",
-  "scope_bounds": "No product file edits in this increment (INV9 is deferred to the next one); no stage-9, registry, or enumeration work; no weakening or deletion of existing tests; no branch create/switch/merge/force-push; append-only state files; never claim unexecuted results.",
-  "status": "COMPLETED",
-  "receipts": {
-    "tests": "905 OK(5)",
-    "validate_state": "OK (LEDGER 178 / CLAIMS 201 / DELTA 5)",
-    "turn_check": "--fast 0, --mutate 0",
-    "verify": "20 passed + 1 explicit skip",
-    "resume_brief": "PASS",
-    "content_commit": "8cba620",
-    "ci_pair": "50456618803 (push) + 50456621834 (pull_request), both success 5/5"
-  }
+  "rationale": "Invariant 9 was the last remaining pre-stage-9 section 24.7 invariant whose test could ship without stage-9 checklist work; its condition fails today (31/75 undocumented), so the slice is test + the smallest product change that makes the condition true. InventoryPath's help text copies the README's own interface-stability wording rather than inventing behavior.",
+  "evidence_labels": "EXPECTED for planned work (recorded before execution); VERIFIED labels attach only to executed results in closeout records.",
+  "next_slice": "CLASS-SWEEP-EXEC-002 - drive a read-only class sweep from catalog/classes.json into a real run manifest + coverage execution (Windows-gated; -RemovalScope + class-recursive discovery fold in here).",
+  "scope_bounds": "No behavior change (comments/tests/docs only); no stage-9 marker fills; no enumeration; no branch create/switch/merge/force-push; append-only state files; never claim unexecuted results; ASCII/BOM UTF-8 source; PS 5.1-only."
 }
