@@ -1,12 +1,13 @@
 # Consolidated human-validation checklist (propagation skeleton)
 
-> **STAGE 0 SKELETON — all markers open.** This document is the fixed-area completion
-> contract for repository-wide propagation (spec section 23). Each
-> `<!-- propagate:CHK-NN:slot -->` marker is filled by exactly one `change_id` from
-> `state/DELTA.jsonl` during stage 9, or resolved `not-applicable` with predicate evidence.
-> Until a marker is filled no readiness is claimed. The detailed R7 execution record
-> remains `docs/human-validation-checklist.md`; this skeleton is the normative area list
-> and is registered in `catalog/surfaces.psd1` (surface `S10`).
+> **STAGE 9 IN PROGRESS — 7 of 84 markers filled (Area 1), 77 open.** This document is
+> the fixed-area completion contract for repository-wide propagation (spec section 23).
+> Each remaining `<!-- propagate:CHK-NN:slot -->` marker is filled by exactly one
+> `change_id` from `state/DELTA.jsonl` during stage 9, or resolved `not-applicable` with
+> predicate evidence; a filled slot is written as its content line ending in
+> `(change: <change_id>)`. No readiness is claimed while any marker is open. The detailed
+> R7 execution record remains `docs/human-validation-checklist.md`; this skeleton is the
+> normative area list and is registered in `catalog/surfaces.psd1` (surface `S10`).
 
 **Purpose.** Executable by someone who cannot ask questions. Every step states one command or action,
 one expected observation, explicit pass and fail criteria, a timeout, an abort condition,
@@ -19,13 +20,13 @@ delivered artifacts, and the evidence directory.
 record the failure. Retain all evidence before any recovery that overwrites state.
 
 ### Area 1 — Servicer verification on Windows PowerShell 5.1
-<!-- propagate:CHK-01:command -->
-<!-- propagate:CHK-01:observation -->
-<!-- propagate:CHK-01:passfail -->
-<!-- propagate:CHK-01:timeout -->
-<!-- propagate:CHK-01:abort -->
-<!-- propagate:CHK-01:evidence -->
-<!-- propagate:CHK-01:recovery -->
+- **command:** From an interactive Windows PowerShell 5.1 prompt at the repository root, with the pinned tools installed (`Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -SkipPublisherCheck`; `Install-Module Pester -RequiredVersion 5.6.1 -Force -SkipPublisherCheck`), run in order: `.\tests\parse-powershell51.ps1`; `.\tests\parse-ws2-powershell51.ps1`; `.\tests\ps-analyzer-check.ps1`; `Invoke-Pester -Path @('tests/WS2.Remediation.Tests.ps1', 'tests/WIM-Servicer.DotSource.Tests.ps1', 'tests/FirstBootPayload.Tests.ps1') -Output Detailed -PassThru`. (change: CHG-0006)
+- **observation:** Each parse script prints its pass header and returns to the prompt without an error record; the analyzer script completes with zero findings; Pester prints a summary line `Pester: <N> passed, 0 failed, ... result=Passed` with `FailedCount`, `FailedContainersCount` and `FailedBlocksCount` all 0. (change: CHG-0006)
+- **passfail:** PASS = all four commands complete without an error record, the analyzer reports zero findings, and the Pester result object has `FailedCount = 0`, `FailedContainersCount = 0`, `FailedBlocksCount = 0`, `Result = Passed`. FAIL = any error record from a parse script, any analyzer finding, or any Pester failed/container/block count above 0. (change: CHG-0006)
+- **timeout:** 30 minutes for the whole area (the CI job budget for these gates); each individual command is expected to finish within 10 minutes. (change: CHG-0006)
+- **abort:** Stop at the first failing command; do not start Area 2; keep the failing console output verbatim for the record. (change: CHG-0006)
+- **evidence:** Retain each command's full console transcript and the Pester summary line (plus the CI check-run links when the same commands ran on `windows-latest`) in the operator evidence directory, file names prefixed with the UTC date-time. (change: CHG-0006)
+- **recovery:** 1) Read the first failing diagnostic verbatim. 2) If a pinned module install failed, repair that install and rerun the failed command. 3) If a parse, analyzer or Pester assertion failed, fix the source following `AGENTS.md`/`CONTRIBUTING.md` and rerun the whole four-command sequence from the top. 4) Continue to Area 2 only when all four commands are green; otherwise record the failure and stop. (change: CHG-0006)
 
 ### Area 2 — Servicing a working copy on a disposable VM
 <!-- propagate:CHK-02:command -->
