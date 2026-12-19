@@ -170,13 +170,14 @@ class ReviewFixGuards(unittest.TestCase):
 
     def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("current-branch Windows CI runs 50322166045 + 50322187519", readme)
+        self.assertIn("current-branch Windows CI runs 50431419805 + 50431455415", readme)
         self.assertIn("head `76ac40d`", readme)
-        self.assertIn("commit `b4a6bff` passed current-branch CI", readme)
+        self.assertIn("commit `7973e59` passed current-branch CI", readme)
         self.assertIn("Future changes still require their own check", readme)
         # Drift control: superseded run/commit evidence must leave the rung
         # table when the current-run pointers move (history lives in state/).
         for stale in (
+            "b4a6bff", "50322166045", "50322187519",
             "49537740759", "49539069381", "ac84538", "6f72270",
             "49907475922", "49907491429", "54e2c8e",
             "d727657", "49906694216", "49906713984",
@@ -251,10 +252,11 @@ class ReviewFixGuards(unittest.TestCase):
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
         blockers = read(ROOT / "state" / "BLOCKERS.md")
-        self.assertIn("arena/d5451532-windows-11-x64-installation-ha", handoff)
-        self.assertIn("arena/d5451532-windows-11-x64-installation-ha", blockers)
+        self.assertIn("arena/c8ee6ee3-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/c8ee6ee3-windows-11-x64-installation-ha", blockers)
         # Negative controls: superseded branch names must leave active state.
         for stale in (
+            "arena/d5451532-windows-11-x64-installation-ha",
             "arena/e7f94b1b-windows-11-x64-installation-ha",
             "arena/303c6ee7-windows-11-x64-installation-ha",
             "arena/9db1fc72-windows-11-x64-installation-ha",
