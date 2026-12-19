@@ -364,3 +364,11 @@
 - Intake: no re-clone (clean tree at `4f157ab` == FETCH_HEAD); baseline 622 OK(5).
 - Inventory: 31 switches + 20 string params extracted from the param block; catalogue labels re-read for the 5 default-off gates (SOURCED x14 + VERIFIED-LOCAL x1 across 16 rows) and `EnableUnsourcedCatalogueRows` (64 VERIFIED-LOCAL default-off rows via `Get-PolicyCatalog` line 4028); `-Force` confirmed rejected (throws); emission gate `$NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion` + payload `nvram_aggressive_ack` downgrade re-verified before editing.
 - Probes unchanged: no `pwsh` (R1/R2/R4 + preview harness CI-only), regipy absent locally (r5b honest skip), `gh` 2.23.0.
+
+## 2026-12-19 (39th increment — first contact on branch arena/5887f3e7)
+
+- Intake probes (spec section 3, bounded): `uname -srm` -> `Linux 6.1.0 x86_64` (sandbox kernel); Python 3.11.2; git 2.39.5; gh available (`/usr/bin/gh`); `pwsh`/`powershell` absent (R1/R2/R4/R5 remain CI-only); no DISM/reg.exe/regipy/hivex locally (R5b CI-only); network egress restricted to github.com/api.github.com/codeload.github.com + pypi/npm registries.
+- Tool exposure this session: bash, read/write/edit file, web fetch + web search, image tools, process tools, GitHub via `gh`/`git`. Harness-doc consultation at https://arena.ai/agent was NOT reachable from this sandbox's egress allow-list (probe recorded, capabilities stay as previously sourced in earlier PLATFORM sections; nothing new marked SOURCED this turn).
+- Battery baseline: 914 tests OK(5); validate_state valid (LEDGER 183 / CLAIMS 201 / DELTA 10 at intake); turn_check --fast + --mutate clean; verify.py 20+1 (1 documented PowerShell skip); `git diff --check` clean; resume_brief PASS.
+- CI (read-only queries): content head `18323f1` -> push run `50520168655` + pull_request run `50520194964` both success 5/5 (state, portable-tests, parse, analyzer-pwsh, r5b). `gh pr view 33` opened for the branch (operator merge only).
+- Active branch: `arena/5887f3e7-windows-11-x64-installation-ha`, base `3040b1c` (merge of PR #32). Earlier branch references in this file are historical.
