@@ -139,5 +139,23 @@
       "Evidence exhausted across two source classes. Class 1 (security research: Synacktiv/Troopers, lsa-whisperer, armadin) documents the machine PRT cache at systemprofile\\...\\CloudAPCache\\AzureAD\\<hash>\\Cache\\CacheData but prescribes no deletion. Class 2 (Microsoft Learn PRT concept page = CloudAP caches the PRT; MS Q&A 5975528 = runtime rename of the per-user CloudAPCache\\MicrosoftAccount folder forces regeneration on next sign-in; 5560812 = cached-cred invalidation background) provides no offline AzureAD deletion procedure. 28th increment (2026-12-18): -RemoveTokenCache covers the four per-user surfaces only (claims C-0067..C-0070); CloudAPCache remains inventory-only with a contract-test detector refusing any target-context reference.",
       "Recheck only if a new authoritative class-2 source (Microsoft-documented offline CloudAPCache procedure) appears; do not re-run exhausted searches or ship an unsourced machine-PRT deletion."
     ]
+  },
+  {
+    "id": "STATE-REFRESH-BRANCH-001",
+    "title": "Refresh state branch and CI pins from the prior closeout branch to the current session branch",
+    "goal": "G7",
+    "dependencies": [],
+    "status": "blocked",
+    "done_when": [
+      "test_active_state_references_use_the_current_branch expects arena/c8ee6ee3-windows-11-x64-installation-ha and lists arena/d5451532-windows-11-x64-installation-ha as stale",
+      "state/HANDOFF.md and state/BLOCKERS.md cite the current branch and the current head",
+      "README R6 and the HANDOFF CI-at-head line cite the same real current-branch run pair (push + pull_request) or an explicit no-run-observed marker with the co-update guard adapted",
+      "Run strict state validation and the portable suite"
+    ],
+    "evidence": [
+      "2026-12-19 intake: `gh run list --branch arena/c8ee6ee3-windows-11-x64-installation-ha` returned no runs; the base commit 330b811 is a merge of PR #30. The prior state files cite arena/d5451532 and head b4a6bff (runs 50322166045 + 50322187519).",
+      "The README/HANDOFF co-update guard (tests/test_review_fixes.py::test_ci_pointer_in_readme_matches_handoff) requires a real run pair; refreshing without one would either weaken the guard or leave stale pins, so the refresh is blocked on current-branch CI evidence."
+    ],
+    "blocked_reason": "blocked(gate:ci-evidence) - the current session branch has no GitHub Actions run yet; the state refresh must not weaken the README/HANDOFF co-update guard, so it waits for a real current-branch run pair."
   }
 ]

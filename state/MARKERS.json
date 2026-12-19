@@ -1,0 +1,1176 @@
+{
+  "schema": "markers/1",
+  "generated": "2026-12-19",
+  "surface": "docs/CHECKLIST.md",
+  "area_count": 12,
+  "marker_count": 84,
+  "areas": [
+    "CHK-01",
+    "CHK-02",
+    "CHK-03",
+    "CHK-04",
+    "CHK-05",
+    "CHK-06",
+    "CHK-07",
+    "CHK-08",
+    "CHK-09",
+    "CHK-10",
+    "CHK-11",
+    "CHK-12"
+  ],
+  "manifest_sha256": "e41ccadc8a778a90fa2c6befc062406ecf116d2d9b951c00d5b993a61919fbb7",
+  "markers": [
+    {
+      "marker": "CHK-01:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-01",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-01:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-01",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-01:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-01",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-01:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-01",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-01:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-01",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-01:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-01",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-01:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-01",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-02:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-02",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-02:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-02",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-02:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-02",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-02:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-02",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-02:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-02",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-02:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-02",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-02:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-02",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-03:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-03",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-03:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-03",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-03:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-03",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-03:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-03",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-03:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-03",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-03:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-03",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-03:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-03",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-04:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-04",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-04:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-04",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-04:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-04",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-04:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-04",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-04:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-04",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-04:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-04",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-04:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-04",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-05:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-05",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-05:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-05",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-05:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-05",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-05:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-05",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-05:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-05",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-05:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-05",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-05:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-05",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-06:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-06",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-06:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-06",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-06:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-06",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-06:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-06",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-06:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-06",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-06:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-06",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-06:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-06",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-07:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-07",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-07:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-07",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-07:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-07",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-07:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-07",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-07:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-07",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-07:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-07",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-07:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-07",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-08:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-08",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-08:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-08",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-08:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-08",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-08:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-08",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-08:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-08",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-08:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-08",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-08:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-08",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-09:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-09",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-09:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-09",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-09:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-09",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-09:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-09",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-09:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-09",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-09:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-09",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-09:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-09",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-10:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-10",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-10:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-10",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-10:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-10",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-10:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-10",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-10:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-10",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-10:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-10",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-10:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-10",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-11:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-11",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-11:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-11",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-11:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-11",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-11:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-11",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-11:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-11",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-11:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-11",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-11:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-11",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-12:command",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-12",
+      "slot": "command",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "exit-code",
+        "class-change",
+        "tier-change",
+        "guard",
+        "test",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-12:observation",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-12",
+      "slot": "observation",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "evidence-label",
+        "doc-new"
+      ]
+    },
+    {
+      "marker": "CHK-12:passfail",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-12",
+      "slot": "passfail",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "test",
+        "class-change"
+      ]
+    },
+    {
+      "marker": "CHK-12:timeout",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-12",
+      "slot": "timeout",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "parameter-change",
+        "guard"
+      ]
+    },
+    {
+      "marker": "CHK-12:abort",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-12",
+      "slot": "abort",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "exit-code",
+        "guard",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-12:evidence",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-12",
+      "slot": "evidence",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "evidence-label",
+        "class-change",
+        "tier-change"
+      ]
+    },
+    {
+      "marker": "CHK-12:recovery",
+      "surface": "docs/CHECKLIST.md",
+      "area": "CHK-12",
+      "slot": "recovery",
+      "state": "open",
+      "change_id": null,
+      "change_kinds": [
+        "class-change",
+        "tier-change",
+        "guard"
+      ]
+    }
+  ]
+}
