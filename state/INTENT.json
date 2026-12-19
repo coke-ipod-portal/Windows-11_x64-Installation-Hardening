@@ -12,5 +12,15 @@
   "rationale": "Invariant 9 was the last remaining pre-stage-9 section 24.7 invariant whose test could ship without stage-9 checklist work; its condition fails today (31/75 undocumented), so the slice is test + the smallest product change that makes the condition true. InventoryPath's help text copies the README's own interface-stability wording rather than inventing behavior.",
   "evidence_labels": "EXPECTED for planned work (recorded before execution); VERIFIED labels attach only to executed results in closeout records.",
   "next_slice": "CLASS-SWEEP-EXEC-002 - drive a read-only class sweep from catalog/classes.json into a real run manifest + coverage execution (Windows-gated; -RemovalScope + class-recursive discovery fold in here).",
-  "scope_bounds": "No behavior change (comments/tests/docs only); no stage-9 marker fills; no enumeration; no branch create/switch/merge/force-push; append-only state files; never claim unexecuted results; ASCII/BOM UTF-8 source; PS 5.1-only."
+  "scope_bounds": "No behavior change (comments/tests/docs only); no stage-9 marker fills; no enumeration; no branch create/switch/merge/force-push; append-only state files; never claim unexecuted results; ASCII/BOM UTF-8 source; PS 5.1-only.",
+  "status": "COMPLETED",
+  "receipts": {
+    "tests": "910 OK(5)",
+    "validate_state": "OK (LEDGER 179 / CLAIMS 201 / DELTA 6)",
+    "turn_check": "--fast 0, --mutate 0",
+    "verify": "20 passed + 1 explicit skip",
+    "resume_brief": "PASS",
+    "content_commit": "384a005",
+    "ci_pair": "50462549955 (push) + 50462552966 (pull_request), both success 5/5"
+  }
 }
