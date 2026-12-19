@@ -1,6 +1,6 @@
 # Consolidated human-validation checklist (propagation skeleton)
 
-> **STAGE 9 IN PROGRESS — 21 of 84 markers filled (Areas 1-3), 63 open.** This document is
+> **STAGE 9 IN PROGRESS — 28 of 84 markers filled (Areas 1-4), 56 open.** This document is
 > the fixed-area completion contract for repository-wide propagation (spec section 23).
 > Each remaining `<!-- propagate:CHK-NN:slot -->` marker is filled by exactly one
 > `change_id` from `state/DELTA.jsonl` during stage 9, or resolved `not-applicable` with
@@ -47,13 +47,13 @@ record the failure. Retain all evidence before any recovery that overwrites stat
 - **recovery:** 1) Revert the disposable VM to its snapshot. 2) If the staging was on the inspected copy, delete the staged `WimServicer\` directory and restore the preserved `SetupComplete.cmd` from `.oem.<hash12>`. 3) Do not proceed to a real deployment. 4) Fix the defect, then re-run the audit only against a fresh snapshot; record the failure and the rerun result. (change: CHG-0003)
 
 ### Area 4 — Boot the serviced image and confirm runtime state
-<!-- propagate:CHK-04:command -->
-<!-- propagate:CHK-04:observation -->
-<!-- propagate:CHK-04:passfail -->
-<!-- propagate:CHK-04:timeout -->
-<!-- propagate:CHK-04:abort -->
-<!-- propagate:CHK-04:evidence -->
-<!-- propagate:CHK-04:recovery -->
+- **command:** Attach the serviced working-copy image to a disposable VM using the platform's supported test procedure, boot it, and complete OOBE, sign-in and basic operation (B6); then, from an elevated prompt on that VM, perform the B7 runtime readback: compare every setting emitted in the evidence manifest and catalogue against its expected path, type and data (for example `reg query` on each written path), use `gpresult`/`rsop.msc` only where applicable, and in Event Viewer enumerate the channels present on this exact build before inspecting only those that are present. Ordered detail: `docs/human-validation-checklist.md` section B steps B6-B7. (change: CHG-0003)
+- **observation:** Boot, OOBE and sign-in complete to basic operation with the observations recorded (explicitly not establishing general compatibility or enrollment prevention); each applicable setting records as match, mismatch, or not applicable against the manifest; relevant available event channels are listed with query window and result; no unsupported enrollment values are expected; local registry policy presence is recorded as value state only, never as proof of effective enforcement. (change: CHG-0003)
+- **passfail:** PASS = boot/OOBE/sign-in observations recorded, every applicable emitted setting recorded as match (or explicitly mismatched and investigated), channel enumeration present with its results, and no absent event or local policy interpreted as proof of safety. FAIL = boot failure, an unexpected account or join, loss of the recovery route, unexplained policy behavior, any setting mismatch, a missing required validation, or absent events/policies read as proof of safety. (change: CHG-0003)
+- **timeout:** 60 minutes for the B6 boot and OOBE observation plus 20 minutes for the B7 runtime readback - an 80-minute area budget. (change: CHG-0003)
+- **abort:** Stop on boot failure, an unexpected account or join, loss of the recovery route, unexplained policy behavior, any manifest or catalogue mismatch, a missing required validation, or any reading of absent events or local policy as proof of safety; do not roll out. (change: CHG-0003)
+- **evidence:** Retain in the operator evidence directory, prefixed with the UTC date-time: the VM configuration, the exact serviced image hash, screenshots and logs without identifiers, redacted readback command output, the event-channel enumeration with query window and results, and the manifest and catalogue hashes; keep any identifiers only in protected operator evidence. (change: CHG-0003)
+- **recovery:** 1) Stop rollout. 2) Revert the VM to its snapshot or reimage from the known-good original. 3) Investigate the mismatch or failure against the manifest and run log before any rerun. 4) Resume only from a verified image with all B6-B7 evidence retained; otherwise record the failure as a blocker. (change: CHG-0003)
 
 ### Area 5 — NVRAM dump, deletion, survival, restore
 <!-- propagate:CHK-05:command -->
