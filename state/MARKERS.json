@@ -18,7 +18,7 @@
     "CHK-11",
     "CHK-12"
   ],
-  "manifest_sha256": "ccf1c3c1584c00da86cc25f2e89ac43b3812dd4212b53cec9c055a5a6f2301a9",
+  "manifest_sha256": "c8e06998265556f196dd0c38a5c8914d4da2554772d76e52809adaa373d14a8a",
   "markers": [
     {
       "marker": "CHK-01:command",
@@ -505,8 +505,8 @@
       "surface": "docs/CHECKLIST.md",
       "area": "CHK-06",
       "slot": "command",
-      "state": "open",
-      "change_id": null,
+      "state": "filled",
+      "change_id": "CHG-0003",
       "change_kinds": [
         "parameter-change",
         "exit-code",
@@ -522,8 +522,8 @@
       "surface": "docs/CHECKLIST.md",
       "area": "CHK-06",
       "slot": "observation",
-      "state": "open",
-      "change_id": null,
+      "state": "filled",
+      "change_id": "CHG-0003",
       "change_kinds": [
         "class-change",
         "tier-change",
@@ -536,8 +536,8 @@
       "surface": "docs/CHECKLIST.md",
       "area": "CHK-06",
       "slot": "passfail",
-      "state": "open",
-      "change_id": null,
+      "state": "filled",
+      "change_id": "CHG-0003",
       "change_kinds": [
         "exit-code",
         "guard",
@@ -550,8 +550,8 @@
       "surface": "docs/CHECKLIST.md",
       "area": "CHK-06",
       "slot": "timeout",
-      "state": "open",
-      "change_id": null,
+      "state": "filled",
+      "change_id": "CHG-0003",
       "change_kinds": [
         "parameter-change",
         "guard"
@@ -562,8 +562,8 @@
       "surface": "docs/CHECKLIST.md",
       "area": "CHK-06",
       "slot": "abort",
-      "state": "open",
-      "change_id": null,
+      "state": "filled",
+      "change_id": "CHG-0003",
       "change_kinds": [
         "exit-code",
         "guard",
@@ -575,8 +575,8 @@
       "surface": "docs/CHECKLIST.md",
       "area": "CHK-06",
       "slot": "evidence",
-      "state": "open",
-      "change_id": null,
+      "state": "filled",
+      "change_id": "CHG-0003",
       "change_kinds": [
         "evidence-label",
         "class-change",
@@ -588,8 +588,8 @@
       "surface": "docs/CHECKLIST.md",
       "area": "CHK-06",
       "slot": "recovery",
-      "state": "open",
-      "change_id": null,
+      "state": "filled",
+      "change_id": "CHG-0003",
       "change_kinds": [
         "class-change",
         "tier-change",
