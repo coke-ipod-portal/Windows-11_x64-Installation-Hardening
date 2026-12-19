@@ -8,12 +8,12 @@
     "python3 verify.py passes with 20 pass and only the documented Windows-runtime skip, and the required-deliverable list covers catalog/surfaces.psd1, docs/CHECKLIST.md, state/SURFACES.json, state/MARKERS.json, state/DELTA.jsonl, tests/test_propagation_stage0.py.",
     "python3 tools/validate_state.py exits 0 including ledger (172 rows) and claims (198 rows) rules.",
     "python3 tools/turn_check.py --mutate passes all four negative controls and the optimizer all-suite held-out curve reaches 100.0.",
-    "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5) for the content and repoint commits.",
+    "GitHub Actions run on this branch passes state, portable-tests, r5b, and parse (R1, R2, R4, R5) for the content and repoint commits; head 7973e59 runs 50431419805 + 50431455415 both green 5/5.",
     "Real DISM/mounted-image/boot-OOBE/firmware/lab-tenant checks remain explicitly gate:human."
   ],
   "rollback": "All changes are isolated on the current session branch and reversible per commit. No source WIM, live endpoint, firmware, or tenant was touched; ledger history was appended, never edited. The PR opened from this branch at closeout is the merge vehicle; closing it (operator-only) reverses the external write.",
   "final_status": "IN_PROGRESS",
-  "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human. State files from the prior session still cite branch arena/d5451532-windows-11-x64-installation-ha; that staleness is recorded as queue item STATE-REFRESH-BRANCH-001 and is not acted on until CI evidence for the current branch exists.",
+  "sandbox_constraints": "Linux 6.1.158+ x86_64, Python 3.11.2; no pwsh/powershell/powershell.exe/DISM/reg.exe/regipy/hivex/yaml. R1/R2/R4/R5/R5b verified on windows-latest CI only; R7 is gate:human. Current session branch arena/c8ee6ee3-windows-11-x64-installation-ha @ 330b811; content commit 7973e59; PR #31 OPEN; CI at head runs 50431419805 + 50431455415 both green 5/5. Prior-session branch citations were repointed on 2026-12-19.",
   "next_slice": {
     "id": "CLASS-REGISTRY-COVERAGE-001",
     "title": "Implement the C01..C35 component-class registry and the state/COVERAGE.json coverage contract",
