@@ -1,6 +1,6 @@
 # Consolidated human-validation checklist (propagation skeleton)
 
-> **STAGE 9 IN PROGRESS — 7 of 84 markers filled (Area 1), 77 open.** This document is
+> **STAGE 9 IN PROGRESS — 14 of 84 markers filled (Areas 1-2), 70 open.** This document is
 > the fixed-area completion contract for repository-wide propagation (spec section 23).
 > Each remaining `<!-- propagate:CHK-NN:slot -->` marker is filled by exactly one
 > `change_id` from `state/DELTA.jsonl` during stage 9, or resolved `not-applicable` with
@@ -29,13 +29,13 @@ record the failure. Retain all evidence before any recovery that overwrites stat
 - **recovery:** 1) Read the first failing diagnostic verbatim. 2) If a pinned module install failed, repair that install and rerun the failed command. 3) If a parse, analyzer or Pester assertion failed, fix the source following `AGENTS.md`/`CONTRIBUTING.md` and rerun the whole four-command sequence from the top. 4) Continue to Area 2 only when all four commands are green; otherwise record the failure and stop. (change: CHG-0006)
 
 ### Area 2 — Servicing a working copy on a disposable VM
-<!-- propagate:CHK-02:command -->
-<!-- propagate:CHK-02:observation -->
-<!-- propagate:CHK-02:passfail -->
-<!-- propagate:CHK-02:timeout -->
-<!-- propagate:CHK-02:abort -->
-<!-- propagate:CHK-02:evidence -->
-<!-- propagate:CHK-02:recovery -->
+- **command:** On an authorized Windows test host (never a suspect endpoint), from the repository root, run in order: `dism.exe /Get-WimInfo /WimFile:<source.wim>` and `Get-FileHash -Algorithm SHA256 <source.wim>` (record index, edition, architecture, languages, build/UBR from the offline SOFTWARE hive, and the source hash); then `& .\WIM-Servicer-0.9.0.ps1 -ImageFile <source.wim> -Index <n> -WorkingCopyPath <new-working-copy.wim> -WhatIf`; then, against a disposable copy only, `& .\WIM-Servicer-0.9.0.ps1 -ImageFile <source.wim> -Index <n> -WorkingCopyPath <new-working-copy.wim> -Backup -EvidenceManifestPath <new-manifest.jsonl> -LogPath <new-log.txt> -Confirm`; then `dism.exe /Get-MountedWimInfo`. Ordered detail: `docs/human-validation-checklist.md` section B, steps B1-B5. (change: CHG-0003)
+- **observation:** B1 records actual image metadata and source SHA-256 with no authenticity claim absent a vendor reference hash; the B2 preview prints `Preview: no native DISM command is invoked` and creates no work copy, backup, log, mount, directory or native DISM log entry; B3 shows operator confirmation of the exact target, an unchanged source hash, a work-copy hash equal to the source before servicing, and commit only after all required checks; B5 shows a clean `dism.exe /Get-MountedWimInfo` list, run-owned temporary hives unloaded, and output/manifest/hash agreement. (change: CHG-0003)
+- **passfail:** PASS = every B1-B5 criterion holds: source hash unchanged pre/post, preview side-effect free, backup and hashes verified, commit only after all required verification, clean mount list, zero unexplained mismatches. FAIL = any source mutation, any preview side effect, an unexpected target or path, a failed backup or hash, a hive-unload failure, mount residue, a verification error, or any unplanned write. (change: CHG-0003)
+- **timeout:** 10 minutes for the B1 inspection, 5 minutes for the B2 preview, 60 minutes for the B3 servicing run, and 15 minutes for the B5 cleanup verification - a 90-minute area budget. (change: CHG-0003)
+- **abort:** Stop on ESD, split-WIM or unknown format, wrong index, insufficient disk space, any preview side effect, any source mutation, an unexpected target or path, a failed backup or hash, a hive-unload failure, mount residue, or a verification error; never retry the same command blindly. (change: CHG-0003)
+- **evidence:** Retain in the operator evidence directory, prefixed with the UTC date-time: the DISM output, source path and SHA-256, free-space result, captured preview stdout with before/after directory listings, the full run log, the evidence manifest (catalogue and script hashes, per-setting before/after values, per-phase outcomes), source and work-copy pre/post hashes, and the clean `dism.exe /Get-MountedWimInfo` output; redact paths if the record will be shared. (change: CHG-0003)
+- **recovery:** 1) Stop and preserve the source image unchanged. 2) If a mount is live, discard it explicitly or restore a known-good copy/backup and verify its hash; use documented DISM recovery for that specific mount, never global cleanup blindly. 3) Read the exact failure from the log and manifest before any rerun. 4) Resume only from a verified working copy with all B1-B5 evidence retained; otherwise record the failure as a blocker. (change: CHG-0003)
 
 ### Area 3 — Payload audit before deployment
 <!-- propagate:CHK-03:command -->
