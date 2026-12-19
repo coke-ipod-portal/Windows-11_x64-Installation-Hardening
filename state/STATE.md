@@ -1,21 +1,20 @@
 # STATE (digest, overwrite each turn)
 
-## Current slice — 31st increment (2026-12-19): WS2 plan class-registry/coverage hash binding (887 tests); PR #32 OPEN
+## Current slice — 32nd increment (2026-12-19): section 24.7 invariants 3 + 5 enforced (898 tests); PR #32 OPEN
 
-**Directive:** standing defensive-Windows-engineering spec re-read. The WS2 plan bound only the inventory hash, so a reviewed plan could not detect a changed component-class registry or coverage record, and the WS1 evidence manifest recorded `class_registry_*` but no coverage pointer/hash (spec sections 8/13/7). Close the binding gap portably; class-sweep execution stays a separate Windows-gated slice; spec-precedence and safety rules unchanged.
+**Directive:** standing defensive-Windows-engineering spec re-read. Two section-24.7 invariants were neither satisfied nor tested: invariant 3 (every registry class ID in the WS2 artifact matrix and the goal matrix) - the ws2 cross-reference covered only 14/35 IDs and the goal matrix only spelled C01/C35 as a range; invariant 5 (no relative link or anchor resolves to nothing) - 28 links in `docs/repository-review-and-roadmap.md` pointed at the renamed-away `WIM-Servicer-0.1.0.ps1`. Close both with doc completion + R0 enforcement; product code untouched; spec-precedence and safety rules unchanged.
 
-**Intake:** clean tree on `arena/5576eaa1-windows-11-x64-installation-ha` @ `f31a29f` (30th closeout); `resume_brief` PASS; both CI pairs on `f31a29f` green 5/5; HANDOFF matched reality.
+**Intake:** clean tree on `arena/5576eaa1-windows-11-x64-installation-ha` @ `8880c31` (31st closeout); `resume_brief` PASS; both CI pairs on `8880c31` green 5/5; HANDOFF matched reality; PROBLEMS.jsonl read in full (P1..P13).
 
 **Implemented:**
-- `Get-WS2PlanRegistryBinding` — read-only SHA-256 of adjacent `catalog/classes.json` + `state/COVERAGE.json`; refuses the Plan phase (`PlanFailed`) when either file is missing, so no unbound plan is written.
-- `Assert-WS2PlanRegistryBinding` — `PhaseGate` refusals for a reviewed plan missing `ClassRegistrySha256`/`CoverageSha256` or whose current file hashes differ; called from the Apply pre-mount gate before any hive loads (spec section 8 "refuses to run against a registry whose hash differs from the plan's").
-- WS2 Plan object carries `ClassRegistryPath`/`ClassRegistrySha256`/`CoveragePath`/`CoverageSha256` beside `InventoryHash` (spec section 13 Phase 2: bound to inventory AND coverage hash).
-- WS1 evidence manifest gains null-safe `coverage_path`/`coverage_sha256` beside `class_registry_*` (spec section 7 step 11 / G7).
-- Tests: `test_plan_snapshot_guard` binding contract (+ordering +2 negative controls), `test_class_registry` coverage-manifest contract, new Pester Describe `WS2 plan registry and coverage binding` with 7 runtime tests (bindings equal `Get-FileHash`, acceptance, missing-binding refusals, tampered-hash refusals, scratch-copy `PlanFailed` refusals for both files); required-function list += the two helpers.
-- Docs: README plan step/gates/phase description/tiered mapping; ws2-artifact-matrix Plan+Apply rows; research-matrix WS2-PLAN/WS2-APPLY rows.
+- `docs/ws2-artifact-matrix.md` cross-reference: +21 rows so all 35 registry class IDs appear (mapped to target end-state rows - Autopilot, Services, Provisioned Appx/capabilities, Enrollment deep-link, Network residue, Policy tattoo, Accounts - or marked registry-normative WS1 read-only G3).
+- `docs/research-and-coverage-matrix.md` G3: +35-row per-class coverage table (Class | Name | Coverage status | Residual) with status copied from `state/COVERAGE.json`.
+- `docs/repository-review-and-roadmap.md`: 28 dead links rendered plain text per the document's own 2026-12-15 retired-target precedent, plus a 2026-12-19 update note; line references stay tied to reviewed HEAD `8a4009b`.
+- New `tests/test_section24_invariants.py` (11 tests): inv3 presence/no-invented-IDs/COVERAGE-lockstep + inv5 repo-wide resolution (file exists; `#L<n>` <= line count; GitHub heading slugs; http/mailto out of scope) with 6 negative controls and 1 positive control; shared cores so controls exercise the exact real checks.
+- README R0 row documents both invariants; count pin 887 -> **898**.
 
-**Data:** DELTA `CHG-0003` (S01,S11,S12,S24,S25,S26,S29,S33,S35,S39); ledger `IMPL-CLASS-PLANBIND-31-2026-12-19` (LEDGER **176**); CLAIMS **201** unchanged; README R0 pin 885 -> **887**; QUEUE 7 blocked; no catalogue/COVERAGE/class-row changes (35 `not-enumerable`, gate:human).
+**Data:** DELTA `CHG-0004` (S01,S11,S12,S18,S39); ledger `IMPL-SECTION24-INV35-32-2026-12-19` (LEDGER **177**); CLAIMS **201** unchanged; QUEUE 7 blocked; no catalogue/COVERAGE/product changes (35 `not-enumerable`, gate:human).
 
-**Receipts (local):** 887 tests OK(5); validate OK; turn_check --fast 0 + --mutate 0; verify 20+1; resume PASS; `git diff --check` clean. Content commit `68eb809` push run `50447279429` + pull_request `50447283918` both green 5/5 (parse/state/portable/analyzer/r5b incl. the new Pester Describe).
+**Receipts (local):** 898 tests OK(5); validate OK; turn_check --fast 0 + --mutate 0; verify 20+1; resume PASS; `git diff --check` clean. Content commit `2c9dace` push run `50452866824` + pull_request `50452868929` both green 5/5.
 
-**Next:** closeout repoint + `CLASS-SWEEP-EXEC-002` (Windows-gated enumeration execution) per `state/INTENT.json`; operator merge of PR #32 (operator-only).
+**Next:** closeout repoint + `CLASS-SWEEP-EXEC-002` (Windows-gated enumeration execution; `-RemovalScope` + class recursion fold in) per `state/INTENT.json`; operator merge of PR #32 (operator-only).
