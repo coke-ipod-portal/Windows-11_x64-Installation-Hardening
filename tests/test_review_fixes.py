@@ -170,9 +170,9 @@ class ReviewFixGuards(unittest.TestCase):
 
     def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("current-branch Windows CI runs 50431419805 + 50431455415", readme)
-        self.assertIn("head `76ac40d`", readme)
-        self.assertIn("commit `7973e59` passed current-branch CI", readme)
+        self.assertIn("current-branch Windows CI runs 50444191288 + 50444194846", readme)
+        self.assertIn("head `7973e59`", readme)
+        self.assertIn("commit `11767a6` passed current-branch CI", readme)
         self.assertIn("Future changes still require their own check", readme)
         # Drift control: superseded run/commit evidence must leave the rung
         # table when the current-run pointers move (history lives in state/).
@@ -193,6 +193,7 @@ class ReviewFixGuards(unittest.TestCase):
             "46bd2ee", "50154624253", "50154704629",
             "a23da35", "50258745557", "50258749364",
             "6726b8b", "50254745933", "50254752231",
+            "76ac40d", "50125454181", "50125466178",
         ):
             self.assertNotIn(stale, readme, "superseded CI evidence still in README: " + stale)
         claims = read(ROOT / "state" / "CLAIMS.csv")
@@ -252,8 +253,8 @@ class ReviewFixGuards(unittest.TestCase):
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
         blockers = read(ROOT / "state" / "BLOCKERS.md")
-        self.assertIn("arena/c8ee6ee3-windows-11-x64-installation-ha", handoff)
-        self.assertIn("arena/c8ee6ee3-windows-11-x64-installation-ha", blockers)
+        self.assertIn("arena/5576eaa1-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/5576eaa1-windows-11-x64-installation-ha", blockers)
         # Negative controls: superseded branch names must leave active state.
         for stale in (
             "arena/d5451532-windows-11-x64-installation-ha",
@@ -261,6 +262,7 @@ class ReviewFixGuards(unittest.TestCase):
             "arena/303c6ee7-windows-11-x64-installation-ha",
             "arena/9db1fc72-windows-11-x64-installation-ha",
             "arena/98045f4a-windows-11-x64-installation-ha",
+            "arena/c8ee6ee3-windows-11-x64-installation-ha",
         ):
             self.assertNotIn(stale, handoff)
             self.assertNotIn(stale, blockers)
