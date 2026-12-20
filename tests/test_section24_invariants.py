@@ -1,7 +1,7 @@
 """Spec section 24.7 propagation invariants 2, 3, 5 and 7 (portable, R0).
 
 Invariant 2 (exit-code reachability): the README exit-code tables and every
-executable exit path in WIM-Servicer-0.9.0.ps1 agree bidirectionally - the WS1
+executable exit path in WIM-Servicer-1.0.0.ps1 agree bidirectionally - the WS1
 table documents exactly the binary values the WS1 paths assign/exit, the WS2
 table documents exactly the ``$ExitCode`` hashtable, every numeric exit value
 anywhere in the file stays inside the two tables, every documented WS2 code is
@@ -48,7 +48,7 @@ COVERAGE = ROOT / "state" / "COVERAGE.json"
 WS2_MATRIX = ROOT / "docs" / "ws2-artifact-matrix.md"
 GOAL_MATRIX = ROOT / "docs" / "research-and-coverage-matrix.md"
 
-PRODUCT = ROOT / "WIM-Servicer-0.9.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
 README = ROOT / "README.md"
 SAFETY_HEADING = "## Safety contracts (both workstreams)"
 
@@ -370,7 +370,7 @@ class Invariant3ClassMatrixCoverage(unittest.TestCase):
             assert_ids_present(mutated, registry_ids(), "mutated goal matrix")
 
     def test_negative_control_unknown_class_is_detected(self):
-        text = WS2_MATRIX.read_text(encoding="utf-8") + "\n| C36 | invented | nowhere |\n"
+        text = WS2_MATRIX.read_text(encoding="utf-8") + "\n| C37 | invented | nowhere |\n"
         with self.assertRaises(AssertionError):
             assert_no_unknown_tokens(text, registry_ids(), "mutated ws2 matrix")
 

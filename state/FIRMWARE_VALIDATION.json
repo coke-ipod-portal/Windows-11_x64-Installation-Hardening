@@ -1,0 +1,11 @@
+{
+  "schema": "firmware-validation/1",
+  "generated": "2026-12-20",
+  "synthetic_fixture_count": 48,
+  "fixture_suite": "tests/test_v8_firmware_contract.py",
+  "pester_suite": "tests/FirstBootPayload.Tests.ps1",
+  "windows_powershell_51_parse": "UnvalidatedInSandbox (runs in GitHub Actions windows-latest)",
+  "real_uefi_hardware_runs": 0,
+  "real_firmware_writes_performed": 0,
+  "lab_tenant_lifecycle_runs": 0
+}

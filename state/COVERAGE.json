@@ -2,9 +2,9 @@
   "schema": "coverage/1",
   "registry": {
     "path": "catalog/classes.json",
-    "sha256": "B3ACBAFD7A860C1DA313F0FDD56902E4108D4986F9EAF7DEC0AF389EF41FB2DB",
+    "sha256": "4006CF978E7C5974F7CD9A796F348C38272B12FD357BCF8E288AAE21E54EEF3F",
     "schema": "classes/1",
-    "rows": 35
+    "rows": 36
   },
   "run": {
     "executed": false,
@@ -326,6 +326,15 @@
       "member_count": null,
       "disposition_counts": {},
       "evidence": "locators+queries defined at catalog/classes.json#C35 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C36",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C36 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim V8-C36-LOCATORS-001",
       "residual": null
     }
   ]

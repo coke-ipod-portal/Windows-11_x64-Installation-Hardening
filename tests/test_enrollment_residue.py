@@ -30,7 +30,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-0.9.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-1.0.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 README = ROOT / 'README.md'
 PREVIEW_TERMINAL = "Preview only: no log, backup, directory, mount or registry writes."
@@ -342,7 +342,7 @@ class ClaimsContract(unittest.TestCase):
 
     def test_claims_labels_sources_and_freshness(self):
         rows = self._rows()
-        self.assertEqual(len(rows), 201, "claims row count")
+        self.assertEqual(len(rows), 211, "claims row count")
         for cid, (label, host) in self.EXPECTED.items():
             self.assertIn(cid, rows, cid)
             row = rows[cid]

@@ -37,7 +37,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-0.9.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-1.0.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 B1 = chr(92)            # one backslash
 B2 = chr(92) * 2        # two backslashes (script literal convention)

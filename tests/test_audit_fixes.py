@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PRODUCT = ROOT / "WIM-Servicer-0.9.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
 PARSE_WS2 = ROOT / "tests" / "parse-ws2-powershell51.ps1"
 
 
@@ -116,12 +116,13 @@ class TestAuditFixes(unittest.TestCase):
         self.assertIn("$script:SourceRecoveryVerified = $nestedRecoveryOk", self.src[self.main_at :])
         self.assertIn("if ($null -ne $script:SourceRecoveryVerified)", self.src[self.main_at :])
 
-    def test_nvram_cleanup_and_payload_self_cleanup_and_w3_report(self) -> None:
+    def test_nvram_readonly_v8_and_payload_self_cleanup_and_w3_report(self) -> None:
         fn = _extract_top_level_fn(self.src, "New-WimServicerFirstBootPayload")
-        self.assertIn("if ($planned.Count -gt 0 -and $satisfied -eq 0) { $nvramStatus = 'blocked' }", fn)
-        self.assertIn("elseif ($satisfied -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }", fn)
-        self.assertIn("$satisfied = $deleted + $alreadyAbsent", fn)
-        self.assertIn("return [ordered]@{ status = $nvramStatus;", fn)
+        self.assertIn("function Invoke-NvramInventoryStep {", fn)
+        self.assertIn("CandidateListOnly", fn)
+        self.assertIn("DoNotCollect", fn)
+        self.assertNotIn("SetFirmwareEnvironmentVariableEx(", fn)
+        self.assertNotIn("NtEnumerateSystemEnvironmentValuesEx(", fn)
         self.assertIn("if ($failedCount -eq 0 -and $timeoutCount -eq 0)", fn)
         self.assertIn("self-cleanup skipped: retaining payload/config for diagnostics", fn)
         self.assertIn("$reportedW3 = [string]$cfg.windows.w3_first_logon", fn)

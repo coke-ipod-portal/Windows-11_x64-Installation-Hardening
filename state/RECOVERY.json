@@ -1,0 +1,29 @@
+{
+  "schema": "recovery/1",
+  "generated": "2026-12-20",
+  "firmware_recovery_mode": "EvidenceSnapshotOnly",
+  "automated_firmware_restoration_supported": false,
+  "generic_nvram_write_back_retired": true,
+  "automated_boot_repair_retired": true,
+  "records": [
+    {
+      "RecoveryObjectId": "REC-FW-SNAPSHOT",
+      "SupportedRecoveryMethod": "EvidenceSnapshotOnly \u2014 revert VM snapshot or use manufacturer/MDM-supported recovery",
+      "RecoveryAuthority": "RequiresOrganizationAdministrator / RequiresVendor / RequiresPhysicalAccess",
+      "RestorationSupport": "EvidenceSnapshotOnly",
+      "RecoveryAttemptStatus": "NotAttempted",
+      "RecoveryVerificationStatus": "NotVerified",
+      "ResidualRisk": "Snapshot digest verification is not restoration proof."
+    },
+    {
+      "RecoveryObjectId": "REC-OFFLINE-WIM",
+      "SupportedRecoveryMethod": "Verified source WIM backup (.bak), working-copy replacement, DISM discard, SetupComplete.cmd.oem.<sha256-12> de-chaining",
+      "RecoveryAuthority": "OfflineWorkingCopy",
+      "RestorationSupport": "ReversibleWithVerifiedBackup",
+      "RecoveryAttemptStatus": "SyntheticOnlyInCI",
+      "RecoveryVerificationStatus": "PendingR7RealImage",
+      "ResidualRisk": "Real WIM commit/discard recovery remains human-gated."
+    }
+  ],
+  "migration_reference": "docs/firmware-v5-migration-and-lifecycle.md"
+}

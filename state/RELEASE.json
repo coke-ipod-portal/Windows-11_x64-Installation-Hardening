@@ -1,0 +1,483 @@
+{
+  "schema_version": "3.0",
+  "prompt_version": "8.0.0",
+  "implementation_identity": {
+    "file": "WIM-Servicer-1.0.0.ps1",
+    "version": "1.0.0",
+    "sha256": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9"
+  },
+  "environment_identity": "ENV-LINUX-PY311-2026-12-20",
+  "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
+  "firmware_target_identity": "SyntheticOnly-no-physical-hardware-observed",
+  "harness_identity": "1.0.0-v8-adopted",
+  "registry_identity": {
+    "path": "catalog/classes.json",
+    "sha256": "4006CF978E7C5974F7CD9A796F348C38272B12FD357BCF8E288AAE21E54EEF3F",
+    "count": 36
+  },
+  "catalogue_identity": {
+    "path": "WIM-Servicer-Catalogue.json",
+    "sha256": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376",
+    "static_rows": 177
+  },
+  "firmware_catalogue_identity": {
+    "path": "catalog/firmware.json",
+    "sha256": "33AF208A5DF4BE23DF01F0889DD44A13B1A4CBACD57A2BB8256114AE7BDA3F35",
+    "entries": 34
+  },
+  "verifier_identity": {
+    "verify_py": "7ECFFD310DFD20F6BDA88D0399345C6CEAE9D8AD42812DFDBA8458E32AB8DF75",
+    "validate_v8_invariants_py": "F20919286A7CB38C5D2EEF2E4A8613323FD78C6FD87DA947DA1FA7A5DFD22D28",
+    "ci_b50f574": "run-50601683934-5/5-success"
+  },
+  "fixture_population_identity": "tests/discover+tests/test_v8_firmware_contract.py",
+  "status": "READY_FOR_HUMAN_VALIDATION",
+  "goals": [
+    "G1",
+    "G2",
+    "G3",
+    "G4",
+    "G5",
+    "G6",
+    "G7",
+    "G8",
+    "G9"
+  ],
+  "capabilities": [
+    "CAP-WS1-SERVICING",
+    "CAP-WS2-ASSESSMENT",
+    "CAP-FW-READONLY",
+    "CAP-FIRSTBOOT-AUDIT",
+    "CAP-TIER-C-RELEASE"
+  ],
+  "requirements": [
+    "SAFE-03",
+    "\u00a714.4-AUDIT",
+    "FW-04..FW-09",
+    "FW-15..FW-24",
+    "C01-C36",
+    "R7-HUMAN-LAB"
+  ],
+  "required_deliverables": [
+    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-Catalogue.json",
+    "catalog/classes.json",
+    "catalog/firmware.json",
+    "catalog/actions.json",
+    "schemas/firmware*.schema.json",
+    "docs/firmware-v5-migration-and-lifecycle.md",
+    "docs/CHECKLIST.md",
+    "README.md",
+    "state/*"
+  ],
+  "verified_deliverables": [
+    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-Catalogue.json",
+    "catalog/classes.json",
+    "catalog/firmware.json",
+    "catalog/actions.json",
+    "schemas/firmware*.schema.json",
+    "docs/firmware-v5-migration-and-lifecycle.md",
+    "docs/CHECKLIST.md",
+    "README.md"
+  ],
+  "verification": {
+    "planned": [
+      "R0",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R5b",
+      "R6",
+      "R7"
+    ],
+    "executed": [
+      "R0",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R5b",
+      "R6"
+    ],
+    "passed": [
+      "R0",
+      "R1(be7619c)",
+      "R2(be7619c)",
+      "R3",
+      "R4(be7619c)",
+      "R5(be7619c)",
+      "R5b(be7619c)",
+      "R6(be7619c)"
+    ],
+    "failed": [],
+    "blocked": [
+      "R7"
+    ],
+    "skipped": [
+      "local-pwsh-unavailable"
+    ],
+    "not_applicable": [],
+    "environment_failures": [],
+    "unexecuted": [
+      "R7-real-WIM",
+      "R7-disposable-VM-boot",
+      "R7-physical-UEFI",
+      "R7-lab-tenant-lifecycle"
+    ]
+  },
+  "coverage": {
+    "registered": [
+      "C01",
+      "C02",
+      "C03",
+      "C04",
+      "C05",
+      "C06",
+      "C07",
+      "C08",
+      "C09",
+      "C10",
+      "C11",
+      "C12",
+      "C13",
+      "C14",
+      "C15",
+      "C16",
+      "C17",
+      "C18",
+      "C19",
+      "C20",
+      "C21",
+      "C22",
+      "C23",
+      "C24",
+      "C25",
+      "C26",
+      "C27",
+      "C28",
+      "C29",
+      "C30",
+      "C31",
+      "C32",
+      "C33",
+      "C34",
+      "C35",
+      "C36"
+    ],
+    "researched": [
+      "C01",
+      "C02",
+      "C03",
+      "C04",
+      "C05",
+      "C06",
+      "C07",
+      "C08",
+      "C09",
+      "C10",
+      "C11",
+      "C12",
+      "C13",
+      "C14",
+      "C15",
+      "C16",
+      "C17",
+      "C18",
+      "C19",
+      "C20",
+      "C21",
+      "C22",
+      "C23",
+      "C24",
+      "C25",
+      "C26",
+      "C27",
+      "C28",
+      "C29",
+      "C30",
+      "C31",
+      "C32",
+      "C33",
+      "C34",
+      "C35",
+      "C36"
+    ],
+    "implemented": [
+      "C01..C36 static registry + selective offline readers"
+    ],
+    "executed": [],
+    "enumerated": [],
+    "enumerated_partial": [],
+    "not_enumerable": [],
+    "not_applicable": []
+  },
+  "firmware": {
+    "catalogue_entries": [
+      "FW-BOOT-ORDER",
+      "FW-BOOT-OPTION",
+      "FW-BOOT-NEXT",
+      "FW-BOOT-CURRENT",
+      "FW-KEY-OPTION",
+      "FW-DRIVER-OPTION",
+      "FW-SYSPREP-OPTION",
+      "FW-PLATFORM-RECOVERY",
+      "FW-CON-OUT",
+      "FW-CON-IN",
+      "FW-ERR-OUT",
+      "FW-TIMEOUT",
+      "FW-LANG",
+      "FW-PLATFORM-LANG",
+      "FW-BOOT-OPTION-SUPPORT",
+      "FW-SB-STATE",
+      "FW-SB-SETUPMODE",
+      "FW-SB-PK",
+      "FW-SB-KEK",
+      "FW-SB-DB",
+      "FW-SB-DBX",
+      "FW-SB-DBDEFAULT",
+      "FW-SB-DBT",
+      "FW-SB-DBR",
+      "FW-C32-DEVICELINK-ID",
+      "FW-C32-DEVICELINK-JWT",
+      "FW-C32-DEVICELINK-LASTWRITE",
+      "FW-C32-DEVICELINK-CREATED",
+      "FW-C33-UEFI-SETTINGS",
+      "FW-C33-DFCI-SETTINGS",
+      "FW-C33-DFCI-PERM",
+      "FW-C33-DFCI-IDENTITY",
+      "FW-C33-DFCI-DEVICEID",
+      "FW-UNKNOWN-VENDOR"
+    ],
+    "observations": [],
+    "provider_results": [],
+    "coverage_limitations": [
+      "CandidateListOnly",
+      "Get-SecureBootUEFI omits dbr",
+      "No real UEFI hardware observed"
+    ],
+    "sensitive_exclusions": [
+      "FW-C32-DEVICELINK-JWT",
+      "FW-C33-DFCI-IDENTITY"
+    ],
+    "inaccessible_entries": [],
+    "unsupported_entries": [],
+    "interpretation_gaps": [
+      "FW-BOOT-ORDER",
+      "FW-BOOT-OPTION",
+      "FW-BOOT-NEXT",
+      "FW-BOOT-CURRENT",
+      "FW-KEY-OPTION",
+      "FW-DRIVER-OPTION",
+      "FW-SYSPREP-OPTION",
+      "FW-PLATFORM-RECOVERY",
+      "FW-CON-OUT",
+      "FW-CON-IN",
+      "FW-ERR-OUT",
+      "FW-TIMEOUT",
+      "FW-LANG",
+      "FW-PLATFORM-LANG",
+      "FW-BOOT-OPTION-SUPPORT",
+      "FW-SB-STATE",
+      "FW-SB-SETUPMODE",
+      "FW-SB-PK",
+      "FW-SB-KEK",
+      "FW-SB-DB",
+      "FW-SB-DBX",
+      "FW-SB-DBDEFAULT",
+      "FW-SB-DBT",
+      "FW-SB-DBR",
+      "FW-C32-DEVICELINK-ID",
+      "FW-C32-DEVICELINK-JWT",
+      "FW-C32-DEVICELINK-LASTWRITE",
+      "FW-C32-DEVICELINK-CREATED",
+      "FW-C33-UEFI-SETTINGS",
+      "FW-C33-DFCI-SETTINGS",
+      "FW-C33-DFCI-PERM",
+      "FW-C33-DFCI-IDENTITY",
+      "FW-C33-DFCI-DEVICEID",
+      "FW-UNKNOWN-VENDOR"
+    ],
+    "administrative_dependencies": [
+      "LC-APDP-DEVICELINK",
+      "LC-DFCI-MANAGEMENT"
+    ],
+    "removal_assessments": [
+      "LC-APDP-DEVICELINK",
+      "LC-DFCI-MANAGEMENT"
+    ],
+    "lifecycle_results": [],
+    "persistence_results": [],
+    "reappearance_findings": [],
+    "boot_integrity_results": [],
+    "recovery_results": [
+      "EvidenceSnapshotOnly"
+    ],
+    "human_gates": [
+      "CHECKLIST Area 5",
+      "CHECKLIST Area 6",
+      "CHECKLIST Area 7"
+    ],
+    "residuals": [
+      "Zero real UEFI observations; zero real firmware writes performed."
+    ]
+  },
+  "source_retention": {
+    "preserved": [
+      "WS1 isolation",
+      "WhatIf no-write",
+      "177 static rows",
+      "CRSI+SIM 100.0"
+    ],
+    "regressed": [],
+    "improved": [
+      "SAFE-03 read-only",
+      "UEFI 2.10 namespace fix",
+      "C33 GUID fix",
+      "11 Win32 codes",
+      "\u00a714.4 zero-write Audit",
+      "84/84 CHECKLIST"
+    ],
+    "unavailable": [
+      "R7 hardware/image comparisons"
+    ]
+  },
+  "improvement": {
+    "accepted_attempts": [
+      "CAND-V8-001",
+      "CAND-V8-002",
+      "CAND-V8-003"
+    ],
+    "rejected_attempts": [
+      "CAND-V8-REJ-001"
+    ],
+    "screened_out_attempts": [],
+    "superseded_attempts": [],
+    "unresolved_predictions": [],
+    "negative_transfer_findings": []
+  },
+  "safety": {
+    "violations": [],
+    "unresolved_risks": [
+      "WPBT DisableWpbtExecution UNVERIFIED",
+      "Direct non-Policies AutoEnrollMDM blocked(evidence-exhausted)",
+      "All R7 runtime/hardware/tenant checks unexecuted"
+    ]
+  },
+  "authorization_references": [
+    "operator-session-instruction-v8.0.0"
+  ],
+  "transaction_outcomes": [
+    {
+      "id": "TX-SYNTHETIC-CI-PREVIEW",
+      "scope": "SyntheticFixture",
+      "outcome": "Discarded",
+      "evidence": "GitHub Actions run 50601683934 job parse (Verify preview leaves synthetic fixture unchanged)",
+      "status": "VERIFIED_SYNTHETIC"
+    },
+    {
+      "id": "TX-REAL-WIM-SERVICING",
+      "scope": "AuthorizedRealWorkingCopy",
+      "outcome": "UNEXECUTED",
+      "evidence": "docs/human-validation-checklist.md (B-DISM / R7 human gate)",
+      "status": "BLOCKED_HUMAN_GATE"
+    }
+  ],
+  "recovery_outcomes": [
+    "EvidenceSnapshotOnly"
+  ],
+  "propagation_outcomes": [
+    "84/84 checklist markers filled; 0 open; document completion != R7 execution"
+  ],
+  "human_gates": [
+    "CHECKLIST Area 1",
+    "CHECKLIST Area 2",
+    "CHECKLIST Area 3",
+    "CHECKLIST Area 4",
+    "CHECKLIST Area 5",
+    "CHECKLIST Area 6",
+    "CHECKLIST Area 7",
+    "CHECKLIST Area 8",
+    "CHECKLIST Area 9",
+    "CHECKLIST Area 10",
+    "CHECKLIST Area 11",
+    "CHECKLIST Area 12"
+  ],
+  "release_gates": [
+    {
+      "GateId": "GATE-R0-PORTABLE",
+      "RequirementIds": [
+        "I01..I60"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-FW-READONLY"
+      ],
+      "Applicability": "True",
+      "Mandatory": true,
+      "ExpectedCondition": "All portable validators pass",
+      "ObservedCondition": "Executed after final edit",
+      "Outcome": "PASS",
+      "ArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
+      "VerifierIdentity": "verify.py-M6",
+      "EvidenceReferences": [
+        "verify.py"
+      ],
+      "CheckedAtUtc": "2026-12-20T00:00:00Z",
+      "Freshness": "current",
+      "Blocker": null
+    },
+    {
+      "GateId": "GATE-R7-HUMAN",
+      "RequirementIds": [
+        "R7-HUMAN-LAB"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-FW-READONLY",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "Applicability": "True",
+      "Mandatory": true,
+      "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
+      "ObservedCondition": "Not executed in Linux sandbox/CI",
+      "Outcome": "UNEXECUTED",
+      "ArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
+      "VerifierIdentity": "human-operator",
+      "EvidenceReferences": [
+        "docs/CHECKLIST.md"
+      ],
+      "CheckedAtUtc": "2026-12-20T00:00:00Z",
+      "Freshness": "pending",
+      "Blocker": "Requires Windows host, licensed WIM, UEFI hardware, and authorized lab tenant"
+    }
+  ],
+  "release_blockers": [
+    "R7 human validation unexecuted (real WIM, VM boot/OOBE, physical UEFI firmware, lab-tenant lifecycle release)"
+  ],
+  "evaluation_isolation": "VisibleReleaseRegression + IndependentCI(50600683568)",
+  "evaluation_limitations": [
+    "No physical UEFI hardware, real Windows image, or live tenant evaluated."
+  ],
+  "evidence_references": [
+    "state/VERIFICATION.json",
+    "state/COVERAGE.json",
+    "state/FIRMWARE_COVERAGE.json",
+    "state/DELTA.jsonl",
+    "state/SURFACES.json",
+    "state/MARKERS.json",
+    "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/50600683568"
+  ],
+  "derived_counts": {
+    "classes": 36,
+    "firmware_entries": 34,
+    "actions": 16,
+    "claims": 211,
+    "checklist_filled": 84,
+    "checklist_open": 0,
+    "state_files_v8": 30
+  }
+}

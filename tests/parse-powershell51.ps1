@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$scriptPath = Join-Path $PSScriptRoot '..\WIM-Servicer-0.9.0.ps1'
+$scriptPath = Join-Path $PSScriptRoot '..\WIM-Servicer-1.0.0.ps1'
 $resolvedScriptPath = [System.IO.Path]::GetFullPath($scriptPath)
 if (-not (Test-Path -LiteralPath $resolvedScriptPath -PathType Leaf)) {
     throw "Product script not found: $resolvedScriptPath"

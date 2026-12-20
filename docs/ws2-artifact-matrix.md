@@ -51,8 +51,9 @@ only records which class owns which category. `state/COVERAGE.json` marks all cl
 | 10 Provisioning packages | C05 | Provisioning packages |
 | 11 Event logs | C30 | Event channel config |
 | 12 Re-enrollment policy values | (catalogue policy rows, not a component class) | - |
-| 13 Autopilot device association (UEFI) | C32 | Autopilot v2 UEFI variables |
-| 14 DFCI variables | C33 | DFCI variables |
+| 13 Device-association firmware state (UEFI) | C32 | Read-only Autopilot DeviceLink evidence (DeviceLinkJwtCompressed DoNotCollect; Tier C admin removal) |
+| 14 DFCI and platform management (UEFI) | C33 | Read-only Project Mu DfciPkg allowlist (4 verified GUIDs; DfciIdentityCurrent DoNotCollect; Tier C admin/OEM) |
+| 15 Windows Update and maintenance policy | C36 | Read-only offline WUServer/WUStatusServer/AU/Delivery Optimization provenance and update-safety policy |
 | 15 First-boot staging surface | C34 | Setup and workflow scripts |
 
 The numbered categories above do not exhaust the registry. The remaining 21

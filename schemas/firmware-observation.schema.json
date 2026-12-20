@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/firmware-observation.schema.json",
+  "title": "WIM-Servicer UEFI/NVRAM Observation Package Schema (v8.0.0 FW-03/05/08/09/11/12/13/14/18)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "runtime_run_id",
+    "firmware_catalogue_version",
+    "firmware_catalogue_sha256",
+    "firmware_target",
+    "coverage_dimensions",
+    "provider_results",
+    "observations",
+    "exclusions",
+    "residuals"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "firmware-observation/1.0" },
+    "runtime_run_id": { "type": "string", "minLength": 1 },
+    "firmware_catalogue_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "firmware_catalogue_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+    "firmware_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "FirmwareTargetId",
+        "AssociatedTargetId",
+        "EnvironmentType",
+        "FirmwareType",
+        "FirmwareVendor",
+        "FirmwareRevision",
+        "PlatformManufacturer",
+        "PlatformModel",
+        "Architecture",
+        "BootMode",
+        "OperatingSystemBuild",
+        "OperatingSystemUBR",
+        "VirtualizationType",
+        "ProviderIdentity",
+        "ProviderVersion",
+        "ObservationContext",
+        "ObservationEpoch",
+        "ObservationTimeUtc",
+        "KnownAccessLimitations",
+        "EvidenceReferences"
+      ],
+      "properties": {
+        "FirmwareTargetId": { "type": "string", "minLength": 1 },
+        "AssociatedTargetId": { "type": ["string", "null"] },
+        "EnvironmentType": {
+          "type": "string",
+          "enum": ["PhysicalHardware", "VirtualFirmware", "SyntheticFixture", "ImportedObservation", "Unknown"]
+        },
+        "FirmwareType": { "type": "string" },
+        "FirmwareVendor": { "type": "string" },
+        "FirmwareRevision": { "type": "string" },
+        "PlatformManufacturer": { "type": "string" },
+        "PlatformModel": { "type": "string" },
+        "Architecture": { "type": "string" },
+        "BootMode": { "type": "string" },
+        "OperatingSystemBuild": { "type": ["string", "null"] },
+        "OperatingSystemUBR": { "type": ["string", "null"] },
+        "VirtualizationType": { "type": "string" },
+        "ProviderIdentity": { "type": "string" },
+        "ProviderVersion": { "type": "string" },
+        "ObservationContext": { "type": "string" },
+        "ObservationEpoch": {
+          "type": "string",
+          "enum": [
+            "InitialObservation",
+            "PreAdministrativeChange",
+            "PostAdministrativeChange",
+            "PostRestart",
+            "PostColdBoot",
+            "PostPolicyRefresh",
+            "PostManagementSynchronization",
+            "PostOperatingSystemUpdate",
+            "PostFirmwareUpdate",
+            "RecoveryVerification"
+          ]
+        },
+        "ObservationTimeUtc": { "type": "string", "minLength": 1 },
+        "KnownAccessLimitations": { "type": "array", "items": { "type": "string" } },
+        "EvidenceReferences": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "RequestedScope",
+        "KnownCandidateScope",
+        "SupportedProviderScope",
+        "ObservedNamespaceScope",
+        "SuccessfullyQueriedScope",
+        "InaccessibleScope",
+        "ExcludedSensitiveScope",
+        "UnobservableScope",
+        "CoverageClassification"
+      ],
+      "properties": {
+        "RequestedScope": { "type": "array", "items": { "type": "string" } },
+        "KnownCandidateScope": { "type": "array", "items": { "type": "string" } },
+        "SupportedProviderScope": { "type": "array", "items": { "type": "string" } },
+        "ObservedNamespaceScope": { "type": "array", "items": { "type": "string" } },
+        "SuccessfullyQueriedScope": { "type": "array", "items": { "type": "string" } },
+        "InaccessibleScope": { "type": "array", "items": { "type": "string" } },
+        "ExcludedSensitiveScope": { "type": "array", "items": { "type": "string" } },
+        "UnobservableScope": { "type": "array", "items": { "type": "string" } },
+        "CoverageClassification": {
+          "type": "string",
+          "enum": [
+            "FullWithinDeclaredProviderScope",
+            "CandidateListOnly",
+            "PartialProviderCoverage",
+            "MetadataOnlyCoverage",
+            "Unavailable",
+            "NotApplicable",
+            "Unknown"
+          ]
+        }
+      }
+    },
+    "provider_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "ProviderId",
+          "ProviderVersion",
+          "ProviderSupportStatus",
+          "RequestedClasses",
+          "SupportedClasses",
+          "AttemptedQueries",
+          "SuccessfulQueries",
+          "FailedQueries",
+          "ReturnedMemberCount",
+          "CoverageBoundary",
+          "TerminationReason",
+          "EvidenceReferences"
+        ]
+      }
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "ObservationId",
+          "FirmwareTargetId",
+          "ObservationEpoch",
+          "FirmwareEntryId",
+          "VariableIdentity",
+          "Classification",
+          "NameEvidence",
+          "NamespaceEvidence",
+          "PresenceObservation",
+          "AccessResult",
+          "NativeError",
+          "ObservedAttributes",
+          "ObservedDataLength",
+          "ValueObservationStatus",
+          "PermittedObservedValue",
+          "SensitivityClass",
+          "CollectionPolicy",
+          "OwnershipAssessment",
+          "ProtectionClass",
+          "Supportability",
+          "RecoveryAuthority",
+          "RemovalSupportStatus",
+          "ResidualRisk",
+          "EvidenceReferences"
+        ],
+        "properties": {
+          "VariableIdentity": {
+            "type": "object",
+            "required": ["NamespaceId", "ExactVariableName"],
+            "properties": {
+              "NamespaceId": { "type": "string", "minLength": 1 },
+              "ExactVariableName": { "type": "string", "minLength": 1 }
+            }
+          },
+          "ValueObservationStatus": {
+            "type": "string",
+            "enum": [
+              "Observed",
+              "ObservedRedacted",
+              "MetadataOnly",
+              "NotRequested",
+              "NotAccessible",
+              "Unsupported",
+              "Malformed",
+              "Unknown",
+              "ExcludedSensitive"
+            ]
+          },
+          "SensitivityClass": {
+            "type": "string",
+            "enum": [
+              "PublicState",
+              "NonSensitiveMetadata",
+              "RestrictedIdentifier",
+              "SensitivePayload",
+              "AuthenticationMaterial",
+              "UnknownSensitivity"
+            ]
+          },
+          "CollectionPolicy": {
+            "type": "string",
+            "enum": [
+              "PermittedValue",
+              "RedactedValue",
+              "MetadataOnly",
+              "PresenceOnly",
+              "DoNotCollect"
+            ]
+          }
+        }
+      }
+    },
+    "exclusions": { "type": "array", "items": { "type": "object" } },
+    "residuals": { "type": "array", "items": { "type": "string" } }
+  }
+}

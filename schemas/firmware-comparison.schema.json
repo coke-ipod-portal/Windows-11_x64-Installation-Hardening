@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/firmware-comparison.schema.json",
+  "title": "WIM-Servicer UEFI/NVRAM Comparison and Administrative Lifecycle Schema (v8.0.0 FW-16/17/20/21/22)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "comparison_id",
+    "cross_platform_comparison",
+    "baseline_snapshot_sha256",
+    "current_snapshot_sha256",
+    "baseline_firmware_target_id",
+    "current_firmware_target_id",
+    "baseline_epoch",
+    "current_epoch",
+    "compatibility_status",
+    "variable_diffs",
+    "lifecycle_verifications",
+    "boot_integrity_assessment",
+    "residuals"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "firmware-comparison/1.0" },
+    "comparison_id": { "type": "string", "minLength": 1 },
+    "cross_platform_comparison": { "type": "boolean" },
+    "baseline_snapshot_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+    "current_snapshot_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+    "baseline_firmware_target_id": { "type": "string", "minLength": 1 },
+    "current_firmware_target_id": { "type": "string", "minLength": 1 },
+    "baseline_epoch": { "type": "string", "minLength": 1 },
+    "current_epoch": { "type": "string", "minLength": 1 },
+    "compatibility_status": {
+      "type": "string",
+      "enum": ["Compatible", "CompatibleWithRevalidation", "RevisionChanged", "IncompatibleTarget", "SnapshotHashMismatch", "IncompleteSnapshot", "StaleObservation"]
+    },
+    "variable_diffs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["NamespaceId", "ExactVariableName", "Classification", "BaselineStatus", "CurrentStatus", "Reason"],
+        "properties": {
+          "NamespaceId": { "type": "string", "minLength": 1 },
+          "ExactVariableName": { "type": "string", "minLength": 1 },
+          "Classification": {
+            "type": "string",
+            "enum": [
+              "Unchanged",
+              "ExpectedChange",
+              "UnexpectedChange",
+              "NewlyObserved",
+              "NoLongerObserved",
+              "Reappeared",
+              "AccessChanged",
+              "CoverageChanged",
+              "Incomparable"
+            ]
+          },
+          "BaselineStatus": { "type": "string" },
+          "CurrentStatus": { "type": "string" },
+          "Reason": { "type": "string" }
+        }
+      }
+    },
+    "lifecycle_verifications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["LifecycleObjectId", "AssociatedClassId", "RemovalOutcome", "VerificationScope", "EvidenceReferences"],
+        "properties": {
+          "LifecycleObjectId": { "type": "string", "minLength": 1 },
+          "AssociatedClassId": { "type": "string", "pattern": "^C\\d{2}$" },
+          "RemovalOutcome": {
+            "type": "string",
+            "enum": [
+              "RemovalNotRequested",
+              "RemovalAssessmentOnly",
+              "RemovalRequiresAdministrator",
+              "RemovalRequiresVendor",
+              "RemovalNotSupported",
+              "RemovalBlocked",
+              "RemovalRequestedExternally",
+              "RemovalReportedCompleted",
+              "RemovalVerificationPending",
+              "RemovalVerifiedWithinScope",
+              "ResidualStateObserved",
+              "StateReappeared",
+              "RemovalOutcomeInconclusive"
+            ]
+          },
+          "VerificationScope": { "type": "string" },
+          "EvidenceReferences": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "boot_integrity_assessment": {
+      "type": "object",
+      "required": ["BootAssessmentStatus", "BootEntryEvidence", "SecureBootEvidence", "ExpectedConfiguration", "ObservedConfiguration", "UnexpectedChanges", "RecoveryDependency", "ResidualRisk"],
+      "properties": {
+        "BootAssessmentStatus": { "type": "string" },
+        "BootEntryEvidence": { "type": "array", "items": { "type": "string" } },
+        "SecureBootEvidence": { "type": "array", "items": { "type": "string" } },
+        "ExpectedConfiguration": { "type": "string" },
+        "ObservedConfiguration": { "type": "string" },
+        "UnexpectedChanges": { "type": "array", "items": { "type": "string" } },
+        "RecoveryDependency": { "type": "string" },
+        "ResidualRisk": { "type": "string" }
+      }
+    },
+    "residuals": { "type": "array", "items": { "type": "string" } }
+  }
+}

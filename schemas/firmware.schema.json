@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/firmware.schema.json",
+  "title": "WIM-Servicer UEFI/NVRAM Firmware Catalogue Schema (v8.0.0 FW-04)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "catalogue_version",
+    "normative_contract",
+    "attributes",
+    "native_errors",
+    "entries"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "firmware-catalogue/1.0" },
+    "catalogue_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "normative_contract": { "type": "string" },
+    "spec_references": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "attributes": {
+      "type": "array",
+      "minItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "AttributeName",
+          "SpecificationRevision",
+          "DocumentedMeaning",
+          "NumericRepresentation",
+          "ObservationSupport",
+          "ApplicableVariableClasses",
+          "InterpretationLimitations",
+          "EvidenceReferences"
+        ],
+        "properties": {
+          "AttributeName": { "type": "string", "minLength": 1 },
+          "SpecificationRevision": { "type": "string", "minLength": 1 },
+          "DocumentedMeaning": { "type": "string", "minLength": 1 },
+          "NumericRepresentation": { "type": "string", "pattern": "^0x[0-9A-Fa-f]{8}$" },
+          "ObservationSupport": {
+            "type": "string",
+            "enum": ["Supported", "DeprecatedReserved", "WriteOnlyNeverReturned", "EnhancedHeaderRequired", "Unknown"]
+          },
+          "ApplicableVariableClasses": { "type": "array", "items": { "type": "string" } },
+          "InterpretationLimitations": { "type": "array", "items": { "type": "string" } },
+          "EvidenceReferences": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        }
+      }
+    },
+    "native_errors": {
+      "type": "array",
+      "minItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "NativeErrorNumber",
+          "NativeErrorSymbol",
+          "HexCode",
+          "Interpretation",
+          "Classification",
+          "RetryEligibility",
+          "CoverageEffect",
+          "EvidenceReferences"
+        ],
+        "properties": {
+          "NativeErrorNumber": { "type": "integer", "minimum": 0 },
+          "NativeErrorSymbol": { "type": "string", "pattern": "^ERROR_[A-Z0-9_]+$" },
+          "HexCode": { "type": "string", "pattern": "^0x[0-9A-Fa-f]+$" },
+          "Interpretation": { "type": "string", "minLength": 1 },
+          "Classification": {
+            "type": "string",
+            "enum": [
+              "VariableNotObserved",
+              "AccessDenied",
+              "PrivilegeUnavailable",
+              "InterfaceUnsupported",
+              "InvalidRequest",
+              "ResourceFailure",
+              "FirmwareRestricted",
+              "WriteProtectedReported",
+              "ProviderFailure",
+              "Timeout",
+              "UnknownFailure"
+            ]
+          },
+          "RetryEligibility": { "type": "string", "minLength": 1 },
+          "CoverageEffect": { "type": "string", "minLength": 1 },
+          "EvidenceReferences": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "FirmwareEntryId",
+          "Name",
+          "NamePattern",
+          "NamespaceId",
+          "NamespaceName",
+          "NamespaceEvidence",
+          "VariableClass",
+          "SubClass",
+          "AssociatedComponentClasses",
+          "AssociatedGoals",
+          "Purpose",
+          "DocumentedMeaning",
+          "ValueType",
+          "ValueEncoding",
+          "ExpectedLength",
+          "ExpectedValueDomain",
+          "DocumentedDefault",
+          "AttributeExpectations",
+          "PresenceRequirements",
+          "PlatformApplicability",
+          "VendorApplicability",
+          "FirmwareRevisionApplicability",
+          "BuildApplicability",
+          "ObservationMethod",
+          "ObservationLimitations",
+          "AccessRequirements",
+          "SensitivityClass",
+          "CollectionPolicy",
+          "ProtectionClass",
+          "OwnershipEvidenceRequirements",
+          "AdministrativeLifecycle",
+          "RemovalSupportStatus",
+          "RecoverySupportStatus",
+          "RecoveryAuthority",
+          "RecoveryPrerequisites",
+          "VerificationMethod",
+          "PersistenceVerificationMethod",
+          "ReappearanceRisk",
+          "ResearchStatus",
+          "ClaimsIds",
+          "EvidenceLabels",
+          "Limitations",
+          "SkipHow"
+        ],
+        "properties": {
+          "FirmwareEntryId": { "type": "string", "pattern": "^FW-[A-Z0-9-]+$" },
+          "Name": { "type": "string", "minLength": 1 },
+          "NamePattern": { "type": "string", "minLength": 1 },
+          "NamespaceId": { "type": "string", "minLength": 1 },
+          "NamespaceName": { "type": "string", "minLength": 1 },
+          "NamespaceEvidence": { "type": "array", "items": { "type": "string" } },
+          "VariableClass": {
+            "type": "string",
+            "enum": ["boot-platform", "secure-boot-state", "secure-boot-database", "device-association", "dfci-management", "unknown-vendor"]
+          },
+          "SubClass": { "type": "string", "minLength": 1 },
+          "AssociatedComponentClasses": { "type": "array", "items": { "type": "string", "pattern": "^C\\d{2}$" } },
+          "AssociatedGoals": { "type": "array", "items": { "type": "string", "pattern": "^G[1-9]$" } },
+          "Purpose": { "type": "string", "minLength": 1 },
+          "DocumentedMeaning": { "type": "string", "minLength": 1 },
+          "ValueType": {
+            "type": "string",
+            "enum": [
+              "BooleanState",
+              "UnsignedInteger",
+              "SignedInteger",
+              "Enumeration",
+              "Bitmask",
+              "OrderedIdentifierList",
+              "LanguageIdentifier",
+              "StructuredBinary",
+              "OpaqueBinary",
+              "PublicMetadata",
+              "SensitiveIdentifier",
+              "AuthenticationMaterial",
+              "UnknownFormat"
+            ]
+          },
+          "ValueEncoding": { "type": "string", "minLength": 1 },
+          "ExpectedLength": { "type": "string", "minLength": 1 },
+          "ExpectedValueDomain": { "type": "string", "minLength": 1 },
+          "DocumentedDefault": { "type": "string", "minLength": 1 },
+          "AttributeExpectations": { "type": "array", "items": { "type": "string" } },
+          "PresenceRequirements": { "type": "string", "minLength": 1 },
+          "PlatformApplicability": { "type": "string", "minLength": 1 },
+          "VendorApplicability": { "type": "string", "minLength": 1 },
+          "FirmwareRevisionApplicability": { "type": "string", "minLength": 1 },
+          "BuildApplicability": { "type": "string", "minLength": 1 },
+          "ObservationMethod": { "type": "string", "minLength": 1 },
+          "ObservationLimitations": { "type": "array", "items": { "type": "string" } },
+          "AccessRequirements": { "type": "array", "items": { "type": "string" } },
+          "SensitivityClass": {
+            "type": "string",
+            "enum": [
+              "PublicState",
+              "NonSensitiveMetadata",
+              "RestrictedIdentifier",
+              "SensitivePayload",
+              "AuthenticationMaterial",
+              "UnknownSensitivity"
+            ]
+          },
+          "CollectionPolicy": {
+            "type": "string",
+            "enum": [
+              "PermittedValue",
+              "RedactedValue",
+              "MetadataOnly",
+              "PresenceOnly",
+              "DoNotCollect"
+            ]
+          },
+          "ProtectionClass": {
+            "type": "string",
+            "enum": ["boot-critical", "secure-boot-protected", "managed-platform-retain", "retain-default"]
+          },
+          "OwnershipEvidenceRequirements": { "type": "array", "items": { "type": "string" } },
+          "AdministrativeLifecycle": { "type": "string", "minLength": 1 },
+          "RemovalSupportStatus": {
+            "type": "string",
+            "enum": [
+              "DocumentedAndApplicable",
+              "DocumentedButInapplicable",
+              "RequiresOrganizationAdministrator",
+              "RequiresManufacturer",
+              "RequiresPhysicalAccess",
+              "NoSupportedMethodEstablished",
+              "ConflictingEvidence",
+              "Unknown"
+            ]
+          },
+          "RecoverySupportStatus": {
+            "type": "string",
+            "enum": [
+              "EvidenceSnapshotOnly",
+              "DocumentedRecoveryAvailable",
+              "RecoveryPrerequisitesAvailable",
+              "RecoveryRequiresAdministrator",
+              "RecoveryRequiresVendor",
+              "RecoveryRequiresPhysicalAccess",
+              "RecoveryAttempted",
+              "RecoveryVerified",
+              "RecoveryFailed",
+              "RecoveryNotEstablished"
+            ]
+          },
+          "RecoveryAuthority": { "type": "string", "minLength": 1 },
+          "RecoveryPrerequisites": { "type": "array", "items": { "type": "string" } },
+          "VerificationMethod": { "type": "string", "minLength": 1 },
+          "PersistenceVerificationMethod": { "type": "string", "minLength": 1 },
+          "ReappearanceRisk": { "type": "string", "minLength": 1 },
+          "ResearchStatus": { "type": "string", "minLength": 1 },
+          "ClaimsIds": { "type": "array", "items": { "type": "string" } },
+          "EvidenceLabels": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "Limitations": { "type": "array", "items": { "type": "string" } },
+          "SkipHow": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

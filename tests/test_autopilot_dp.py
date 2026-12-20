@@ -9,7 +9,7 @@ import csv
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.9.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 ARTIFACT_MATRIX = ROOT / "docs" / "ws2-artifact-matrix.md"
 ANTIMDM = ROOT / "docs" / "antimdm-scope.md"
@@ -129,9 +129,9 @@ class TestDeviceLinkNvramCoverage(unittest.TestCase):
     def setUp(self):
         self.product = read(PRODUCT)
         self.classify = function_body(self.product, "Get-NvramClassification")
-        self.enum = function_body(self.product, "Get-NvramEnumeration")
+        self.inv = function_body(self.product, "Invoke-NvramInventoryStep")
 
-    def test_all_four_devicelink_variables_classified_as_candidates(self):
+    def test_all_four_devicelink_variables_classified_readonly_v8(self):
         self.assertIsNotNone(self.classify)
         block_start = self.classify.find("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}")
         self.assertGreater(block_start, 0)
@@ -139,21 +139,22 @@ class TestDeviceLinkNvramCoverage(unittest.TestCase):
         for name in self.FOUR:
             with self.subTest(name=name):
                 self.assertIn(name, block)
-        self.assertIn("'enrollment-candidate'", block)
+        self.assertIn("device-association", block)
+        self.assertIn("AuthenticationMaterial", block)
+        self.assertIn("DoNotCollect", block)
+        self.assertIn("RequiresOrganizationAdministrator", block)
 
-    def test_all_four_devicelink_variables_probed_for_contents(self):
-        self.assertIsNotNone(self.enum)
-        probe_start = self.enum.find("foreach ($n in @('DeviceLinkId'")
-        self.assertGreater(probe_start, 0)
-        probe_block = self.enum[probe_start:]
+    def test_all_four_devicelink_variables_present_in_inventory_with_jwt_excluded(self):
+        self.assertIsNotNone(self.inv)
         for name in self.FOUR:
             with self.subTest(name=name):
-                self.assertIn(name, probe_block)
-        self.assertIn("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", probe_block)
+                self.assertIn(name, self.inv)
+        self.assertIn("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", self.inv)
+        self.assertIn("if ($cls.policy -eq 'DoNotCollect')", self.inv)
 
-    def test_classification_documents_association_persistence(self):
-        self.assertIn("APDP-ASSOC-PERSIST-009", self.classify)
-        self.assertIn("persists across Windows reset", self.classify)
+    def test_classification_uses_v8_firmware_catalogue_contract(self):
+        self.assertIn("catalog/firmware.json", self.classify)
+        self.assertIn("D719B2CB-3D3A-4596-A3BC-DAD00E67656F", self.classify)
 
 
 class TestAutopilotClaimsAndDocs(unittest.TestCase):

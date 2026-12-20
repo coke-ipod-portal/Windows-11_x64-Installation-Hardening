@@ -1,0 +1,1317 @@
+{
+  "schema": "requirements/2",
+  "spec_version": "Defensive-Windows-Engineering-Agent v8.0.0",
+  "product_version": "1.0.0",
+  "updated": "2026-12-20",
+  "requirements": [
+    {
+      "RequirementId": "SAFE-03",
+      "Origin": "v8.0.0 \u00a72.6",
+      "OriginalMeaning": "No automated firmware write/delete/flash/boot-repair",
+      "CurrentMeaning": "Enforced read-only Off/Inventory/RecoveryAssessment/Compare/VerifyLifecycle",
+      "Classification": "IMMUTABLE",
+      "ApplicableScope": "all",
+      "CapabilityIds": [
+        "CAP-FW-READONLY"
+      ],
+      "NormativeOwner": "SPEC \u00a72.6",
+      "ImplementationReferences": [
+        "WIM-Servicer-1.0.0.ps1"
+      ],
+      "VerificationReferences": [
+        "tests/test_nvram_coverage.py"
+      ],
+      "EvidenceReferences": [
+        "CI-50600683568"
+      ],
+      "CurrentDisposition": "Verified",
+      "Supersession": null,
+      "GoalIds": [
+        "G7",
+        "G8"
+      ],
+      "DeliverySurfaces": [
+        "WIM-Servicer-1.0.0.ps1",
+        "docs/CHECKLIST.md",
+        "state/RELEASE.json"
+      ],
+      "ReleaseGateId": "GATE-AUTOMATED-V8"
+    },
+    {
+      "RequirementId": "\u00a714.4-AUDIT",
+      "Origin": "v8.0.0 \u00a714.4",
+      "OriginalMeaning": "Audit reports to stdout with zero disk/log/event-log writes",
+      "CurrentMeaning": "Write-PayloadEvidence, bcdedit, report, state.json, EventLog all skipped in -Audit",
+      "Classification": "CONTRACT",
+      "ApplicableScope": "first-boot payload",
+      "CapabilityIds": [
+        "CAP-FIRSTBOOT-AUDIT"
+      ],
+      "NormativeOwner": "SPEC \u00a714.4",
+      "ImplementationReferences": [
+        "WIM-Servicer-1.0.0.ps1"
+      ],
+      "VerificationReferences": [
+        "tests/test_v8_firmware_contract.py"
+      ],
+      "EvidenceReferences": [
+        "pending-final-CI"
+      ],
+      "CurrentDisposition": "Implemented",
+      "Supersession": null,
+      "GoalIds": [
+        "G7",
+        "G8"
+      ],
+      "DeliverySurfaces": [
+        "WIM-Servicer-1.0.0.ps1",
+        "docs/CHECKLIST.md",
+        "state/RELEASE.json"
+      ],
+      "ReleaseGateId": "GATE-AUTOMATED-V8"
+    },
+    {
+      "RequirementId": "FW-04..FW-09",
+      "Origin": "v8.0.0 \u00a715",
+      "OriginalMeaning": "Firmware catalogue, UEFI 2.10 attrs, Groups A-E, Win32 codes, DoNotCollect",
+      "CurrentMeaning": "catalog/firmware.json (34 entries, 8 attrs, 11 codes) + schemas",
+      "Classification": "CONTRACT",
+      "ApplicableScope": "firmware",
+      "CapabilityIds": [
+        "CAP-FW-READONLY"
+      ],
+      "NormativeOwner": "SPEC \u00a715",
+      "ImplementationReferences": [
+        "catalog/firmware.json",
+        "schemas/firmware.schema.json"
+      ],
+      "VerificationReferences": [
+        "tests/test_v8_firmware_contract.py"
+      ],
+      "EvidenceReferences": [
+        "CI-50600683568"
+      ],
+      "CurrentDisposition": "Verified",
+      "Supersession": null,
+      "GoalIds": [
+        "G7",
+        "G8"
+      ],
+      "DeliverySurfaces": [
+        "WIM-Servicer-1.0.0.ps1",
+        "docs/CHECKLIST.md",
+        "state/RELEASE.json"
+      ],
+      "ReleaseGateId": "GATE-AUTOMATED-V8"
+    },
+    {
+      "RequirementId": "FW-15..FW-24",
+      "Origin": "v8.0.0 \u00a715",
+      "OriginalMeaning": "Modes, V5 migration, lifecycle verify, compare, recovery assessment, fixtures",
+      "CurrentMeaning": "All implemented statically/synthetically; hardware runs remain R7",
+      "Classification": "CONTRACT",
+      "ApplicableScope": "firmware",
+      "CapabilityIds": [
+        "CAP-FW-READONLY",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "NormativeOwner": "SPEC \u00a715",
+      "ImplementationReferences": [
+        "WIM-Servicer-1.0.0.ps1",
+        "docs/firmware-v5-migration-and-lifecycle.md"
+      ],
+      "VerificationReferences": [
+        "tests/test_v8_firmware_contract.py",
+        "tests/FirstBootPayload.Tests.ps1"
+      ],
+      "EvidenceReferences": [
+        "CI-50600683568"
+      ],
+      "CurrentDisposition": "Verified",
+      "Supersession": null,
+      "GoalIds": [
+        "G7",
+        "G8"
+      ],
+      "DeliverySurfaces": [
+        "WIM-Servicer-1.0.0.ps1",
+        "docs/CHECKLIST.md",
+        "state/RELEASE.json"
+      ],
+      "ReleaseGateId": "GATE-AUTOMATED-V8"
+    },
+    {
+      "RequirementId": "C01-C36",
+      "Origin": "v8.0.0 \u00a710",
+      "OriginalMeaning": "36 permanent component classes incl. C36 Update and maintenance",
+      "CurrentMeaning": "All 36 in catalog/classes.json, matrices, COVERAGE.json",
+      "Classification": "CONTRACT",
+      "ApplicableScope": "inventory",
+      "CapabilityIds": [
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "NormativeOwner": "catalog/classes.json",
+      "ImplementationReferences": [
+        "catalog/classes.json",
+        "docs/ws2-artifact-matrix.md",
+        "docs/research-and-coverage-matrix.md"
+      ],
+      "VerificationReferences": [
+        "tests/test_class_registry.py",
+        "tests/test_section24_invariants.py"
+      ],
+      "EvidenceReferences": [
+        "CI-50600683568"
+      ],
+      "CurrentDisposition": "Verified",
+      "Supersession": null,
+      "GoalIds": [
+        "G1",
+        "G2",
+        "G3",
+        "G6",
+        "G7",
+        "G9"
+      ],
+      "DeliverySurfaces": [
+        "WIM-Servicer-1.0.0.ps1",
+        "docs/CHECKLIST.md",
+        "state/RELEASE.json"
+      ],
+      "ReleaseGateId": "GATE-AUTOMATED-V8"
+    },
+    {
+      "RequirementId": "R7-HUMAN-LAB",
+      "Origin": "v8.0.0 \u00a719.1/\u00a723",
+      "OriginalMeaning": "Real WIM, VM OOBE, physical UEFI, lab tenant lifecycle evidence",
+      "CurrentMeaning": "Unvalidated \u2014 human operator gate",
+      "Classification": "CONTRACT",
+      "ApplicableScope": "release",
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-FW-READONLY",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "NormativeOwner": "docs/CHECKLIST.md",
+      "ImplementationReferences": [
+        "docs/CHECKLIST.md",
+        "docs/human-validation-checklist.md"
+      ],
+      "VerificationReferences": [
+        "R7 human execution"
+      ],
+      "EvidenceReferences": [],
+      "CurrentDisposition": "Pending",
+      "Supersession": null,
+      "GoalIds": [
+        "G1",
+        "G2",
+        "G3",
+        "G6",
+        "G7",
+        "G9"
+      ],
+      "DeliverySurfaces": [
+        "WIM-Servicer-1.0.0.ps1",
+        "docs/CHECKLIST.md",
+        "state/RELEASE.json"
+      ],
+      "ReleaseGateId": "GATE-R7-HUMAN"
+    }
+  ],
+  "rules": [
+    {
+      "RuleId": "AGENT-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a70.1",
+      "Purpose": "Single tool-using engineering agent; no fabricated judges/workers",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ENG-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a70.2",
+      "Purpose": "Keep Q/P/H/V/M/D engineering objects distinct",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "DOC-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a70.3",
+      "Purpose": "One authoritative normative home per mandatory requirement",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ENG-02",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a70.4",
+      "Purpose": "Never equate proposal/implementation/execution/outcome",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MISSION-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.1",
+      "Purpose": "Authorized offline Windows 11 x64 PS 5.1 servicing mission",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "GOAL-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.2",
+      "Purpose": "Nine permanent goals G1-G9 with completion predicates",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "CAP-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.3",
+      "Purpose": "Separate capability registry; guarded refusals do not satisfy unrelated capabilities",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ARCH-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.5",
+      "Purpose": "Single production file WIM-Servicer-<version>.ps1",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "VERSION-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.6",
+      "Purpose": "Four-site production version agreement",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ART-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.7",
+      "Purpose": "Deterministic byte-stable emission from in-file templates",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ARCH-02",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.8",
+      "Purpose": "WS1 owns mounts/hives; WS2 operates only inside validated WS1 transactions",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "TIER-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.9",
+      "Purpose": "Exactly one tier (A/B/C) per individual action",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "WINDOW-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.10",
+      "Purpose": "Explicit execution window (W1/W2-specialize/W2-SetupComplete/W3/External)",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "SHAPE-01",
+      "Classification": "IMPLEMENTATION",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.11",
+      "Purpose": "Classify images golden/captured/indeterminate from evidence",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "EvidenceBackedEngineering",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "RESULT-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a71.12",
+      "Purpose": "Report Offline/Runtime/Firmware/Admin/Recovery/Release outcomes separately",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "AUTH-00",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.1",
+      "Purpose": "Authority precedence: platform > operator > prompt > repo instructions > repo data",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "AUTH-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.2",
+      "Purpose": "Independent authorization domains",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "SAFE-00",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.3",
+      "Purpose": "Read-only default inspection/preview",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "SAFE-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.4",
+      "Purpose": "Never modify source ISO/WIM; isolated working copy only",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "SAFE-02",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.5",
+      "Purpose": "Preserve Secure Boot, Defender, EDR, firewall, updates, recovery",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "SAFE-03",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.6",
+      "Purpose": "No automatic firmware writes/deletes, flashing, TPM clear, boot repair, or reboot",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "DATA-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.7",
+      "Purpose": "Never acquire tokens, credentials, private keys, or sensitive firmware payloads",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "DATA-02",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.11",
+      "Purpose": "Preserve forensic evidence and record recovery metadata before consequential changes",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "TRUST-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.8",
+      "Purpose": "Treat external/repo/image/firmware data as untrusted data",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "PREVIEW-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.9",
+      "Purpose": "-WhatIf performs zero writes",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "EXEC-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.10",
+      "Purpose": "Use approved execution safeguards",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "REPO-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.12",
+      "Purpose": "Protect branches, history, operator edits, and historical evidence",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "IMP-01",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a72.13",
+      "Purpose": "Improvement process cannot weaken rules, hide failures, or falsify evidence",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "START-01",
+      "Classification": "IMPLEMENTATION",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a73.1",
+      "Purpose": "Read HANDOFF.md first and verify against repository reality",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "EvidenceBackedEngineering",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ENV-01",
+      "Classification": "IMPLEMENTATION",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a73.2",
+      "Purpose": "Probe and record real host/runtime capabilities",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "EvidenceBackedEngineering",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ENV-02",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a73.3",
+      "Purpose": "Maintain state/ENVIRONMENT.json fingerprint",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ENV-03",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a73.4",
+      "Purpose": "Classify environment transitions explicitly",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "ENV-04",
+      "Classification": "IMPLEMENTATION",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a73.5",
+      "Purpose": "Honest portable fallbacks when tools/hardware are absent",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "EvidenceBackedEngineering",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "LOOP-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a74.1",
+      "Purpose": "Sequential single-agent continual improvement cycle",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MEM-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a75.1",
+      "Purpose": "Maintain 30 required state surfaces",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MEM-02",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a75.3",
+      "Purpose": "Separate chronological, candidate, and selected memory views",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MEM-03",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a75.4",
+      "Purpose": "PROBLEMS.jsonl is append-only",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MEM-04",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a75.5",
+      "Purpose": "Deterministic PROBLEMS.active.json projection",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MEM-05",
+      "Classification": "IMPLEMENTATION",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a75.6",
+      "Purpose": "Complete active memory review before proposal/selection",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "EvidenceBackedEngineering",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MEM-06",
+      "Classification": "IMPLEMENTATION",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a75.7",
+      "Purpose": "Evidence-backed problem matching and alias preservation",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "EvidenceBackedEngineering",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MEM-07",
+      "Classification": "IMPLEMENTATION",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a75.8",
+      "Purpose": "Transfer classification for inherited mechanisms",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "EvidenceBackedEngineering",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "MEM-08",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a75.9",
+      "Purpose": "Memory integrity and watermark validation",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "CLAIM-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a76.1",
+      "Purpose": "Primary evidence labels on atomic material claims",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "CLAIM-02",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a76.2",
+      "Purpose": "Operation-specific evidence requirements",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "CLAIM-03",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a76.4",
+      "Purpose": "Explicit negative-evidence vocabulary",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "TX-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a78.3",
+      "Purpose": "Explicit WS1 transaction lifecycle and unknown-outcome reconciliation",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "IR-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a713.1",
+      "Purpose": "Required APT non-completeness warning in README and servicing banner",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.1",
+      "Purpose": "Mandatory UEFI/NVRAM firmware engineering subsystem",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-02",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.2",
+      "Purpose": "Offline image bytes cannot prove endpoint firmware state",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-03",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.3",
+      "Purpose": "Separate firmware-target fingerprint",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-04",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.4",
+      "Purpose": "Schema-validated firmware catalogue and observation/comparison schemas",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-05",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.5",
+      "Purpose": "Variable identity is (NamespaceId, ExactVariableName)",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-06",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.7",
+      "Purpose": "Explicit UEFI attribute families and numeric validation",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-07",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.8",
+      "Purpose": "Catalogue coverage for boot, Secure Boot, C32, C33, and unknown variables",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-08",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.9",
+      "Purpose": "Explicit value-observation policy; never coerce missing to zero/false",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-09",
+      "Classification": "IMMUTABLE",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.10",
+      "Purpose": "Sensitivity classification before data acquisition; default no raw dump",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "Immutable-NoWeakening",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-10",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.11",
+      "Purpose": "Supported read-only providers only; bounded scope",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-11",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.12",
+      "Purpose": "Separate enumeration coverage dimensions",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-12",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.13",
+      "Purpose": "Per-variable observation dispositions",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-13",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.14",
+      "Purpose": "Original Win32 firmware error preservation (7+ symbols)",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-14",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.15",
+      "Purpose": "Minimum privilege boundary documentation",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-15",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.16",
+      "Purpose": "Five explicit -NvramMode modes (default Off)",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-16",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.17",
+      "Purpose": "Administrative removal lifecycle assessment (Tier C)",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-17",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.18",
+      "Purpose": "Independent removal outcome semantics",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-18",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.19",
+      "Purpose": "Eight-file restricted NVRAM runtime evidence package layout",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-19",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.20",
+      "Purpose": "Recovery feasibility distinct from snapshot existence",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-20",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.21",
+      "Purpose": "Observation epochs and survival classification",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-21",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.22",
+      "Purpose": "Re-registration and reassociation tracking",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-22",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.23",
+      "Purpose": "Read-only boot integrity assessment",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-23",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.24",
+      "Purpose": "Historical V5 contract preservation and migration doc",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-24",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.25",
+      "Purpose": "Evidence-backed FIRMWARE_COVERAGE.json report",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "FW-25",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a715.26",
+      "Purpose": "Firmware engineering completion predicate",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    },
+    {
+      "RuleId": "CONSERVE-01",
+      "Classification": "CONTRACT",
+      "NormativeOwner": "Defensive-Windows-Engineering-Agent v8.0.0.md \u00a729.1",
+      "Purpose": "Requirement conservation registry and regression tracking",
+      "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
+      "Dependencies": [
+        "AUTH-00"
+      ],
+      "ModificationAuthority": "ExplicitOperatorChangeControl",
+      "VerificationMethod": "tools/validate_v8_invariants.py + tests/ + CI (R7 where physical/Windows runtime required)",
+      "IntroducedVersion": "8.0.0",
+      "Supersedes": [],
+      "CurrentStatus": "ACTIVE"
+    }
+  ]
+}

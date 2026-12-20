@@ -1,12 +1,10 @@
-# HANDOFF — 38th increment: stage-9 Area 4 checklist fill (STAGE9-CHK04-001); 914 tests
-
-- Branch `arena/5576eaa1-windows-11-x64-installation-ha` @ base `657ef38` (merge of PR #31); content commits `014e210` + `11767a6` + `68eb809` + `2c9dace` + `8cba620` + `384a005` + `3e2bc3e` + `d15a725` + `0ada590` + `d355e96`; **PR #32 OPEN** (operator merge only). CI at head: `d355e96` runs `50499706236` + `50499711967` (push + pull_request, both green 5/5).
-- **New session? Start here:** `python3 tools/resume_brief.py --full`, then `python3 tools/export_context.py` -> `state/CONTEXT_PACK.md` (generated, gitignored), then read this file + the pack. Root `AGENTS.md` documents the protocol.
-- Receipts: **914 tests** OK(5); validate_state OK (LEDGER **183** / CLAIMS **201** / DELTA **10**); turn_check --fast 0 + --mutate 0; verify 20+1; resume PASS; README count pin **914**; GUARDS 20/20; QUEUE **7 blocked**.
-- Slice `STAGE9-CHK04-001` (spec sections 24.5/24.6): stage-9 fourth batch - Area 4 (boot the serviced image and confirm runtime state) carries seven filled `**slot:**` lines in `docs/CHECKLIST.md` sourced from `docs/human-validation-checklist.md` steps B6-B7 (attach/boot/OOBE/sign-in observation on a disposable VM, manifest/catalogue runtime readback with `reg query`/`gpresult`/`rsop.msc` only where applicable, build-local event-channel enumeration first, 60+20-minute budgets, ordered abort/evidence/recovery with identifier redaction), every line ending `(change: CHG-0003)`; banner reports **28 of 84 filled (Areas 1-4), 56 open**; no readiness is claimed while markers remain open.
-- Enforcement: fill-state contracts in `tests/test_propagation_stage0.py` (23 tests) are area-agnostic and verified the fourth fill without change; test count stays **914**.
-- Data: DELTA `CHG-0010` (S10,S01,S39); ledger `IMPL-STAGE9-CHK04-38-2026-12-19`; intake clean this turn (HEAD `cc11eb5`, no P8 anomaly; P8 remains 4 attempts, rounds 1/34/36/37); no claims/catalogue/COVERAGE changes (35 `not-enumerable`, gate:human).
-- Repoint: README R1/R2/R4/R5/R5b/R6 + HANDOFF CI-at-head + BLOCKERS header/repoint-note/B-CI + test_review_fixes current-run/commit/prior-head/stale-list pins -> `d355e96` / `50499706236` + `50499711967`; `d15a725` + `50489121717`/`50489126036` added to the stale lists (`0ada590` pair retained as R6 prior).
-- Not run: R1/R2/R4/R5/R5b locally (no PowerShell; windows-latest CI runs above are the evidence); Area 4 itself was NOT executed - the fill documents the contract, it does not claim the run; R7 human gates; real DISM/mount/boot/firmware/lab tenant; no class enumeration has executed (35 not-enumerable).
-- Remaining: (a) `STAGE9-CHK05-001` (`state/INTENT.json` `next_slice`) - fill Area 5 (NVRAM dump, deletion, survival, restore) then areas in order (56 markers open; invariants 10-14 close progressively); (b) `CLASS-SWEEP-EXEC-002` - drive a read-only class sweep from `catalog/classes.json` into a real run manifest + coverage execution (Windows-gated; `-RemovalScope` + class recursion fold in here); (c) operator merge of PR #32 (operator-only).
-- Human validation (38th): no product code changed (docs/state/tests only); R7 checklist B1..B23 unchanged.
+# HANDOFF
+Branch: `arena/f46403bc-windows-11-x64-installation-ha` (base `cc221b8`, PR #33 untouched).
+Product: `WIM-Servicer-1.0.0.ps1` (single UTF-8 BOM, LF-only; `SAFE-03` read-only `-NvramMode`; §14.4 stdout-only `-Audit`; §15.19 all 8 NVRAM artifacts incl. `lifecycle-verification.json`).
+CI at head: `b50f574` run `50601683934` (push, 5/5 green: `parse`, `portable-tests`, `state`, `r5b`, `analyzer-pwsh`; pre-Turn-43 deep closure).
+State: 30/30 v8.0.0 §5.1 files present; 36 classes x 29 §9.2 fields; 73 §0.3 normative rules; 9 goals x 11 fields; 5 capabilities x 14 fields; 66 surfaces (`S01`–`S66`).
+Checklist: `docs/CHECKLIST.md` 84/84 markers filled, 0 open, §23.6 sign-off block present (document completion != R7 execution).
+Validator: `tools/validate_v8_invariants.py` covers `I01-I60`, §14.4, §15.19, §9.2, §1.2/§1.3, §0.3, §23.6, §27, 39 general + 46 firmware fixtures.
+Latest ledger/delta: `IMPL-V8-SPEC-DEEP-CLOSURE-43-2026-12-20` / `CHG-0015`.
+Blocked / R7 human-only: real WIM servicing (DISM/reg.exe), booted disposable VM OOBE, physical UEFI observation, lab-tenant lifecycle release (`status: READY_FOR_HUMAN_VALIDATION`).
+Next safe action: commit/push Turn 43 and confirm 5/5 CI green, then execute R7 checklist on authorized Windows/UEFI lab hosts.

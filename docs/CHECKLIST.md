@@ -1,6 +1,6 @@
 # Consolidated human-validation checklist (propagation skeleton)
 
-> **STAGE 9 IN PROGRESS — 28 of 84 markers filled (Areas 1-4), 56 open.** This document is
+> **STAGE 9 DOCUMENT COMPLETE — 84 of 84 markers filled (Areas 1-12), 0 open.** Document completion is NOT execution; all R7 hardware/VM/tenant steps remain unexecuted. This document is
 > the fixed-area completion contract for repository-wide propagation (spec section 23).
 > Each remaining `<!-- propagate:CHK-NN:slot -->` marker is filled by exactly one
 > `change_id` from `state/DELTA.jsonl` during stage 9, or resolved `not-applicable` with
@@ -29,7 +29,7 @@ record the failure. Retain all evidence before any recovery that overwrites stat
 - **recovery:** 1) Read the first failing diagnostic verbatim. 2) If a pinned module install failed, repair that install and rerun the failed command. 3) If a parse, analyzer or Pester assertion failed, fix the source following `AGENTS.md`/`CONTRIBUTING.md` and rerun the whole four-command sequence from the top. 4) Continue to Area 2 only when all four commands are green; otherwise record the failure and stop. (change: CHG-0006)
 
 ### Area 2 — Servicing a working copy on a disposable VM
-- **command:** On an authorized Windows test host (never a suspect endpoint), from the repository root, run in order: `dism.exe /Get-WimInfo /WimFile:<source.wim>` and `Get-FileHash -Algorithm SHA256 <source.wim>` (record index, edition, architecture, languages, build/UBR from the offline SOFTWARE hive, and the source hash); then `& .\WIM-Servicer-0.9.0.ps1 -ImageFile <source.wim> -Index <n> -WorkingCopyPath <new-working-copy.wim> -WhatIf`; then, against a disposable copy only, `& .\WIM-Servicer-0.9.0.ps1 -ImageFile <source.wim> -Index <n> -WorkingCopyPath <new-working-copy.wim> -Backup -EvidenceManifestPath <new-manifest.jsonl> -LogPath <new-log.txt> -Confirm`; then `dism.exe /Get-MountedWimInfo`. Ordered detail: `docs/human-validation-checklist.md` section B, steps B1-B5. (change: CHG-0003)
+- **command:** On an authorized Windows test host (never a suspect endpoint), from the repository root, run in order: `dism.exe /Get-WimInfo /WimFile:<source.wim>` and `Get-FileHash -Algorithm SHA256 <source.wim>` (record index, edition, architecture, languages, build/UBR from the offline SOFTWARE hive, and the source hash); then `& .\WIM-Servicer-1.0.0.ps1 -ImageFile <source.wim> -Index <n> -WorkingCopyPath <new-working-copy.wim> -WhatIf`; then, against a disposable copy only, `& .\WIM-Servicer-1.0.0.ps1 -ImageFile <source.wim> -Index <n> -WorkingCopyPath <new-working-copy.wim> -Backup -EvidenceManifestPath <new-manifest.jsonl> -LogPath <new-log.txt> -Confirm`; then `dism.exe /Get-MountedWimInfo`. Ordered detail: `docs/human-validation-checklist.md` section B, steps B1-B5. (change: CHG-0003)
 - **observation:** B1 records actual image metadata and source SHA-256 with no authenticity claim absent a vendor reference hash; the B2 preview prints `Preview: no native DISM command is invoked` and creates no work copy, backup, log, mount, directory or native DISM log entry; B3 shows operator confirmation of the exact target, an unchanged source hash, a work-copy hash equal to the source before servicing, and commit only after all required checks; B5 shows a clean `dism.exe /Get-MountedWimInfo` list, run-owned temporary hives unloaded, and output/manifest/hash agreement. (change: CHG-0003)
 - **passfail:** PASS = every B1-B5 criterion holds: source hash unchanged pre/post, preview side-effect free, backup and hashes verified, commit only after all required verification, clean mount list, zero unexplained mismatches. FAIL = any source mutation, any preview side effect, an unexpected target or path, a failed backup or hash, a hive-unload failure, mount residue, a verification error, or any unplanned write. (change: CHG-0003)
 - **timeout:** 10 minutes for the B1 inspection, 5 minutes for the B2 preview, 60 minutes for the B3 servicing run, and 15 minutes for the B5 cleanup verification - a 90-minute area budget. (change: CHG-0003)
@@ -39,8 +39,8 @@ record the failure. Retain all evidence before any recovery that overwrites stat
 
 ### Area 3 — Payload audit before deployment
 - **command:** Before any real deployment: (1) on the staged mount verify emission byte-stability per `docs/human-validation-checklist.md` B9 - emit `WimServicer-FirstBoot.ps1` twice with the same servicer hash and compare bytes and `PayloadSha256`, confirm a pre-existing `SetupComplete.cmd` survives as `SetupComplete.cmd.oem.<sha256-12>` chained first with `exit /b 0` last, and confirm `-WhatIf` creates nothing; (2) on a booted disposable VM, copy the emitted payload and config (`C:\Windows\Setup\Scripts\WimServicer\WimServicer-FirstBoot.ps1`, `WimServicer-Config.json`) and run elevated: `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File WimServicer-FirstBoot.ps1 -Audit -Config C:\Windows\Setup\Scripts\WimServicer\WimServicer-Config.json`. Ordered detail: README "Payload audit" and R7 steps B9-B10. (change: CHG-0003)
-- **observation:** The `-Audit` run is read-only: `Windows\Logs\WimServicer\report-<runid>.json` (mirrored under `ProgramData\WimServicer\`) shows overall `audit`, per-step statuses, and the NVRAM enumeration method with its classification plan, with `events.jsonl` alongside; `ProgramData\WimServicer\state.json` is absent after the audit; before/after listings of `ProgramData\WimServicer` show only the audit's own evidence files; the two fixed-hash emissions produced byte-identical payloads with equal `PayloadSha256`. (change: CHG-0003)
-- **passfail:** PASS = audit report present with overall `audit` and per-step outcomes backed by readback evidence, `state.json` absent, no NVRAM/registry/service mutation observable, emissions byte-identical for a fixed servicer hash, preserved original chained first, chain ending in `exit /b 0`. FAIL = any marker file created by the audit, any NVRAM/registry/service write, a missing or malformed report, a step claiming success without readback evidence, any byte difference across fixed-hash emissions, a missing preserved `SetupComplete.cmd` original, or a chain not ending in `exit /b 0`. (change: CHG-0003)
+- **observation:** Per v8.0.0 section 14.4, the `-Audit` run writes nothing to disk or the Windows Event Log: stdout carries `[AUDIT]` lines and the JSON report showing `overall: "audit"`, per-step statuses, `CandidateListOnly` classification plan, and `DoNotCollect` exclusions; `ProgramData\WimServicer\state.json`, `report-<runid>.json`, `events.jsonl`, and `bcdedit-<runid>.txt` are absent/unchanged across before/after directory listings; the two fixed-hash emissions produced byte-identical payloads with equal `PayloadSha256`. (change: CHG-0013)
+- **passfail:** PASS = stdout JSON audit report present with `overall: "audit"` and per-step outcomes backed by readback evidence, zero files/logs/event-log entries or `state.json` created by `-Audit`, no NVRAM/registry/service mutation observable, emissions byte-identical for a fixed servicer hash, preserved original chained first, chain ending in `exit /b 0`. FAIL = any marker file created by the audit, any NVRAM/registry/service write, a missing or malformed report, a step claiming success without readback evidence, any byte difference across fixed-hash emissions, a missing preserved `SetupComplete.cmd` original, or a chain not ending in `exit /b 0`. (change: CHG-0013)
 - **timeout:** 20 minutes for the emission and staging checks (B9) plus 20 minutes for the elevated `-Audit` run (B10) - a 40-minute area budget. (change: CHG-0003)
 - **abort:** Stop on any audit-created `state.json`, any observed NVRAM/registry/service mutation, a missing or malformed report, a step claiming success without readback evidence, a byte difference across fixed-hash emissions, a missing preserved original, or a chain not ending in `exit /b 0`; do not proceed to a real deployment. (change: CHG-0003)
 - **evidence:** Retain in the operator evidence directory, prefixed with the UTC date-time: the audit `report-<runid>.json`, `events.jsonl`, before/after listings of `ProgramData\WimServicer`, the two compared payload bytes with their `PayloadSha256`, the preserved `SetupComplete.cmd.oem.<sha256-12>` copy and the emitted chain, and the captured stdout. (change: CHG-0003)
@@ -55,80 +55,93 @@ record the failure. Retain all evidence before any recovery that overwrites stat
 - **evidence:** Retain in the operator evidence directory, prefixed with the UTC date-time: the VM configuration, the exact serviced image hash, screenshots and logs without identifiers, redacted readback command output, the event-channel enumeration with query window and results, and the manifest and catalogue hashes; keep any identifiers only in protected operator evidence. (change: CHG-0003)
 - **recovery:** 1) Stop rollout. 2) Revert the VM to its snapshot or reimage from the known-good original. 3) Investigate the mismatch or failure against the manifest and run log before any rerun. 4) Resume only from a verified image with all B6-B7 evidence retained; otherwise record the failure as a blocker. (change: CHG-0003)
 
-### Area 5 — NVRAM dump, deletion, survival, restore
-<!-- propagate:CHK-05:command -->
-<!-- propagate:CHK-05:observation -->
-<!-- propagate:CHK-05:passfail -->
-<!-- propagate:CHK-05:timeout -->
-<!-- propagate:CHK-05:abort -->
-<!-- propagate:CHK-05:evidence -->
-<!-- propagate:CHK-05:recovery -->
+### Area 5 — Read-only UEFI/NVRAM firmware evidence, recovery assessment, compare, and lifecycle verification
+- **command:** On the disposable UEFI Gen2 VM from Area 4 (with no automated firmware write, delete, flash, or boot-repair APIs — v8.0.0 `SAFE-03`), run from an elevated Windows PowerShell 5.1 prompt: (1) invoke the emitted payload in read-only inventory mode `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File WimServicer-FirstBoot.ps1 -NvramMode Inventory -Audit -Config C:\Windows\Setup\Scripts\WimServicer\WimServicer-Config.json` and inspect the emitted `firmware-observation/1.0` JSON record; (2) run `-NvramMode RecoveryAssessment` and inspect the `EvidenceSnapshotOnly` report confirming `automated_restoration_supported = false`; (3) capture two observations (`InitialObservation` and `PostRestart`) and run `-NvramMode Compare -BaselineObservation <a.json> -BaselineObservationHash <sha256-a> -CurrentObservation <b.json> -CurrentObservationHash <sha256-b>`; (4) only after an authorized Tier C organization/MDM administrative release on a lab-owned device, run `-NvramMode VerifyLifecycle -AdminLifecycleEvidence <ev.json>`. Historical V5 dump/delete/restore procedures are retired in [`docs/firmware-v5-migration-and-lifecycle.md`](firmware-v5-migration-and-lifecycle.md). (change: CHG-0013)
+- **observation:** The inventory record reports `CandidateListOnly` scope (never claiming store-wide absence), decodes all 8 UEFI 2.10 attribute bits (flagging unknown high bits safely), classifies `db`/`dbx`/`dbt`/`dbr` under `EFI_IMAGE_SECURITY_DATABASE_GUID` `{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}` (noting `Get-SecureBootUEFI` omits `dbr`), excludes `DeviceLinkJwtCompressed` and `DfciIdentityCurrent` as `NotQueriedDoNotCollect` with zero raw bytes collected, and records verbatim Win32 error codes (`1`, `5`, `50`, `87`, `122`, `203`, `1300`, `1314`, `1450`, `1460`, `1470`); `RecoveryAssessment` emits `EvidenceSnapshotOnly`; `Compare` verifies target identity, revision, and SHA-256 digests; `VerifyLifecycle` reports only `RemovalVerifiedWithinScope`, `RemovalOutcomeInconclusive`, `ResidualStateObserved`, or `StateReappeared`. (change: CHG-0013)
+- **passfail:** PASS = zero firmware write/delete/flash/boot-repair calls occur, all `DoNotCollect` variables show `NotQueriedDoNotCollect` with no raw value bytes, `db`/`dbx`/`dbt`/`dbr` resolve to `{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}`, access/privilege/resource errors are never reported as absence, `Compare` rejects hash mismatches and target mismatches, `RecoveryAssessment` reports `automated_restoration_supported = false`, and `VerifyLifecycle` never infers removal success from initial absence or inaccessible state. FAIL = any firmware write/delete/flash call, any raw bytes captured for `AuthenticationMaterial`/`SensitivePayload`, any misfiled `db`/`dbx`/`dbt`/`dbr` namespace, any missing or bypassed hash/target gate, or any restoration or cloud-removal claim from local evidence alone. (change: CHG-0013)
+- **timeout:** 30 minutes for the full read-only Area 5 observation, comparison, and evidence-retention sequence; any unbootable-VM or unexpected-firmware-change abort applies immediately without waiting out the budget. (change: CHG-0013)
+- **abort:** Stop immediately if any firmware variable is unexpectedly altered, if any `DoNotCollect` value payload appears in logs or JSON output, if `Compare` accepts a mismatched SHA-256 or cross-platform target, or if any script path attempts `SetFirmwareEnvironmentVariableEx`, `Set-SecureBootUEFI`, or `bcdboot.exe`; preserve state and do not retry blindly. (change: CHG-0013)
+- **evidence:** Retain in protected operator evidence storage, prefixed with UTC date-time: the `firmware-observation/1.0` JSON files, SHA-256 hashes, `EvidenceSnapshotOnly` recovery assessment report, `firmware-comparison/1.0` diff output, `VerifyLifecycle` output (if authorized Tier C release occurred), `events.jsonl`, transcript, and `catalog/firmware.json` SHA-256 binding; redact hardware/device identifiers before sharing. (change: CHG-0013)
+- **recovery:** 1) Because Area 5 is strictly read-only (`SAFE-03`), no automated firmware rollback is performed; if any unexpected VM state change occurred, revert the disposable VM to its pre-run snapshot immediately. 2) Record any inaccessible variable or Win32 error verbatim without elevating scope or improvising firmware writes. 3) Re-run read-only comparison only after verifying snapshot hashes match operator records. (change: CHG-0013)
 
 ### Area 6 — Enrollment-path testing against a lab tenant
-<!-- propagate:CHK-06:command -->
-<!-- propagate:CHK-06:observation -->
-<!-- propagate:CHK-06:passfail -->
-<!-- propagate:CHK-06:timeout -->
-<!-- propagate:CHK-06:abort -->
-<!-- propagate:CHK-06:evidence -->
-<!-- propagate:CHK-06:recovery -->
+- **command:** In an isolated, tester-owned lab (never an attacker or unowned tenant), on the disposable VM from Area 4, first record the three documented Policies rows as value state only: `reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM" /v AutoEnrollMDM`, `reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\MDM" /v DisableRegistration`, `reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows\WorkplaceJoin" /v BlockAADWorkplaceJoin`; then run each `docs/human-validation-checklist.md` section C path observation in order, per `docs/live-lab-validation-plan.md` test 10: (1) MDM automatic enrollment through GPO - attempt the lab's policy-triggered enrollment and record the outcome; (2) Settings "Access work or school" - observe page visibility (default leaves it visible; `-EnableWorkplacePageHide` hides it via `hide:ms-settings:workplace` only when no `SettingsPageVisibility` value already exists); (3) Company Portal and app sign-in prompts - observe only, with `-RemoveCompanyPortalAppx` scope (provisioned package for NEW profiles only) in mind, no connection to any unowned tenant; (4) Workplace Join / Entra registration - observe locally and capture `dsregcmd /status` output with identifiers redacted; (5) classic Autopilot and device preparation - attempt only with dedicated lab hardware/tenant and authorized registration, else record `not tested`; (6) provisioning packages, domain GPO, and leftover keys/certificates - inventory only, no deletion. Record every path as `blocked`, `not blocked`, `not applicable`, or `not tested`. (change: CHG-0003)
+- **observation:** Each of the six path rows carries exactly one recorded outcome from observation, never inferred from policy-value presence; the three Policies rows read back as `AutoEnrollMDM=0`, `DisableRegistration=1`, `BlockAADWorkplaceJoin=1` (or a recorded mismatch) and their presence is described as value state only; Settings-page, Company Portal, and sign-in behavior is observed and recorded either way (a hidden page or a removed provisioned package is not a prevention claim; existing-profile registrations and app sign-in flows are untouched by `-RemoveCompanyPortalAppx`); Autopilot/device-preparation rows show `not tested` where lab prerequisites were absent; the inventory-only row shows presence/absence recorded without any deletion. (change: CHG-0003)
+- **passfail:** PASS = every path row carries exactly one of `blocked` / `not blocked` / `not applicable` / `not tested` with retained evidence, the three value readbacks are recorded as data observations only, no outcome is attributed to this project solely because a policy value is present, and no unowned or attacker tenant was touched. FAIL = any path left unrecorded or recorded without evidence, any prevention or enrollment-blocking claim derived from value presence or page hiding, any server-side state inferred from local observation, any deletion performed under the inventory-only row, or any interaction with a tenant the tester does not control. (change: CHG-0003)
+- **timeout:** 60 minutes per authorized path - the documented `docs/live-lab-validation-plan.md` test 10 budget; record `not tested` rather than exceeding the operator's authorization window, and treat the six rows as separate authorized paths, not one session. (change: CHG-0003)
+- **abort:** Stop immediately if a real tenant, device, or account appears; if enrollment begins outside the test plan; if scope or consent is unclear; or if an attacker or unowned tenant is encountered - disconnect networking only if the approved lab procedure permits it, otherwise power off and preserve state, and notify the authorized environment owner through their approved incident process before any further action. (change: CHG-0003)
+- **evidence:** Retain in operator-controlled evidence storage (never in this repository, and never with sensitive identifiers): the three `reg query` readbacks, redacted local records and lab notes per path, screenshots without UPN/tenant IDs, redacted `dsregcmd /status` output, the recorded four-outcome table with date/operator/deviations, and pre/post snapshots for anything the opt-in switches changed; hash and label each artifact with the run context. (change: CHG-0003)
+- **recovery:** 1) Stop additional runs and preserve logs, hashes, and lab VM state; do not overwrite or clean the fixture before evidence is captured. 2) Revert the disposable VM to its snapshot; restore the prestate snapshot or working copy for anything an opt-in switch changed. 3) Leave or revert any enrollment only through the supported lab procedure; reverse tenant-side setup only through the authorized owner process. 4) If a real tenant identity or production device was encountered, stop and notify the authorized environment owner through their approved incident process; record the failure and deviations before continuing. (change: CHG-0003)
 
 ### Area 7 — WPBT limits and authorized-hardware test
-<!-- propagate:CHK-07:command -->
-<!-- propagate:CHK-07:observation -->
-<!-- propagate:CHK-07:passfail -->
-<!-- propagate:CHK-07:timeout -->
-<!-- propagate:CHK-07:abort -->
-<!-- propagate:CHK-07:evidence -->
-<!-- propagate:CHK-07:recovery -->
+- **command:** On a disposable copy, run `WIM-Servicer-1.0.0.ps1 -ImageFile <source.wim> -Index <n> -WorkingCopyPath <copy.wim> -Backup -EnableUnverifiedWpbtValue -EvidenceManifestPath <manifest.jsonl> -LogPath <log.txt> -Confirm` (R7 B4) only when explicitly authorized; on authorized hardware with a known WPBT payload (never production or unknown devices), observe behavior via the approved vendor/lab method per `docs/human-validation-checklist.md` B8 and `docs/live-lab-validation-plan.md`. (change: CHG-0003)
+- **observation:** B4 records the requested `DisableWpbtExecution` `REG_DWORD=1` value and readback as byte-presence-only under the documented R3 exception (`docs/antimdm-scope.md`), with no claim that WPBT execution was suppressed; B8 records `tested` only with direct hardware/firmware/build evidence, otherwise `not testable`. (change: CHG-0003)
+- **passfail:** PASS = default run omits `DisableWpbtExecution`; opt-in B4 run matches requested DWORD/type with byte-only disclosure and zero ESP/SPI/firmware mutation; B8 records `tested` with direct evidence or `not testable` with reason. FAIL = any suppression claim derived solely from registry presence or Secure Boot status, any unexpected value/type, or any firmware modification. (change: CHG-0003)
+- **timeout:** 60 minutes for B4 disposable-copy servicing; B8 per the approved hardware-lab protocol. (change: CHG-0003)
+- **abort:** Stop immediately if any claim equates registry bytes with WPBT suppression, if no known payload or authorization exists for B8, or if firmware/device risk arises. (change: CHG-0003)
+- **evidence:** Retain B4 command line, before/after hive value evidence, manifest/log, hashes, and (if B8 executed) hardware/build/firmware metadata and vendor/lab report in protected operator storage. (change: CHG-0003)
+- **recovery:** Discard the disposable working copy or restore the verified backup copy; never attempt firmware changes or flashing — restore only vendor-supported state. (change: CHG-0003)
 
 ### Area 8 — Package and hook regression
-<!-- propagate:CHK-08:command -->
-<!-- propagate:CHK-08:observation -->
-<!-- propagate:CHK-08:passfail -->
-<!-- propagate:CHK-08:timeout -->
-<!-- propagate:CHK-08:abort -->
-<!-- propagate:CHK-08:evidence -->
-<!-- propagate:CHK-08:recovery -->
+- **command:** On disposable copies per `docs/human-validation-checklist.md` B17–B22, run default servicing first to confirm read-only Appx/capability inventories log names/state with zero `/Remove-` calls and all opt-ins log `skipped`; then test authorized opt-ins individually (`-DisableMdmPlatformServices`, `-RemoveCompanyPortalAppx`, `-DisableEnrollmentUriHandler`, `-RemoveEnrollmentResidue`, `-RemoveMdmEnrollmentCertificates`, `-RemoveLegacyMdmResidue`, `-RemoveProvisioningPackages`, `-RemovePolicyTattoo`, `-RemoveEnrollmentTaskCache`) each with `-EvidenceManifestPath <manifest.jsonl>`. (change: CHG-0003)
+- **observation:** Every default run preserves existing provisioned packages, capabilities, handlers, certificates, parent registry keys, and non-`ppkg` files; every opt-in writes its prestate JSON snapshot before deletion, removes only its exact documented targets, refuses missing evidence directories or reparse points, and verifies `-> absent` readback (`CompanyPortal` affects new profiles only). (change: CHG-0003)
+- **passfail:** PASS = zero unexpected removals on default run; every opt-in matches prestate snapshot, targeted readback, survivor preservation (parents, `MS-Organization-Access`, `IsAutopilotDisabled`, `CloudAPCache`, non-`ppkg` files), and `NotApplicable` on clean copies. FAIL = any write without its opt-in switch, any deletion through a reparse point, any survivor lost, missing prestate snapshot, or readback mismatch ignored. (change: CHG-0003)
+- **timeout:** 75 minutes for the B17–B22 package/hook verification batch (per B22 budget). (change: CHG-0003)
+- **abort:** Stop on any boot-critical service touched, any deletion outside exact target lists, missing prestate JSON, reparse-point traversal, or unexpected readback mismatch. (change: CHG-0003)
+- **evidence:** Retain captured stdout, manifest excerpts, all prestate JSON files, before/after `reg query`/`Get-Service`/`certlm.msc`/directory listings, and image hashes in operator storage. (change: CHG-0003)
+- **recovery:** Restore exact before-values/Blobs/files from the corresponding prestate snapshot JSON or revert to the pre-run verified working copy; never re-run blindly. (change: CHG-0003)
 
 ### Area 9 — Functionality regression
-<!-- propagate:CHK-09:command -->
-<!-- propagate:CHK-09:observation -->
-<!-- propagate:CHK-09:passfail -->
-<!-- propagate:CHK-09:timeout -->
-<!-- propagate:CHK-09:abort -->
-<!-- propagate:CHK-09:evidence -->
-<!-- propagate:CHK-09:recovery -->
+- **command:** On the booted disposable VM from Area 4, execute every row of `docs/human-validation-checklist.md` section D against an unmodified baseline VM where feasible: Windows Update scan/install test, Microsoft Store / auto-update launch, local and intended organizational sign-in (confirming break-glass route), disposable/local printer test, isolated networking/VPN/Wi-Fi connectivity, shell/tasks/services/Defender/firewall health, and a `-Skip*` scope comparison run. (change: CHG-0003)
+- **observation:** Each section D area records `pass`, `fail`, `not applicable`, or `not tested` with build/UBR, test method, and comparison against the baseline VM; Defender, firewall, Secure Boot, and Windows Update remain functional; `-Skip*` runs exclude their requested categories in the manifest. (change: CHG-0003)
+- **passfail:** PASS = every applicable section D row records `pass` (or explicit `not applicable`/`not tested` with reason), break-glass sign-in works, core OS/security services stay healthy, and zero `-Skip*` category leakage occurs. FAIL = update/Store/sign-in/network/print/security regression, lockout, disabled Defender/firewall/Secure Boot, or category leakage. (change: CHG-0003)
+- **timeout:** 90 minutes across the seven section D functional regression checks on the disposable VM. (change: CHG-0003)
+- **abort:** Stop rollout immediately on any sign-in lockout, disabled security safeguard, broken Windows Update/network/recovery route, or category leakage; never disable Defender/firewall/Secure Boot to pass a test. (change: CHG-0003)
+- **evidence:** Retain redacted screenshots/logs, build/UBR metadata, baseline comparison notes, `-Skip*` manifest excerpts, and per-row status table in protected operator storage. (change: CHG-0003)
+- **recovery:** Revert the disposable VM snapshot, isolate the single responsible setting using manifest before/after records, and confirm break-glass recovery access before resuming. (change: CHG-0003)
 
 ### Area 10 — Captured-image full-cycle run
-<!-- propagate:CHK-10:command -->
-<!-- propagate:CHK-10:observation -->
-<!-- propagate:CHK-10:passfail -->
-<!-- propagate:CHK-10:timeout -->
-<!-- propagate:CHK-10:abort -->
-<!-- propagate:CHK-10:evidence -->
-<!-- propagate:CHK-10:recovery -->
+- **command:** Capture a disposable VM previously enrolled in a tester-owned lab tenant, mount a verified working copy at `<mount>`, and run the full WS2 cycle per `docs/human-validation-checklist.md` B11, B5a, and B13: `WIM-Servicer-1.0.0.ps1 -Phase Inventory -ImageRoot <mount> -OutputDirectory <ev>`, `-Phase Plan`, risk gate, authorized `-Phase Apply -PlanPath <ev>\ws2-offline-plan.json -PlanHash <hash> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm`, `-Phase Verify`, and `-Phase Rollback`. (change: CHG-0003)
+- **observation:** `image_shape.Shape` classifies as `captured` with redacted indicator evidence; B13's five read-only detection records emit flags/counts only with honest `Partial` statuses when incomplete; `Plan` binds `InventoryHash`, `CoverageHash`, `RegistryHash`, `CatalogueHash`, and `FirmwareCatalogueHash`; unrelated artifacts stay retained; zero live endpoint or tenant calls occur. (change: CHG-0003)
+- **passfail:** PASS = `captured` classification triggers from real indicator presence, hashes chain across Inventory/Plan/Apply/Verify/Rollback, zero raw tenant/device/UPN/token values leak, unrelated artifacts survive, and all Tier C residuals stay explicit. FAIL = misclassification as `golden`, raw identifier leak, deletion of unrelated artifacts, stale/unbound plan accepted, or simulated artifact deletion/cloud-release claim. (change: CHG-0003)
+- **timeout:** 60 minutes for the full B11 captured-image cycle (30 minutes minimum for B5a mounted-image phase check). (change: CHG-0003)
+- **abort:** Stop on any raw identifier leak, unexpected live-host write, missing/mismatched plan hash, missing authorization/recovery gate, unloaded-hive residue, or simulated artifact-removal success. (change: CHG-0003)
+- **evidence:** Retain redacted `ws2-offline-inventory.json`, `ws2-offline-plan.json`, verify/rollback outputs, `image_shape` record, B13 detection excerpt, and pre/post image hashes in protected operator storage. (change: CHG-0003)
+- **recovery:** Execute `-Phase Rollback`, verify temporary hives unloaded via `dism.exe /Get-MountedWimInfo`, discard the mount or restore the verified working copy, and revert the lab VM snapshot. (change: CHG-0003)
 
 ### Area 11 — Recovery validation
-<!-- propagate:CHK-11:command -->
-<!-- propagate:CHK-11:observation -->
-<!-- propagate:CHK-11:passfail -->
-<!-- propagate:CHK-11:timeout -->
-<!-- propagate:CHK-11:abort -->
-<!-- propagate:CHK-11:evidence -->
-<!-- propagate:CHK-11:recovery -->
+- **command:** On disposable images/VMs only (never production), execute the drills in `docs/human-validation-checklist.md` section F: stale DISM mount refusal and targeted cleanup; mocked hive-unload failure blocking commit; commit/discard failure-injection reporting; working-copy restoration with SHA-256 compare; opt-in `-EgressBlockListPath` prestate snapshot rollback; `SetupComplete.cmd.oem.<sha256-12>` de-chaining restore; break-glass local admin and BitLocker recovery vault attestation (no secrets printed); and read-only NVRAM `EvidenceSnapshotOnly` + VM snapshot revert (per v8.0.0 `SAFE-03`). (change: CHG-0013)
+- **observation:** Stale mounts are refused safely; hive-unload failures block commit and report residue; partial commits are never reported as success; restored working copy and de-chained `SetupComplete.cmd` match their recorded SHA-256 digests exactly; firewall rollback removes only recorded value names; break-glass and BitLocker recovery availability are attested outside chat/logs; firmware recovery remains honestly documented as `EvidenceSnapshotOnly` (`automated_restoration_supported = false`). (change: CHG-0013)
+- **passfail:** PASS = every applicable section F drill meets its pass criterion, SHA-256 matches exactly on restored working copy and `SetupComplete.cmd`, zero recovery secrets appear in logs/manifests/chat, and firmware recovery is never misrepresented as automated replay. FAIL = partial commit reported as success, hash mismatch, unrelated firewall values altered, missing recovery attestation, secret leakage, or unverified firmware write-back attempted. (change: CHG-0013)
+- **timeout:** 90 minutes across section F drills (15 min stale mount, 10 min hive unload, 30 min commit/discard, 30 min working-copy restore, 15 min firewall rollback, 10 min de-chain, 15 min recovery attestation — executed sequentially within lab window). (change: CHG-0013)
+- **abort:** Stop immediately if mount ownership is unclear, an unexpected real mount/write occurs, any hash mismatches, or break-glass/BitLocker recovery material is unavailable. (change: CHG-0013)
+- **evidence:** Retain drill logs, `dism.exe /Get-MountedWimInfo` outputs, before/after SHA-256 digests, firewall snapshot JSON, redacted break-glass/vault attestation references, and `EvidenceSnapshotOnly` assessment report. (change: CHG-0013)
+- **recovery:** Quarantine any mismatched copy, revert to independently stored known-good original media or VM pre-run snapshot, unload only explicitly run-owned hives, and escalate unresolved state before any retry. (change: CHG-0013)
 
 ### Area 12 — Delivered-tree consistency
-<!-- propagate:CHK-12:command -->
-<!-- propagate:CHK-12:observation -->
-<!-- propagate:CHK-12:passfail -->
-<!-- propagate:CHK-12:timeout -->
-<!-- propagate:CHK-12:abort -->
-<!-- propagate:CHK-12:evidence -->
-<!-- propagate:CHK-12:recovery -->
+- **command:** At repository root on the exact delivery commit, run `python3 tools/validate_state.py`, `python3 verify.py`, `python3 tools/turn_check.py --mutate`, `python3 tools/regen_surfaces.py --check`, `git diff --check`, verify `WIM-Servicer-1.0.0.ps1` is the sole `WIM-Servicer-*.ps1` file matching `$Script:Version`, verify `state/RELEASE.json`, `state/SURFACES.json`, `state/MARKERS.json`, `state/COVERAGE.json`, `state/FIRMWARE_COVERAGE.json`, and confirm GitHub Actions `windows-powershell51-parse.yml` is green 5/5 on the exact commit SHA plus all `docs/human-validation-checklist.md` section G closeout boxes reviewed. (change: CHG-0013)
+- **observation:** All local portable checks exit 0 (zero failures, explicit skip only where no PowerShell runtime exists locally); `state/SURFACES.json` matches `catalog/surfaces.psd1`; `docs/CHECKLIST.md` shows 84/84 filled / 0 open; zero stale `0.9.0` or destructive V5 active references remain outside historical/migration records; CI runs green 5/5 (`state`, `portable-tests`, `parse`, `analyzer-pwsh`, `r5b`) on the exact delivered SHA; `state/RELEASE.json` honestly reports unexecuted R7 human gates. (change: CHG-0013)
+- **passfail:** PASS = every validator, test suite, negative control, link check, BOM/LF check, version agreement, surface parity, marker parity, and CI job passes on the exact delivered commit with honest `RELEASE.json` status and zero fabricated R7 claims. FAIL = any failing check, stale CI SHA, drifted surface/marker hash, duplicate `WIM-Servicer-*.ps1`, broken link, unresolved open release marker, or overstated readiness status. (change: CHG-0013)
+- **timeout:** 30 minutes (portable verification plus Windows CI workflow completion). (change: CHG-0013)
+- **abort:** Stop delivery immediately on any failing invariant, hash drift, stale CI run, duplicate production script, broken relative link, or overstated release status. (change: CHG-0013)
+- **evidence:** Retain full `verify.py`/`validate_state.py`/`turn_check.py --mutate` transcripts, exact commit SHA, GitHub Actions run URL and job statuses, `state/RELEASE.json`, and signed-off section G record. (change: CHG-0013)
+- **recovery:** Do not publish or tag the tree; fix the exact failing layer via a tracked increment, re-run the complete verification ladder and CI on the new commit SHA, and update `README.md`/`state/RELEASE.json`/`state/HANDOFF.md` together. (change: CHG-0013)
 
 **Abort of last resort.** Stop the area, snapshot the VM, retain evidence, and do not continue until
 the failing step's recovery completes.
 
-**Sign-off.** Areas completed, areas resolved `not-applicable` with predicates, failures and their
-recoveries, evidence location, operator, UTC date.
+**Sign-off.** (§23.6) Checklist completion as a document is **not** evidence that steps were executed.
+
+```text
+ValidatedVersion:       1.0.0
+ImplementationIdentity: <sha256 of WIM-Servicer-1.0.0.ps1>
+TargetIdentity:         <Windows build/edition/UBR/index or UNEXECUTED>
+FirmwareTargetIdentity: <FirmwareTargetId or UNEXECUTED>
+AreasCompleted[]:       []
+AreasNotApplicable[]:   []
+Failures[]:             []
+RecoveryResults[]:      []
+EvidenceLocation:       <operator-controlled path>
+Operator:               <name/role>
+UtcDate:                <YYYY-MM-DDTHH:MM:SSZ>
+```

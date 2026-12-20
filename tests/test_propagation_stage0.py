@@ -455,21 +455,31 @@ class ChecklistSkeletonTests(unittest.TestCase):
         ):
             self.assertIn(heading, self.text)
 
+    def _synthetic_open_area_doc(self):
+        open_block = "\n".join([
+            "### Area 12 — Synthetic open area",
+            "<!-- propagate:CHK-12:command -->",
+            "<!-- propagate:CHK-12:observation -->",
+            "<!-- propagate:CHK-12:passfail -->",
+            "<!-- propagate:CHK-12:timeout -->",
+            "<!-- propagate:CHK-12:abort -->",
+            "<!-- propagate:CHK-12:evidence -->",
+            "<!-- propagate:CHK-12:recovery -->",
+            "",
+        ])
+        start = self.text.index("### Area 12 — ")
+        end = self.text.index("**Abort of last resort.**")
+        return self.text[:start] + open_block + self.text[end:]
+
     def test_negative_control_malformed_marker_is_rejected(self):
-        live = re.search(r"<!-- propagate:(CHK-\d\d):command -->", self.text)
-        self.assertIsNotNone(live, "no live open command marker to corrupt")
-        mutated = self.text.replace(
-            live.group(0),
-            f"<!-- propagate:{live.group(1)}:cmd -->",
-            1,
-        )
+        base = self._synthetic_open_area_doc()
+        mutated = base.replace("<!-- propagate:CHK-12:command -->", "<!-- propagate:CHK-12:cmd -->", 1)
         with self.assertRaises(AssertionError):
             parse_checklist(mutated)
 
     def test_negative_control_missing_marker_is_rejected(self):
-        live = re.search(r"<!-- propagate:CHK-\d\d:\w+ -->\n", self.text)
-        self.assertIsNotNone(live, "no live open marker to delete")
-        mutated = self.text.replace(live.group(0), "", 1)
+        base = self._synthetic_open_area_doc()
+        mutated = base.replace("<!-- propagate:CHK-12:timeout -->\n", "", 1)
         with self.assertRaises(AssertionError):
             parse_checklist(mutated)
 

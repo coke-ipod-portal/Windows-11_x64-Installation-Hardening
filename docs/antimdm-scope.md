@@ -65,9 +65,11 @@ and removal of enrollment; an associated device then runs device preparation in 
 to classic Autopilot registration; clearing the four variables removes only the local
 association (no TPM reset, no unenrollment, no Entra/Intune record deletion), and a device
 that remains MDM-enrolled can be re-associated on the provider's next check-in (claim
-`APDP-ASSOC-PERSIST-009`). The payload classifies all four as `enrollment-candidate`,
-dumps their raw contents before any delete, and removes them at `EnrollmentOnly` with
-readback proof; Intune device-record deletion stays Tier C. Locally, device preparation
+`APDP-ASSOC-PERSIST-009`). Under **1.0.0 / v8.0.0 `SAFE-03`**, the payload classifies
+all four read-only (`DeviceLinkJwtCompressed` is `AuthenticationMaterial` /
+`DoNotCollect` and never read as raw bytes) and performs **no** automated NVRAM dump
+or deletion; authorized administrative release and Intune device-record deletion stay
+Tier C, verified afterwards via `-NvramMode VerifyLifecycle`. Locally, device preparation
 records state under `SOFTWARE\Microsoft\Windows\Autopilot\EnrollmentStatusTracking`
 (claim `APDP-LOCAL-ARTIFACTS-010`) and under `SOFTWARE\Microsoft\Provisioning\AutopilotSettings`
 including the third-party-observed APv2 marker value `AutopilotDevicePrepHint` (claim
