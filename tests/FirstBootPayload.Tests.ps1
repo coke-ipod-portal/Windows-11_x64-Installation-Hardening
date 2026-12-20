@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     R4 Pester contracts for the emitted Tier B first-boot payload.
 
@@ -79,7 +79,7 @@ Describe 'first-boot payload emission on Windows PowerShell 5.1' {
         Test-Path -LiteralPath $r.ConfigPath -PathType Leaf | Should -BeTrue
         Test-Path -LiteralPath $r.EmissionManifestPath -PathType Leaf | Should -BeTrue
         $cfg = Get-Content -LiteralPath $r.ConfigPath -Raw | ConvertFrom-Json
-        $cfg.schema | Should -Be 'wimservicer-firstboot-config/1'
+        $cfg.schema | Should -Be 'wimservicer-firstboot-config/2'
         $cfg.servicer_sha256 | Should -Be $global:FirstBootFixedSha
         @($cfg.steps).Count | Should -Be 5
     }
