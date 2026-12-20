@@ -10,3 +10,33 @@ TURN RECEIPT
   learning:  none (no failure; no new fingerprint)
   blocked:   CLASS-SWEEP-EXEC-002 (gate:human, Windows); 7 QUEUE items unchanged (all blocked)
   next:      STAGE9-CHK06-001 - fill Area 6 (enrollment-path testing against a lab tenant) from the C-section lab-tenant artifacts, then areas in order (49 markers open)
+
+TURN RECEIPT v5 - 40/2026-12-19
+Scope:
+- [x] SELECT: PROBLEMS read in full (13 entries, P1-P13; P8 has 5 attempts after this turn)
+- [x] Intent: IN-PROGRESS -> COMPLETED, state/INTENT.json written
+- [x] Harness: no new platform-command or script-calls-module rows this turn (mode=incremental-dispatch already pinned; not-run is the historical default)
+- [x] Fingerprint: INTAKE-RECOVERY-40-2026-12-19 fp=4a674bfb9608 (12-hex, derivation sha256(id), attached to P8 exactly once)
+- [x] Change: CHG-0012 (S10,S01,S39) rows appended
+- [x] Receipt: state/RECEIPTS.log appended
+- [x] Poll: no safe-to-continue items were unblocked while the run was open (queue remains 7 blocked)
+Delivery:
+- Product edits this turn: 0 files, 0 policy rules (Area 6 fill = documentation contracts only)
+- Inspect-first hits: 0
+- Images edited: 0 of 0; images inspected: 0 of 0
+- Rollbacks: 0 (recovery was a byte-verified content-preserving reset to FETCH_HEAD; see P8 attempt 5)
+Counters:
+- Attestations bound: 184 ledger rows / 201 claims rows / 11 change rows
+- Attestations unbound (write now): 2 ledger rows / 0 claims rows / 1 change row
+- Attestations unbound (cannot write): 0
+- Ledger rows added this turn: 2 (IMPL-STAGE9-CHK06-40-2026-12-19; INTAKE-RECOVERY-40-2026-12-19)
+- Claims rows added this turn: 0
+- Problems rows changed this turn: 1 (P8 row: attempt 5 + fingerprint 4a674bfb9608 attached)
+- Coverage rows filled: 0
+Review:
+- [x] PR body reviewed in full (operator-added sections 1-10 preserved; body section-4 citations repointed via REST PATCH after the content push)
+- [x] 5 non-gate items queue-reviewable before this turn: 7 blocked QUEUE items only (all named-image/live-lab/gated-evidence pending; CLS human fix C011 remains open)
+Evidence recheck: none due (no claim with a recheck_by date was accepted or reviewed this turn; policy-rule write 0)
+Unhandled events: 1 (P8 fifth intake ref-drift occurrence - fresh clone with head at base and the body of work overlaid uncommitted - recovered before writes per the r34/36/37 method; recorded in state; safe to continue)
+Safe to continue: Y
+Reason: baseline green at `2adf6ae` and at the 40th closeout (914 OK(5), validate OK (LEDGER 186/CLAIMS 201/DELTA 12), turn_check OK, verify 20 passed + 1 skipped, `git diff --check` clean); Area 6 checklist fill records the design contract only - no readiness claim, no runtime assertion (42 markers open).
