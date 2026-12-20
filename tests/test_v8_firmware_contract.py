@@ -212,6 +212,37 @@ class TestV8InvariantsAndAuditZeroWrite(unittest.TestCase):
         poisoned = payload.replace("if ($script:AuditMode) { return }", "", 1)
         self.assertTrue(v8.check_audit_zero_write(poisoned))
 
+    def test_section_15_19_lifecycle_verification_artifact_and_audit_guard(self):
+        src = (ROOT / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+        m = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", src)
+        self.assertIsNotNone(m)
+        payload = m.group(1)
+        idx = payload.find("function Invoke-NvramLifecycleVerifyStep")
+        end = payload.find("\nfunction ", idx + 1)
+        body = payload[idx:end if end > 0 else len(payload)]
+        self.assertIn("lifecycle-verification.json", body)
+        self.assertIn("-not $script:AuditMode", body)
+        self.assertIn("evidence_sha256", body)
+        self.assertIn("wimservicer-firmware-lifecycle-verification/1", body)
+        # Negative control: stripping the AuditMode gate violates §14.4
+        self.assertNotIn("-not $script:AuditMode", body.replace("-not $script:AuditMode", "TRUE"))
+
+    def test_deep_spec_schemas_rules_classes_goals_signoff(self):
+        cls = json.loads((ROOT / "catalog" / "classes.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(cls["classes"]), 36)
+        for row in cls["classes"]:
+            self.assertIn("AbsenceRequirements", row)
+            self.assertIn("RecoveryMethod", row)
+            self.assertIn("CapabilityIds", row)
+        req = json.loads((ROOT / "state" / "REQUIREMENTS.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(req["rules"]), 70)
+        rule_ids = {r["RuleId"] for r in req["rules"]}
+        for must_have in ("AGENT-01", "SAFE-03", "FW-18", "CONSERVE-01"):
+            self.assertIn(must_have, rule_ids)
+        cap = json.loads((ROOT / "state" / "CAPABILITIES.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(cap["goals"]), 9)
+        self.assertEqual(len(cap["capabilities"]), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

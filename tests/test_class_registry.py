@@ -31,7 +31,7 @@ from tools.validate_state import validate_problems
 # Pin the reviewed registry bytes. Any edit to catalog/classes.json must
 # re-pin here AND in state/COVERAGE.json (asserted below); an accidental
 # content drift fails both directions.
-EXPECTED_REGISTRY_SHA256 = "57E7E7D997E6D4C103D45B909AE0CD458826A7B47560782F1C176CCCFCBB1931"
+EXPECTED_REGISTRY_SHA256 = "4006CF978E7C5974F7CD9A796F348C38272B12FD357BCF8E288AAE21E54EEF3F"
 EXPECTED_SCHEMA = "classes/1"
 EXPECTED_CLASS_IDS = [f"C{i:02d}" for i in range(1, 37)]
 EXPECTED_VERSION = "1.0.0"

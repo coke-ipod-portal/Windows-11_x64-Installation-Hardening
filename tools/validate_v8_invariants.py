@@ -154,6 +154,111 @@ def validate_all(root: Path = ROOT) -> list[str]:
         if "ConfirmNvramAggressiveDeletion" in dt or "at `EnrollmentOnly`" in dt:
             errors.append(f"FW-23: stale V5 active wording in {rel_doc}")
 
+    # Section 15.19: all 8 NVRAM evidence filenames emitted (and lifecycle-verification.json gated by -Audit)
+    wim_text = (root / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+    pm = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", wim_text)
+    if not pm:
+        errors.append("§15.19: missing payloadTemplate")
+    else:
+        payload_text = pm.group(1)
+        for ev_name in (
+            "inventory.json",
+            "coverage.json",
+            "observations.jsonl",
+            "provider-results.json",
+            "comparison.json",
+            "recovery-assessment.json",
+            "lifecycle-verification.json",
+            "manifest.json",
+        ):
+            if ev_name not in payload_text:
+                errors.append(f"§15.19: missing NVRAM evidence artifact {ev_name}")
+        lc_idx = payload_text.find("function Invoke-NvramLifecycleVerifyStep")
+        lc_end = payload_text.find("\nfunction ", lc_idx + 1) if lc_idx >= 0 else -1
+        lc_body = payload_text[lc_idx:lc_end if lc_end > 0 else len(payload_text)] if lc_idx >= 0 else ""
+        if "lifecycle-verification.json" not in lc_body or "-not $script:AuditMode" not in lc_body:
+            errors.append("§15.19/§14.4: Invoke-NvramLifecycleVerifyStep must emit lifecycle-verification.json gated by -not $script:AuditMode")
+
+    # Section 9.2: all 36 component classes carry all 29 required fields
+    cls_doc = json.loads((root / "catalog" / "classes.json").read_text(encoding="utf-8"))
+    req_cls_fields = (
+        "Id", "Name", "Description", "Goals", "CapabilityIds", "Locators",
+        "EnumerationMethods", "CoverageBoundary", "LinkagePredicates", "Disposition",
+        "Tier", "Window", "OptIn", "SafetyClass", "ProtectedComponent", "Dependencies",
+        "Evidence", "ClaimsIds", "LocatorClaimsIds", "AttributionClaimsIds",
+        "DispositionClaimsIds", "VerificationClaimsIds", "RecoveryClaimsIds",
+        "SkipHow", "Limitations", "ApplicabilityPredicate", "AbsenceRequirements",
+        "ActionEligibility", "VerificationMethod", "RecoveryMethod",
+    )
+    if len(cls_doc.get("classes", [])) != 36:
+        errors.append("§9.2/I03: expected 36 component classes C01-C36")
+    for row in cls_doc.get("classes", []):
+        missing_cf = [k for k in req_cls_fields if k not in row]
+        if missing_cf:
+            errors.append(f"§9.2: class {row.get('Id')} missing fields {missing_cf}")
+
+    # Section 1.2 & 1.3: goals (11 fields) & capabilities (14 fields)
+    cap_doc = json.loads((root / "state" / "CAPABILITIES.json").read_text(encoding="utf-8"))
+    req_goal_fields = (
+        "GoalId", "Purpose", "RequiredCapabilities", "RequiredArtifacts", "RequiredTests",
+        "CompletionPredicate", "EvidenceIds", "KnownLimitations", "Dependencies",
+        "CurrentStatus", "Blockers",
+    )
+    req_cap_fields = (
+        "CapabilityId", "GoalIds", "RequirementIds", "RequiredBehavior",
+        "ApplicabilityPredicate", "SupportedScope", "ImplementationReferences",
+        "VerificationReferences", "EvidenceReferences", "AuthorityRequirements",
+        "RecoveryRequirements", "CompletionPredicate", "CurrentStatus", "Residuals",
+    )
+    if len(cap_doc.get("goals", [])) != 9:
+        errors.append("§1.2: expected 9 goals G1-G9 in state/CAPABILITIES.json")
+    for g in cap_doc.get("goals", []):
+        mg = [k for k in req_goal_fields if k not in g]
+        if mg:
+            errors.append(f"§1.2: goal {g.get('GoalId')} missing fields {mg}")
+    for cp in cap_doc.get("capabilities", []):
+        mc = [k for k in req_cap_fields if k not in cp]
+        if mc:
+            errors.append(f"§1.3: capability {cp.get('CapabilityId')} missing fields {mc}")
+
+    # Section 0.3: normative rule registry inside state/REQUIREMENTS.json
+    req_doc = json.loads((root / "state" / "REQUIREMENTS.json").read_text(encoding="utf-8"))
+    req_rule_fields = (
+        "RuleId", "Classification", "NormativeOwner", "Purpose", "ApplicableScope",
+        "Dependencies", "ModificationAuthority", "VerificationMethod",
+        "IntroducedVersion", "Supersedes", "CurrentStatus",
+    )
+    rules = req_doc.get("rules", [])
+    if len(rules) < 50:
+        errors.append(f"§0.3: expected >=50 normative rules in state/REQUIREMENTS.json, got {len(rules)}")
+    rule_ids = [r.get("RuleId") for r in rules]
+    if len(rule_ids) != len(set(rule_ids)):
+        errors.append("§0.3/I07: duplicate RuleId in state/REQUIREMENTS.json")
+    for r in rules:
+        mr = [k for k in req_rule_fields if k not in r]
+        if mr:
+            errors.append(f"§0.3: rule {r.get('RuleId')} missing fields {mr}")
+
+    # Section 23.6: structured sign-off template fields in docs/CHECKLIST.md
+    chk_text = (root / "docs" / "CHECKLIST.md").read_text(encoding="utf-8")
+    for so_field in (
+        "ValidatedVersion:", "ImplementationIdentity:", "TargetIdentity:",
+        "FirmwareTargetIdentity:", "AreasCompleted[]:", "AreasNotApplicable[]:",
+        "Failures[]:", "RecoveryResults[]:", "EvidenceLocation:", "Operator:", "UtcDate:",
+    ):
+        if so_field not in chk_text:
+            errors.append(f"§23.6: docs/CHECKLIST.md sign-off missing {so_field}")
+
+    # Section 27: RELEASE.json transaction_outcomes populated & hashes match live tree
+    if not rel.get("transaction_outcomes"):
+        errors.append("§27: RELEASE.json transaction_outcomes must be non-empty")
+    wim_sha = hashlib.sha256((root / "WIM-Servicer-1.0.0.ps1").read_bytes()).hexdigest().upper()
+    cls_sha = hashlib.sha256((root / "catalog" / "classes.json").read_bytes()).hexdigest().upper()
+    if rel["implementation_identity"]["sha256"] != wim_sha:
+        errors.append("I17/I40: RELEASE.json implementation_identity SHA-256 drifted")
+    if rel["registry_identity"]["sha256"] != cls_sha:
+        errors.append("I37/I40: RELEASE.json registry_identity SHA-256 drifted")
+
     # Section 19.3 & 19.4 fixture counts sanity
     if len(SECTION_19_3_GENERAL_FIXTURES) != 39:
         errors.append("§19.3 fixture list count != 39")

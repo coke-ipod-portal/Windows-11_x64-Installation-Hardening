@@ -1,14 +1,10 @@
 # HANDOFF
 Branch: `arena/f46403bc-windows-11-x64-installation-ha` (base `cc221b8`, PR #33 untouched).
-Product: `WIM-Servicer-1.0.0.ps1` (renamed from `0.9.0`; single UTF-8 BOM, LF-only; `SAFE-03` read-only firmware modes `Off|Inventory|RecoveryAssessment|Compare|VerifyLifecycle`, default `Off`).
-CI at head: `be7619c` run `50600683568` (push, 5/5 green: `parse`, `portable-tests`, `state`, `r5b`, `analyzer-pwsh`; pre-final-v8-polish).
-Full re-read follow-up (this increment):
-- Fixed v8.0.0 §14.4 `-Audit` bug in `WIM-Servicer-1.0.0.ps1` (zero disk/event-log writes; stdout only).
-- Cleared remaining stale V5 destructive claims in `README.md`, `docs/residual-risk.md`, `docs/antimdm-scope.md`, `docs/operator-runbook.md`, `docs/human-validation-checklist.md`.
-- Updated `README.md` R1-R6 CI references to run `50600683568` (`be7619c`).
-- Completed `docs/CHECKLIST.md` Areas 7-12 (84/84 filled, 0 open; document completion != R7 execution).
-- Added all remaining v8.0.0 §5.1 `state/` surfaces (`30/30` present) and registered `S44+` in `catalog/surfaces.psd1` -> `state/SURFACES.json`.
-- Added `tools/validate_v8_invariants.py` checking `I01-I60`, §19.3 (39 general fixtures), and §19.4 (46 firmware fixtures).
-Status: `READY_FOR_HUMAN_VALIDATION` (all automatable checks pass locally; push triggers final Windows CI; R7 human gates remain unexecuted).
-Not run locally: no pwsh/DISM/real WIM/UEFI hardware/lab tenant in Linux sandbox.
-Next safe action: commit & push to `arena/f46403bc-windows-11-x64-installation-ha`, verify final CI run 5/5 green, then operator R7 lab execution per `docs/CHECKLIST.md`.
+Product: `WIM-Servicer-1.0.0.ps1` (single UTF-8 BOM, LF-only; `SAFE-03` read-only `-NvramMode`; §14.4 stdout-only `-Audit`; §15.19 all 8 NVRAM artifacts incl. `lifecycle-verification.json`).
+CI at head: `b50f574` run `50601683934` (push, 5/5 green: `parse`, `portable-tests`, `state`, `r5b`, `analyzer-pwsh`; pre-Turn-43 deep closure).
+State: 30/30 v8.0.0 §5.1 files present; 36 classes x 29 §9.2 fields; 73 §0.3 normative rules; 9 goals x 11 fields; 5 capabilities x 14 fields; 66 surfaces (`S01`–`S66`).
+Checklist: `docs/CHECKLIST.md` 84/84 markers filled, 0 open, §23.6 sign-off block present (document completion != R7 execution).
+Validator: `tools/validate_v8_invariants.py` covers `I01-I60`, §14.4, §15.19, §9.2, §1.2/§1.3, §0.3, §23.6, §27, 39 general + 46 firmware fixtures.
+Latest ledger/delta: `IMPL-V8-SPEC-DEEP-CLOSURE-43-2026-12-20` / `CHG-0015`.
+Blocked / R7 human-only: real WIM servicing (DISM/reg.exe), booted disposable VM OOBE, physical UEFI observation, lab-tenant lifecycle release (`status: READY_FOR_HUMAN_VALIDATION`).
+Next safe action: commit/push Turn 43 and confirm 5/5 CI green, then execute R7 checklist on authorized Windows/UEFI lab hosts.

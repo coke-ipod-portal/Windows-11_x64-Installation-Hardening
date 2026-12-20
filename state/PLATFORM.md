@@ -1,3 +1,10 @@
+## 2026-12-20 (v8.0.0 deep spec closure — Turn 43)
+
+- Trigger: Full 6,321-line re-read of `Defensive-Windows-Engineering-Agent v8.0.0.md` audited against `b50f574` (CI `50601683934`, 5/5 green).
+- Closed: §15.19 `lifecycle-verification.json` emission (8/8 artifacts, gated by `-not $script:AuditMode`); §9.2 29-field `catalog/classes.json` (36 classes, SHA re-pinned); §1.2/§1.3 `state/CAPABILITIES.json`; §0.3 73-rule registry in `state/REQUIREMENTS.json`; §23.6 sign-off template in `docs/CHECKLIST.md`; §27 `transaction_outcomes` in `state/RELEASE.json`; strengthened `tools/validate_v8_invariants.py`.
+- Prior green CI baseline: `b50f574` run `50601683934` (push, 5/5 SUCCESS: `parse`, `portable-tests`, `state`, `r5b`, `analyzer-pwsh`).
+- Active branch: `arena/f46403bc-windows-11-x64-installation-ha`, base `cc221b835a45a6c8039455f43e05507091ba57e9` (PR #33 untouched).
+
 ## 2026-12-20 (v8.0.0 full audit closure — Turn 42)
 
 - Intake probes: `Linux 6.1.158+ x86_64`; Python 3.11.2; no local `powershell`/`pwsh`/`dism`/`reg.exe`; GitHub Actions Windows CI runs `parse`, `portable-tests`, `state`, `r5b`, and `analyzer-pwsh`.

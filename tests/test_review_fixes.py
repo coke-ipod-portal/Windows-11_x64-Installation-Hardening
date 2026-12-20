@@ -170,9 +170,9 @@ class ReviewFixGuards(unittest.TestCase):
 
     def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("Windows CI run 50600683568", readme)
-        self.assertIn("head `be7619c`", readme)
-        self.assertIn("commit `be7619c` passed branch CI 5/5", readme)
+        self.assertIn("Windows CI run 50601683934", readme)
+        self.assertIn("head `b50f574`", readme)
+        self.assertIn("commit `b50f574` passed branch CI 5/5", readme)
         self.assertIn("Future changes still require their own check", readme)
         # Drift control: superseded run/commit evidence must leave the rung
         # table when the current-run pointers move (history lives in state/).
@@ -204,6 +204,7 @@ class ReviewFixGuards(unittest.TestCase):
             "d15a725", "50489121717", "50489126036",
             "0ada590", "50498033703", "50498037787",
             "d355e96", "50499706236", "50499711967",
+            "be7619c", "50600683568",
         ):
             self.assertNotIn(stale, readme, "superseded CI evidence still in README: " + stale)
         claims = read(ROOT / "state" / "CLAIMS.csv")

@@ -1,65 +1,363 @@
 {
-  "schema": "capabilities/1",
+  "schema": "capabilities/2",
   "generated": "2026-12-20",
   "goals": [
     {
       "GoalId": "G1",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "WPBT research, supported OS-side protections and firmware/platform limitations",
+      "RequiredCapabilities": [
+        "CAP-WS1-SERVICING",
+        "CAP-FW-READONLY"
+      ],
+      "RequiredArtifacts": [
+        "docs/research-and-coverage-matrix.md",
+        "docs/CHECKLIST.md",
+        "catalog/classes.json"
+      ],
+      "RequiredTests": [
+        "tests/test_class_registry.py",
+        "tests/test_v8_firmware_contract.py"
+      ],
+      "CompletionPredicate": "Primary WPBT research sourced, OS-side controls or evidenced limitations documented, hardware behavior separated as R7.",
+      "EvidenceIds": [
+        "state/CLAIMS.csv",
+        "docs/research-and-coverage-matrix.md"
+      ],
+      "KnownLimitations": [
+        "DisableWpbtExecution remains build/hardware-dependent; physical UEFI observation is R7 unexecuted."
+      ],
+      "Dependencies": [
+        "G7",
+        "R7-human-lab"
+      ],
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Blockers": [
+        "R7-hardware-wpbt-observation"
+      ]
     },
     {
       "GoalId": "G2",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "Enrollment, registration, organizational-state assessment, supported administrative controls, offboarding and recovery",
+      "RequiredCapabilities": [
+        "CAP-WS2-ASSESSMENT",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "RequiredArtifacts": [
+        "docs/ws2-artifact-matrix.md",
+        "docs/antimdm-scope.md",
+        "docs/firmware-v5-migration-and-lifecycle.md"
+      ],
+      "RequiredTests": [
+        "tests/test_autopilot_dp.py",
+        "tests/test_v8_firmware_contract.py"
+      ],
+      "CompletionPredicate": "Pathway-by-pathway coverage, observed organizational evidence boundaries, Tier C admin dependencies, and lab-tenant R7 gate.",
+      "EvidenceIds": [
+        "state/CLAIMS.csv",
+        "docs/antimdm-artifact-dossier.json"
+      ],
+      "KnownLimitations": [
+        "Cloud assignment and tenant release cannot be verified from offline image bytes; B-DIRECT-PATH evidence exhausted."
+      ],
+      "Dependencies": [
+        "G7",
+        "R7-human-lab"
+      ],
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Blockers": [
+        "B-WS2-LAB",
+        "B-DIRECT-PATH"
+      ]
     },
     {
       "GoalId": "G3",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "Comprehensive, finite, read-only defensive inventory across the complete component-class registry (C01-C36)",
+      "RequiredCapabilities": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "RequiredArtifacts": [
+        "catalog/classes.json",
+        "state/COVERAGE.json",
+        "docs/offline-inventory-coverage.md"
+      ],
+      "RequiredTests": [
+        "tests/test_class_registry.py",
+        "tools/validate_v8_invariants.py"
+      ],
+      "CompletionPredicate": "All 36 classes registered with 29 \u00a79.2 fields, coverage dimensions separated, and residuals named.",
+      "EvidenceIds": [
+        "catalog/classes.json",
+        "state/COVERAGE.json"
+      ],
+      "KnownLimitations": [
+        "CLASS-SWEEP-EXEC-002 offline hive wiring remains pending Windows host execution (not-enumerable in Linux sandbox)."
+      ],
+      "Dependencies": [
+        "R7-human-lab"
+      ],
+      "CurrentStatus": "PARTIALLY_VERIFIED",
+      "Blockers": [
+        "B-DISM",
+        "B-DEFAULT-HIVE"
+      ]
     },
     {
       "GoalId": "G4",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "Evidence-gated network containment and functionality-preserving analysis",
+      "RequiredCapabilities": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "RequiredArtifacts": [
+        "WIM-Servicer-Catalogue.json",
+        "docs/residual-risk.md"
+      ],
+      "RequiredTests": [
+        "tests/test_repository_review_fixes.py"
+      ],
+      "CompletionPredicate": "Control semantics, applicability, functional impact, recovery, and effective-state limitations recorded.",
+      "EvidenceIds": [
+        "WIM-Servicer-Catalogue.json",
+        "docs/residual-risk.md"
+      ],
+      "KnownLimitations": [
+        "Effective network containment cannot be established from offline registry policy alone."
+      ],
+      "Dependencies": [
+        "G5",
+        "R7-human-lab"
+      ],
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Blockers": [
+        "R7-booted-vm-network"
+      ]
     },
     {
       "GoalId": "G5",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "Functionality impact, dependencies, exclusions and skip methods",
+      "RequiredCapabilities": [
+        "CAP-WS1-SERVICING"
+      ],
+      "RequiredArtifacts": [
+        "WIM-Servicer-Catalogue.json",
+        "catalog/classes.json",
+        "docs/operator-runbook.md"
+      ],
+      "RequiredTests": [
+        "tests/test_class_registry.py",
+        "verify.py"
+      ],
+      "CompletionPredicate": "Every applicable control and class records impact, dependencies, and skip method.",
+      "EvidenceIds": [
+        "WIM-Servicer-Catalogue.json",
+        "catalog/classes.json"
+      ],
+      "KnownLimitations": [
+        "Runtime OEM/LOB compatibility requires R7 disposable VM validation."
+      ],
+      "Dependencies": [
+        "G3"
+      ],
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Blockers": [
+        "R7-vm-regression"
+      ]
     },
     {
       "GoalId": "G6",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "Preview, backup, working-copy protection, controlled apply, discard, rollback and recovery",
+      "RequiredCapabilities": [
+        "CAP-WS1-SERVICING"
+      ],
+      "RequiredArtifacts": [
+        "WIM-Servicer-1.0.0.ps1",
+        "state/RECOVERY.json",
+        "docs/operator-runbook.md"
+      ],
+      "RequiredTests": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py"
+      ],
+      "CompletionPredicate": "Source isolation, no-write -WhatIf preview, failure cleanup visibility, and recovery documentation verified.",
+      "EvidenceIds": [
+        "WIM-Servicer-1.0.0.ps1",
+        "state/RECOVERY.json"
+      ],
+      "KnownLimitations": [
+        "Real WIM mount/commit/discard requires Windows host DISM/reg.exe (R7)."
+      ],
+      "Dependencies": [
+        "R7-human-lab"
+      ],
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Blockers": [
+        "B-DISM"
+      ]
     },
     {
       "GoalId": "G7",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "Evidence manifests, claims, provenance, coverage and residual risk",
+      "RequiredCapabilities": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT",
+        "CAP-FW-READONLY"
+      ],
+      "RequiredArtifacts": [
+        "state/CLAIMS.csv",
+        "state/COVERAGE.json",
+        "state/FIRMWARE_COVERAGE.json",
+        "docs/residual-risk.md",
+        "state/RELEASE.json"
+      ],
+      "RequiredTests": [
+        "tools/validate_state.py",
+        "tools/validate_v8_invariants.py",
+        "verify.py"
+      ],
+      "CompletionPredicate": "Reconstructable identities, append-only provenance, 30/30 state files, and complete residual accounting.",
+      "EvidenceIds": [
+        "state/CLAIMS.csv",
+        "state/LEDGER.jsonl",
+        "state/DELTA.jsonl"
+      ],
+      "KnownLimitations": [
+        "No real serviced image manifest exists yet (synthetic CI fixtures only)."
+      ],
+      "Dependencies": [],
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Blockers": [
+        "R7-real-manifest"
+      ]
     },
     {
       "GoalId": "G8",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "Deterministic first-boot artifacts, UEFI/NVRAM inventory, firmware-value interpretation, supported administrative lifecycle and runtime verification",
+      "RequiredCapabilities": [
+        "CAP-FIRSTBOOT-AUDIT",
+        "CAP-FW-READONLY",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "RequiredArtifacts": [
+        "WIM-Servicer-1.0.0.ps1",
+        "catalog/firmware.json",
+        "schemas/firmware.schema.json",
+        "schemas/firmware-observation.schema.json",
+        "schemas/firmware-comparison.schema.json",
+        "docs/firmware-v5-migration-and-lifecycle.md"
+      ],
+      "RequiredTests": [
+        "tests/test_v8_firmware_contract.py",
+        "tests/test_nvram_coverage.py",
+        "tests/test_first_boot_payload.py",
+        "tests/FirstBootPayload.Tests.ps1"
+      ],
+      "CompletionPredicate": "Deterministic staging, \u00a714.4 stdout-only -Audit, \u00a715.19 8-file NVRAM evidence package, FW-04..FW-24 contract tests, and explicit R7 hardware gate.",
+      "EvidenceIds": [
+        "catalog/firmware.json",
+        "state/FIRMWARE_COVERAGE.json",
+        "state/FIRMWARE_VALIDATION.json"
+      ],
+      "KnownLimitations": [
+        "Physical/virtual UEFI hardware observations remain unexecuted (R7)."
+      ],
+      "Dependencies": [
+        "G7",
+        "R7-human-lab"
+      ],
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Blockers": [
+        "R7-uefi-hardware"
+      ]
     },
     {
       "GoalId": "G9",
-      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+      "Purpose": "Complete operational runbook, exit-code contract and consolidated human-validation checklist",
+      "RequiredCapabilities": [
+        "CAP-WS1-SERVICING",
+        "CAP-FIRSTBOOT-AUDIT"
+      ],
+      "RequiredArtifacts": [
+        "README.md",
+        "docs/operator-runbook.md",
+        "docs/CHECKLIST.md",
+        "docs/human-validation-checklist.md"
+      ],
+      "RequiredTests": [
+        "tests/test_propagation_stage0.py",
+        "tests/test_review_fixes.py",
+        "tools/regen_surfaces.py"
+      ],
+      "CompletionPredicate": "Accurate runbook, reachable exit codes, 84/84 filled checklist markers, and \u00a723.6 sign-off template.",
+      "EvidenceIds": [
+        "docs/CHECKLIST.md",
+        "state/MARKERS.json",
+        "state/SURFACES.json"
+      ],
+      "KnownLimitations": [
+        "Document completion does not imply R7 human execution."
+      ],
+      "Dependencies": [
+        "G1",
+        "G2",
+        "G3",
+        "G4",
+        "G5",
+        "G6",
+        "G7",
+        "G8"
+      ],
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Blockers": [
+        "R7-signoff"
+      ]
     }
   ],
   "capabilities": [
     {
       "CapabilityId": "CAP-WS1-SERVICING",
       "GoalIds": [
+        "G1",
+        "G3",
+        "G4",
         "G5",
         "G6",
-        "G7"
+        "G7",
+        "G9"
       ],
       "RequirementIds": [
-        "SAFE-01",
         "ARCH-01",
+        "VERSION-01",
+        "SAFE-01",
+        "SAFE-02",
+        "PREVIEW-01",
         "TX-01"
       ],
-      "RequiredBehavior": "Single-file offline WIM servicing with working-copy isolation and evidence manifest",
-      "CurrentStatus": "Implemented_CI_Mock_Verified_R7_Pending",
+      "RequiredBehavior": "Single-file WIM-Servicer-1.0.0.ps1 offline servicing transaction with source preservation, no-write -WhatIf, and structured cleanup.",
+      "ApplicabilityPredicate": "Windows PowerShell 5.1 host with authorized disposable Windows 11 x64 working copy.",
+      "SupportedScope": "Tier A W1 offline working-copy servicing; single explicitly selected index by default.",
       "ImplementationReferences": [
         "WIM-Servicer-1.0.0.ps1"
       ],
       "VerificationReferences": [
         "verify.py",
-        "CI-50600683568"
+        "tests/test_function_coverage_and_edges.py",
+        ".github/workflows/windows-powershell51-parse.yml"
+      ],
+      "EvidenceReferences": [
+        "state/VERIFICATION.json",
+        "state/COVERAGE.json"
+      ],
+      "AuthorityRequirements": [
+        "OfflineWorkingCopy"
+      ],
+      "RecoveryRequirements": [
+        "Untouched source ISO/WIM + working-copy discard/rollback; failed hive unload blocks commit."
+      ],
+      "CompletionPredicate": "PS 5.1 parse/analyzer/Pester/preview green in CI; real WIM servicing requires R7.",
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Residuals": [
+        "Real DISM/reg.exe WIM mount/commit/discard unexecuted (B-DISM, R7)."
       ]
     },
     {
@@ -67,60 +365,133 @@
       "GoalIds": [
         "G2",
         "G3",
-        "G4"
+        "G4",
+        "G7"
       ],
       "RequirementIds": [
         "ARCH-02",
-        "IR-01"
+        "IR-01",
+        "CONSERVE-01"
       ],
-      "RequiredBehavior": "Mounted-image read-only sweep, hash-bound plan, risk gate, apply, verify, rollback",
-      "CurrentStatus": "Implemented_CI_Mock_Verified_R7_Pending",
+      "RequiredBehavior": "Nested WS2 image assessment and recovery plan operating only inside validated WS1 transactions.",
+      "ApplicabilityPredicate": "Active WS1 transaction handle; no standalone endpoint remediation.",
+      "SupportedScope": "Mounted-image inventory, deterministic PlanCore, risk gate, verification, and recovery matrix.",
       "ImplementationReferences": [
-        "WIM-Servicer-1.0.0.ps1"
+        "WIM-Servicer-1.0.0.ps1",
+        "docs/ws2-artifact-matrix.md"
       ],
       "VerificationReferences": [
-        "tests/WS2.Remediation.Tests.ps1",
-        "CI-50600683568"
+        "tests/test_autopilot_dp.py",
+        "tests/test_class_registry.py"
+      ],
+      "EvidenceReferences": [
+        "docs/ws2-artifact-matrix.md",
+        "docs/antimdm-artifact-dossier.json"
+      ],
+      "AuthorityRequirements": [
+        "OfflineWorkingCopy"
+      ],
+      "RecoveryRequirements": [
+        "Working-copy restore; cloud/tenant release remains Tier C external dependency."
+      ],
+      "CompletionPredicate": "Contract tests green; lab-tenant lifecycle testing requires R7.",
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Residuals": [
+        "CLASS-SWEEP-EXEC-002 offline hive wiring and B-WS2-LAB unexecuted."
       ]
     },
     {
       "CapabilityId": "CAP-FW-READONLY",
       "GoalIds": [
+        "G1",
+        "G7",
         "G8"
       ],
       "RequirementIds": [
         "SAFE-03",
-        "FW-01..FW-25"
+        "FW-01",
+        "FW-04",
+        "FW-06",
+        "FW-07",
+        "FW-08",
+        "FW-09",
+        "FW-13",
+        "FW-15",
+        "FW-16",
+        "FW-19",
+        "FW-20",
+        "FW-22",
+        "FW-24"
       ],
-      "RequiredBehavior": "Read-only UEFI/NVRAM candidate inventory, UEFI 2.10 namespace/attribute/error interpretation, DoNotCollect exclusion, Compare, VerifyLifecycle, EvidenceSnapshotOnly",
-      "CurrentStatus": "Implemented_Synthetic_And_Pester_Verified_Hardware_Pending",
+      "RequiredBehavior": "Read-only UEFI/NVRAM firmware modes Off|Inventory|RecoveryAssessment|Compare|VerifyLifecycle emitting \u00a715.19 8-file evidence package.",
+      "ApplicabilityPredicate": "Authorized physical or virtual UEFI runtime for observations; synthetic fixtures in CI.",
+      "SupportedScope": "Read-only inventory, bounded error/attribute interpretation, sensitive exclusions, snapshot comparison, and lifecycle evidence verification.",
       "ImplementationReferences": [
         "WIM-Servicer-1.0.0.ps1",
         "catalog/firmware.json",
-        "schemas/firmware.schema.json"
+        "schemas/firmware.schema.json",
+        "schemas/firmware-observation.schema.json",
+        "schemas/firmware-comparison.schema.json"
       ],
       "VerificationReferences": [
-        "tests/test_nvram_coverage.py",
         "tests/test_v8_firmware_contract.py",
+        "tests/test_nvram_coverage.py",
         "tests/FirstBootPayload.Tests.ps1"
+      ],
+      "EvidenceReferences": [
+        "state/FIRMWARE_COVERAGE.json",
+        "state/FIRMWARE_VALIDATION.json",
+        "state/RECOVERY.json"
+      ],
+      "AuthorityRequirements": [
+        "FirmwareReadOnlyAssessment"
+      ],
+      "RecoveryRequirements": [
+        "No firmware writes performed; EvidenceSnapshotOnly is not restoration."
+      ],
+      "CompletionPredicate": "46+ synthetic FW fixtures and CI Pester green; real UEFI observation requires R7.",
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Residuals": [
+        "Zero physical or virtual UEFI hardware observations performed (R7)."
       ]
     },
     {
       "CapabilityId": "CAP-FIRSTBOOT-AUDIT",
       "GoalIds": [
-        "G8"
+        "G8",
+        "G9"
       ],
       "RequirementIds": [
         "ART-01",
-        "\u00a714.4"
+        "WINDOW-01",
+        "\u00a714.4-AUDIT"
       ],
-      "RequiredBehavior": "Byte-stable runtime payload emission and zero-write stdout-only -Audit mode",
-      "CurrentStatus": "Implemented_Pending_Final_CI",
+      "RequiredBehavior": "Deterministic in-file first-boot runtime template with stdout-only zero-write -Audit mode.",
+      "ApplicabilityPredicate": "Staged inside W1 working copy or inspected isolated via -Audit.",
+      "SupportedScope": "Byte-stable emission, self-audit with zero files/logs/event-log/state.json writes, bounded timeouts.",
       "ImplementationReferences": [
         "WIM-Servicer-1.0.0.ps1"
       ],
       "VerificationReferences": [
-        "tests/FirstBootPayload.Tests.ps1"
+        "tests/test_first_boot_payload.py",
+        "tests/FirstBootPayload.Tests.ps1",
+        "tools/validate_v8_invariants.py"
+      ],
+      "EvidenceReferences": [
+        "docs/CHECKLIST.md",
+        "state/VERIFICATION.json"
+      ],
+      "AuthorityRequirements": [
+        "OfflineWorkingCopy",
+        "IsolatedValidation"
+      ],
+      "RecoveryRequirements": [
+        "Payload does not alter firmware or self-delete on -Audit; remove staging dir to revert W1."
+      ],
+      "CompletionPredicate": "Static -Audit zero-write invariant + CI Pester green; booted VM OOBE run requires R7.",
+      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "Residuals": [
+        "Booted disposable VM W2/W3 runtime execution unexecuted (R7)."
       ]
     },
     {
@@ -131,16 +502,37 @@
       ],
       "RequirementIds": [
         "TIER-01",
+        "SAFE-03",
         "FW-16",
-        "FW-17"
+        "FW-17",
+        "FW-19"
       ],
-      "RequiredBehavior": "External organization/MDM/manufacturer administrative release and recovery",
-      "CurrentStatus": "Blocked_External_TierC",
+      "RequiredBehavior": "Explicit Tier C refusal and evidence-verification workflow for organization-side removal, DFCI, and vendor recovery.",
+      "ApplicabilityPredicate": "External tenant administrator or OEM physical-presence lifecycle operations.",
+      "SupportedScope": "Refusal of direct mutations, lifecycle-verification.json evaluation of submitted evidence, honest RemovalOutcomeInconclusive default.",
       "ImplementationReferences": [
+        "WIM-Servicer-1.0.0.ps1",
+        "catalog/actions.json",
         "docs/firmware-v5-migration-and-lifecycle.md"
       ],
       "VerificationReferences": [
-        "docs/CHECKLIST.md Area 5 & Area 6"
+        "tests/test_v8_firmware_contract.py",
+        "tests/FirstBootPayload.Tests.ps1"
+      ],
+      "EvidenceReferences": [
+        "docs/firmware-v5-migration-and-lifecycle.md",
+        "state/RECOVERY.json"
+      ],
+      "AuthorityRequirements": [
+        "LiveAdministrativeRecovery"
+      ],
+      "RecoveryRequirements": [
+        "Requires organization admin or OEM recovery; never simulated locally."
+      ],
+      "CompletionPredicate": "Tier C actions emit DeferredBlocked and verify submitted evidence without claiming local removal.",
+      "CurrentStatus": "BLOCKED",
+      "Residuals": [
+        "External lab-tenant release and OEM recovery require human-gated R7 execution."
       ]
     }
   ]

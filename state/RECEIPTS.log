@@ -40,3 +40,14 @@ Evidence recheck: none due (no claim with a recheck_by date was accepted or revi
 Unhandled events: 1 (P8 fifth intake ref-drift occurrence - fresh clone with head at base and the body of work overlaid uncommitted - recovered before writes per the r34/36/37 method; recorded in state; safe to continue)
 Safe to continue: Y
 Reason: baseline green at `2adf6ae` and at the 40th closeout (914 OK(5), validate OK (LEDGER 186/CLAIMS 201/DELTA 12), turn_check OK, verify 20 passed + 1 skipped, `git diff --check` clean); Area 6 checklist fill records the design contract only - no readiness claim, no runtime assertion (42 markers open).
+
+Slice: V8-SPEC-DEEP-CLOSURE-001 (Turn 43)
+Problem: Deep v8.0.0 gaps uncovered after full 6,321-line re-read of spec against b50f574.
+Scope: WIM-Servicer-1.0.0.ps1, catalog/classes.json, state/*, docs/CHECKLIST.md, tools/validate_v8_invariants.py, tests/*, README.md.
+Class: ProductChange, VerifierChange, MemoryChange, DocumentationChange
+Tier: A / W1 (R7 human gates unchanged)
+Baseline: b50f574 (CI run 50601683934, 5/5 green)
+Changed: lifecycle-verification.json (§15.19), classes.json (29 §9.2 fields), CAPABILITIES.json (§1.2/§1.3), REQUIREMENTS.json (73 §0.3 rules), CHECKLIST.md (§23.6 sign-off), RELEASE.json (transaction_outcomes + live SHAs), deep validator & tests.
+Verified: pending post-edit local suite + CI watch on new push.
+NotRun: R7 physical UEFI / real WIM / booted VM OOBE / lab tenant.
+Decision: Accept (automatable deep closure); READY_FOR_HUMAN_VALIDATION.

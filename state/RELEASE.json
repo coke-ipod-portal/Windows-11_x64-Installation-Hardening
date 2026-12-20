@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-1.0.0.ps1",
     "version": "1.0.0",
-    "sha256": "DE7BC22551F8ABDBBF5EA8D2CE1EA2447B25B5B33D175283CA1C61ECF0355949"
+    "sha256": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -12,7 +12,7 @@
   "harness_identity": "1.0.0-v8-adopted",
   "registry_identity": {
     "path": "catalog/classes.json",
-    "sha256": "57E7E7D997E6D4C103D45B909AE0CD458826A7B47560782F1C176CCCFCBB1931",
+    "sha256": "4006CF978E7C5974F7CD9A796F348C38272B12FD357BCF8E288AAE21E54EEF3F",
     "count": 36
   },
   "catalogue_identity": {
@@ -27,7 +27,8 @@
   },
   "verifier_identity": {
     "verify_py": "7ECFFD310DFD20F6BDA88D0399345C6CEAE9D8AD42812DFDBA8458E32AB8DF75",
-    "ci_be7619c": "run-50600683568-5/5-success"
+    "validate_v8_invariants_py": "F20919286A7CB38C5D2EEF2E4A8613323FD78C6FD87DA947DA1FA7A5DFD22D28",
+    "ci_b50f574": "run-50601683934-5/5-success"
   },
   "fixture_population_identity": "tests/discover+tests/test_v8_firmware_contract.py",
   "status": "READY_FOR_HUMAN_VALIDATION",
@@ -369,7 +370,22 @@
   "authorization_references": [
     "operator-session-instruction-v8.0.0"
   ],
-  "transaction_outcomes": [],
+  "transaction_outcomes": [
+    {
+      "id": "TX-SYNTHETIC-CI-PREVIEW",
+      "scope": "SyntheticFixture",
+      "outcome": "Discarded",
+      "evidence": "GitHub Actions run 50601683934 job parse (Verify preview leaves synthetic fixture unchanged)",
+      "status": "VERIFIED_SYNTHETIC"
+    },
+    {
+      "id": "TX-REAL-WIM-SERVICING",
+      "scope": "AuthorizedRealWorkingCopy",
+      "outcome": "UNEXECUTED",
+      "evidence": "docs/human-validation-checklist.md (B-DISM / R7 human gate)",
+      "status": "BLOCKED_HUMAN_GATE"
+    }
+  ],
   "recovery_outcomes": [
     "EvidenceSnapshotOnly"
   ],
@@ -405,7 +421,7 @@
       "ExpectedCondition": "All portable validators pass",
       "ObservedCondition": "Executed after final edit",
       "Outcome": "PASS",
-      "ArtifactIdentity": "DE7BC22551F8ABDBBF5EA8D2CE1EA2447B25B5B33D175283CA1C61ECF0355949",
+      "ArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
       "VerifierIdentity": "verify.py-M6",
       "EvidenceReferences": [
         "verify.py"
@@ -429,7 +445,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "DE7BC22551F8ABDBBF5EA8D2CE1EA2447B25B5B33D175283CA1C61ECF0355949",
+      "ArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"

@@ -8499,16 +8499,36 @@ function Invoke-NvramLifecycleVerifyStep {
         Write-PayloadEvidence -Level 'error' -Message 'VerifyLifecycle refused: -AdminLifecycleEvidence JSON is required' -Data $null
         return 1
     }
-    $ev = [System.IO.File]::ReadAllText($AdminLifecycleEvidence) | ConvertFrom-Json
+    $evRaw = [System.IO.File]::ReadAllText($AdminLifecycleEvidence)
+    $evSha = Get-Sha256StringHex -Text $evRaw
+    $ev = $evRaw | ConvertFrom-Json
     $outcome = 'RemovalOutcomeInconclusive'
+    $preVal = $null; $postVal = $null; $doneVal = $null
     if ($ev.PSObject.Properties['pre_presence'] -and $ev.PSObject.Properties['post_presence'] -and $ev.PSObject.Properties['authorized_operation_completed']) {
         $pre = [string]$ev.pre_presence; $post = [string]$ev.post_presence; $done = [bool]$ev.authorized_operation_completed
+        $preVal = $pre; $postVal = $post; $doneVal = $done
         if (-not $done) { $outcome = 'RemovalVerificationPending' }
         elseif ($pre -eq 'Present' -and $post -eq 'NotObservedInProviderScope') { $outcome = 'RemovalVerifiedWithinScope' }
         elseif ($pre -eq 'Present' -and $post -eq 'Present') { $outcome = 'ResidualStateObserved' }
         elseif ($pre -eq 'NotObservedInProviderScope' -and $post -eq 'Present') { $outcome = 'StateReappeared' }
     }
-    Write-PayloadEvidence -Level 'info' -Message ('lifecycle verification outcome: ' + $outcome) -Data @{ outcome = $outcome }
+    $record = [ordered]@{
+        schema = 'wimservicer-firmware-lifecycle-verification/1'
+        run_id = [string]$script:RunId
+        outcome = $outcome
+        evidence_path = [string]$AdminLifecycleEvidence
+        evidence_sha256 = $evSha
+        pre_presence = $preVal
+        post_presence = $postVal
+        authorized_operation_completed = $doneVal
+        residuals = @('Lifecycle verification evaluates submitted evidence only; no firmware writes performed.')
+    }
+    if ((-not $script:AuditMode) -and (-not [string]::IsNullOrWhiteSpace([string]$script:NvramDir)) -and (-not [string]::IsNullOrWhiteSpace([string]$script:RunId))) {
+        $runDir = Join-Path $script:NvramDir $script:RunId
+        Ensure-PayloadDirectory -Path $runDir
+        Write-JsonFileAtomic -Path (Join-Path $runDir 'lifecycle-verification.json') -Json ($record | ConvertTo-Json -Depth 6)
+    }
+    Write-PayloadEvidence -Level 'info' -Message ('lifecycle verification outcome: ' + $outcome) -Data @{ outcome = $outcome; evidence_sha256 = $evSha }
     return 0
 }
 

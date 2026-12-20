@@ -130,5 +130,18 @@ record the failure. Retain all evidence before any recovery that overwrites stat
 **Abort of last resort.** Stop the area, snapshot the VM, retain evidence, and do not continue until
 the failing step's recovery completes.
 
-**Sign-off.** Areas completed, areas resolved `not-applicable` with predicates, failures and their
-recoveries, evidence location, operator, UTC date.
+**Sign-off.** (§23.6) Checklist completion as a document is **not** evidence that steps were executed.
+
+```text
+ValidatedVersion:       1.0.0
+ImplementationIdentity: <sha256 of WIM-Servicer-1.0.0.ps1>
+TargetIdentity:         <Windows build/edition/UBR/index or UNEXECUTED>
+FirmwareTargetIdentity: <FirmwareTargetId or UNEXECUTED>
+AreasCompleted[]:       []
+AreasNotApplicable[]:   []
+Failures[]:             []
+RecoveryResults[]:      []
+EvidenceLocation:       <operator-controlled path>
+Operator:               <name/role>
+UtcDate:                <YYYY-MM-DDTHH:MM:SSZ>
+```

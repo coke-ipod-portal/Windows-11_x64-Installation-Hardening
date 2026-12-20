@@ -30,7 +30,54 @@
         "Per-user HKCU WorkplaceJoin and NTUSER profile state is not addressed offline (documented limit of an image target).",
         "Server-side Entra/Intune device records are Tier C and never touched; dsregcmd /leave remains an operator-run endpoint procedure.",
         "Offline deletion proves bytes only; join behavior after boot is an R7 observation."
-      ]
+      ],
+      "Description": "Join identity: offline/runtime defensive assessment class (C01).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Load SYSTEM and SOFTWARE under unique temporary hive names; resolve the active control set from SYSTEM\\Select; enumerate immediate subkeys and value names under each locator with the offline key reader; record presence only (identifiers redacted to hash form). Sweep wiring pending CLASS-SWEEP-EXEC-002."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Subkey or value data matches a discovered tenant ID or IdP domain from the selected enrollment (positive evidence); an install/enrollment timestamp inside the enrollment window requires a corroborating second signal."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C02",
@@ -61,7 +108,54 @@
         "The Enrollments parent key and housekeeping subkeys Context, Ownership, Status and ValidNodePaths are never deleted.",
         "MmpcEnrollmentFlag clearing and OnlineManagement/legacy agent trees are -RemoveLegacyMdmResidue scope, not this class.",
         "Presence/count probes never prove absence of enrollment state elsewhere; missing or limit-reached is not clean."
-      ]
+      ],
+      "Description": "MDM enrollment state: offline/runtime defensive assessment class (C02).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive: presence/count of immediate Enrollments subkeys plus aggregate EnrollmentState/ProviderID counts via Get-OfflineEnrollmentStateInventory (entry names and identity values are never emitted); OMADM Accounts presence through the offline key reader."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Canonical [8,4,4,4,12] GUID subkey whose ProviderID is 'MS DM Server' or whose values match the selected enrollment's provider, UPN or enrollment type; housekeeping subkeys Context, Ownership, Status and ValidNodePaths are never linkage candidates."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C03",
@@ -90,7 +184,55 @@
         "Community workaround, not vendor guidance; offline deletion proves bytes only (whether the OS re-derives values from remaining sources is an R7 observation).",
         "providers\\AdmxInstalled trees remain -RemoveEnrollmentResidue scope.",
         "SOFTWARE\\Policies keys with attribution overlap to the hardening catalogue are operator review, never auto-deleted."
-      ]
+      ],
+      "Description": "PolicyManager tattoo: offline/runtime defensive assessment class (C03).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive: enumerate immediate Area subkeys under current\\device and provider GUID subkeys with the offline key reader; presence/count only (value data not emitted)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Provider subkey GUID matches a discovered enrollment GUID, or current\\device values carry tenant-pushed provenance corroborated by a second signal; Policies\\Software keys overlapping the hardening catalogue are never auto-deleted."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C04",
@@ -120,7 +262,55 @@
         "Exact staged-file deletion is SOURCED (C-0060); removal of the five documented registry values is INFERRED from the locator claim.",
         "Autopilot registration, assignment and device-preparation association stay server-side (Tier C; MS-AUTOPILOT-REG-018, MS-AUTOPILOT-PREP-019).",
         "EnrollmentStatusTracking subkey names can contain a user SID; presence/count only, never emitted."
-      ]
+      ],
+      "Description": "Autopilot state: offline/runtime defensive assessment class (C04).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7",
+        "G8"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive presence/count (value data never emitted) for AutopilotSettings, Diagnostics\\Autopilot and EnrollmentStatusTracking via the offline key reader; exact-name file presence and length for AutopilotConfigurationFile.json via Get-OfflineAutopilotDiagnosticsInventory."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "CloudAssignedTenantId, CloudAssignedTenantDomain or AadTenantId value matches a discovered tenant ID or domain name, or the staged file/diagnostics corroborate the same tenant; IsAutopilotDisabled alone is a diagnostic read, never a linkage signal."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C05",
@@ -150,7 +340,54 @@
         "Packages embedded in the Windows image always apply during OOBE regardless of signature (C-0052); removal stops future provisioning only.",
         "Runtime registered packages remain a Settings operator step; package presence does not prove enrollment linkage.",
         "Contents are never opened, parsed, hashed or executed; missing or limit-reached is not clean."
-      ]
+      ],
+      "Description": "Provisioning packages: offline/runtime defensive assessment class (C05).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Bounded directory metadata only (redacted filename, extension, length, status; contents never opened) via Get-OfflineProvisioningPackageInventory and Get-OfflineProgramDataProvisioningInventory; DISM provisioned-Appx listing is C10, not this class."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Package issuer/source metadata or an enrollment-window timestamp plus a corroborating second signal ties the package to the selected enrollment; presence alone is never linkage (a staged .ppkg can force enrollment while its bulk token is valid)."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C06",
@@ -180,7 +417,54 @@
         "Removing a task XML file without its TaskCache Tree/Tasks entries can leave a task that fails to load; both must move together (TASKCACHE-STRUCT-001).",
         "Inbox tasks outside enrollment GUID paths are C07 scope and are retained by default.",
         "Task presence does not prove current enrollment; linkage requires the GUID or author match."
-      ]
+      ],
+      "Description": "EnterpriseMgmt tasks: offline/runtime defensive assessment class (C06).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Bounded walk of Windows\\System32\\Tasks (reparse points skipped, XML parsed) via Get-OfflineScheduledTaskInventory; matching TaskCache Tree and Tasks entries (Id, Index, SD, Path) read from the loaded SYSTEM hive."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Task path contains a discovered enrollment GUID, or the task author, URI or action carries enrollment-scoped provenance matching the selected enrollment."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C07",
@@ -207,7 +491,53 @@
         "Inbox tasks under Microsoft\\Windows are keep-list members regardless of linkage.",
         "Recursion is bounded (depth cap 2, visited-set keyed by classId+locator) and widens inventory only, never authorization.",
         "Extracted command arguments can contain sensitive values; protect logs as system evidence."
-      ]
+      ],
+      "Description": "Other scheduled tasks: offline/runtime defensive assessment class (C07).",
+      "Goals": [
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Same bounded task-tree walk as C06 over the whole Windows\\System32\\Tasks tree, excluding Microsoft\\Windows inbox paths; URI, principal, action and argument metadata recorded read-only (bounded, reparse-skipped)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Task author, action binary or argument contains a tenant host or tenant directory signal matching the selected enrollment, with a corroborating second signal."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C08",
@@ -234,7 +564,54 @@
         "Boot-critical services and drivers are keep-list members; a service change is Tier A only when the service is not boot-critical.",
         "Service writes are presence-guarded with before/after readback; dependency breaks are operator risk.",
         "Missing, inaccessible or limit-reached service reads are not clean."
-      ]
+      ],
+      "Description": "Services: offline/runtime defensive assessment class (C08).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SYSTEM hive at the resolved control set: raw values read at each Services child and immediate Parameters subkeys via Get-OfflineServiceInventory (bounded; no recursive arbitrary-subkey walk, no driver classification)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "ImagePath or ServiceDll resolves under a tenant-owned directory or publisher matching the selected enrollment, corroborated by an install timestamp inside the enrollment window."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C09",
@@ -263,7 +640,55 @@
         "A zero-member result is a finding only when the locators and queries executed are recorded.",
         "Boot-critical safety class: any future disposition change requires an explicit registry row update and authorization.",
         "The service-type probe under the resolved control set is VERIFIED-LOCAL (LOCAL-G3-INVENTORY-SCOPE-021); the DriverStore FileRepository locator is a prior-knowledge lead, not an executed probe."
-      ]
+      ],
+      "Description": "Drivers and DriverStore: offline/runtime defensive assessment class (C09).",
+      "Goals": [
+        "G1",
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Read-only: service type values under the resolved control set plus bounded DriverStore FileRepository directory metadata; no file removal, no driver ranking, no driver-store pruning."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Publisher or install date inside the enrollment window with a corroborating second signal."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C10",
@@ -292,7 +717,54 @@
         "Offline provisioned-package removal stops future provisioning; it does not clean per-user registration for an already-imaged profile (that is C11, Tier B/C).",
         "Framework and resource packages with live dependents are C12 keep-list members; removal breaks consumers.",
         "Zero matches records NotApplicable; package presence does not prove tenant delivery."
-      ]
+      ],
+      "Description": "Provisioned APPX: offline/runtime defensive assessment class (C10).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "DISM /Image:<mount> /Get-ProvisionedAppxPackages (documented offline -Path form; claim C-0031) for package full names and publishers; offline AppRepository/StateRepository presence metadata only, never registration-state interpretation."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Package full-name publisher or tenant-published source matches the selected enrollment; Company Portal presence alone is not tenant linkage."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C11",
@@ -320,7 +792,54 @@
         "Offline provisioned-package removal (C10) does not clean per-user registration for an already-imaged profile.",
         "Per-user cleanup requires a loaded profile (W3); members with no safe staged equivalent return a Tier C guarded refusal, never a simulated success.",
         "AppRepository offline state semantics are UNVERIFIED on the target build (recheck via primary source before any write)."
-      ]
+      ],
+      "Description": "APPX per-user registration: offline/runtime defensive assessment class (C11).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Presence/count metadata only under the offline AppRepository and conventional per-profile registration paths (bounded, reparse-skipped); no registration state is interpreted as live and no user hive is loaded by this class."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Registration tied to a provisioning entry removed from this image (same package family) plus enrollment-window corroboration."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "RuntimeWindows",
+        "AuthorizedReadOnlyProvider"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C12",
@@ -347,7 +866,54 @@
         "Removing a framework package before resolving dependents breaks consumers; framework/resource packages with live dependents are keep-list members.",
         "WinSxS-referenced payloads are keep-list regardless of linkage.",
         "Boot-critical safety class: any future disposition change requires an explicit registry row update."
-      ]
+      ],
+      "Description": "Package types: offline/runtime defensive assessment class (C12).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Classify each C10 DISM record by package type from the documented PackageName/Version lines; no separate probe runs for this class."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Not applicable: dependent analysis precedes any framework removal regardless of linkage."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C13",
@@ -376,7 +942,54 @@
         "The legacy Intune PC-agent product key (Installer\\Products\\6985F0077D3EEB44AB6849B5D7913E95) is SOURCED (C-0049) and is -RemoveLegacyMdmResidue scope.",
         "Uninstall-key presence proves bytes only; install directories are never recursively removed by this class.",
         "Offline enumeration cannot prove which product a user still needs; linkage is mandatory before any removal candidate."
-      ]
+      ],
+      "Description": "MSI and legacy installs: offline/runtime defensive assessment class (C13).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive: enumerate Uninstall subkeys in both views and read DisplayName, Publisher, InstallDate and InstallLocation value names read-only (bounded)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Publisher or product code matches the selected enrollment's management agent, with an install date inside the enrollment window."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C14",
@@ -407,7 +1020,53 @@
         "HKCR does not exist offline; both machine and Default User Classes views must be resolved and recorded.",
         "A manifest-based registration cannot be verified offline and is recorded, never guessed.",
         "The ms-device-enrollment machine-side Classes registration is SOURCED-THIRD-PARTY (C-0041); generic URL Protocol, RegisteredApplications and per-user Classes roots are prior-knowledge leads pending primary-source verification."
-      ]
+      ],
+      "Description": "Protocol handlers: offline/runtime defensive assessment class (C14).",
+      "Goals": [
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "HKCR does not exist offline: resolve every HKCR reference to SOFTWARE\\Classes in the loaded machine hive and Software\\Classes in the loaded Default User hive; enumerate URL Protocol values and RegisteredApplications names read-only (bounded)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Command path publisher or tenant host matches the selected enrollment."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C15",
@@ -442,7 +1101,53 @@
         "Inbox hooks without tenant signal are keep-list members.",
         "Bounded reads can hit limits; a limit-reached result is not clean.",
         "The IFEO and AppInit probes are VERIFIED-LOCAL (LOCAL-G3-INVENTORY-SCOPE-021); the remaining hook-subtree locators are prior-knowledge leads pending primary-source verification."
-      ]
+      ],
+      "Description": "Shell and program hooks: offline/runtime defensive assessment class (C15).",
+      "Goals": [
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive bounded reads: IFEO root and immediate children via Get-OfflineRegistryPathInventory, AppInit values via the named-value reader, plus bounded reads of the named hook subtrees (read-only, no DLL resolution or loading)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "CLSID target path or DLL path resolves under a tenant directory or publisher matching the selected enrollment."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C16",
@@ -471,7 +1176,54 @@
         "Default-user changes affect only profiles created afterward.",
         "Inventory-only: no file association is rewritten, deleted or re-pointed by this class.",
         "Per-user FileExts state for existing profiles is not addressable offline (Tier B/C at best)."
-      ]
+      ],
+      "Description": "File associations and default apps: offline/runtime defensive assessment class (C16).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded machine SOFTWARE hive plus Default User NTUSER.DAT: enumerate Applications, OpenWithProgids and FileExts children read-only (bounded)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Owning package or program matches a removed or linked member from C10 or C13."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C17",
@@ -501,7 +1253,53 @@
         "COM registration counts are bounded; a limit-reached result is not clean.",
         "MS-Organization-Access and inbox CLSIDs are keep-list members.",
         "Undocumented binary blob values (Actions/Triggers-style) are never parsed by this class."
-      ]
+      ],
+      "Description": "COM registrations: offline/runtime defensive assessment class (C17).",
+      "Goals": [
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded machine SOFTWARE hive and Default User Classes: bounded enumeration of the four roots' immediate children; InprocServer32 path values read only when present and bounded."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "InprocServer path publisher or directory matches the selected enrollment."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C18",
@@ -531,7 +1329,55 @@
         "Domain, IP and DNS controls cannot separate attacker-dedicated infrastructure from shared Microsoft multi-tenant endpoints without breaking Windows Update, Entra ID or Microsoft 365 (spec section 18).",
         "A hosts flag proves a staged attempt, never effective blocking (DoH and direct-IP bypass lookups up).",
         "No firewall or proxy write is derived from this class."
-      ]
+      ],
+      "Description": "Network hooks: offline/runtime defensive assessment class (C18).",
+      "Goals": [
+        "G3",
+        "G4",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SYSTEM and SOFTWARE hives read-only for WinSock catalog, WFP callout and DNS policy keys; hosts file bounded read (512 KiB) via Get-OfflineHostsFileInventory emitting researched-hostname 0/1 flags only (host lines never emitted)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Provider name or DLL path matches the selected enrollment's infrastructure; hosts flags are presence signals only, never effective-blocking claims."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C19",
@@ -560,7 +1406,54 @@
         "The Windows-managed _hiddenPbk phonebook is deliberately excluded.",
         "VPN-client-added entries and adapters are outside this class (uninstall remains an operator step).",
         "Offline file deletion equivalence to runtime removal is UNVERIFIED until observed on a booted image (R7)."
-      ]
+      ],
+      "Description": "VPN and RAS: offline/runtime defensive assessment class (C19).",
+      "Goals": [
+        "G3",
+        "G4",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Bounded file metadata for the machine phonebook (entry contents never emitted) plus SOFTWARE Ras key reads through the offline key reader; per-user profile folders enumerated with reparse guards."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Phonebook owner or tunnel endpoint matches the selected enrollment's infrastructure."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C20",
@@ -589,7 +1482,54 @@
         "C-0066 (SOURCED) records Microsoft engineering guidance that WinHttpSettings must not be edited manually; the default remove disposition therefore executes as a Tier C guarded refusal (Blocked with reason) until a sourced offline writer or staged runtime step exists.",
         "WinINET per-user proxies on offline profiles are inventory-only (user hive scope).",
         "Never simulate a proxy removal: an offline value delete that runtime components re-derive is not claimed as containment."
-      ]
+      ],
+      "Description": "Proxy and WinHTTP: offline/runtime defensive assessment class (C20).",
+      "Goals": [
+        "G3",
+        "G4",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS2-ASSESSMENT",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive value-name presence for machine WinINet and WinHTTP proxy values (typed presence only; proxy host data compared in-memory for linkage and never emitted)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Proxy host in value data matches the selected enrollment's infrastructure (compared in-memory, never emitted)."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "ExternalOrganizationAdministrator"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ExternalTierCOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C21",
@@ -617,7 +1557,54 @@
         "The Wlansvc path is community-documented, not a Microsoft contract; offline deletion equivalence to netsh wlan delete is UNVERIFIED until R7.",
         "NetworkList\\Signatures and sibling keys are deliberately out of scope.",
         "Profile presence does not prove tenant delivery; linkage is mandatory before any removal candidate."
-      ]
+      ],
+      "Description": "Wi-Fi profiles: offline/runtime defensive assessment class (C21).",
+      "Goals": [
+        "G3",
+        "G4",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Bounded directory walk of interface GUID folders emitting profile XML filename and length metadata only (redacted, no XML content) plus NetworkList\\Profiles immediate subkey presence/count (names not emitted)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "SSID or profile owner metadata matches the selected enrollment's infrastructure with a corroborating second signal."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C22",
@@ -645,7 +1632,55 @@
         "A firewall write is Tier A only after an authorized export; Base Filtering Engine restart is handled at first boot.",
         "Offline parsing does not evaluate effective policy; the intended-versus-effective diff is a runtime (R7) observation.",
         "Default and Microsoft rules are keep-list members; only positively linked rules are removal candidates."
-      ]
+      ],
+      "Description": "Firewall rules: offline/runtime defensive assessment class (C22).",
+      "Goals": [
+        "G3",
+        "G4",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SYSTEM hive: raw value reads from FirewallRules plus profile default keys via Get-OfflineFirewallRuleInventory (no semantic evaluation, no effective-policy computation)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Rule group, name tag or program path contains a tenant host or directory signal matching the selected enrollment."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C23",
@@ -674,7 +1709,55 @@
         "Removing a certificate whose private-key container survives orphans the container unless both go; machine key containers are inventory-only and private keys are never exported.",
         "Enrollment-delivered trusted roots in ROOT are flagged prominently but require linkage before any trust change; Microsoft roots required for servicing and Update are keep-list.",
         "Issuer names vary by tenant/date; entries that cannot be parsed are preserved and recorded, never deleted."
-      ]
+      ],
+      "Description": "Certificates: offline/runtime defensive assessment class (C23).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded offline machine stores: certificate entry subkey names listed via Get-OfflineCertificateInventory (names only); Blob parsing only behind -RemoveMdmEnrollmentCertificates (MS-GPEF layout, C-0053); key containers as directory metadata only."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Issuer chain contains the enrollment CA family (Microsoft Intune MDM Device CA or SC_Online_Issuing) or an enrollment EKU plus enrollment-window corroboration; MS-Organization-Access and Microsoft roots required for servicing and Update are keep-list."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C24",
@@ -704,7 +1787,55 @@
         "Windows\\IMECache and per-user IME state are not addressed.",
         "Service disable (Start=4) is separate from file and registry removal; absent targets record NotApplicable (C-0027 is UNVERIFIED; C-0035, C-0036, C-0044 are SOURCED for the named services).",
         "Agent presence does not prove current tenant control; linkage and authorization are still required before any removal."
-      ]
+      ],
+      "Description": "Management agents: offline/runtime defensive assessment class (C24).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive subtree presence/count plus bounded file and directory metadata at the install and ProgramData paths; service key reads (Start, ImagePath) under the resolved control set."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Install path, service ImagePath or MSI product matches a known management agent delivered for the selected enrollment; agent presence alone is not tenant linkage."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C25",
@@ -732,7 +1863,54 @@
         "Feature enable or disable is never performed; inventory only.",
         "Offline feature state may differ from runtime state (CBS servicing is an R7 observation).",
         "A zero-member or limit-reached result is not clean without recorded queries."
-      ]
+      ],
+      "Description": "Optional features: offline/runtime defensive assessment class (C25).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "DISM /Image:<mount> /Get-FeatureInfo per the documented offline form (read-only) plus CBS feature state presence from the loaded SOFTWARE hive; no feature is ever added or removed."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Not applicable: feature names are inbox capabilities; no tenant linkage predicate applies by default."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C26",
@@ -762,7 +1940,55 @@
         "Local policy does not protect against a malicious local administrator; domain GPO or MDM policy may override local policy.",
         "BitLocker escrow markers are reported with a key-rotation recommendation through authorized procedures; recovery material is never read or printed.",
         "ASR, update-ring, LAPS and WHfB values are inbox-hardening catalogue scope unless provenance ties them to the enrollment."
-      ]
+      ],
+      "Description": "Defender pushed state: offline/runtime defensive assessment class (C26).",
+      "Goals": [
+        "G1",
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive bounded reads of the Defender policy, exclusion and ASR subtrees plus LAPS, WHfB and BitLocker escrow marker value names (presence only; no secret or recovery material read)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Policy provenance ties to the selected enrollment (provider or enrollment GUID corroboration); inbox defaults with no tenant signal are unrelated."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C27",
@@ -791,7 +2017,54 @@
         "CI policy binaries are not parsed offline; presence and count only.",
         "Removing a security policy could weaken the endpoint; inventory-only by design (safety class: security).",
         "Runtime enforcement state is not observable from an offline image."
-      ]
+      ],
+      "Description": "WDAC and AppLocker: offline/runtime defensive assessment class (C27).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SYSTEM and SOFTWARE hives: presence/count of policy subtrees and policy ID value names (no policy binary parsing, no signature evaluation)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Policy ID or publisher rule names match the selected enrollment's delivery; default attribution is unrelated."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C28",
@@ -821,7 +2094,54 @@
         "The machine CloudAPCache store, the BrokerPlugin package root, CloudExperienceHost and Credential Manager are never deletion targets (no sourced safe-removal procedure; queue TOKENCACHE-CLOUDAP-001).",
         "Token contents are never read, exported or hashed; presence does not prove token validity, recency or account linkage.",
         "Missing or limit-reached is not clean; cleared caches regenerate and users re-authenticate."
-      ]
+      ],
+      "Description": "Token metadata: offline/runtime defensive assessment class (C28).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Bounded presence/count metadata for the four per-user cache surfaces across offline profiles (profile IDs redacted; Get-OfflineTokenBrokerInventory) plus machine CloudAPCache directory count; token files are never opened, read, hashed or copied."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Cache surface belongs to a profile whose account context matches the selected enrollment (path-context attribution only; no token contents are ever read)."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C29",
@@ -849,7 +2169,55 @@
         "No account mutation exists or is planned without action-specific authorization; the break-glass local administrator path must be preserved (risk gate).",
         "Account changes on a running endpoint are Tier B/C and are never automated from an image.",
         "Offline SAM enumeration on a mounted image is UNVERIFIED on the target build (R7)."
-      ]
+      ],
+      "Description": "Accounts and groups: offline/runtime defensive assessment class (C29).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Offline SAM hive read-only under a unique temporary alias when required: enumerate Users and Groups subkey names only (SID/RID material reduced to hash form); membership value names bounded; no account is created, renamed or deleted."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Account name or creation window matches the selected enrollment's operator or UPN pattern with a corroborating second signal."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C30",
@@ -879,7 +2247,54 @@
         "An absent file is not proof a channel is disabled or empty; channels beyond the researched five are not inventoried.",
         "Event contents are runtime state (Tier B/C at best) and are never read offline.",
         "Channel names vary by Windows build; re-verify against the target build before relying on absence."
-      ]
+      ],
+      "Description": "Event channel config: offline/runtime defensive assessment class (C30).",
+      "Goals": [
+        "G3",
+        "G7",
+        "G8"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "File presence, length and last-write metadata for the five researched channel files via Get-OfflineEventLogInventory; channels are never opened, parsed, exported or copied."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Not applicable: channel names are inbox diagnostics; channel presence is not enrollment evidence."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C31",
@@ -907,7 +2322,53 @@
         "No spooler service interaction offline; driver files are never deleted.",
         "Inbox printers without tenant signal are keep-list members.",
         "Bounded reads can hit limits; a limit-reached result is not clean."
-      ]
+      ],
+      "Description": "Printers and ports: offline/runtime defensive assessment class (C31).",
+      "Goals": [
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive Print\\Printers immediate subkey and value reads plus bounded spool driver directory metadata (read-only; no spooler interaction, no driver loading)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Server host or driver publisher matches the selected enrollment's infrastructure."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C32",
@@ -935,7 +2396,56 @@
         "DeviceLinkJwtCompressed is AuthenticationMaterial and strictly DoNotCollect (DATA-01, FW-09, I45).",
         "Removal requires authorized Tier C organization/MDM administrative release followed by -NvramMode VerifyLifecycle; local observation never removes the server-side record or cloud assignment.",
         "Device association requires TPM 2.0 and is unsupported on VMs (APDP-ASSOC-PERSIST-009)."
-      ]
+      ],
+      "Description": "Device-association firmware state: offline/runtime defensive assessment class (C32).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7",
+        "G8"
+      ],
+      "CapabilityIds": [
+        "CAP-WS2-ASSESSMENT",
+        "CAP-FW-READONLY",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "EnumerationMethods": [
+        "Endpoint NVRAM only (never image bytes): read-only supported provider metadata/presence check (-NvramMode Inventory; DeviceLinkJwtCompressed strictly AuthenticationMaterial/DoNotCollect per DATA-01/FW-09). Undocumented NtEnumerateSystemEnvironmentValuesEx removed; absence unprovable without full-store enumeration."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Variable presence in verified Device Link namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}; payload bytes are never dumped or exported."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "RuntimeWindows",
+        "AuthorizedReadOnlyProvider"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "Applicable on UEFI platforms supporting DeviceLink/DFCI; offline WIM cannot prove hardware presence.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Read-only UEFI/provider observation plus submitted lifecycle evidence; physical hardware validation is R7 human-gated.",
+      "RecoveryMethod": "Restore from untouched source image / verified working-copy backup (W1); Tier C firmware/tenant state requires authorized admin or OEM recovery."
     },
     {
       "Id": "C33",
@@ -966,7 +2476,57 @@
         "DFCI support is NOT universal across manufacturers; vendor locking and physical-presence requirements vary by OEM.",
         "Community reports indicate DFCI state changes may cause Autopilot to re-register (UNVERIFIED on target hardware; FW-21).",
         "Boot-critical and Secure Boot variables remain strictly protected (SAFE-02/SAFE-03)."
-      ]
+      ],
+      "Description": "DFCI and platform management: offline/runtime defensive assessment class (C33).",
+      "Goals": [
+        "G1",
+        "G2",
+        "G3",
+        "G7",
+        "G8"
+      ],
+      "CapabilityIds": [
+        "CAP-WS2-ASSESSMENT",
+        "CAP-FW-READONLY",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "EnumerationMethods": [
+        "Endpoint NVRAM only: read-only metadata/presence check across the four verified Project Mu DfciPkg namespaces (no DFCI_* wildcard matching); DfciIdentityCurrent excluded as SensitivePayload/DoNotCollect."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Exact GUID+Name match inside verified DFCI namespaces; ownership/removal eligibility never inferred from naming pattern alone."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "RuntimeWindows",
+        "AuthorizedReadOnlyProvider"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "Applicable on UEFI platforms supporting DeviceLink/DFCI; offline WIM cannot prove hardware presence.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Read-only UEFI/provider observation plus submitted lifecycle evidence; physical hardware validation is R7 human-gated.",
+      "RecoveryMethod": "Restore from untouched source image / verified working-copy backup (W1); Tier C firmware/tenant state requires authorized admin or OEM recovery."
     },
     {
       "Id": "C34",
@@ -996,7 +2556,55 @@
         "SetupComplete.cmd semantics (SYSTEM context, no exit-code verification, no reboot from within) are SOURCED (SETUPCOMPLETE-RUNTIME-004).",
         "Existing OEM or setup scripts are preserved and chained, never overwritten.",
         "An unattend.xml merge that cannot be validated records DeferredBlocked and relies on SetupComplete alone."
-      ]
+      ],
+      "Description": "Setup and workflow scripts: offline/runtime defensive assessment class (C34).",
+      "Goals": [
+        "G1",
+        "G3",
+        "G7",
+        "G8"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-FIRSTBOOT-AUDIT"
+      ],
+      "EnumerationMethods": [
+        "Bounded file presence, length and metadata for Setup\\Scripts and Panther files; unattend.xml parsed only for element presence (no answer secret emission); no script is ever executed by the inventory."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Script content or authored path contains tenant-specific material matching the selected enrollment (compared in-memory; sensitive fields redacted before any record)."
+      ],
+      "OptIn": false,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "ReadOnlyInventoryOnly",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C35",
@@ -1025,7 +2633,54 @@
         "Per-user work/school account state lives in user hives and is Tier B/C (a loaded profile is required); this class covers machine-hive residue only.",
         "Server-side account and tenant records are Tier C and never claimed as removed.",
         "Machine TokenBroker\\Accounts stays inventory-only until a sourced removal procedure exists (same evidence bar as TOKENCACHE-CLOUDAP-001)."
-      ]
+      ],
+      "Description": "Work/school account residue: offline/runtime defensive assessment class (C35).",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Loaded SOFTWARE hive bounded subtree presence/count for the three locators through the offline key reader (value data not emitted; identifiers reduced to hash form)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Tenant ID or account material matches the selected enrollment."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": false,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     },
     {
       "Id": "C36",
@@ -1054,7 +2709,54 @@
         "Offline policy configuration does not guarantee effective Windows Update enforcement or patch delivery at runtime (GPO/MDM precedence applies).",
         "Preserves Windows Update security servicing per SAFE-02; never disables security updates by default.",
         "WSUS/Delivery Optimization network reachability is runtime-only (Tier B/R7)."
-      ]
+      ],
+      "Description": "Update and maintenance: offline/runtime defensive assessment class (C36).",
+      "Goals": [
+        "G3",
+        "G5",
+        "G7"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-WS2-ASSESSMENT"
+      ],
+      "EnumerationMethods": [
+        "Read-only offline SOFTWARE hive inspection of Windows Update, WSUS server provenance (WUServer/WUStatusServer), AU options, TargetReleaseVersion, deferral settings, and Delivery Optimization (DODownloadMode)."
+      ],
+      "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
+      "LinkagePredicates": [
+        "Unexpected WSUS server URL, non-standard update source, or policy restricting security updates (compared against approved baseline)."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "SYSTEM-hive",
+        "SOFTWARE-hive"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "True for Windows 11 x64 offline working copy or authorized runtime target; firmware classes require physical or virtual UEFI runtime.",
+      "AbsenceRequirements": "Requires executed query evidence across every declared locator; unavailable or inaccessible providers never prove absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
+      "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
     }
   ]
 }
