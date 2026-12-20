@@ -190,5 +190,28 @@ class TestFW24SyntheticFixturesAndInvariants(unittest.TestCase):
         self.assertEqual(evaluate_fw_observation("FirmwareWriteRefused", []), "RefusedSafe03")
 
 
+
+class TestV8InvariantsAndAuditZeroWrite(unittest.TestCase):
+    def test_validate_v8_invariants_passes_on_retained_tree(self):
+        import sys
+        sys.path.insert(0, str(ROOT))
+        from tools import validate_v8_invariants as v8
+        self.assertEqual(v8.validate_all(ROOT), [])
+        self.assertEqual(len(v8.SECTION_19_3_GENERAL_FIXTURES), 39)
+        self.assertEqual(len(v8.SECTION_19_4_FIRMWARE_FIXTURES), 46)
+
+    def test_section_14_4_audit_zero_write_negative_control(self):
+        import sys
+        sys.path.insert(0, str(ROOT))
+        from tools import validate_v8_invariants as v8
+        src = (ROOT / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+        m = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", src)
+        self.assertIsNotNone(m)
+        payload = m.group(1)
+        self.assertEqual(v8.check_audit_zero_write(payload), [])
+        poisoned = payload.replace("if ($script:AuditMode) { return }", "", 1)
+        self.assertTrue(v8.check_audit_zero_write(poisoned))
+
+
 if __name__ == "__main__":
     unittest.main()

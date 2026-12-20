@@ -1,3 +1,10 @@
+## 2026-12-20 (v8.0.0 full audit closure — Turn 42)
+
+- Intake probes: `Linux 6.1.158+ x86_64`; Python 3.11.2; no local `powershell`/`pwsh`/`dism`/`reg.exe`; GitHub Actions Windows CI runs `parse`, `portable-tests`, `state`, `r5b`, and `analyzer-pwsh`.
+- Local battery (pre-push): `validate_v8_invariants.py` PASS (30/30 state files, 39 general + 46 firmware fixtures, `I01-I60`, §14.4 `-Audit`); `validate_state.py` PASS; `regen_surfaces.py --check` PASS (66 surfaces `S01`–`S66`); `python3 verify.py` + `turn_check.py --mutate` checked below.
+- Prior green CI baseline: commit `be7619c`, run `50600683568` (push, 5/5 SUCCESS: `parse`, `portable-tests`, `state`, `r5b`, `analyzer-pwsh`).
+- Active branch: `arena/f46403bc-windows-11-x64-installation-ha`, base `cc221b835a45a6c8039455f43e05507091ba57e9` (PR #33 untouched). Earlier branch references in this file are historical.
+
 ## 2026-12-15 (spec-18 ledger rows)
 
 - Intake probes: `uname -srm` -> `Linux 6.1.158+ x86_64`; Python 3.11.2; git 2.39.5; gh 2.23.0; no Windows runtimes; `df -h .` -> 20G available. No connector app; no web research needed this slice (spec-18 record-keeping only).

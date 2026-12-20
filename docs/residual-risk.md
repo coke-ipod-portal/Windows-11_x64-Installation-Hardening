@@ -125,19 +125,25 @@ the runbook, and the research matrix. It does not certify production readiness.
   `NVRAM-DELETE-ZERO-005`); the safety posture is unchanged.** HP's `Set-HPUEFIVariable`
   documentation states a NULL value deletes the variable, and the phnt
   `NtSetSystemEnvironmentValueEx` doc-comment states a zero parameter deletes it. The
-  payload still deletes only inside the first-boot payload after mandatory
-  dump-before-delete; success is reported only after readback returns
-  `ERROR_ENVVAR_NOT_FOUND`. Firmware-locked variables are reported `Blocked` verbatim.
-  Server-side enrollment records, TPM state, and tenant device objects are never changed.
+  Under **1.0.0 / v8.0.0 `SAFE-03`**, automated firmware variable writes, deletes,
+  flashing, and boot repair are retired (see
+  [`docs/firmware-v5-migration-and-lifecycle.md`](firmware-v5-migration-and-lifecycle.md));
+  the payload operates strictly read-only (`Off`/`Inventory`/`RecoveryAssessment`/
+  `Compare`/`VerifyLifecycle`) with `CandidateListOnly` coverage and
+  `EvidenceSnapshotOnly` recovery assessment. Server-side enrollment records, TPM
+  state, and tenant device objects are never changed.
 - **Autopilot device preparation association outlives local cleanup (added 2026-12-15,
   `APDP-ASSOC-PERSIST-009`, SOURCED).** Device association stores tenant affinity in the
   Device Link UEFI namespace `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` (four variables),
   and Microsoft documents that the affinity persists across a Windows reset, OS
-  reinstallation, and removal of enrollment. The payload removes all four at
-  `EnrollmentOnly` with dump + readback proof, but that clears only the local
-  association: deleting the Intune device record is Tier C, and a device that remains
-  MDM-enrolled can be re-associated by the provider on its next check-in. Absence of the
-  four variables is provable only by endpoint enumeration at runtime.
+  reinstallation, and removal of enrollment. Under v8.0.0 `SAFE-03` / `FW-09`, the
+  payload classifies all four variables read-only (`DeviceLinkJwtCompressed` is
+  `AuthenticationMaterial` / `DoNotCollect` and never queried for raw contents);
+  clearing or releasing the device association is a Tier C authorized
+  organization/MDM administrative lifecycle operation verified afterwards via
+  `-NvramMode VerifyLifecycle`. A device that remains MDM-enrolled can be re-associated by the provider on its next
+  check-in. Absence of the four variables cannot be proved from an offline image or a
+  `CandidateListOnly` query alone.
 - **Signing vs pinned hash.** The emitted first-boot payload is **not** Authenticode-signed
   by this repository. Its integrity is pinned by SHA-256 in `WimServicer-Emission.json`
   and logged in the WS1 evidence manifest and every payload evidence record (`self_hash`).

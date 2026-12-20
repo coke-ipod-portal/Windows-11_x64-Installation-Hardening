@@ -1,0 +1,147 @@
+{
+  "schema": "capabilities/1",
+  "generated": "2026-12-20",
+  "goals": [
+    {
+      "GoalId": "G1",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    },
+    {
+      "GoalId": "G2",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    },
+    {
+      "GoalId": "G3",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    },
+    {
+      "GoalId": "G4",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    },
+    {
+      "GoalId": "G5",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    },
+    {
+      "GoalId": "G6",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    },
+    {
+      "GoalId": "G7",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    },
+    {
+      "GoalId": "G8",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    },
+    {
+      "GoalId": "G9",
+      "Status": "PARTIALLY_VERIFIED_PORTABLE_AND_CI_R7_PENDING"
+    }
+  ],
+  "capabilities": [
+    {
+      "CapabilityId": "CAP-WS1-SERVICING",
+      "GoalIds": [
+        "G5",
+        "G6",
+        "G7"
+      ],
+      "RequirementIds": [
+        "SAFE-01",
+        "ARCH-01",
+        "TX-01"
+      ],
+      "RequiredBehavior": "Single-file offline WIM servicing with working-copy isolation and evidence manifest",
+      "CurrentStatus": "Implemented_CI_Mock_Verified_R7_Pending",
+      "ImplementationReferences": [
+        "WIM-Servicer-1.0.0.ps1"
+      ],
+      "VerificationReferences": [
+        "verify.py",
+        "CI-50600683568"
+      ]
+    },
+    {
+      "CapabilityId": "CAP-WS2-ASSESSMENT",
+      "GoalIds": [
+        "G2",
+        "G3",
+        "G4"
+      ],
+      "RequirementIds": [
+        "ARCH-02",
+        "IR-01"
+      ],
+      "RequiredBehavior": "Mounted-image read-only sweep, hash-bound plan, risk gate, apply, verify, rollback",
+      "CurrentStatus": "Implemented_CI_Mock_Verified_R7_Pending",
+      "ImplementationReferences": [
+        "WIM-Servicer-1.0.0.ps1"
+      ],
+      "VerificationReferences": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "CI-50600683568"
+      ]
+    },
+    {
+      "CapabilityId": "CAP-FW-READONLY",
+      "GoalIds": [
+        "G8"
+      ],
+      "RequirementIds": [
+        "SAFE-03",
+        "FW-01..FW-25"
+      ],
+      "RequiredBehavior": "Read-only UEFI/NVRAM candidate inventory, UEFI 2.10 namespace/attribute/error interpretation, DoNotCollect exclusion, Compare, VerifyLifecycle, EvidenceSnapshotOnly",
+      "CurrentStatus": "Implemented_Synthetic_And_Pester_Verified_Hardware_Pending",
+      "ImplementationReferences": [
+        "WIM-Servicer-1.0.0.ps1",
+        "catalog/firmware.json",
+        "schemas/firmware.schema.json"
+      ],
+      "VerificationReferences": [
+        "tests/test_nvram_coverage.py",
+        "tests/test_v8_firmware_contract.py",
+        "tests/FirstBootPayload.Tests.ps1"
+      ]
+    },
+    {
+      "CapabilityId": "CAP-FIRSTBOOT-AUDIT",
+      "GoalIds": [
+        "G8"
+      ],
+      "RequirementIds": [
+        "ART-01",
+        "\u00a714.4"
+      ],
+      "RequiredBehavior": "Byte-stable runtime payload emission and zero-write stdout-only -Audit mode",
+      "CurrentStatus": "Implemented_Pending_Final_CI",
+      "ImplementationReferences": [
+        "WIM-Servicer-1.0.0.ps1"
+      ],
+      "VerificationReferences": [
+        "tests/FirstBootPayload.Tests.ps1"
+      ]
+    },
+    {
+      "CapabilityId": "CAP-TIER-C-RELEASE",
+      "GoalIds": [
+        "G2",
+        "G8"
+      ],
+      "RequirementIds": [
+        "TIER-01",
+        "FW-16",
+        "FW-17"
+      ],
+      "RequiredBehavior": "External organization/MDM/manufacturer administrative release and recovery",
+      "CurrentStatus": "Blocked_External_TierC",
+      "ImplementationReferences": [
+        "docs/firmware-v5-migration-and-lifecycle.md"
+      ],
+      "VerificationReferences": [
+        "docs/CHECKLIST.md Area 5 & Area 6"
+      ]
+    }
+  ]
+}

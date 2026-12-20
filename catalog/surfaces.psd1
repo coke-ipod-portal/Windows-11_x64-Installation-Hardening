@@ -476,5 +476,258 @@
             Verifier = 'tests/test_class_registry.py'
             CoverageStatus = 'enumerated'
         }
+        @{
+            Id = 'S44'
+            Glob = 'schemas/*.schema.json'
+            Kind = 'schema'
+            Consumes = @('schema', 'doc-new')
+            Applicability = 'always'
+            Authority = 'normative'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_v8_firmware_contract.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S45'
+            Glob = 'catalog/firmware.json'
+            Kind = 'registry'
+            Consumes = @('class-change', 'schema', 'evidence-label', 'doc-new')
+            Applicability = 'always'
+            Authority = 'normative'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_v8_firmware_contract.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S46'
+            Glob = 'catalog/actions.json'
+            Kind = 'registry'
+            Consumes = @('tier-change', 'class-change', 'schema', 'doc-new')
+            Applicability = 'always'
+            Authority = 'normative'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_v8_firmware_contract.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S47'
+            Glob = 'docs/firmware-v5-migration-and-lifecycle.md'
+            Kind = 'doc'
+            Consumes = @('class-change', 'evidence-label', 'doc-new', 'doc-superseded')
+            Applicability = 'always'
+            Authority = 'historical'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_v8_firmware_contract.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S48'
+            Glob = 'tests/test_v8_firmware_contract.py'
+            Kind = 'test'
+            Consumes = @('schema', 'test', 'guard')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S49'
+            Glob = 'tools/validate_v8_invariants.py'
+            Kind = 'tool'
+            Consumes = @('schema', 'guard', 'test')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_v8_firmware_contract.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S50'
+            Glob = 'state/ENVIRONMENT.json'
+            Kind = 'state'
+            Consumes = @('version-bump', 'schema')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S51'
+            Glob = 'state/TRANSITIONS.jsonl'
+            Kind = 'state'
+            Consumes = @('version-bump', 'schema')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S52'
+            Glob = 'state/BASELINES.jsonl'
+            Kind = 'state'
+            Consumes = @('version-bump', 'test')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S53'
+            Glob = 'state/PROBLEMS.active.json'
+            Kind = 'state'
+            Consumes = @('guard', 'test', 'schema')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S54'
+            Glob = 'state/PROBLEMS.archive.jsonl'
+            Kind = 'state'
+            Consumes = @('guard', 'schema')
+            Applicability = 'always'
+            Authority = 'historical'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S55'
+            Glob = 'state/CANDIDATES.jsonl'
+            Kind = 'state'
+            Consumes = @('test', 'guard')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S56'
+            Glob = 'state/DECISIONS.jsonl'
+            Kind = 'state'
+            Consumes = @('test', 'guard')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S57'
+            Glob = 'state/VERIFICATION.json'
+            Kind = 'state'
+            Consumes = @('test', 'version-bump')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S58'
+            Glob = 'state/RETENTION.json'
+            Kind = 'state'
+            Consumes = @('test', 'version-bump')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S59'
+            Glob = 'state/RELEASE.json'
+            Kind = 'state'
+            Consumes = @('version-bump', 'schema', 'test', 'evidence-label')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S60'
+            Glob = 'state/REQUIREMENTS.json'
+            Kind = 'state'
+            Consumes = @('schema', 'class-change', 'evidence-label')
+            Applicability = 'always'
+            Authority = 'normative'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S61'
+            Glob = 'state/CAPABILITIES.json'
+            Kind = 'state'
+            Consumes = @('class-change', 'tier-change', 'evidence-label')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S62'
+            Glob = 'state/MEMORY_INDEX.json'
+            Kind = 'state'
+            Consumes = @('schema', 'guard')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S63'
+            Glob = 'state/EVALUATORS.json'
+            Kind = 'state'
+            Consumes = @('test', 'schema')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S64'
+            Glob = 'state/FIRMWARE_COVERAGE.json'
+            Kind = 'state'
+            Consumes = @('class-change', 'schema', 'evidence-label')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S65'
+            Glob = 'state/FIRMWARE_VALIDATION.json'
+            Kind = 'state'
+            Consumes = @('test', 'schema')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S66'
+            Glob = 'state/RECOVERY.json'
+            Kind = 'state'
+            Consumes = @('evidence-label', 'schema', 'doc-new')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tools/validate_v8_invariants.py'
+            CoverageStatus = 'enumerated'
+        }
     )
 }

@@ -1,0 +1,91 @@
+{
+  "EnvironmentId": "ENV-LINUX-PY311-2026-12-20",
+  "CapturedAtUtc": "2026-12-20T00:00:00Z",
+  "AgentIdentity": "Arena.ai Agent Mode (single tool-using agent)",
+  "AgentIdentityEvidence": "session runtime metadata; underlying model identity not disclosed",
+  "HarnessVersion": "1.0.0-v8-adopted",
+  "ToolInterfaceVersion": "Arena Agent Mode",
+  "HostOS": "Linux 6.1.158+",
+  "HostArchitecture": "x86_64",
+  "RuntimeVersions": {
+    "python": "3.11.2",
+    "powershell_desktop_5_1": "Unavailable",
+    "pwsh": "Unavailable"
+  },
+  "VerifierVersions": {
+    "verify_py": "M6",
+    "pester_ci": "5.9.0-observed-in-ci-50600683568",
+    "psscriptanalyzer_pinned": "1.25.0"
+  },
+  "DependencyVersions": {
+    "git": "2.39.5",
+    "gh": "2.23.0"
+  },
+  "RepositoryRevision": "be7619ced8506703638bf712add1f1b174e68b50",
+  "SourceTreeIdentity": {
+    "WIM-Servicer-1.0.0.ps1": "DE7BC22551F8ABDBBF5EA8D2CE1EA2447B25B5B33D175283CA1C61ECF0355949",
+    "WIM-Servicer-Catalogue.json": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376"
+  },
+  "SchemaVersions": {
+    "firmware_catalogue": "firmware-catalogue/1.0",
+    "firmware_observation": "firmware-observation/1.0",
+    "firmware_comparison": "firmware-comparison/1.0",
+    "firstboot_config": "wimservicer-firstboot-config/2",
+    "classes": "classes/1",
+    "release": "3.0"
+  },
+  "RegistryIdentity": {
+    "path": "catalog/classes.json",
+    "sha256": "57E7E7D997E6D4C103D45B909AE0CD458826A7B47560782F1C176CCCFCBB1931",
+    "class_count": 36
+  },
+  "CatalogueIdentity": {
+    "path": "WIM-Servicer-Catalogue.json",
+    "sha256": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376",
+    "static_rows": 177
+  },
+  "FirmwareCatalogueIdentity": {
+    "path": "catalog/firmware.json",
+    "sha256": "33AF208A5DF4BE23DF01F0889DD44A13B1A4CBACD57A2BB8256114AE7BDA3F35",
+    "entry_count": 34
+  },
+  "FixtureIdentity": {
+    "path": "tests/test_v8_firmware_contract.py",
+    "synthetic_only": true
+  },
+  "AvailableCapabilities": [
+    "python3-unittest",
+    "validate_state",
+    "verify_py",
+    "turn_check",
+    "git",
+    "gh",
+    "github-actions-windows-latest"
+  ],
+  "UnavailableCapabilities": [
+    "local-windows-powershell-5.1",
+    "local-pwsh",
+    "local-dism",
+    "local-reg-exe",
+    "real-wim-media",
+    "physical-uefi-hardware",
+    "lab-entra-intune-tenant"
+  ],
+  "CapabilityProbes": [
+    {
+      "capability": "python3",
+      "status": "ValidatedForTask",
+      "command": "python3 --version",
+      "result": "3.11.2"
+    },
+    {
+      "capability": "windows-powershell-5.1",
+      "status": "Unavailable",
+      "command": "which powershell powershell.exe pwsh",
+      "result": "none locally; CI run 50600683568 ran on windows-latest"
+    }
+  ],
+  "KnownLimitations": [
+    "No local Windows runtime, real WIM image, UEFI hardware, or lab tenant in sandbox."
+  ]
+}

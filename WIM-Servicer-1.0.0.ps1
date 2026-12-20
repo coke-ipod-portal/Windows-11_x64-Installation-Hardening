@@ -7929,6 +7929,11 @@ function Write-JsonFileAtomic {
 
 function Write-PayloadEvidence {
     param([string] $Level, [string] $Message, [object] $Data = $null)
+    # v8.0.0 section 14.4: -Audit writes nothing to disk; emit bounded lines to stdout only.
+    if ($script:AuditMode) {
+        try { Write-Output ('[AUDIT] ' + $Level.ToUpperInvariant() + ' ' + $Message) } catch { }
+        return
+    }
     # Evidence writes never abort the run: a log failure must not block OOBE or the steps.
     try {
         $ts = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
@@ -7958,6 +7963,7 @@ function Write-PayloadEvidence {
 
 function Write-PayloadEventLogSummary {
     param([string] $Message)
+    if ($script:AuditMode) { return }
     # Graceful fallback: if the source cannot be created, file evidence already exists.
     try {
         $source = 'WimServicer'
@@ -8527,11 +8533,14 @@ function Invoke-BcdEditEnumStep {
             if ($errRaw.Length -gt 4096) { $errRaw = $errRaw.Substring(0, 4096) }
             $errText = $errRaw.Trim()
         }
-        $target = Join-Path $script:LogDir ('bcdedit-' + $script:RunId + '.txt')
-        Ensure-PayloadDirectory -Path $script:LogDir
-        [System.IO.File]::WriteAllText($target, $text, (New-Object System.Text.UTF8Encoding($false)))
-        $mirror = Join-Path $script:ProgramDataDir ('bcdedit-' + $script:RunId + '.txt')
-        [System.IO.File]::WriteAllText($mirror, $text, (New-Object System.Text.UTF8Encoding($false)))
+        $target = $null
+        if (-not $script:AuditMode) {
+            $target = Join-Path $script:LogDir ('bcdedit-' + $script:RunId + '.txt')
+            Ensure-PayloadDirectory -Path $script:LogDir
+            [System.IO.File]::WriteAllText($target, $text, (New-Object System.Text.UTF8Encoding($false)))
+            $mirror = Join-Path $script:ProgramDataDir ('bcdedit-' + $script:RunId + '.txt')
+            [System.IO.File]::WriteAllText($mirror, $text, (New-Object System.Text.UTF8Encoding($false)))
+        }
         $status = 'ok'
         $detail = 'bcdedit /enum firmware exit=' + $proc.ExitCode
         if ($proc.ExitCode -ne 0) {
@@ -8844,18 +8853,21 @@ function Invoke-PayloadMain {
         )
     }
     $reportJson = $report | ConvertTo-Json -Depth 8
-    try {
-        Ensure-PayloadDirectory -Path $script:LogDir
-        Ensure-PayloadDirectory -Path $script:ProgramDataDir
-        Write-JsonFileAtomic -Path (Join-Path $script:LogDir ('report-' + $script:RunId + '.json')) -Json $reportJson
-        Write-JsonFileAtomic -Path (Join-Path $script:ProgramDataDir ('report-' + $script:RunId + '.json')) -Json $reportJson
+    if ($script:AuditMode) {
+        Write-Output $reportJson
     }
-    catch { Write-PayloadEvidence -Level 'error' -Message ('report write failed: ' + $_.Exception.Message) -Data $null }
-    if (-not $script:AuditMode) {
+    else {
+        try {
+            Ensure-PayloadDirectory -Path $script:LogDir
+            Ensure-PayloadDirectory -Path $script:ProgramDataDir
+            Write-JsonFileAtomic -Path (Join-Path $script:LogDir ('report-' + $script:RunId + '.json')) -Json $reportJson
+            Write-JsonFileAtomic -Path (Join-Path $script:ProgramDataDir ('report-' + $script:RunId + '.json')) -Json $reportJson
+        }
+        catch { Write-PayloadEvidence -Level 'error' -Message ('report write failed: ' + $_.Exception.Message) -Data $null }
         try { Write-StateMarker -Status $overall -Summary @{ steps = $outcomes.Count; failed = $failedCount; timeouts = $timeoutCount; deferred = $deferred } }
         catch { Write-PayloadEvidence -Level 'error' -Message ('state marker write failed: ' + $_.Exception.Message) -Data $null }
+        Write-PayloadEventLogSummary -Message ('WimServicer first-boot payload finished: overall=' + $overall + '; steps=' + $outcomes.Count + '; failed=' + $failedCount + '; audit=' + $script:AuditMode)
     }
-    Write-PayloadEventLogSummary -Message ('WimServicer first-boot payload finished: overall=' + $overall + '; steps=' + $outcomes.Count + '; failed=' + $failedCount + '; audit=' + $script:AuditMode)
     Write-PayloadEvidence -Level 'info' -Message ('first-boot payload finished: ' + $overall) -Data @{ failed = $failedCount; timeouts = $timeoutCount; deferred = $deferred }
     if (-not $script:AuditMode) {
         if ($failedCount -eq 0 -and $timeoutCount -eq 0) {

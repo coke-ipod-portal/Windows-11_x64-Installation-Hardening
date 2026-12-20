@@ -1,0 +1,22 @@
+{
+  "schema": "memory-index/1",
+  "generated": "2026-12-20",
+  "limits": {
+    "handoff_max_lines": 25,
+    "queue_max_open": 12,
+    "queue_max_in_progress": 1,
+    "guards_max_lines": 20
+  },
+  "counts": {
+    "ledger_rows": 187,
+    "claims_rows": 211,
+    "problems_rows": 13,
+    "delta_rows": 13,
+    "archive_rows": 0
+  },
+  "views": {
+    "ChronologicalHistory": "state/LEDGER.jsonl",
+    "AllCandidateHistory": "state/CANDIDATES.jsonl",
+    "SelectedImprovementMemory": "state/PROBLEMS.active.json"
+  }
+}
