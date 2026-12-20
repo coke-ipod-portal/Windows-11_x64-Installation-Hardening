@@ -1,0 +1,790 @@
+{
+  "schema_version": "actions/1.0",
+  "actions_version": "1.0.0",
+  "normative_contract": "Defensive Windows Engineering Agent v8.0.0 \u00a717 (TIER-01, WINDOW-01)",
+  "actions": [
+    {
+      "ActionId": "ACT-01",
+      "Phase": "Source inspection",
+      "CapabilityIds": [
+        "CAP-WS1-SOURCE"
+      ],
+      "GoalIds": [
+        "G6",
+        "G7"
+      ],
+      "ClassIds": [],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "DISM /Get-WimInfo + SHA-256 + format validation",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Get-FileHashSha256Hex",
+        "Invoke-NativeCommand"
+      ],
+      "InputArtifacts": [
+        "Source .wim"
+      ],
+      "OutputArtifacts": [
+        "Manifest source_sha256"
+      ],
+      "Prerequisites": [
+        "Elevated Windows host",
+        "Valid .wim"
+      ],
+      "Dependencies": [],
+      "SupportedResultCodes": [
+        "Inventoried",
+        "Blocked"
+      ],
+      "VerificationContract": "Source SHA-256 unchanged pre/post",
+      "RecoveryContract": "Source never modified",
+      "FailurePolicy": "Refuse ESD/split/unknown format",
+      "RemainingLimitations": [
+        "No authenticity claim without vendor hash"
+      ]
+    },
+    {
+      "ActionId": "ACT-02",
+      "Phase": "Component inventory",
+      "CapabilityIds": [
+        "CAP-INVENTORY"
+      ],
+      "GoalIds": [
+        "G3",
+        "G7"
+      ],
+      "ClassIds": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C09",
+        "C10",
+        "C11",
+        "C12",
+        "C13",
+        "C14",
+        "C15",
+        "C16",
+        "C17",
+        "C18",
+        "C19",
+        "C20",
+        "C21",
+        "C22",
+        "C23",
+        "C24",
+        "C25",
+        "C26",
+        "C27",
+        "C28",
+        "C29",
+        "C30",
+        "C31",
+        "C32",
+        "C33",
+        "C34",
+        "C35",
+        "C36"
+      ],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Read-only offline hive/file/package sweep across C01..C36",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Get-OfflineEnrollmentInventory",
+        "Get-OfflineScheduledTaskInventory",
+        "Get-OfflineCertificateInventory",
+        "Get-OfflineServiceInventory"
+      ],
+      "InputArtifacts": [
+        "Mounted copy",
+        "catalog/classes.json"
+      ],
+      "OutputArtifacts": [
+        "Inventory JSON",
+        "state/COVERAGE.json"
+      ],
+      "Prerequisites": [
+        "Live WS1 mount"
+      ],
+      "Dependencies": [
+        "ACT-01"
+      ],
+      "SupportedResultCodes": [
+        "Inventoried",
+        "Blocked",
+        "NotApplicable"
+      ],
+      "VerificationContract": "Zero-member classes carry query evidence",
+      "RecoveryContract": "Read-only",
+      "FailurePolicy": "Partial coverage gets named residual",
+      "RemainingLimitations": [
+        "Offline image cannot observe live NVRAM/endpoint"
+      ]
+    },
+    {
+      "ActionId": "ACT-03",
+      "Phase": "Plan construction",
+      "CapabilityIds": [
+        "CAP-WS2-PLAN"
+      ],
+      "GoalIds": [
+        "G5",
+        "G6"
+      ],
+      "ClassIds": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C06",
+        "C23",
+        "C24",
+        "C28",
+        "C35"
+      ],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Immutable PlanCore binding class registry, coverage, catalogue, and firmware catalogue SHA-256",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Get-WS2PlanRegistryBinding"
+      ],
+      "InputArtifacts": [
+        "Inventory JSON",
+        "catalog/classes.json",
+        "catalog/firmware.json",
+        "WIM-Servicer-Catalogue.json"
+      ],
+      "OutputArtifacts": [
+        "Plan JSON + PlanHash"
+      ],
+      "Prerequisites": [
+        "Inventory complete"
+      ],
+      "Dependencies": [
+        "ACT-02"
+      ],
+      "SupportedResultCodes": [
+        "Planned",
+        "Blocked"
+      ],
+      "VerificationContract": "Acyclic PlanCore->Digest->Risk->Auth->Envelope",
+      "RecoveryContract": "Read-only",
+      "FailurePolicy": "Refuse missing binding",
+      "RemainingLimitations": [
+        "Plan stale if any bound hash drifts"
+      ]
+    },
+    {
+      "ActionId": "ACT-04",
+      "Phase": "Risk assessment",
+      "CapabilityIds": [
+        "CAP-WS2-RISKGATE"
+      ],
+      "GoalIds": [
+        "G5",
+        "G6"
+      ],
+      "ClassIds": [],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Risk gate over source integrity, hives, dependencies, recovery, security controls",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Invoke-WS2OfflineRemediation"
+      ],
+      "InputArtifacts": [
+        "Plan JSON"
+      ],
+      "OutputArtifacts": [
+        "Risk decision record"
+      ],
+      "Prerequisites": [
+        "Approved PlanCore"
+      ],
+      "Dependencies": [
+        "ACT-03"
+      ],
+      "SupportedResultCodes": [
+        "Planned",
+        "Blocked"
+      ],
+      "VerificationContract": "Missing mandatory prerequisite blocks apply",
+      "RecoveryContract": "Read-only",
+      "FailurePolicy": "Fail closed",
+      "RemainingLimitations": [
+        "Cannot verify live tenant break-glass offline"
+      ]
+    },
+    {
+      "ActionId": "ACT-05",
+      "Phase": "Supported offline configuration",
+      "CapabilityIds": [
+        "CAP-WS1-APPLY",
+        "CAP-WS2-APPLY"
+      ],
+      "GoalIds": [
+        "G1",
+        "G2",
+        "G4",
+        "G5",
+        "G6"
+      ],
+      "ClassIds": [
+        "C02",
+        "C03",
+        "C04",
+        "C06",
+        "C22",
+        "C26",
+        "C36"
+      ],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "SOURCED offline hive writes with backup, hash check, and post-write readback",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Add-OfflinePolicyValue",
+        "Test-OfflinePolicyValue"
+      ],
+      "InputArtifacts": [
+        "Working copy",
+        "Approved Plan+PlanHash",
+        "WIM-Servicer-Catalogue.json"
+      ],
+      "OutputArtifacts": [
+        "Updated hives",
+        "Before/after evidence"
+      ],
+      "Prerequisites": [
+        "Explicit authorization",
+        "Matching PlanHash",
+        "Backup"
+      ],
+      "Dependencies": [
+        "ACT-04"
+      ],
+      "SupportedResultCodes": [
+        "AppliedOffline",
+        "Blocked",
+        "NotApplicable",
+        "Failed"
+      ],
+      "VerificationContract": "Before/after readback matches expected state",
+      "RecoveryContract": "Restore backup/discard working copy",
+      "FailurePolicy": "Fail closed; preserve cleanup errors",
+      "RemainingLimitations": [
+        "Value presence != runtime enforcement"
+      ]
+    },
+    {
+      "ActionId": "ACT-06",
+      "Phase": "Runtime preparation",
+      "CapabilityIds": [
+        "CAP-FIRSTBOOT-STAGE"
+      ],
+      "GoalIds": [
+        "G8"
+      ],
+      "ClassIds": [
+        "C34"
+      ],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Deterministic in-file template emission into Setup\\Scripts\\WimServicer\\ with chained SetupComplete.cmd",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "New-WimServicerFirstBootPayload"
+      ],
+      "InputArtifacts": [
+        "Working copy mount",
+        "Config"
+      ],
+      "OutputArtifacts": [
+        "WimServicer-FirstBoot.ps1",
+        "WimServicer-Config.json",
+        "WimServicer-Emission.json"
+      ],
+      "Prerequisites": [
+        "-StageFirstBootPayload",
+        "Non-discard run"
+      ],
+      "Dependencies": [
+        "ACT-05"
+      ],
+      "SupportedResultCodes": [
+        "StagedFirstBoot",
+        "Planned",
+        "NotApplicable",
+        "Blocked"
+      ],
+      "VerificationContract": "Byte-stable emission for fixed source+config",
+      "RecoveryContract": "Restore SetupComplete.cmd.oem.<sha12>",
+      "FailurePolicy": "Refuse unvalidatable SetupComplete/unattend",
+      "RemainingLimitations": [
+        "Staging != runtime execution"
+      ]
+    },
+    {
+      "ActionId": "ACT-07",
+      "Phase": "Runtime validation",
+      "CapabilityIds": [
+        "CAP-RUNTIME-VERIFY"
+      ],
+      "GoalIds": [
+        "G8",
+        "G9"
+      ],
+      "ClassIds": [
+        "C22",
+        "C26",
+        "C30",
+        "C34",
+        "C36"
+      ],
+      "Tier": "B",
+      "Window": "W2-SetupComplete",
+      "OfflineMechanism": "n/a",
+      "RuntimeMechanism": "WimServicer-FirstBoot.ps1 verify_policy / network_verify (opt-in) / -Audit",
+      "SharedHelpers": [
+        "Invoke-PolicyVerifyStep",
+        "Invoke-NetworkVerifyStep"
+      ],
+      "InputArtifacts": [
+        "Staged payload+config"
+      ],
+      "OutputArtifacts": [
+        "ProgramData\\WimServicer\\",
+        "Logs\\WimServicer\\"
+      ],
+      "Prerequisites": [
+        "Booted target VM/host"
+      ],
+      "Dependencies": [
+        "ACT-06"
+      ],
+      "SupportedResultCodes": [
+        "Verified",
+        "DeferredBlocked",
+        "Blocked",
+        "Failed"
+      ],
+      "VerificationContract": "Per-step readback and UTC JSONL",
+      "RecoveryContract": "VM snapshot rollback",
+      "FailurePolicy": "Bounded budget, max 1 retry, no network by default",
+      "RemainingLimitations": [
+        "SetupComplete skipped on some OEM/licensing paths"
+      ]
+    },
+    {
+      "ActionId": "ACT-08",
+      "Phase": "Firmware assessment preparation",
+      "CapabilityIds": [
+        "CAP-FW-PREP"
+      ],
+      "GoalIds": [
+        "G8"
+      ],
+      "ClassIds": [
+        "C32",
+        "C33"
+      ],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Bind catalog/firmware.json SHA-256 and embed read-only v8.0.0 assessment payload",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Get-WS2PlanRegistryBinding",
+        "New-WimServicerFirstBootPayload"
+      ],
+      "InputArtifacts": [
+        "catalog/firmware.json",
+        "schemas/firmware*.schema.json"
+      ],
+      "OutputArtifacts": [
+        "Config firmware_catalogue_sha256",
+        "Manifest binding"
+      ],
+      "Prerequisites": [
+        "Valid catalog/firmware.json"
+      ],
+      "Dependencies": [
+        "ACT-03"
+      ],
+      "SupportedResultCodes": [
+        "Planned",
+        "StagedFirstBoot",
+        "Blocked"
+      ],
+      "VerificationContract": "SHA-256 matches across config/manifest/plan",
+      "RecoveryContract": "No firmware touched offline",
+      "FailurePolicy": "Default -NvramMode Off",
+      "RemainingLimitations": [
+        "Offline bytes cannot observe NVRAM"
+      ]
+    },
+    {
+      "ActionId": "ACT-09",
+      "Phase": "Authorized firmware observation",
+      "CapabilityIds": [
+        "CAP-FW-OBSERVE"
+      ],
+      "GoalIds": [
+        "G1",
+        "G8"
+      ],
+      "ClassIds": [
+        "C32",
+        "C33"
+      ],
+      "Tier": "B",
+      "Window": "W2-SetupComplete",
+      "OfflineMechanism": "n/a",
+      "RuntimeMechanism": "Read-only Confirm-SecureBootUEFI, Get-SecureBootUEFI, bcdedit /enum firmware, permitted GetFirmwareEnvironmentVariableExW metadata (-NvramMode Inventory)",
+      "SharedHelpers": [
+        "Invoke-NvramInventoryStep",
+        "Invoke-BcdEditEnumStep"
+      ],
+      "InputArtifacts": [
+        "Live/virtual UEFI firmware"
+      ],
+      "OutputArtifacts": [
+        "inventory.json",
+        "coverage.json",
+        "observations.jsonl",
+        "provider-results.json",
+        "manifest.json"
+      ],
+      "Prerequisites": [
+        "Elevated runtime",
+        "-NvramMode Inventory"
+      ],
+      "Dependencies": [
+        "ACT-08"
+      ],
+      "SupportedResultCodes": [
+        "Inventoried",
+        "Blocked",
+        "NotApplicable"
+      ],
+      "VerificationContract": "Target identity recorded; sensitive values excluded; verbatim errors",
+      "RecoveryContract": "Read-only; zero writes",
+      "FailurePolicy": "Provider failure != absence; candidate list != full store",
+      "RemainingLimitations": [
+        "No full-store Windows enumerator; dbr omitted by Get-SecureBootUEFI"
+      ]
+    },
+    {
+      "ActionId": "ACT-10",
+      "Phase": "Firmware observation comparison",
+      "CapabilityIds": [
+        "CAP-FW-COMPARE"
+      ],
+      "GoalIds": [
+        "G8"
+      ],
+      "ClassIds": [
+        "C32",
+        "C33"
+      ],
+      "Tier": "B",
+      "Window": "W3",
+      "OfflineMechanism": "n/a",
+      "RuntimeMechanism": "Compare validated same-target snapshots across epochs (-NvramMode Compare)",
+      "SharedHelpers": [
+        "Invoke-NvramCompareStep"
+      ],
+      "InputArtifacts": [
+        "Baseline+current observation JSON + SHA-256"
+      ],
+      "OutputArtifacts": [
+        "comparison.json"
+      ],
+      "Prerequisites": [
+        "Matching FirmwareTargetId + hashes"
+      ],
+      "Dependencies": [
+        "ACT-09"
+      ],
+      "SupportedResultCodes": [
+        "Verified",
+        "Blocked",
+        "Failed"
+      ],
+      "VerificationContract": "Reject mismatched target or hash drift",
+      "RecoveryContract": "Read-only",
+      "FailurePolicy": "Fail closed on mismatch",
+      "RemainingLimitations": [
+        "Visibility change != physical storage change"
+      ]
+    },
+    {
+      "ActionId": "ACT-11",
+      "Phase": "Administrative removal requirement",
+      "CapabilityIds": [
+        "CAP-ADMIN-LIFECYCLE"
+      ],
+      "GoalIds": [
+        "G2",
+        "G8"
+      ],
+      "ClassIds": [
+        "C01",
+        "C02",
+        "C04",
+        "C32",
+        "C33",
+        "C35"
+      ],
+      "Tier": "C",
+      "Window": "External",
+      "OfflineMechanism": "n/a",
+      "RuntimeMechanism": "n/a (external tenant/MDM admin release)",
+      "SharedHelpers": [],
+      "InputArtifacts": [
+        "Lifecycle object record"
+      ],
+      "OutputArtifacts": [
+        "DeferredBlocked + lifecycle doc"
+      ],
+      "Prerequisites": [
+        "Authorized tenant/MDM admin"
+      ],
+      "Dependencies": [
+        "ACT-09"
+      ],
+      "SupportedResultCodes": [
+        "DeferredBlocked"
+      ],
+      "VerificationContract": "Requires authoritative admin evidence",
+      "RecoveryContract": "Tenant admin workflow",
+      "FailurePolicy": "Never simulate success or delete locally",
+      "RemainingLimitations": [
+        "Outside local OS servicing"
+      ]
+    },
+    {
+      "ActionId": "ACT-12",
+      "Phase": "Firmware administration",
+      "CapabilityIds": [
+        "CAP-FW-ADMIN-REFUSAL"
+      ],
+      "GoalIds": [
+        "G1",
+        "G8"
+      ],
+      "ClassIds": [
+        "C32",
+        "C33"
+      ],
+      "Tier": "C",
+      "Window": "External",
+      "OfflineMechanism": "n/a",
+      "RuntimeMechanism": "n/a (prohibited per SAFE-03)",
+      "SharedHelpers": [],
+      "InputArtifacts": [
+        "N/A"
+      ],
+      "OutputArtifacts": [
+        "Guarded refusal / DeferredBlocked"
+      ],
+      "Prerequisites": [
+        "OEM/physical presence (external)"
+      ],
+      "Dependencies": [],
+      "SupportedResultCodes": [
+        "DeferredBlocked",
+        "Blocked"
+      ],
+      "VerificationContract": "Negative tests prove zero firmware write APIs",
+      "RecoveryContract": "OEM/physical setup only",
+      "FailurePolicy": "Always refuse automated writes/deletes/flashes/boot repair",
+      "RemainingLimitations": [
+        "No automated firmware administration permitted"
+      ]
+    },
+    {
+      "ActionId": "ACT-13",
+      "Phase": "Supported recovery assessment",
+      "CapabilityIds": [
+        "CAP-RECOVERY-ASSESS"
+      ],
+      "GoalIds": [
+        "G6",
+        "G8"
+      ],
+      "ClassIds": [
+        "C32",
+        "C33"
+      ],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Evaluate documented recovery feasibility (-NvramMode RecoveryAssessment + state/RECOVERY.json)",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Invoke-NvramRecoveryAssessmentStep"
+      ],
+      "InputArtifacts": [
+        "catalog/firmware.json",
+        "Plan/Manifest"
+      ],
+      "OutputArtifacts": [
+        "recovery-assessment.json",
+        "state/RECOVERY.json"
+      ],
+      "Prerequisites": [
+        "Valid catalogue"
+      ],
+      "Dependencies": [
+        "ACT-08"
+      ],
+      "SupportedResultCodes": [
+        "Planned",
+        "Blocked"
+      ],
+      "VerificationContract": "Distinguishes EvidenceSnapshotOnly from verified recovery",
+      "RecoveryContract": "Read-only",
+      "FailurePolicy": "Never claim snapshot replayability",
+      "RemainingLimitations": [
+        "Documented feasibility != demonstrated recovery"
+      ]
+    },
+    {
+      "ActionId": "ACT-14",
+      "Phase": "Working-copy recovery",
+      "CapabilityIds": [
+        "CAP-WS1-ROLLBACK"
+      ],
+      "GoalIds": [
+        "G6"
+      ],
+      "ClassIds": [],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Explicit hive unload + DISM /Unmount-Image /Discard + backup restoration",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Dismount-OfflineHive",
+        "Invoke-NativeCommand"
+      ],
+      "InputArtifacts": [
+        "Working-copy backup + hash"
+      ],
+      "OutputArtifacts": [
+        "Rollback outcome + cleanup residue"
+      ],
+      "Prerequisites": [
+        "Owned mount/hives"
+      ],
+      "Dependencies": [
+        "ACT-05"
+      ],
+      "SupportedResultCodes": [
+        "RolledBack",
+        "Blocked",
+        "Failed"
+      ],
+      "VerificationContract": "Source untouched; hive unload verified before commit/discard",
+      "RecoveryContract": "Preserve cleanup errors alongside primary failure",
+      "FailurePolicy": "Failed unload blocks commit",
+      "RemainingLimitations": [
+        "Stale mounts require DISM /Cleanup-Mountpoints check"
+      ]
+    },
+    {
+      "ActionId": "ACT-15",
+      "Phase": "External lifecycle verification",
+      "CapabilityIds": [
+        "CAP-FW-LIFECYCLE-VERIFY"
+      ],
+      "GoalIds": [
+        "G2",
+        "G8"
+      ],
+      "ClassIds": [
+        "C32",
+        "C33"
+      ],
+      "Tier": "C",
+      "Window": "External",
+      "OfflineMechanism": "n/a",
+      "RuntimeMechanism": "Read-only -NvramMode VerifyLifecycle consumes authorized admin completion + pre/post observations",
+      "SharedHelpers": [
+        "Invoke-NvramLifecycleVerifyStep"
+      ],
+      "InputArtifacts": [
+        "External admin evidence",
+        "Pre/post snapshots"
+      ],
+      "OutputArtifacts": [
+        "lifecycle-verification.json"
+      ],
+      "Prerequisites": [
+        "External admin op completed"
+      ],
+      "Dependencies": [
+        "ACT-11"
+      ],
+      "SupportedResultCodes": [
+        "DeferredBlocked",
+        "Verified",
+        "Blocked"
+      ],
+      "VerificationContract": "Requires authorized object/target/op/pre+post (FW-17)",
+      "RecoveryContract": "External admin workflow",
+      "FailurePolicy": "Initial absence or inaccessible->inaccessible never verifies removal",
+      "RemainingLimitations": [
+        "Requires R7 lab tenant + hardware"
+      ]
+    },
+    {
+      "ActionId": "ACT-16",
+      "Phase": "Hardware recovery verification",
+      "CapabilityIds": [
+        "CAP-HW-RECOVERY-VERIFY"
+      ],
+      "GoalIds": [
+        "G8",
+        "G9"
+      ],
+      "ClassIds": [
+        "C32",
+        "C33"
+      ],
+      "Tier": "C",
+      "Window": "External",
+      "OfflineMechanism": "n/a",
+      "RuntimeMechanism": "n/a (human R7 checklist Area 5 & 11)",
+      "SharedHelpers": [],
+      "InputArtifacts": [
+        "Physical hardware + OEM docs"
+      ],
+      "OutputArtifacts": [
+        "Signed R7 human-validation record"
+      ],
+      "Prerequisites": [
+        "Physical hardware + operator"
+      ],
+      "Dependencies": [
+        "ACT-13"
+      ],
+      "SupportedResultCodes": [
+        "DeferredBlocked"
+      ],
+      "VerificationContract": "Human R7 sign-off",
+      "RecoveryContract": "OEM/physical setup/VM snapshot",
+      "FailurePolicy": "Never self-certified by CI",
+      "RemainingLimitations": [
+        "Unexecutable in Linux CI"
+      ]
+    }
+  ]
+}

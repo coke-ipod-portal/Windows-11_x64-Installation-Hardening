@@ -1,6 +1,6 @@
 {
   "schema": "classes/1",
-  "description": "Component-class registry (spec section 8/9). One row per class; locator claims and disposition claims are recorded separately with their evidence labels. Rows are research leads until a run records executed enumeration evidence; coverage lives in state/COVERAGE.json.",
+  "description": "Permanent component-class registry (C01..C36) for Defensive Windows Engineering Agent v8.0.0 \u00a710. Dispositions are planning classifications, not independent write authorization.",
   "classes": [
     {
       "Id": "C01",
@@ -911,13 +911,13 @@
     },
     {
       "Id": "C32",
-      "Name": "Autopilot v2 UEFI variables",
+      "Name": "Device-association firmware state",
       "Locators": [
         "UEFI namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}: DeviceLinkId, DeviceLinkJwtCompressed, DeviceLinkJwtLastWrite, DeviceLinkCreationTimeUtc (endpoint NVRAM only)"
       ],
-      "Enumeration": "Endpoint NVRAM only (never image bytes): NtEnumerateSystemEnvironmentValueEx (undocumented; documented fallback plus bcdedit /enum firmware) with a curated candidate-list fallback; absence is unprovable when enumeration is unavailable.",
-      "LinkagePredicate": "Variable presence in the verified Device Link namespace is the member signal; the payload dumps raw bytes before any deletion (presence plus namespace match).",
-      "Disposition": "remove",
+      "Enumeration": "Endpoint NVRAM only (never image bytes): read-only supported provider metadata/presence check (-NvramMode Inventory; DeviceLinkJwtCompressed strictly AuthenticationMaterial/DoNotCollect per DATA-01/FW-09). Undocumented NtEnumerateSystemEnvironmentValuesEx removed; absence unprovable without full-store enumeration.",
+      "LinkagePredicate": "Variable presence in verified Device Link namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}; payload bytes are never dumped or exported.",
+      "Disposition": "inventory-only",
       "Tier": "B",
       "Window": "W2",
       "SafetyClass": "functional",
@@ -929,26 +929,26 @@
         "locator": "NVRAM-DEVICELINK-002",
         "disposition": "APDP-ASSOC-PERSIST-009"
       },
-      "SkipHow": "NVRAM work runs only when -StageFirstBootPayload stages the payload (default off); -NvramMode Off|EnrollmentOnly|Aggressive selects the mode (EnrollmentOnly default when staged; Aggressive requires -ConfirmNvramAggressiveDeletion); the payload performs a mandatory pre-delete dump.",
+      "SkipHow": "Default -NvramMode Off performs zero firmware queries. Read-only assessment requires -NvramMode Inventory|RecoveryAssessment|Compare|VerifyLifecycle. Direct firmware deletion is prohibited (SAFE-03); removal routes through Tier C administrative release (FW-16).",
       "Limitations": [
-        "NVRAM lives on the endpoint: only the action can be baked into the image; the data cannot.",
-        "Clearing the four variables removes only the local association (no TPM reset, no server-side record deletion); a still-enrolled provider may re-associate on its next check-in (server-side removal is Tier C).",
-        "Firmware-locked or write-protected variables return DeferredBlocked or Blocked with the exact error, never a success.",
+        "NVRAM belongs to the endpoint hardware/firmware environment; offline image bytes never prove physical NVRAM state (I42).",
+        "DeviceLinkJwtCompressed is AuthenticationMaterial and strictly DoNotCollect (DATA-01, FW-09, I45).",
+        "Removal requires authorized Tier C organization/MDM administrative release followed by -NvramMode VerifyLifecycle; local observation never removes the server-side record or cloud assignment.",
         "Device association requires TPM 2.0 and is unsupported on VMs (APDP-ASSOC-PERSIST-009)."
       ]
     },
     {
       "Id": "C33",
-      "Name": "DFCI variables",
+      "Name": "DFCI and platform management",
       "Locators": [
-        "UEFI namespace {D41C8C24-3F5E-4EF4-8FDD-073E1866CD01} (DfciSettings)",
-        "UEFI namespace {DE6A8726-05DF-43CE-B600-92BD5D286CFD} (DfciAuthProvision)",
-        "UEFI namespace {3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B} (DfciPermission)",
-        "UEFI namespace {4123A1A9-6F50-4B58-9C3D-56FC24C6C89E} (DfciDeviceId)"
+        "UEFI namespace {D41C8C24-3F5E-4EF4-8FDD-073E1866CD01} (UEFISettingsCurrent, DfciSettingsCurrent)",
+        "UEFI namespace {DE6A8726-05DF-43CE-B600-92BD5D286CFD} (DfciIdentityCurrent - SensitivePayload/DoNotCollect)",
+        "UEFI namespace {3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B} (DfciPermissionCurrent)",
+        "UEFI namespace {4123A1A9-6F50-4B58-9C3D-56FC24C6C89E} (DfciDeviceIdentifier)"
       ],
-      "Enumeration": "Endpoint NVRAM only: enumeration as C32; only the four verified DFCI namespace GUIDs are candidates (NVRAM-DFCI-VARS-006) - per-vendor GUIDs beyond these classify unknown and are never wildcard-deleted.",
-      "LinkagePredicate": "Variable presence inside a verified DFCI namespace is the member signal (namespace match; no DFCI_* wildcard rule).",
-      "Disposition": "remove",
+      "Enumeration": "Endpoint NVRAM only: read-only metadata/presence check across the four verified Project Mu DfciPkg namespaces (no DFCI_* wildcard matching); DfciIdentityCurrent excluded as SensitivePayload/DoNotCollect.",
+      "LinkagePredicate": "Exact GUID+Name match inside verified DFCI namespaces; ownership/removal eligibility never inferred from naming pattern alone.",
+      "Disposition": "inventory-only",
       "Tier": "B",
       "Window": "W2",
       "SafetyClass": "functional",
@@ -960,11 +960,12 @@
         "locator": "NVRAM-DFCI-VARS-006",
         "disposition": "NVRAM-DFCI-VARS-003"
       },
-      "SkipHow": "NVRAM work runs only when -StageFirstBootPayload stages the payload (default off); -NvramMode selects the mode (EnrollmentOnly default when staged; Aggressive requires -ConfirmNvramAggressiveDeletion); mandatory pre-delete dump before any deletion.",
+      "SkipHow": "Default -NvramMode Off performs zero firmware queries. Direct firmware modification/deletion is prohibited (SAFE-03); removal requires Tier C organization admin + OEM workflow (FW-16).",
       "Limitations": [
-        "Erasing DFCI-class variables is reported in the field as causing the device to re-register with Autopilot: a deliberate state change, not a cleanup.",
-        "DFCI prerequisites and device eligibility are vendor-managed (MS-WPBT-DFCI-010); profile assignment can lock a device beyond repair - deletion is opt-in-by-mode only after the dump.",
-        "Firmware may lock DFCI writes (Blocked with the exact error); boot-critical NVRAM neighbors (BootOrder, Boot####, Secure Boot variables) are never touched by this class."
+        "GUID typo in prior revision (13 hex digits) fixed to canonical {3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}.",
+        "DFCI support is NOT universal across manufacturers; vendor locking and physical-presence requirements vary by OEM.",
+        "Community reports indicate DFCI state changes may cause Autopilot to re-register (UNVERIFIED on target hardware; FW-21).",
+        "Boot-critical and Secure Boot variables remain strictly protected (SAFE-02/SAFE-03)."
       ]
     },
     {
@@ -1024,6 +1025,35 @@
         "Per-user work/school account state lives in user hives and is Tier B/C (a loaded profile is required); this class covers machine-hive residue only.",
         "Server-side account and tenant records are Tier C and never claimed as removed.",
         "Machine TokenBroker\\Accounts stays inventory-only until a sourced removal procedure exists (same evidence bar as TOKENCACHE-CLOUDAP-001)."
+      ]
+    },
+    {
+      "Id": "C36",
+      "Name": "Update and maintenance",
+      "Locators": [
+        "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization"
+      ],
+      "Enumeration": "Read-only offline SOFTWARE hive inspection of Windows Update, WSUS server provenance (WUServer/WUStatusServer), AU options, TargetReleaseVersion, deferral settings, and Delivery Optimization (DODownloadMode).",
+      "LinkagePredicate": "Unexpected WSUS server URL, non-standard update source, or policy restricting security updates (compared against approved baseline).",
+      "Disposition": "set",
+      "Tier": "A",
+      "Window": "W1",
+      "SafetyClass": "security",
+      "Evidence": {
+        "locator": "VERIFIED-LOCAL",
+        "disposition": "INFERRED"
+      },
+      "ClaimsId": {
+        "locator": "WS1-CATALOGUE-WINDOWS-UPDATE-001",
+        "disposition": "V8-C36-LOCATORS-001"
+      },
+      "SkipHow": "Use -SkipWindowsUpdate or -SkipStoreAutoUpdate to omit applicable update-policy writes; inspect-only inventory never alters update keys.",
+      "Limitations": [
+        "Offline policy configuration does not guarantee effective Windows Update enforcement or patch delivery at runtime (GPO/MDM precedence applies).",
+        "Preserves Windows Update security servicing per SAFE-02; never disables security updates by default.",
+        "WSUS/Delivery Optimization network reachability is runtime-only (Tier B/R7)."
       ]
     }
   ]

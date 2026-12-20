@@ -5,7 +5,7 @@ gates (SOURCED, dille.name 2017: "create quality gates ... 100% function
 coverage"), Pester mock/verification patterns (SOURCED, pester.dev docs on
 mocking), and the community "three tests per function: happy path, edge
 case, error condition" habit (UNVERIFIED lead) motivated a durable gate:
-every function defined in WIM-Servicer-0.9.0.ps1 must be referenced by the
+every function defined in WIM-Servicer-1.0.0.ps1 must be referenced by the
 test corpus, and previously-unreferenced functions receive explicit
 happy/edge/error source contracts here.
 
@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.9.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
 TESTS_DIR = ROOT / "tests"
 
 FUNCTION_RE = re.compile(r"(?im)^[ \t]*function\s+([A-Za-z][\w-]*)")
@@ -292,13 +292,10 @@ class TestNvramApiContracts(unittest.TestCase):
         self.assertIn("$script:NvramApiLoaded", body)
         self.assertIn("Add-Type -TypeDefinition $source", body)
         self.assertIn("catch { return $false }", body)  # degrade, never abort
-        for api in ("GetFirmwareEnvironmentVariableEx",
-                    "SetFirmwareEnvironmentVariableEx",
-                    "NtEnumerateSystemEnvironmentValuesEx"):
-            with self.subTest(api=api):
-                self.assertIn(api, body)
-        # P/Invoke surface must be the documented Ex pair + enumeration only.
+        self.assertIn("GetFirmwareEnvironmentVariableEx", body)
+        self.assertNotIn("SetFirmwareEnvironmentVariableEx(", body)
         self.assertNotIn("SetFirmwareEnvironmentVariable(", body)
+        self.assertNotIn("NtEnumerateSystemEnvironmentValuesEx(", body)
 
     def test_enable_nvram_privilege_scopes_token_and_handles_error_1300(self):
         body = function_body(self.product, "Enable-NvramPrivilege")
@@ -310,20 +307,26 @@ class TestNvramApiContracts(unittest.TestCase):
         self.assertIn("$script:PrivTokenHandle", body)  # released by caller finally
         self.assertIn("Disable-NvramPrivilege", self.product)  # release path exists
 
-    def test_get_win32_error_name_maps_documented_codes_verbatim(self):
-        body = function_body(self.product, "Get-Win32ErrorName")
+    def test_get_win32_error_info_maps_all_documented_codes_verbatim(self):
+        body = function_body(self.product, "Get-Win32ErrorInfo")
         expected = {
             "0": "NO_ERROR",
-            "203": "ERROR_ENVVAR_NOT_FOUND",
-            "1450": "ERROR_NO_SYSTEM_RESOURCES",
+            "1": "ERROR_INVALID_FUNCTION",
+            "5": "ERROR_ACCESS_DENIED",
             "50": "ERROR_NOT_SUPPORTED",
             "87": "ERROR_INVALID_PARAMETER",
-            "5": "ERROR_ACCESS_DENIED",
+            "122": "ERROR_INSUFFICIENT_BUFFER",
+            "203": "ERROR_ENVVAR_NOT_FOUND",
+            "1300": "ERROR_NOT_ALL_ASSIGNED",
+            "1314": "ERROR_PRIVILEGE_NOT_HELD",
+            "1450": "ERROR_NO_SYSTEM_RESOURCES",
+            "1460": "ERROR_TIMEOUT",
+            "1470": "ERROR_NO_NVRAM_RESOURCES",
         }
         for code, name in expected.items():
             with self.subTest(code=code):
-                self.assertIn("if ($Code -eq %s) { return '%s' }" % (code, name), body)
-        self.assertIn("'WIN32_' + $Code", body)  # unknown fallback, no invention
+                self.assertIn(name, body)
+        self.assertIn("'WIN32_' + $Code", body)
 
 
 class TestPayloadStepContracts(unittest.TestCase):
@@ -358,10 +361,9 @@ class TestPayloadStepContracts(unittest.TestCase):
         self.assertIn("Config not found", body)
         self.assertIn("budget_seconds", body)
         self.assertIn("step_timeout_seconds", body)
-        # Safety: Aggressive without explicit ack downgrades to EnrollmentOnly.
-        self.assertIn("nvram_aggressive_ack", body)
-        self.assertIn("$script:NvramModeEffective = 'EnrollmentOnly'", body)
-        self.assertIn("requires nvram_aggressive_ack", body)
+        # Safety: v8.0.0 SAFE-03 refuses deprecated/unknown modes and defaults to Off.
+        self.assertIn("$configMode = 'Off'", body)
+        self.assertIn("Refused deprecated/unsupported NvramMode", body)
         # Parameter-bound mode wins over config.
         self.assertIn("$script:NvramModeParamBound", body)
 
@@ -373,7 +375,7 @@ class TestPayloadStepContracts(unittest.TestCase):
 
     def test_invoke_child_step_dispatches_known_types_and_refuses_unknown(self):
         body = function_body(self.product, "Invoke-ChildStep")
-        for step_type in ("nvram_dump", "nvram_cleanup", "bcdedit_enum",
+        for step_type in ("nvram_inventory", "nvram_recovery_assessment", "bcdedit_enum",
                           "verify_policy", "network_verify"):
             with self.subTest(step_type=step_type):
                 self.assertIn("'" + step_type + "'", body)
@@ -462,12 +464,14 @@ class TestWeakFunctionDepthContracts(unittest.TestCase):
         self.assertIn("return $result", body)
         self.assertIn("Translation does not resolve physical aliases/reparse points.", body)
 
-    def test_get_value_sha256_hex_null_default_and_disposal(self):
-        body = function_body(self.product, "Get-ValueSha256Hex")
-        self.assertIn("if ($null -eq $Bytes) { $Bytes = New-Object byte[] 0 }", body)
-        self.assertIn("$algo.ComputeHash($Bytes)", body)
-        self.assertIn("Replace('-', '').ToLowerInvariant()", body)
-        self.assertIn("finally { $algo.Dispose() }", body)
+    def test_get_uefi_attribute_names_decodes_all_eight_uefi210_bits(self):
+        body = function_body(self.product, "Get-UefiAttributeNames")
+        for tok in ("NON_VOLATILE", "BOOTSERVICE_ACCESS", "RUNTIME_ACCESS",
+                    "HARDWARE_ERROR_RECORD", "AUTHENTICATED_WRITE_ACCESS",
+                    "TIME_BASED_AUTHENTICATED_WRITE_ACCESS", "APPEND_WRITE",
+                    "ENHANCED_AUTHENTICATED_ACCESS", "4294967040"):
+            with self.subTest(tok=tok):
+                self.assertIn(tok, body)
 
     def test_get_ws1_evidence_directory_fallback_chain(self):
         body = function_body(self.product, "Get-Ws1EvidenceDirectory")
@@ -477,41 +481,28 @@ class TestWeakFunctionDepthContracts(unittest.TestCase):
         self.assertIn("Split-Path -Parent ([string]$script:LogPathResolved)", body)
         self.assertIn("return $null", body)
 
-    def test_invoke_boot_repair_step_optional_and_audited(self):
-        body = function_body(self.product, "Invoke-BootRepairStep")
-        self.assertIn("never run unless -RepairBoot was passed explicitly", body)
-        self.assertIn("status = 'blocked'; detail = 'bcdboot-not-present'", body)
-        self.assertIn("audit-planned", body)
-        self.assertIn(r"'System32\bcdboot.exe'", body)
-        self.assertIn("-RedirectStandardOutput $outFile -RedirectStandardError $errFile", body)
-        self.assertIn("'bcdboot exit=' + $proc.ExitCode", body)
-        self.assertIn("$raw.Length -gt 32768", body)
-        self.assertIn("$errRaw.Length -gt 4096", body)
-        self.assertIn("Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue", body)
+    def test_invoke_nvram_inventory_and_recovery_assessment_readonly(self):
+        inv = function_body(self.product, "Invoke-NvramInventoryStep")
+        self.assertIn("audit-read-only-no-files", inv)
+        self.assertIn("CandidateListOnly", inv)
+        self.assertIn("raw_binary_dumps = $false", inv)
+        rec = function_body(self.product, "Invoke-NvramRecoveryAssessmentStep")
+        self.assertIn("EvidenceSnapshotOnly", rec)
+        self.assertIn("automated_restoration_supported = $false", rec)
+        self.assertNotIn("function Invoke-BootRepairStep {", self.product)
+        self.assertNotIn("function Invoke-NvramRestoreMode {", self.product)
 
-    def test_invoke_nvram_dump_step_audit_read_only(self):
-        body = function_body(self.product, "Invoke-NvramDumpStep")
-        self.assertIn("detail = 'audit-read-only'", body)
-        self.assertIn("no .bin or dump file is written", body)
-        self.assertIn("summary['dump'] = 'existing-preserved'", body)
-        self.assertIn("detail = 'dump-exists-preserved'", body)
-        self.assertIn("classification = Get-NvramClassification", body)
-        self.assertIn("sha256         = Get-ValueSha256Hex -Bytes $v.value", body)
-        self.assertIn("privilege_enabled = [bool]$enabled", body)
-        self.assertIn("Ensure-PayloadDirectory -Path $script:NvramDir", body)
-
-    def test_invoke_nvram_restore_mode_hash_and_readback_gates(self):
-        body = function_body(self.product, "Invoke-NvramRestoreMode")
-        self.assertIn("restore refused: nvram P/Invoke api unavailable", body)
-        self.assertIn("restore refused: dump not found", body)
-        self.assertIn("restore refused: dump sha256 mismatch", body)
-        self.assertIn("restore proceeding without companion dump hash (unverifiable dump)", body)
-        self.assertIn("restore refused: dump json invalid", body)
-        self.assertIn("restore audit: would restore", body)
-        self.assertIn("restore blocked (no bin_file)", body)
-        self.assertIn("restore blocked (bin missing)", body)
-        self.assertIn("SetFirmwareEnvironmentVariableEx([string]$e.name, [string]$e.guid", body)
-        self.assertIn("GetFirmwareEnvironmentVariableEx([string]$e.name, [string]$e.guid", body)
+    def test_invoke_nvram_compare_and_lifecycle_verify_gates(self):
+        cmp_fn = function_body(self.product, "Invoke-NvramCompareStep")
+        self.assertIn("SnapshotHashMismatch", cmp_fn)
+        self.assertIn("IncompatibleTarget", cmp_fn)
+        self.assertIn("RevisionChanged", cmp_fn)
+        lc_fn = function_body(self.product, "Invoke-NvramLifecycleVerifyStep")
+        self.assertIn("RemovalOutcomeInconclusive", lc_fn)
+        self.assertIn("RemovalVerifiedWithinScope", lc_fn)
+        self.assertIn("ResidualStateObserved", lc_fn)
+        self.assertIn("StateReappeared", lc_fn)
+        self.assertIsNotNone(function_body(self.product, "Get-FirmwareTargetIdentity"))
 
     def test_invoke_payload_self_cleanup_scope_and_result(self):
         body = function_body(self.product, "Invoke-PayloadSelfCleanup")
@@ -522,17 +513,8 @@ class TestWeakFunctionDepthContracts(unittest.TestCase):
         self.assertIn("'self-cleanup: removed=' + $removed.Count + '; failed=' + $failed.Count", body)
         self.assertIn("return $failed.Count -eq 0", body)
 
-    def test_remove_nvram_variable_entry_readback_proof(self):
-        body = function_body(self.product, "Remove-NvramVariableEntry")
-        self.assertIn("NVRAM-DELETE-ZERO-005", body)
-        self.assertIn("UNVERIFIED community-consistent mechanism", body)
-        self.assertIn("SetFirmwareEnvironmentVariableEx([string]$Entry.name, [string]$Entry.guid, $null, [uint32]0, $attributes)", body)
-        self.assertIn("if ($readErr -eq 203)", body)
-        self.assertIn("outcome = 'deleted-verified'", body)
-        self.assertIn("outcome = 'blocked'", body)
-        self.assertIn("outcome = 'delete-not-confirmed'", body)
-        self.assertIn("variable still present after delete attempt", body)
-        self.assertIn("post-delete readback", body)
+    def test_remove_nvram_variable_entry_is_retired_safe03(self):
+        self.assertNotIn("function Remove-NvramVariableEntry {", self.product)
 
     def test_resolve_registry_sub_path_hklm_only(self):
         body = function_body(self.product, "Resolve-RegistrySubPath")

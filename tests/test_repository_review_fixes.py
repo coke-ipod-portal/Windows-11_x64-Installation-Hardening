@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-0.9.0.ps1").read_text(encoding="utf-8-sig")
+SRC = (ROOT / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
@@ -63,25 +63,14 @@ class P1Bugs(unittest.TestCase):
         # The generic exit must remain the fallback for unmarked failures.
         self.assertIn("exit $ws2FailureCode", dispatch)
 
-    def test_aggressive_never_confirms_itself(self):
-        # P1-3: separate acknowledgment switch; emission ack needs both.
-        # 19th-increment update: -KitchenSink (maximum-scope meta-switch)
-        # supplies BOTH keys, but the gate mechanics are unchanged - a bare
-        # -NvramMode Aggressive run still lacks the acknowledgment and must
-        # downgrade, so the mode can never confirm itself.
-        self.assertIn("[switch] $ConfirmNvramAggressiveDeletion", SRC)
-        self.assertIn("$NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion", SRC)
-        # Payload-side downgrade gate still keyed on nvram_aggressive_ack.
-        self.assertIn("$script:NvramModeEffective -eq 'Aggressive' -and -not $script:AggressiveAck", SRC)
-        # KitchenSink sets both keys by design (disclosed in the run log).
+    def test_destructive_nvram_modes_removed_safe03(self):
+        # v8.0.0 SAFE-03 supersedes V5 Aggressive + ack: no destructive mode exists.
+        self.assertNotIn("ConfirmNvramAggressiveDeletion", SRC)
+        self.assertNotIn("'Aggressive'", SRC)
+        self.assertNotIn("'EnrollmentOnly'", SRC)
+        self.assertIn("[string] $NvramMode = 'Off',", SRC)
         kitchen = re.search(r"if \(\$KitchenSink\) \{(.*?)\n    \}", SRC, re.DOTALL).group(1)
-        self.assertIn("$ConfirmNvramAggressiveDeletion = $true", kitchen)
-        self.assertIn("$NvramMode = 'Aggressive'", kitchen)
-        # Negative control: the acknowledgment is not implied by the mode
-        # string anywhere outside the meta-switch expansion.
-        outside = SRC.replace(kitchen, "")
-        self.assertNotIn("$NvramMode = 'Aggressive'", outside)
-        self.assertNotIn("$NvramMode -eq 'Aggressive')", SRC.split("ConfirmNvramAggressiveDeletion")[0])
+        self.assertIn("$NvramMode = 'Inventory'", kitchen)
 
     def test_running_os_guard_refuses_drive_root_and_hashes_system_hive(self):
         # P1-4: the dangerous C:\ value plus content-identity fallback.
@@ -92,20 +81,13 @@ class P1Bugs(unittest.TestCase):
         # Old defect: the string-only compare against $liveRoot + suffixes.
         self.assertNotIn("$liveRoot + '\\system32'", fn)
 
-    def test_nvram_restore_content_verified_and_operator_hashed(self):
-        # P1-5 + P2-8: dynamic buffer, content compare, operator dump hash,
-        # boot-critical refusal, bin content hash.
-        self.assertIn("[string] $RestoreNvramHash = ''", SRC)
-        self.assertIn("-RestoreNvramHash is required", SRC)
-        self.assertIn("restore refused: dump sha256 does not match -RestoreNvramHash", SRC)
-        self.assertIn("restore refused (boot-critical variable)", SRC)
-        self.assertIn("restore blocked (bin sha256 mismatch)", SRC)
-        self.assertIn("$verifySize = [Math]::Max([int]$bytes.Length, 4096)", SRC)
-        self.assertIn("$readSha", SRC)
-        # The fixed 4096 readback of the restore loop is gone.
-        restore = SRC[SRC.index("function Invoke-NvramRestoreMode"):SRC.index("function Load-PayloadConfig")]
-        self.assertNotIn("New-Object byte[] 4096", restore)
-        self.assertNotIn("[uint32]4096, [ref]$verifyAttributes", restore)
+    def test_nvram_compare_replaces_restore_and_requires_hashes(self):
+        # v8.0.0 SAFE-03/FW-19/FW-20: generic replay restore removed; Compare requires SHA-256 + matching target.
+        self.assertEqual(SRC.find("function Invoke-NvramRestoreMode"), -1)
+        self.assertIn("function Invoke-NvramCompareStep", SRC)
+        self.assertIn("SnapshotHashMismatch", SRC)
+        self.assertIn("IncompatibleTarget", SRC)
+        self.assertIn("EvidenceSnapshotOnly", SRC)
 
 
 class P2Security(unittest.TestCase):
@@ -154,7 +136,6 @@ class P2Security(unittest.TestCase):
             "EnableNoAutoReboot", "EnableUnverifiedWpbtValue",
             "EnableUnverifiedWorkplaceJoinValue", "EnableUnsourcedCatalogueRows",
             "StageFirstBootPayload", "StageFirstLogonTask",
-            "ConfirmNvramAggressiveDeletion",
             "DisableRemoteManagementServices",
             "SetOobeUnattendAnswers", "DisableEnrollmentTasks",
             "DisableMdmPlatformServices", "RemoveCompanyPortalAppx",
@@ -167,7 +148,7 @@ class P2Security(unittest.TestCase):
             "RemoveTokenCache",
             "ExportCompressedCopy",
         ]))
-        self.assertIn("$NvramMode = 'Aggressive'", kitchen)
+        self.assertIn("$NvramMode = 'Inventory'", kitchen)
         # Never assigned: scope reducers, mode selector, rejected switch,
         # verification weakening, WS2-set acknowledgments, value paths.
         for banned in ("$SkipHardening =", "$Discard =", "$Force =",
@@ -245,7 +226,7 @@ class P5Docs(unittest.TestCase):
 class P6Devex(unittest.TestCase):
     def test_stale_banner_removed(self):
         self.assertNotIn("Disable-WpbtExecution v4", SRC)
-        self.assertIn("WIM-Servicer-0.9.0.ps1 offline WIM servicing starting", SRC)
+        self.assertIn("WIM-Servicer-1.0.0.ps1 offline WIM servicing starting", SRC)
 
     def test_dead_ws2_force_check_removed_and_assert_keeps_reachable_entries(self):
         fn = ws2_function()
@@ -255,12 +236,13 @@ class P6Devex(unittest.TestCase):
         assertfn = SRC[SRC.index("function Assert-NotWs1Parameters"):SRC.index("function Assert-NotMountedImagePath")]
         self.assertIn("'KitchenSink'", assertfn)
         self.assertIn("'Force'", assertfn)
-        self.assertIn("ConfirmNvramAggressiveDeletion", assertfn)
+        self.assertNotIn("ConfirmNvramAggressiveDeletion", assertfn)
         self.assertIn("verified", assertfn.lower())
 
-    def test_banner_and_confirm_switch_documented_in_readme(self):
-        self.assertIn("-ConfirmNvramAggressiveDeletion", README)
-        self.assertIn("Selecting the mode never confirms itself", README)
+    def test_nvram_v5_retirement_documented_in_readme(self):
+        self.assertIn("Retired in 1.0.0 / v8.0.0 `SAFE-03`", README)
+        self.assertIn("docs/firmware-v5-migration-and-lifecycle.md", README)
+        self.assertIn("`-NvramMode <Off\\|Inventory\\|RecoveryAssessment\\|Compare\\|VerifyLifecycle>`", README)
 
 
 if __name__ == "__main__":
@@ -275,7 +257,7 @@ class FirstBootPayloadDefectTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        raw = (ROOT / "WIM-Servicer-0.9.0.ps1").read_bytes().decode("utf-8-sig")
+        raw = (ROOT / "WIM-Servicer-1.0.0.ps1").read_bytes().decode("utf-8-sig")
         m = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", raw)
         assert m, "payloadTemplate here-string not found"
         cls.payload = m.group(1)
@@ -299,13 +281,12 @@ class FirstBootPayloadDefectTests(unittest.TestCase):
         self.assertIn("$algo.ComputeHash($bytes)", body)
         self.assertIn("ToLowerInvariant", body)
 
-    def test_payload_restore_refuses_hashless_boot_critical_and_bad_bins(self):
-        # Failure-path markers the P4-15 Pester tests also assert at runtime.
+    def test_payload_compare_and_lifecycle_refuse_invalid_inputs(self):
         for marker in (
-            "RestoreNvramHash is required",
-            "does not match -RestoreNvramHash",
-            "restore refused (boot-critical variable)",
-            "bin sha256 mismatch",
+            "SnapshotHashMismatch",
+            "IncompatibleTarget",
+            "RemovalOutcomeInconclusive",
+            "EvidenceSnapshotOnly",
         ):
             self.assertIn(marker, self.payload)
 
@@ -317,7 +298,7 @@ class EgressParamErrorMarkerTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = (ROOT / "WIM-Servicer-0.9.0.ps1").read_bytes().decode("utf-8-sig")
+        cls.src = (ROOT / "WIM-Servicer-1.0.0.ps1").read_bytes().decode("utf-8-sig")
 
     def test_egress_schema_id_and_address_throws_carry_paramerror(self):
         for needle in (

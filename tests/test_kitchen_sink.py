@@ -30,7 +30,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-0.9.0.ps1").read_text(encoding="utf-8")
+SRC = (ROOT / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8")
 
 ENABLED = [
     "Backup",
@@ -58,12 +58,11 @@ ENABLED = [
     "EnableUnsourcedCatalogueRows",
     "StageFirstBootPayload",
     "StageFirstLogonTask",
-    "ConfirmNvramAggressiveDeletion",
 ]
 
 # The one string-valued expansion: destructive NVRAM mode, presence-guarded so
 # an explicit -NvramMode:<value> keeps the operator's mode.
-ENABLED_STRING = ("NvramMode", "Aggressive")
+ENABLED_STRING = ("NvramMode", "Inventory")
 
 # Never assigned by the expansion: mutually exclusive with maximum scope
 # (Skip* scope reducers, -Discard mode selector), rejected or weakening
@@ -119,10 +118,10 @@ class KitchenSinkContract(unittest.TestCase):
         self.assertEqual(_assigned(body), sorted(ENABLED))
         # The string assignment is exact and presence-guarded.
         self.assertIn(
-            "if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }",
+            "if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Inventory' }",
             body,
         )
-        self.assertEqual(body.count("$NvramMode = 'Aggressive'"), 1)
+        self.assertEqual(body.count("$NvramMode = 'Inventory'"), 1)
         # Negative controls: the detector must flag a dropped opt-in and a
         # smuggled one, so the equality above cannot rot silently.
         dropped = re.sub(r".*\$Backup = \$true.*\n", "", body, count=1)
@@ -190,13 +189,12 @@ class KitchenSinkContract(unittest.TestCase):
         self.assertEqual(SRC.find("if ($KitchenSink) {"), expansion,
                          "no expansion may exist before the dot-source guard")
 
-    def test_aggressive_emission_gate_still_requires_mode_and_ack(self):
-        # KitchenSink supplies both keys, but the emission gate itself is
-        # unchanged: Aggressive without the dedicated acknowledgment still
-        # downgrades (negative control below), so a bare -NvramMode Aggressive
-        # operator run can never imply the acknowledgment.
-        self.assertIn("$NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion", SRC)
-        self.assertIn("$script:NvramModeEffective -eq 'Aggressive' -and -not $script:AggressiveAck", SRC)
+    def test_destructive_nvram_modes_removed_per_v8_safe03(self):
+        # v8.0.0 SAFE-03/FW-15/FW-23: destructive modes and ack switch are gone.
+        self.assertNotIn("ConfirmNvramAggressiveDeletion", SRC)
+        self.assertNotIn("'EnrollmentOnly'", SRC)
+        self.assertNotIn("'Aggressive'", SRC)
+        self.assertIn("[ValidateSet('Off', 'Inventory', 'RecoveryAssessment', 'Compare', 'VerifyLifecycle')]", SRC)
 
     def test_preview_harness_tokens_are_preview_reachable(self):
         """CI-19th failure class (fp recorded in LEDGER): a harness token that
@@ -239,7 +237,7 @@ class KitchenSinkContract(unittest.TestCase):
         # The phrases below live in the comment-based help block (a second <#
         # block after the PSScriptInfo header), so assert them directly.
         self.assertIn("-KitchenSink enables every non-mutually-exclusive", SRC)
-        self.assertIn("destructive-write capabilities (-StageFirstBootPayload", SRC)
+        self.assertIn("runtime-staging opt-ins (-StageFirstBootPayload", SRC)
         self.assertIn("Never set: Skip*", SRC)
         self.assertIn("operator-supplied value parameters such as -EgressBlockListPath", SRC)
         self.assertIn("-<name>:$false alongside -KitchenSink opts that one flag", SRC)

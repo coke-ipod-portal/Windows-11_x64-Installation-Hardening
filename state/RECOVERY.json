@@ -1,0 +1,15 @@
+{
+  "schema": "recovery/1",
+  "generated": "2026-12-20",
+  "firmware_recovery_mode": "EvidenceSnapshotOnly",
+  "automated_firmware_restoration_supported": false,
+  "generic_nvram_write_back_retired": true,
+  "automated_boot_repair_retired": true,
+  "supported_offline_recovery": [
+    "Verified source WIM backup (.bak) untouched in place",
+    "Working-copy replacement / DISM discard",
+    "SetupComplete.cmd.oem.<sha256-12> de-chaining on WS2 rollback",
+    "VM snapshot reversion (operator lab procedure)"
+  ],
+  "migration_reference": "docs/firmware-v5-migration-and-lifecycle.md"
+}

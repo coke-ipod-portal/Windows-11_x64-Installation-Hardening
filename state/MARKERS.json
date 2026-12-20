@@ -1,6 +1,6 @@
 {
   "schema": "markers/1",
-  "generated": "2026-12-19",
+  "generated": "2026-12-20",
   "surface": "docs/CHECKLIST.md",
   "area_count": 12,
   "marker_count": 84,
@@ -18,7 +18,7 @@
     "CHK-11",
     "CHK-12"
   ],
-  "manifest_sha256": "c8e06998265556f196dd0c38a5c8914d4da2554772d76e52809adaa373d14a8a",
+  "manifest_sha256": "64f20444cecc8329ce4ad7d14619128c4e4352c19c0c7cb1479a61b9454b93f9",
   "markers": [
     {
       "marker": "CHK-01:command",
@@ -410,7 +410,7 @@
       "area": "CHK-05",
       "slot": "command",
       "state": "filled",
-      "change_id": "CHG-0003",
+      "change_id": "CHG-0013",
       "change_kinds": [
         "parameter-change",
         "exit-code",
@@ -427,7 +427,7 @@
       "area": "CHK-05",
       "slot": "observation",
       "state": "filled",
-      "change_id": "CHG-0003",
+      "change_id": "CHG-0013",
       "change_kinds": [
         "class-change",
         "tier-change",
@@ -441,7 +441,7 @@
       "area": "CHK-05",
       "slot": "passfail",
       "state": "filled",
-      "change_id": "CHG-0003",
+      "change_id": "CHG-0013",
       "change_kinds": [
         "exit-code",
         "guard",
@@ -455,7 +455,7 @@
       "area": "CHK-05",
       "slot": "timeout",
       "state": "filled",
-      "change_id": "CHG-0003",
+      "change_id": "CHG-0013",
       "change_kinds": [
         "parameter-change",
         "guard"
@@ -467,7 +467,7 @@
       "area": "CHK-05",
       "slot": "abort",
       "state": "filled",
-      "change_id": "CHG-0003",
+      "change_id": "CHG-0013",
       "change_kinds": [
         "exit-code",
         "guard",
@@ -480,7 +480,7 @@
       "area": "CHK-05",
       "slot": "evidence",
       "state": "filled",
-      "change_id": "CHG-0003",
+      "change_id": "CHG-0013",
       "change_kinds": [
         "evidence-label",
         "class-change",
@@ -493,7 +493,7 @@
       "area": "CHK-05",
       "slot": "recovery",
       "state": "filled",
-      "change_id": "CHG-0003",
+      "change_id": "CHG-0013",
       "change_kinds": [
         "class-change",
         "tier-change",

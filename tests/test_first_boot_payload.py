@@ -12,7 +12,7 @@ import unittest
 import test_ws2_source_contract as ws2_contract
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-0.9.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
 TOKEN = "__WIM_SERVICER_SHA256__"
 
 
@@ -83,14 +83,21 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
             "while ($attempt -lt 2)",
             # audit mode is read-only for state
             "[switch] $Audit",
-            "audit-read-only",
-            # dump-before-delete is mandatory
-            "blocked-no-prerequisite-dump",
-            # deletion success only after readback proves absence
-            "deleted-verified",
-            # documented error codes recorded verbatim
+            "audit-read-only-no-files",
+            # v8.0.0 SAFE-03 read-only firmware evidence contract
+            "firmware-observation/1.0",
+            "firmware-comparison/1.0",
+            "DoNotCollect",
+            "AuthenticationMaterial",
+            "EvidenceSnapshotOnly",
+            # UEFI 2.10 corrected namespace + attribute decoding
+            "D719B2CB-3D3A-4596-A3BC-DAD00E67656F",
+            "ENHANCED_AUTHENTICATED_ACCESS",
+            # documented error codes recorded verbatim (all 11)
             "ERROR_ENVVAR_NOT_FOUND",
             "ERROR_NO_SYSTEM_RESOURCES",
+            "ERROR_NO_NVRAM_RESOURCES",
+            "ERROR_PRIVILEGE_NOT_HELD",
             "ERROR_NOT_SUPPORTED",
             "ERROR_INVALID_PARAMETER",
             # privilege released after the NVRAM step
@@ -100,17 +107,11 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
             # no network by default; opt-in and failure-tolerant
             "network-verify-not-opted-in",
             "no-targets-configured",
-            # restore mode
-            "-RestoreNvram",
-            "wimservicer-nvram-dump/1",
             # JSONL + transcript evidence with run id/version/self-hash
             "events.jsonl",
             "transcript.log",
             "payload_version",
             "self_hash",
-            # undocumented enumeration label + fallback
-            "NtEnumerateSystemEnvironmentValuesEx",
-            "blocked(unfalsifiable-by-available-artifacts)",
             # self-cleanup limited to payload + config; logs and markers stay
             "Invoke-PayloadSelfCleanup",
             # terminal behavior
@@ -210,7 +211,7 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         bad = [g for g in guids if [len(p) for p in g.strip("{}").split("-")] != [8, 4, 4, 4, 12]]
         self.assertEqual(bad, [], f"malformed GUID(s) in product script: {bad}")
         # Primary-sourced gDfciPermissionManagerVarNamespace from microsoft/mu_feature_dfci DfciPkg.dec line 125.
-        self.assertEqual(full_src.upper().count("{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}"), 2)
+        self.assertGreaterEqual(full_src.upper().count("{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}"), 2)
         self.assertNotIn("9994B", full_src.upper())
         # Negative control: synthetic 13-hex-digit final group must be caught.
         poisoned = "{3A9777EA-0D9F-4B65-9EF3-7CAA7C419994B}"
@@ -248,25 +249,15 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         # Negative control: poisoned payload snippet triggers detector.
         self.assertTrue(ws2_contract.find_banned(extracted + "\n$z = $a ?? $b\n"))
 
-    def test_bcdedit_and_bcdboot_argument_arrays_and_stderr_capture(self):
-        import re
+    def test_bcdedit_argument_array_and_no_bcdboot_repair(self):
         full_src = PRODUCT.read_text(encoding="utf-8-sig")
         bcdedit_start = full_src.find("function Invoke-BcdEditEnumStep")
-        bcdboot_start = full_src.find("function Invoke-BootRepairStep")
         self.assertGreater(bcdedit_start, -1)
-        self.assertGreater(bcdboot_start, -1)
+        self.assertEqual(full_src.find("function Invoke-BootRepairStep"), -1)
         bcdedit_blk = full_src[bcdedit_start:bcdedit_start + 2200]
-        bcdboot_blk = full_src[bcdboot_start:bcdboot_start + 2200]
         self.assertIn("$argList = [string[]]@('/enum', 'firmware')", bcdedit_blk)
         self.assertIn("$errRaw = [System.IO.File]::ReadAllText($errFile)", bcdedit_blk)
         self.assertIn("stderr = $errText", bcdedit_blk)
-        quoted_re = re.compile(r'\$argList\s*=\s*\[string\[\]\]@\(\(\'"\{0\}"\'\s*-f\s*\$env:SystemRoot\)\)')
-        self.assertRegex(bcdboot_blk, quoted_re)
-        self.assertIn("$errRaw = [System.IO.File]::ReadAllText($errFile)", bcdboot_blk)
-        self.assertIn("stderr = $errText", bcdboot_blk)
-        # Negative control: unquoted $env:SystemRoot must not pass the quoting guard.
-        poisoned = "$argList = [string[]]@($env:SystemRoot)"
-        self.assertNotRegex(poisoned, quoted_re)
 
     def test_setupcomplete_chaining_exact_invocation_contract(self):
         full_src = PRODUCT.read_text(encoding="utf-8-sig")

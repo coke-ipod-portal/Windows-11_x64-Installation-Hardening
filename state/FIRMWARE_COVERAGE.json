@@ -1,0 +1,13 @@
+{
+  "schema": "firmware-coverage/1",
+  "generated": "2026-12-20",
+  "catalogue_path": "catalog/firmware.json",
+  "catalogue_sha256": "33AF208A5DF4BE23DF01F0889DD44A13B1A4CBACD57A2BB8256114AE7BDA3F35",
+  "entry_count": 34,
+  "attribute_count": 8,
+  "native_error_count": 11,
+  "do_not_collect_count": 2,
+  "namespace_bug_fixed": "db/dbx/dbt/dbr -> {D719B2CB-3D3A-4596-A3BC-DAD00E67656F} (EFI_IMAGE_SECURITY_DATABASE_GUID)",
+  "enumeration_scope": "CandidateListOnly",
+  "runtime_hardware_validation": "Unvalidated"
+}

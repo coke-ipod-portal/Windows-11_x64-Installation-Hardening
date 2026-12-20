@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "WIM-Servicer-0.9.0.ps1"
+SCRIPT = REPO / "WIM-Servicer-1.0.0.ps1"
 REGISTRY = REPO / "catalog" / "classes.json"
 COVERAGE = REPO / "state" / "COVERAGE.json"
 PROBLEMS = REPO / "state" / "PROBLEMS.jsonl"
@@ -31,10 +31,10 @@ from tools.validate_state import validate_problems
 # Pin the reviewed registry bytes. Any edit to catalog/classes.json must
 # re-pin here AND in state/COVERAGE.json (asserted below); an accidental
 # content drift fails both directions.
-EXPECTED_REGISTRY_SHA256 = "B3ACBAFD7A860C1DA313F0FDD56902E4108D4986F9EAF7DEC0AF389EF41FB2DB"
+EXPECTED_REGISTRY_SHA256 = "57E7E7D997E6D4C103D45B909AE0CD458826A7B47560782F1C176CCCFCBB1931"
 EXPECTED_SCHEMA = "classes/1"
-EXPECTED_CLASS_IDS = [f"C{i:02d}" for i in range(1, 36)]
-EXPECTED_VERSION = "0.9.0"
+EXPECTED_CLASS_IDS = [f"C{i:02d}" for i in range(1, 37)]
+EXPECTED_VERSION = "1.0.0"
 
 DISPOSITIONS = {"remove", "set", "retain", "retain-unless-linked", "inventory-only"}
 TIERS = {"A", "B", "C"}

@@ -23,7 +23,7 @@ if ($PSScriptRoot) { $global:FirstBootTestRepoRoot = Split-Path -Parent $PSScrip
 elseif ($PSCommandPath) { $global:FirstBootTestRepoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath) }
 else { $global:FirstBootTestRepoRoot = (Get-Location).Path }
 
-$global:FirstBootProductScript = Join-Path $global:FirstBootTestRepoRoot 'WIM-Servicer-0.9.0.ps1'
+$global:FirstBootProductScript = Join-Path $global:FirstBootTestRepoRoot 'WIM-Servicer-1.0.0.ps1'
 if (-not (Test-Path -LiteralPath $global:FirstBootProductScript -PathType Leaf)) {
     throw ('Product script not found: {0}' -f $global:FirstBootProductScript)
 }
@@ -157,221 +157,103 @@ Describe 'first-boot payload emission on Windows PowerShell 5.1' {
         Test-Path -LiteralPath (Join-Path $root 'Windows\Setup') | Should -BeFalse
     }
 }
-Describe 'NVRAM NT enumeration parsing and step wiring' {
+Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and lifecycle wiring' {
     BeforeAll {
-        # Same run-scope dot-source as the emission Describe: Pester 5 Describes
-        # do not share functions loaded by another Describe's BeforeAll.
         . $global:FirstBootProductScript
-        # Extract only the pure record parser from the payload here-string and load it;
-        # no firmware API is called by these tests, only synthetic buffers are parsed.
         $src = [System.IO.File]::ReadAllText($global:FirstBootProductScript)
-        $m = [regex]::Match($src, '(?s)function ConvertFrom-NtEnumBuffer \{.*?\r?\n\}')
-        if (-not $m.Success) { throw 'ConvertFrom-NtEnumBuffer not found in product script' }
-        Invoke-Expression $m.Value
-    }
-
-    It 'parses VARIABLE_NAME_AND_VALUE records: name, guid, attributes and value' {
-        $name1 = [System.Text.Encoding]::Unicode.GetBytes('BootOrder' + [char]0)
-        $vo1 = [uint32](32 + $name1.Length)
-        $val1 = [byte[]]@(1, 2, 3, 4)
-        $rec1 = New-Object byte[] ([int]($vo1 + $val1.Length))
-        [BitConverter]::GetBytes([uint32]$rec1.Length).CopyTo($rec1, 0)
-        [BitConverter]::GetBytes($vo1).CopyTo($rec1, 4)
-        [BitConverter]::GetBytes([uint32]$val1.Length).CopyTo($rec1, 8)
-        [BitConverter]::GetBytes([uint32]7).CopyTo($rec1, 12)
-        ([guid]'8BE4DF61-93CA-11D2-AA0D-00E098032B8C').ToByteArray().CopyTo($rec1, 16)
-        $name1.CopyTo($rec1, 32)
-        $val1.CopyTo($rec1, [int]$vo1)
-
-        $name2 = [System.Text.Encoding]::Unicode.GetBytes('DeviceLinkId' + [char]0)
-        $vo2 = [uint32](32 + $name2.Length)
-        $rec2 = New-Object byte[] ([int]$vo2)
-        [BitConverter]::GetBytes([uint32]0).CopyTo($rec2, 0)
-        [BitConverter]::GetBytes($vo2).CopyTo($rec2, 4)
-        [BitConverter]::GetBytes([uint32]0).CopyTo($rec2, 8)
-        [BitConverter]::GetBytes([uint32]7).CopyTo($rec2, 12)
-        ([guid]'B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7').ToByteArray().CopyTo($rec2, 16)
-        $name2.CopyTo($rec2, 32)
-
-        $buf = New-Object byte[] ($rec1.Length + $rec2.Length)
-        $rec1.CopyTo($buf, 0)
-        $rec2.CopyTo($buf, $rec1.Length)
-        $parsed = ConvertFrom-NtEnumBuffer -Buffer $buf -Length ([uint32]$buf.Length)
-        @($parsed).Count | Should -Be 2
-        @($parsed)[0].name | Should -Be 'BootOrder'
-        @($parsed)[0].guid | Should -Be '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
-        @($parsed)[0].attributes | Should -Be 7
-        @(@($parsed)[0].value).Count | Should -Be 4
-        @(@($parsed)[0].value)[3] | Should -Be 4
-        @($parsed)[0].source | Should -Be 'nt-enumerate'
-        @($parsed)[1].name | Should -Be 'DeviceLinkId'
-        @($parsed)[1].guid | Should -Be '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'
-        @(@($parsed)[1].value).Count | Should -Be 0
-    }
-
-    It 'throws when a record value runs past the buffer instead of trusting a bad parse' {
-        $bad = New-Object byte[] 40
-        [BitConverter]::GetBytes([uint32]0).CopyTo($bad, 0)
-        [BitConverter]::GetBytes([uint32]32).CopyTo($bad, 4)
-        [BitConverter]::GetBytes([uint32]64).CopyTo($bad, 8)
-        [BitConverter]::GetBytes([uint32]7).CopyTo($bad, 12)
-        ([guid]'8BE4DF61-93CA-11D2-AA0D-00E098032B8C').ToByteArray().CopyTo($bad, 16)
-        { ConvertFrom-NtEnumBuffer -Buffer $bad -Length ([uint32]$bad.Length) } | Should -Throw
-    }
-
-    It 'throws when a record value offset points inside the header' {
-        $bad = New-Object byte[] 64
-        [BitConverter]::GetBytes([uint32]16).CopyTo($bad, 4)
-        { ConvertFrom-NtEnumBuffer -Buffer $bad -Length ([uint32]$bad.Length) } | Should -Throw
-    }
-
-    It 'emitted config wires dump before cleanup before bcdedit with EnrollmentOnly default' {
-        $root = New-FirstBootFakeImageRoot -Parent $TestDrive
-        $r = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
-        $cfg = Get-Content -LiteralPath $r.ConfigPath -Raw | ConvertFrom-Json
-        $ids = @($cfg.steps | ForEach-Object { [string]$_.id })
-        ($ids -join ',') | Should -Be 'nvram_dump,nvram_cleanup,bcdedit_enum,verify_policy,network_verify'
-        [string]$cfg.nvram_mode | Should -Be 'EnrollmentOnly'
-    }
-}
-
-Describe 'payload NVRAM classification/decision tables + restore refusals (P4-14, P4-15)' {
-    BeforeAll {
-        $src = Get-Content -LiteralPath $global:FirstBootProductScript -Raw
-        # Extract only the pure payload functions needed here (same pattern as the
-        # ConvertFrom-NtEnumBuffer extraction above); restore-mode dependencies that
-        # would touch firmware or disk are stubbed below.
-        foreach ($fn in @('Get-Sha256StringHex', 'Get-NvramClassification', 'Get-NvramDeletionDecision', 'Invoke-NvramRestoreMode')) {
+        foreach ($fn in @('Get-Sha256StringHex', 'Get-UefiAttributeNames', 'Get-Win32ErrorInfo', 'Get-NvramClassification', 'Invoke-NvramCompareStep', 'Invoke-NvramLifecycleVerifyStep')) {
             $m = [regex]::Match($src, ('(?s)function ' + $fn + ' \{.*?\r?\n\}'))
             if (-not $m.Success) { throw ("payload function not found for extraction: {0}" -f $fn) }
             Invoke-Expression $m.Value
         }
-        function Initialize-NvramApi { $true }
-        function Enable-NvramPrivilege { $true }
-        function Disable-NvramPrivilege { }
-        function Get-Win32ErrorName { param($Code) 'STUB' }
-        function Ensure-PayloadDirectory { param($Path) }
-        function Write-JsonFileAtomic { param($Path, $Json) }
-        $global:RestoreEvidence = New-Object System.Collections.Generic.List[string]
+        function Ensure-PayloadDirectory { param($Path) if (-not (Test-Path -LiteralPath $Path)) { New-Item -ItemType Directory -Path $Path -Force | Out-Null } }
+        function Write-JsonFileAtomic { param($Path, $Json) [System.IO.File]::WriteAllText($Path, $Json, (New-Object System.Text.UTF8Encoding($false))) }
+        $global:FwEvidence = New-Object System.Collections.Generic.List[string]
         function Write-PayloadEvidence {
             param([string] $Level, [string] $Message, [object] $Data = $null)
-            $global:RestoreEvidence.Add(('{0}:{1}' -f $Level, $Message))
+            $global:FwEvidence.Add(('{0}:{1}' -f $Level, $Message))
         }
-        $script:RunId = 'RUN-SMOKE'
-        $script:PayloadVersion = '0.3.0'
-        $script:SelfHash = 'smoke'
+        $script:RunId = 'RUN-V8-SMOKE'
         $script:AuditMode = $false
-        $script:LogDir = 'C:\Windows\Logs\WimServicer'
-        $script:ProgramDataDir = 'C:\ProgramData\WimServicer'
+        $script:NvramDir = Join-Path ([System.IO.Path]::GetTempPath()) ('WimServicerV8Test-' + [Guid]::NewGuid().ToString('N'))
+    }
 
-        function New-SmokeDump {
-            param([string] $Dir, [string] $Sha, [string] $Classification, [string] $Name)
-            $binName = ($Name + '.bin')
-            $binPath = Join-Path $Dir $binName
-            [System.IO.File]::WriteAllBytes($binPath, [byte[]](1, 2, 3, 4))
-            $binSha = (Get-FileHash -LiteralPath $binPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            $dump = [ordered]@{
-                variables = @(
-                    [ordered]@{
-                        name = $Name; guid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
-                        attributes = 7; size = 4; sha256 = $binSha
-                        classification = $Classification; bin_file = $binName
-                    }
-                )
-            }
-            $dumpPath = Join-Path $Dir 'dump.json'
-            $json = ($dump | ConvertTo-Json -Depth 6)
-            [System.IO.File]::WriteAllBytes($dumpPath, [System.Text.Encoding]::UTF8.GetBytes($json))
-            $dumpSha = (Get-FileHash -LiteralPath $dumpPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            return @{ Dump = $dumpPath; Hash = $(if ($Sha -eq 'MATCH') { $dumpSha } else { $Sha }) }
+    AfterAll {
+        if ($script:NvramDir -and (Test-Path -LiteralPath $script:NvramDir)) {
+            Remove-Item -LiteralPath $script:NvramDir -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 
-    It 'table-driven classification: boot-critical, secure-boot, enrollment-candidate, unknown' {
+    It 'emitted config wires read-only inventory and recovery assessment defaulting to Off' {
+        $root = New-FirstBootFakeImageRoot -Parent $TestDrive
+        $r = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
+        $cfg = Get-Content -LiteralPath $r.ConfigPath -Raw | ConvertFrom-Json
+        $ids = @($cfg.steps | ForEach-Object { [string]$_.id })
+        ($ids -join ',') | Should -Be 'nvram_inventory,nvram_recovery_assessment,bcdedit_enum,verify_policy,network_verify'
+        [string]$cfg.nvram_mode | Should -Be 'Off'
+        [string]$cfg.schema | Should -Be 'wimservicer-firstboot-config/2'
+    }
+
+    It 'decodes all 8 UEFI 2.10 attribute bits and flags unknown high bits without overflow' {
+        $decoded = Get-UefiAttributeNames -Attributes ([uint32]0x000001BF)
+        ($decoded -join ',') | Should -Match 'NON_VOLATILE'
+        ($decoded -join ',') | Should -Match 'ENHANCED_AUTHENTICATED_ACCESS'
+        ($decoded -join ',') | Should -Match 'UNKNOWN_BITS_0x00000100'
+    }
+
+    It 'maps all 11 documented Win32 firmware error codes' {
+        (Get-Win32ErrorInfo -Code 1).symbol    | Should -Be 'ERROR_INVALID_FUNCTION'
+        (Get-Win32ErrorInfo -Code 203).symbol  | Should -Be 'ERROR_ENVVAR_NOT_FOUND'
+        (Get-Win32ErrorInfo -Code 1314).symbol | Should -Be 'ERROR_PRIVILEGE_NOT_HELD'
+        (Get-Win32ErrorInfo -Code 1470).symbol | Should -Be 'ERROR_NO_NVRAM_RESOURCES'
+    }
+
+    It 'classifies db/dbx/dbt/dbr under EFI_IMAGE_SECURITY_DATABASE_GUID and excludes DeviceLinkJwtCompressed' {
         $globalGuid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
-        $cases = @(
-            @{ Name = 'BootOrder';  Guid = $globalGuid;  Expect = 'boot-critical' },
-            @{ Name = 'Boot0001';   Guid = $globalGuid;  Expect = 'boot-critical' },
-            @{ Name = 'PK';         Guid = $globalGuid;  Expect = 'secure-boot' },
-            @{ Name = 'DeviceLinkId'; Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Expect = 'enrollment-candidate' },
-            @{ Name = 'Whatever';   Guid = $globalGuid;  Expect = 'unknown' }
-        )
-        foreach ($case in $cases) {
-            Get-NvramClassification -Name $case.Name -GuidText $case.Guid |
-                Should -Be $case.Expect -Because ("{0} @ {1}" -f $case.Name, $case.Guid)
+        $secDbGuid  = '{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}'
+        (Get-NvramClassification -Name 'BootOrder' -GuidText $globalGuid).protection | Should -Be 'boot-critical'
+        (Get-NvramClassification -Name 'PK' -GuidText $globalGuid).protection | Should -Be 'secure-boot-protected'
+        foreach ($n in @('db', 'dbx', 'dbt', 'dbr')) {
+            (Get-NvramClassification -Name $n -GuidText $secDbGuid).class | Should -Be 'secure-boot-database'
+            (Get-NvramClassification -Name $n -GuidText $globalGuid).class | Should -Be 'unknown-vendor'
         }
+        $jwt = Get-NvramClassification -Name 'DeviceLinkJwtCompressed' -GuidText '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'
+        $jwt.sensitivity | Should -Be 'AuthenticationMaterial'
+        $jwt.policy | Should -Be 'DoNotCollect'
+        $dfciId = Get-NvramClassification -Name 'DfciIdentityCurrent' -GuidText '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'
+        $dfciId.policy | Should -Be 'DoNotCollect'
     }
 
-    It 'table-driven deletion decision: Off/EnrollmentOnly never, Aggressive only for the two classes' {
-        $cases = @(
-            @{ Class = 'enrollment-candidate'; Mode = 'Off';            Expect = $false },
-            @{ Class = 'enrollment-candidate'; Mode = 'EnrollmentOnly'; Expect = $true },
-            @{ Class = 'enrollment-candidate'; Mode = 'Aggressive';     Expect = $true },
-            @{ Class = 'secure-boot';          Mode = 'Off';            Expect = $false },
-            @{ Class = 'secure-boot';          Mode = 'EnrollmentOnly'; Expect = $false },
-            @{ Class = 'secure-boot';          Mode = 'Aggressive';     Expect = $true },
-            @{ Class = 'boot-critical';        Mode = 'Aggressive';     Expect = $false },
-            @{ Class = 'unknown';              Mode = 'Aggressive';     Expect = $false }
-        )
-        foreach ($case in $cases) {
-            Get-NvramDeletionDecision -Classification $case.Class -Mode $case.Mode |
-                Should -Be $case.Expect -Because ("{0}/{1}" -f $case.Class, $case.Mode)
-        }
+    It 'VerifyLifecycle never claims RemovalVerifiedWithinScope from initial absence or inaccessible' {
+        $global:FwEvidence.Clear()
+        $evPath = Join-Path $TestDrive 'lc-inconclusive.json'
+        [System.IO.File]::WriteAllText($evPath, '{"pre_presence":"NotObservedInProviderScope","post_presence":"NotObservedInProviderScope","authorized_operation_completed":true}', (New-Object System.Text.UTF8Encoding($false)))
+        $AdminLifecycleEvidence = $evPath
+        Invoke-NvramLifecycleVerifyStep | Should -Be 0
+        ($global:FwEvidence -join ' ') | Should -Match 'RemovalOutcomeInconclusive'
+
+        $global:FwEvidence.Clear()
+        $evOk = Join-Path $TestDrive 'lc-ok.json'
+        [System.IO.File]::WriteAllText($evOk, '{"pre_presence":"Present","post_presence":"NotObservedInProviderScope","authorized_operation_completed":true}', (New-Object System.Text.UTF8Encoding($false)))
+        $AdminLifecycleEvidence = $evOk
+        Invoke-NvramLifecycleVerifyStep | Should -Be 0
+        ($global:FwEvidence -join ' ') | Should -Match 'RemovalVerifiedWithinScope'
     }
 
-    It 'restore refuses without an operator-supplied dump hash (P2-8)' {
-        $global:RestoreEvidence.Clear()
-        $d = New-SmokeDump -Dir $TestDrive -Sha 'MATCH' -Classification 'enrollment-candidate' -Name 'SmokeVar'
-        $RestoreNvram = $d.Dump
-        $RestoreNvramHash = ''
-        $script:AuditMode = $false
-        Invoke-NvramRestoreMode | Should -Be 1
-        ($global:RestoreEvidence -join ' ') | Should -Match 'RestoreNvramHash is required'
-    }
-
-    It 'restore refuses a dump whose hash does not match the operator value (P2-8)' {
-        $global:RestoreEvidence.Clear()
-        $d = New-SmokeDump -Dir $TestDrive -Sha ('ab' * 32) -Classification 'enrollment-candidate' -Name 'SmokeVar2'
-        $RestoreNvram = $d.Dump
-        $RestoreNvramHash = 'cd' * 32
-        $script:AuditMode = $false
-        Invoke-NvramRestoreMode | Should -Be 1
-        ($global:RestoreEvidence -join ' ') | Should -Match 'does not match -RestoreNvramHash'
-    }
-
-    It 'restore refuses boot-critical variables even with a valid hash (P2-8)' {
-        $global:RestoreEvidence.Clear()
-        $d = New-SmokeDump -Dir $TestDrive -Sha 'MATCH' -Classification 'boot-critical' -Name 'BootOrder'
-        $RestoreNvram = $d.Dump
-        $RestoreNvramHash = $d.Hash
-        $script:AuditMode = $false
-        Invoke-NvramRestoreMode | Should -Be 1
-        ($global:RestoreEvidence -join ' ') | Should -Match 'restore refused \(boot-critical variable\)'
-    }
-
-    It 'restore refuses a bin whose bytes do not match the recorded value hash (P1-5)' {
-        $global:RestoreEvidence.Clear()
-        $d = New-SmokeDump -Dir $TestDrive -Sha 'MATCH' -Classification 'enrollment-candidate' -Name 'SmokeVar3'
-        # Corrupt the bin AFTER the dump recorded its hash.
-        $binPath = Join-Path $TestDrive 'SmokeVar3.bin'
-        [System.IO.File]::WriteAllBytes($binPath, [byte[]](9, 9, 9, 9))
-        $RestoreNvram = $d.Dump
-        $RestoreNvramHash = $d.Hash
-        $script:AuditMode = $false
-        Invoke-NvramRestoreMode | Should -Be 1
-        ($global:RestoreEvidence -join ' ') | Should -Match 'bin sha256 mismatch'
-    }
-
-    It 'audit mode runs without an operator hash and never writes (negative control)' {
-        $global:RestoreEvidence.Clear()
-        $d = New-SmokeDump -Dir $TestDrive -Sha 'MATCH' -Classification 'enrollment-candidate' -Name 'SmokeVar4'
-        $RestoreNvram = $d.Dump
-        $RestoreNvramHash = ''
-        $script:AuditMode = $true
-        try {
-            Invoke-NvramRestoreMode | Should -Be 0
-            ($global:RestoreEvidence -join ' ') | Should -Match 'restore audit'
-        }
-        finally { $script:AuditMode = $false }
+    It 'Compare refuses mismatched target and hash mismatch' {
+        $global:FwEvidence.Clear()
+        $bPath = Join-Path $TestDrive 'base.json'
+        $cPath = Join-Path $TestDrive 'curr.json'
+        $bJson = '{"firmware_target":{"FirmwareTargetId":"T1","FirmwareRevision":"1.0","ObservationEpoch":"InitialObservation"},"observations":[]}'
+        $cJson = '{"firmware_target":{"FirmwareTargetId":"T2","FirmwareRevision":"1.0","ObservationEpoch":"PostRestart"},"observations":[]}'
+        [System.IO.File]::WriteAllText($bPath, $bJson, (New-Object System.Text.UTF8Encoding($false)))
+        [System.IO.File]::WriteAllText($cPath, $cJson, (New-Object System.Text.UTF8Encoding($false)))
+        $BaselineObservation = $bPath
+        $CurrentObservation = $cPath
+        $BaselineObservationHash = Get-Sha256StringHex -Text $bJson
+        $CurrentObservationHash = Get-Sha256StringHex -Text $cJson
+        $CrossPlatformComparison = $false
+        Invoke-NvramCompareStep | Should -Be 1
+        ($global:FwEvidence -join ' ') | Should -Match 'IncompatibleTarget'
     }
 }

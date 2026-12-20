@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 0.9.0
+.VERSION 1.0.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -47,8 +47,9 @@ PSScriptInfo
     -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot),
     the unverified options (-EnableUnverifiedWpbtValue,
     -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows), and the
-    destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask,
-    -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Unverified and
+    runtime-staging opt-ins (-StageFirstBootPayload, -StageFirstLogonTask, and
+    read-only -NvramMode Inventory; destructive V5 modes removed per v8.0.0
+    SAFE-03). Unverified and
     unsourced rows keep their evidence labels and limitations; the run discloses
     every expanded flag. Never set: Skip* (scope reducers; any operator-supplied
     Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force
@@ -122,13 +123,13 @@ PSScriptInfo
 .PARAMETER AuthorizeOfflinePolicyWrite
     Required with -AuthorizeOfflineApply for a non-preview WS2 Apply phase: explicit authorization for policy-value writes.
 .EXAMPLE
-    .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-0.9.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -313,20 +314,11 @@ param(
     [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
     [switch] $StageFirstBootPayload,
 
-    # UEFI NVRAM first-boot mode used with -StageFirstBootPayload (payload-side
-    # classification only; WS1 itself never reads or writes firmware variables).
-    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
-    [ValidateSet('Off', 'EnrollmentOnly', 'Aggressive')]
-    [string] $NvramMode = 'EnrollmentOnly',
-
-    # Deliberately awkward, explicit confirmation for the only destructive
-    # escalation (review P1-3): without this switch -NvramMode Aggressive emits
-    # nvram_aggressive_ack=false and the payload runs EnrollmentOnly, retaining
-    # secure-boot/Windows Boot Manager variables (spec section 13 keeps the
-    # capability; the acknowledgment must be a separate act so selecting a mode
-    # can never confirm itself).
-    [Parameter(Mandatory = $false, HelpMessage = 'Required together with -NvramMode Aggressive: explicitly confirms deletion of secure-boot and Windows Boot Manager variables at first boot. Without it, Aggressive degrades to EnrollmentOnly.', ParameterSetName = 'OfflineImage')]
-    [switch] $ConfirmNvramAggressiveDeletion,
+    # Read-only UEFI/NVRAM firmware assessment mode used with -StageFirstBootPayload
+    # (v8.0.0 SAFE-03/FW-15/FW-23: default Off; destructive V5 modes removed with no hidden alias).
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage', HelpMessage = 'Read-only firmware evidence mode: Off (default), Inventory, RecoveryAssessment, Compare, or VerifyLifecycle.')]
+    [ValidateSet('Off', 'Inventory', 'RecoveryAssessment', 'Compare', 'VerifyLifecycle')]
+    [string] $NvramMode = 'Off',
 
     # W3 opt-in: also stage the first-logon task XML + marker when staging the
     # first-boot payload (registration/execution UNVERIFIED until observed).
@@ -346,10 +338,8 @@ param(
     # the unverified options (EnableUnverifiedWpbtValue,
     # EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows - rows
     # keep their UNVERIFIED/VERIFIED-LOCAL labels and limitations), and the
-    # destructive-write capabilities (StageFirstBootPayload, StageFirstLogonTask,
-    # ConfirmNvramAggressiveDeletion with NvramMode Aggressive; the emission gate
-    # still requires mode AND acknowledgment, so -NvramMode Aggressive without
-    # -ConfirmNvramAggressiveDeletion still downgrades to EnrollmentOnly).
+    # runtime-staging opt-ins (StageFirstBootPayload, StageFirstLogonTask, and
+    # read-only NvramMode Inventory; destructive V5 modes removed per SAFE-03).
     # Expanded in Main by post-bind variable assignment (community pattern, SO
     # 75302321): every reader consumes the variables directly, never
     # $PSBoundParameters[name] (presence-only, breaks for meta-switches).
@@ -359,7 +349,7 @@ param(
     # parameters (Phase/PlanPath/authorizations/risk-gate acknowledgments -
     # fact assertions in a different workstream), and operator-supplied value
     # parameters such as -EgressBlockListPath (values are never invented).
-    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo, -RemoveEnrollmentTaskCache, -RemoveTokenCache, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the destructive-write capabilities (-StageFirstBootPayload, -StageFirstLogonTask, -ConfirmNvramAggressiveDeletion with -NvramMode Aggressive). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Convenience meta-switch: enables every non-mutually-exclusive explicit opt-in in one flag - the reversible capability switches (-Backup, -EnableWorkplacePageHide, -EnableStoreAutoUpdateRestriction, -EnableNetworkProtection, -DisableRemoteManagementServices, -SetOobeUnattendAnswers, -DisableEnrollmentTasks, -DisableMdmPlatformServices, -RemoveCompanyPortalAppx, -DisableEnrollmentUriHandler, -RemoveEnrollmentResidue, -RemoveMdmEnrollmentCertificates, -RemoveLegacyMdmResidue, -RemoveDeviceJoinIdentity, -RemoveAutopilotProfileResidue, -RemoveIntuneManagementExtension, -RemoveNetworkResidue, -RemoveProvisioningPackages, -RemovePolicyTattoo, -RemoveEnrollmentTaskCache, -RemoveTokenCache, -ExportCompressedCopy), the default-off catalogue gates (-EnableBlockNtlm, -EnableCompatibilityPolicies, -EnableBiometricPolicy, -EnableRemoteManagementWinRM, -EnableNoAutoReboot), the unverified options (-EnableUnverifiedWpbtValue, -EnableUnverifiedWorkplaceJoinValue, -EnableUnsourcedCatalogueRows; rows keep their evidence labels), and the runtime-staging opt-ins (-StageFirstBootPayload, -StageFirstLogonTask, read-only -NvramMode Inventory; destructive firmware modes removed per v8.0.0 SAFE-03). Never set: Skip* scope reducers (any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), WS2 set parameters (Phase/PlanPath/authorizations/risk-gate), and operator-supplied value parameters (e.g. -EgressBlockListPath - values are never invented); an explicit -<name>:$false alongside -KitchenSink opts that one out, and an explicit -NvramMode:<value> keeps the operator mode.', ParameterSetName = 'OfflineImage')]
     [switch] $KitchenSink,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip post-write verification only in discard rehearsal; commit is refused.', ParameterSetName = 'OfflineImage')]
@@ -449,7 +439,7 @@ $script:ExitCode = 0
 # Version contract (spec section 1): file name, this constant, the evidence
 # manifest script_version and the emitted payload banner must agree or the run
 # aborts at preflight (Assert-VersionDeclarationAgreement).
-$Script:Version = '0.9.0'
+$Script:Version = '1.0.0'
 $script:SourceSha256 = $null
 $script:SourceImageFile = $null
 $script:SourceRecoveryVerified = $null
@@ -4508,7 +4498,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-0.9.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-1.0.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -4931,7 +4921,7 @@ function Read-ClassRegistrySnapshot {
     $registryFile = Get-FileSystemProviderPath -Path $registryFile
     $registryFile = [System.IO.Path]::GetFullPath($registryFile)
     if ([System.IO.Path]::GetExtension($registryFile) -ine '.json') { throw "ClassRegistryPath must name a .json file: '$registryFile'." }
-    if (-not (Test-Path -LiteralPath $registryFile -PathType Leaf)) { throw "Component-class registry not found: '$registryFile'. Supply an existing JSON registry; the default is catalog\classes.json next to WIM-Servicer-0.9.0.ps1." }
+    if (-not (Test-Path -LiteralPath $registryFile -PathType Leaf)) { throw "Component-class registry not found: '$registryFile'. Supply an existing JSON registry; the default is catalog\classes.json next to WIM-Servicer-1.0.0.ps1." }
     Assert-NoReparsePointPath -Path $registryFile -Label 'ClassRegistryPath'
     $bytes = [System.IO.File]::ReadAllBytes($registryFile)
     if ($bytes.Length -eq 0) { throw "Component-class registry is empty: '$registryFile'." }
@@ -5505,11 +5495,11 @@ function Assert-NotWs1Parameters {
         'ImageFile', 'Index', 'MountDir', 'ScratchDir', 'Backup', 'Discard',
         'SkipEdge', 'SkipWindowsAI', 'SkipPrivacy', 'SkipAntiMDM', 'SkipHardening',
         'SkipWindowsUpdate', 'SkipStoreAutoUpdate', 'AllowTelemetryValue', 'DODownloadMode',
-        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', 'RemoveProvisioningPackages', 'RemovePolicyTattoo', 'RemoveEnrollmentTaskCache', 'RemoveTokenCache', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'ClassRegistryPath', 'StageFirstBootPayload', 'NvramMode', 'ConfirmNvramAggressiveDeletion', 'StageFirstLogonTask', 'KitchenSink', 'Force'
+        'DeferFeatureDays', 'DeferQualityDays', 'TargetReleaseVersionInfo', 'SkipVerification', 'EnableUnverifiedWpbtValue', 'EnableUnverifiedWorkplaceJoinValue', 'EnableWorkplacePageHide', 'EnableUnsourcedCatalogueRows', 'EnableStoreAutoUpdateRestriction', 'EnableNetworkProtection', 'EnableBlockNtlm', 'EnableCompatibilityPolicies', 'EnableBiometricPolicy', 'EnableRemoteManagementWinRM', 'DisableRemoteManagementServices', 'SetOobeUnattendAnswers', 'DisableEnrollmentTasks', 'ExportCompressedCopy', 'EnableNoAutoReboot', 'DisableMdmPlatformServices', 'RemoveCompanyPortalAppx', 'DisableEnrollmentUriHandler', 'RemoveEnrollmentResidue', 'RemoveMdmEnrollmentCertificates', 'RemoveLegacyMdmResidue', 'RemoveDeviceJoinIdentity', 'RemoveAutopilotProfileResidue', 'RemoveIntuneManagementExtension', 'RemoveNetworkResidue', 'RemoveProvisioningPackages', 'RemovePolicyTattoo', 'RemoveEnrollmentTaskCache', 'RemoveTokenCache', 'WorkingCopyPath', 'ReferenceSha256', 'EvidenceManifestPath', 'CataloguePath', 'CatalogPath', 'ClassRegistryPath', 'StageFirstBootPayload', 'NvramMode', 'StageFirstLogonTask', 'KitchenSink', 'Force'
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-0.9.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-1.0.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -6370,17 +6360,23 @@ function Get-WS2PlanRegistryBinding {
     # are hashed, never modified. (Slice CLASS-REGISTRY-PLANBIND-002.)
     $classRegistryFile = Join-Path $PSScriptRoot 'catalog\classes.json'
     $coverageFile = Join-Path $PSScriptRoot 'state\COVERAGE.json'
+    $firmwareCatalogFile = Join-Path $PSScriptRoot 'catalog\firmware.json'
     if (-not (Test-Path -LiteralPath $classRegistryFile -PathType Leaf)) {
         throw "Offline WS2 Plan: component-class registry not found: '$classRegistryFile'. (PlanFailed)"
     }
     if (-not (Test-Path -LiteralPath $coverageFile -PathType Leaf)) {
         throw "Offline WS2 Plan: coverage artifact not found: '$coverageFile'. (PlanFailed)"
     }
+    if (-not (Test-Path -LiteralPath $firmwareCatalogFile -PathType Leaf)) {
+        throw "Offline WS2 Plan: firmware catalogue not found: '$firmwareCatalogFile'. (PlanFailed)"
+    }
     return [pscustomobject]@{
         ClassRegistryPath = $classRegistryFile
         ClassRegistrySha256 = (Get-Sha256FileHex -Path $classRegistryFile)
         CoveragePath = $coverageFile
         CoverageSha256 = (Get-Sha256FileHex -Path $coverageFile)
+        FirmwareCataloguePath = $firmwareCatalogFile
+        FirmwareCatalogueSha256 = (Get-Sha256FileHex -Path $firmwareCatalogFile)
     }
 }
 
@@ -6412,6 +6408,11 @@ function Assert-WS2PlanRegistryBinding {
     }
     if ($planCoverage -ine $current.CoverageSha256) {
         throw "Offline WS2 Apply refused: coverage artifact hash differs from the reviewed Plan (plan $planCoverage, current $($current.CoverageSha256)). Re-run Plan. (PhaseGate)"
+    }
+    $planFirmware = $null
+    if ($ReviewedPlan.PSObject.Properties['FirmwareCatalogueSha256']) { $planFirmware = [string]$ReviewedPlan.FirmwareCatalogueSha256 }
+    if (-not [string]::IsNullOrWhiteSpace($planFirmware) -and $planFirmware -ine $current.FirmwareCatalogueSha256) {
+        throw "Offline WS2 Apply refused: firmware catalogue hash differs from the reviewed Plan (plan $planFirmware, current $($current.FirmwareCatalogueSha256)). Re-run Plan. (PhaseGate)"
     }
 }
 
@@ -6735,6 +6736,8 @@ function Invoke-WS2OfflineRemediation {
                 ClassRegistrySha256 = $registryBinding.ClassRegistrySha256
                 CoveragePath = $registryBinding.CoveragePath
                 CoverageSha256 = $registryBinding.CoverageSha256
+                FirmwareCataloguePath = $registryBinding.FirmwareCataloguePath
+                FirmwareCatalogueSha256 = $registryBinding.FirmwareCatalogueSha256
                 ApplicableReEnrollmentReduction = @($reductionRows | ForEach-Object { [pscustomobject]$_ })
                 EgressBlockRules = @($egressRules | ForEach-Object { [pscustomobject]$_ })
                 TaskActions = @([pscustomobject]@{
@@ -7785,8 +7788,8 @@ function New-WimServicerFirstBootPayload {
 
         [string] $ServicerSha256 = '',
 
-        [ValidateSet('Off', 'EnrollmentOnly', 'Aggressive')]
-        [string] $NvramMode = 'EnrollmentOnly',
+        [ValidateSet('Off', 'Inventory', 'RecoveryAssessment', 'Compare', 'VerifyLifecycle')]
+        [string] $NvramMode = 'Off',
 
         # W3 opt-in: stage a first-logon scheduled-task XML + standalone marker
         # script into the image. Registration/execution stay UNVERIFIED until
@@ -7824,18 +7827,15 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-0.9.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-1.0.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
-    Never contacts tenant infrastructure. Idempotent via ProgramData\WimServicer\state.json.
-    Bounded wall-clock budget, per-step timeout, one retry maximum, partial failure never
-    aborts independent steps. The SetupComplete.cmd entry point ends in an unconditional
-    exit /b 0 regardless of this script's outcome.
-    NVRAM enumeration prefers the UNDOCUMENTED ntdll export
-    NtEnumerateSystemEnvironmentValuesEx (plural ValuesEx; prompt text names singular
-    NtEnumerateSystemEnvironmentValueEx; claim NVRAM-ENUM-NT-001) and falls back to a
-    curated candidate list plus bcdedit /enum firmware. Absence is claimed only where
-    enumeration or a per-name probe resolved; otherwise it is
-    blocked(unfalsifiable-by-available-artifacts).
+    v8.0.0 SAFE-03 / FW-15 / FW-23: strictly read-only firmware evidence, recovery
+    assessment, snapshot comparison, and administrative lifecycle verification.
+    Never modifies or deletes UEFI/NVRAM variables, never exports raw sensitive or
+    authentication payloads (.bin dumps removed), never executes bcdboot.exe, and
+    never calls undocumented ntdll enumeration APIs. Default -NvramMode is Off.
+    Idempotent via ProgramData\WimServicer\state.json. Bounded wall-clock budget,
+    per-step timeout, one retry maximum; SetupComplete.cmd ends with exit /b 0.
 #>
 [CmdletBinding()]
 param(
@@ -7843,17 +7843,20 @@ param(
     [string] $Config = '',
     [switch] $Audit,
     [switch] $AllowNetworkVerify,
-    [string] $RestoreNvram = '',
-    [string] $RestoreNvramHash = '',
-    [ValidateSet('Off', 'EnrollmentOnly', 'Aggressive')]
-    [string] $NvramMode = 'EnrollmentOnly',
-    [switch] $RepairBoot,
+    [ValidateSet('Off', 'Inventory', 'RecoveryAssessment', 'Compare', 'VerifyLifecycle')]
+    [string] $NvramMode = 'Off',
+    [string] $BaselineObservation = '',
+    [string] $BaselineObservationHash = '',
+    [string] $CurrentObservation = '',
+    [string] $CurrentObservationHash = '',
+    [string] $AdminLifecycleEvidence = '',
+    [switch] $CrossPlatformComparison,
     [string] $Step = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '0.9.0'
+$script:PayloadVersion = '1.0.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -7877,7 +7880,6 @@ $script:StepTimeoutSeconds = 120
 $script:ConfigObject = $null
 $script:NvramModeParamBound = $PSBoundParameters.ContainsKey('NvramMode')
 $script:NvramModeEffective = $NvramMode
-$script:AggressiveAck = $false
 $script:PrivTokenHandle = [IntPtr]::Zero
 $script:PrivilegeEnabled = $false
 $script:NvramApiLoaded = $false
@@ -7991,8 +7993,9 @@ function Write-StateMarker {
 }
 
 function Initialize-NvramApi {
-    # Add-Type guarded: on any compilation failure the payload degrades to the curated
-    # candidate-list probe path instead of aborting. ASCII-only P/Invoke source.
+    # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
+    # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
+    # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
     if ($script:NvramApiLoaded) { return $true }
     $source = @"
 using System;
@@ -8004,8 +8007,6 @@ public static class WimServicerFirmware {
     public struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID Luid; public uint Attributes; }
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern uint GetFirmwareEnvironmentVariableEx(string lpName, string lpGuid, byte[] lpBuffer, uint nSize, out uint lpAttributes);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    public static extern bool SetFirmwareEnvironmentVariableEx(string lpName, string lpGuid, byte[] lpBuffer, uint nSize, uint dwAttributes);
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -8016,8 +8017,6 @@ public static class WimServicerFirmware {
     public static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
     [DllImport("advapi32.dll", SetLastError = true)]
     public static extern bool AdjustTokenPrivileges(IntPtr TokenHandle, bool DisableAllPrivileges, ref TOKEN_PRIVILEGES NewState, uint BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
-    [DllImport("ntdll.dll")]
-    public static extern int NtEnumerateSystemEnvironmentValuesEx(uint InformationClass, byte[] Buffer, ref uint BufferLength);
 }
 "@
     try {
@@ -8029,8 +8028,6 @@ public static class WimServicerFirmware {
 }
 
 function Enable-NvramPrivilege {
-    # SeSystemEnvironmentPrivilege enabled via token adjustment for the NVRAM step only;
-    # released by Disable-NvramPrivilege in the caller's finally.
     if (-not (Initialize-NvramApi)) { return $false }
     if ($script:PrivilegeEnabled) { return $true }
     $token = [IntPtr]::Zero
@@ -8078,419 +8075,435 @@ function Disable-NvramPrivilege {
     $script:PrivilegeEnabled = $false
 }
 
+function Get-UefiAttributeNames {
+    param([uint32] $Attributes)
+    # Decodes all 8 UEFI 2.10 section 8.2.1 attribute bits without inventing unknown meanings.
+    $names = @()
+    if (($Attributes -band 0x00000001) -ne 0) { $names += 'NON_VOLATILE' }
+    if (($Attributes -band 0x00000002) -ne 0) { $names += 'BOOTSERVICE_ACCESS' }
+    if (($Attributes -band 0x00000004) -ne 0) { $names += 'RUNTIME_ACCESS' }
+    if (($Attributes -band 0x00000008) -ne 0) { $names += 'HARDWARE_ERROR_RECORD' }
+    if (($Attributes -band 0x00000010) -ne 0) { $names += 'AUTHENTICATED_WRITE_ACCESS(deprecated)' }
+    if (($Attributes -band 0x00000020) -ne 0) { $names += 'TIME_BASED_AUTHENTICATED_WRITE_ACCESS' }
+    if (($Attributes -band 0x00000040) -ne 0) { $names += 'APPEND_WRITE(unexpected-from-GetVariable)' }
+    if (($Attributes -band 0x00000080) -ne 0) { $names += 'ENHANCED_AUTHENTICATED_ACCESS' }
+    $unknownBits = ([uint32]$Attributes) -band ([uint32]4294967040)
+    if ($unknownBits -ne 0) { $names += ('UNKNOWN_BITS_0x{0:X8}' -f $unknownBits) }
+    return ,$names
+}
+
+function Get-Win32ErrorInfo {
+    param([int] $Code)
+    # Verified Microsoft WinError.h mapping (v8.0.0 FW-08, MS-WINERR-FW-001/1300-001).
+    switch ($Code) {
+        0    { return [ordered]@{ number = 0;    symbol = 'NO_ERROR';                  hex = '0x0000'; classification = 'Success' } }
+        1    { return [ordered]@{ number = 1;    symbol = 'ERROR_INVALID_FUNCTION';    hex = '0x0001'; classification = 'InterfaceUnsupported' } }
+        5    { return [ordered]@{ number = 5;    symbol = 'ERROR_ACCESS_DENIED';       hex = '0x0005'; classification = 'AccessDenied' } }
+        50   { return [ordered]@{ number = 50;   symbol = 'ERROR_NOT_SUPPORTED';       hex = '0x0032'; classification = 'InterfaceUnsupported' } }
+        87   { return [ordered]@{ number = 87;   symbol = 'ERROR_INVALID_PARAMETER';   hex = '0x0057'; classification = 'InvalidRequest' } }
+        122  { return [ordered]@{ number = 122;  symbol = 'ERROR_INSUFFICIENT_BUFFER'; hex = '0x007A'; classification = 'ResourceFailure' } }
+        203  { return [ordered]@{ number = 203;  symbol = 'ERROR_ENVVAR_NOT_FOUND';    hex = '0x00CB'; classification = 'VariableNotObserved' } }
+        1300 { return [ordered]@{ number = 1300; symbol = 'ERROR_NOT_ALL_ASSIGNED';    hex = '0x0514'; classification = 'PrivilegeUnavailable' } }
+        1314 { return [ordered]@{ number = 1314; symbol = 'ERROR_PRIVILEGE_NOT_HELD';  hex = '0x0522'; classification = 'PrivilegeUnavailable' } }
+        1450 { return [ordered]@{ number = 1450; symbol = 'ERROR_NO_SYSTEM_RESOURCES'; hex = '0x05AA'; classification = 'ResourceFailure' } }
+        1460 { return [ordered]@{ number = 1460; symbol = 'ERROR_TIMEOUT';             hex = '0x05B4'; classification = 'Timeout' } }
+        1470 { return [ordered]@{ number = 1470; symbol = 'ERROR_NO_NVRAM_RESOURCES';  hex = '0x05BE'; classification = 'ResourceFailure' } }
+        default { return [ordered]@{ number = $Code; symbol = ('WIN32_' + $Code); hex = ('0x{0:X4}' -f $Code); classification = 'UnknownFailure' } }
+    }
+}
+
 function Get-NvramClassification {
     param([string] $Name, [string] $GuidText)
-    # Classification is mandatory per variable; default is retain. Lists follow the
-    # prompt section 13 plus researched enrollment candidates (claims NVRAM-DEVICELINK-002,
-    # NVRAM-DFCI-VARS-003). No per-vendor prefixes beyond DFCI are researched, so every
-    # other variable stays 'unknown' (inventoried, backed up, retained, reported).
+    # Exact namespace + name policy matching catalog/firmware.json (v8.0.0 FW-05/07/09).
+    # Fixes prior V5 bug: db, dbx, dbt, dbr reside in EFI_IMAGE_SECURITY_DATABASE_GUID
+    # {D719B2CB-3D3A-4596-A3BC-DAD00E67656F} per UEFI 2.10 section 32.8.1.
     $g = $GuidText.ToUpperInvariant()
     $globalGuid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
+    $secDbGuid  = '{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}'
     if ($g -eq $globalGuid) {
-        $bootCritical = @('BootOrder', 'BootNext', 'BootCurrent', 'ConOut', 'ConIn', 'ErrOut', 'Timeout', 'Lang', 'PlatformLang', 'BootOptionSupport')
-        if ($bootCritical -contains $Name) { return 'boot-critical' }
+        $bootMeta = @('BootOrder', 'ConOut', 'ConIn', 'ErrOut', 'Lang')
+        $bootPub  = @('BootNext', 'BootCurrent', 'Timeout', 'PlatformLang', 'BootOptionSupport')
+        if ($bootMeta -contains $Name) {
+            return [ordered]@{ class = 'boot-platform'; protection = 'boot-critical'; sensitivity = 'NonSensitiveMetadata'; policy = 'MetadataOnly'; removal = 'NoSupportedMethodEstablished'; recovery = 'RecoveryRequiresPhysicalAccess' }
+        }
+        if ($bootPub -contains $Name) {
+            return [ordered]@{ class = 'boot-platform'; protection = 'boot-critical'; sensitivity = 'NonSensitiveMetadata'; policy = 'PermittedValue'; removal = 'NoSupportedMethodEstablished'; recovery = 'RecoveryRequiresPhysicalAccess' }
+        }
         $patterns = @('^Boot[0-9A-F]{4}$', '^Key[0-9A-F]{4}$', '^Driver[0-9A-F]{4}$', '^SysPrep[0-9A-F]{4}$', '^PlatformRecovery[0-9A-F]{4}$')
-        foreach ($p in $patterns) { if ($Name -match $p) { return 'boot-critical' } }
-        $secureBoot = @('SecureBoot', 'SetupMode', 'PK', 'KEK', 'db', 'dbx', 'dbDefault', 'dbt', 'dbr')
-        if ($secureBoot -contains $Name) { return 'secure-boot' }
-        return 'unknown'
+        foreach ($p in $patterns) {
+            if ($Name -match $p) {
+                return [ordered]@{ class = 'boot-platform'; protection = 'boot-critical'; sensitivity = 'UnknownSensitivity'; policy = 'MetadataOnly'; removal = 'NoSupportedMethodEstablished'; recovery = 'RecoveryRequiresPhysicalAccess' }
+            }
+        }
+        if (@('SecureBoot', 'SetupMode') -contains $Name) {
+            return [ordered]@{ class = 'secure-boot-state'; protection = 'secure-boot-protected'; sensitivity = 'PublicState'; policy = 'PermittedValue'; removal = 'NoSupportedMethodEstablished'; recovery = 'EvidenceSnapshotOnly' }
+        }
+        if (@('PK', 'KEK', 'dbDefault') -contains $Name) {
+            return [ordered]@{ class = 'secure-boot-database'; protection = 'secure-boot-protected'; sensitivity = 'NonSensitiveMetadata'; policy = 'MetadataOnly'; removal = 'RequiresPhysicalAccess'; recovery = 'RecoveryRequiresVendor' }
+        }
+        return [ordered]@{ class = 'unknown-vendor'; protection = 'retain-default'; sensitivity = 'UnknownSensitivity'; policy = 'MetadataOnly'; removal = 'Unknown'; recovery = 'RecoveryNotEstablished' }
+    }
+    if ($g -eq $secDbGuid) {
+        if (@('db', 'dbx', 'dbt', 'dbr') -contains $Name) {
+            return [ordered]@{ class = 'secure-boot-database'; protection = 'secure-boot-protected'; sensitivity = 'NonSensitiveMetadata'; policy = 'MetadataOnly'; removal = 'RequiresPhysicalAccess'; recovery = 'RecoveryRequiresVendor' }
+        }
+        return [ordered]@{ class = 'unknown-vendor'; protection = 'retain-default'; sensitivity = 'UnknownSensitivity'; policy = 'MetadataOnly'; removal = 'Unknown'; recovery = 'RecoveryNotEstablished' }
     }
     if ($g -eq '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}') {
-        # Windows Autopilot device preparation device association ("Autopilot v2"):
-        # Microsoft's remove-association page lists exactly these four Device Link
-        # variables as the tenant affinity stored in UEFI (claims NVRAM-DEVICELINK-002,
-        # APDP-ASSOC-PERSIST-009). The affinity persists across Windows reset,
-        # OS reinstallation, and removal of enrollment, so these four are the
-        # endpoint-local expression of the association and stay deletion candidates
-        # under EnrollmentOnly; clearing them never unenrolls the service-side
-        # device record (Tier C) and a still-enrolled MDM provider can re-associate.
-        $deviceLink = @('DeviceLinkId', 'DeviceLinkJwtCompressed', 'DeviceLinkJwtLastWrite', 'DeviceLinkCreationTimeUtc')
-        if ($deviceLink -contains $Name) { return 'enrollment-candidate' }
-        return 'unknown'
+        if ($Name -eq 'DeviceLinkJwtCompressed') {
+            return [ordered]@{ class = 'device-association'; protection = 'managed-platform-retain'; sensitivity = 'AuthenticationMaterial'; policy = 'DoNotCollect'; removal = 'RequiresOrganizationAdministrator'; recovery = 'RecoveryRequiresAdministrator' }
+        }
+        if ($Name -eq 'DeviceLinkId') {
+            return [ordered]@{ class = 'device-association'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'RequiresOrganizationAdministrator'; recovery = 'RecoveryRequiresAdministrator' }
+        }
+        if (@('DeviceLinkJwtLastWrite', 'DeviceLinkCreationTimeUtc') -contains $Name) {
+            return [ordered]@{ class = 'device-association'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'MetadataOnly'; removal = 'RequiresOrganizationAdministrator'; recovery = 'RecoveryRequiresAdministrator' }
+        }
+        return [ordered]@{ class = 'unknown-vendor'; protection = 'retain-default'; sensitivity = 'UnknownSensitivity'; policy = 'MetadataOnly'; removal = 'Unknown'; recovery = 'RecoveryNotEstablished' }
     }
-    # Exact GUID+Name allowlist verified from microsoft/mu_feature_dfci DfciPkg/DfciPkg.dec
-    # (no wildcard DFCI_* matching: unresearched vendor DFCI variables stay 'unknown').
-    $dfciVars = @(
-        @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Names = @('UEFISettingsCurrent', 'DfciSettingsCurrent') },
-        @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Names = @('DfciPermissionCurrent') },
-        @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Names = @('DfciIdentityCurrent') },
-        @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Names = @('DfciDeviceIdentifier') }
+    $dfci = @(
+        @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Names = @('UEFISettingsCurrent', 'DfciSettingsCurrent'); Sens = 'RestrictedIdentifier'; Pol = 'MetadataOnly' },
+        @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Names = @('DfciPermissionCurrent'); Sens = 'RestrictedIdentifier'; Pol = 'MetadataOnly' },
+        @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Names = @('DfciIdentityCurrent'); Sens = 'SensitivePayload'; Pol = 'DoNotCollect' },
+        @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Names = @('DfciDeviceIdentifier'); Sens = 'RestrictedIdentifier'; Pol = 'PresenceOnly' }
     )
-    foreach ($entry in $dfciVars) {
-        if ($g -eq $entry.Guid -and ($entry.Names -contains $Name)) { return 'enrollment-candidate' }
+    foreach ($d in $dfci) {
+        if ($g -eq $d.Guid -and ($d.Names -contains $Name)) {
+            return [ordered]@{ class = 'dfci-management'; protection = 'managed-platform-retain'; sensitivity = $d.Sens; policy = $d.Pol; removal = 'RequiresManufacturer'; recovery = 'RecoveryRequiresVendor' }
+        }
     }
-    return 'unknown'
+    return [ordered]@{ class = 'unknown-vendor'; protection = 'retain-default'; sensitivity = 'UnknownSensitivity'; policy = 'MetadataOnly'; removal = 'Unknown'; recovery = 'RecoveryNotEstablished' }
 }
 
-function Get-NvramDeletionDecision {
-    param([string] $Classification, [string] $Mode)
-    if ($Mode -eq 'Off') { return $false }
-    if ($Classification -eq 'enrollment-candidate') { return $true }
-    if ($Classification -eq 'secure-boot' -and $Mode -eq 'Aggressive') { return $true }
-    return $false
-}
-
-function ConvertFrom-NtEnumBuffer {
-    # Parses NtEnumerateSystemEnvironmentValuesEx records in the WDK/phnt
-    # VARIABLE_NAME_AND_VALUE layout (claim NVRAM-ENUM-VALUES-007):
-    # NextEntryOffset@0, ValueOffset@4, ValueLength@8, Attributes@12,
-    # VendorGuid@16, Name@32 (UTF-16LE up to ValueOffset), Value@ValueOffset.
-    # Bounds are enforced per field; any violation throws so the caller can
-    # fall back to the curated probe list instead of trusting a bad parse.
-    param([byte[]] $Buffer, [uint32] $Length)
-    $parsed = @()
-    $pos = 0
-    $limit = [int]$Length
-    while ($pos -lt $limit) {
-        if (($pos + 32) -gt $limit) { throw 'NVRAM record header out of bounds' }
-        $next = [BitConverter]::ToUInt32($Buffer, $pos)
-        $valueOffset = [BitConverter]::ToUInt32($Buffer, $pos + 4)
-        $valueLength = [BitConverter]::ToUInt32($Buffer, $pos + 8)
-        $attributes = [BitConverter]::ToUInt32($Buffer, $pos + 12)
-        $guidBytes = New-Object byte[] 16
-        [Array]::Copy($Buffer, $pos + 16, $guidBytes, 0, 16)
-        $vendorGuid = (New-Object Guid (,$guidBytes)).ToString('B').ToUpperInvariant()
-        if ($valueOffset -lt 32) { throw 'NVRAM record value offset below header size' }
-        $nameStart = $pos + 32
-        $nameEnd = $pos + [int]$valueOffset
-        if ($next -gt 0 -and ($pos + [int]$next) -lt $nameEnd) { $nameEnd = $pos + [int]$next }
-        if ($nameEnd -gt $limit) { $nameEnd = $limit }
-        if ($nameEnd -lt $nameStart) { throw 'NVRAM record name bounds inverted' }
-        $nameBytes = $nameEnd - $nameStart
-        $name = ''
-        if ($nameBytes -gt 0) { $name = [System.Text.Encoding]::Unicode.GetString($Buffer, $nameStart, $nameBytes).TrimEnd([char]0) }
-        $value = New-Object byte[] 0
-        if ($valueLength -gt 0) {
-            $valueStart = $pos + [int]$valueOffset
-            if (($valueStart + [int]$valueLength) -gt $limit) { throw 'NVRAM record value out of bounds' }
-            $value = New-Object byte[] ([int]$valueLength)
-            [Array]::Copy($Buffer, $valueStart, $value, 0, [int]$valueLength)
-        }
-        $parsed += [pscustomobject]@{
-            name       = $name
-            guid       = $vendorGuid
-            attributes = $attributes
-            value      = $value
-            source     = 'nt-enumerate'
-        }
-        if ($next -eq 0) { break }
-        $pos = $pos + [int]$next
-    }
-    return ,$parsed
-}
-
-function Get-NvramEnumeration {
-    # Primary: undocumented NtEnumerateSystemEnvironmentValuesEx with
-    # InformationClass=2 (SystemEnvironmentValueInformation) so every record carries
-    # name+guid+attributes+value (claim NVRAM-ENUM-VALUES-007 supersedes the
-    # InformationClass=1 detail of NVRAM-ENUM-NT-001: class 1 is names-only and the
-    # earlier parser read fields at the wrong offsets, silently degrading discovery
-    # to the curated probe list). Fallback: curated per-name probes (authoritative
-    # per name).
-    # result: method, status, absence_provable, variables (name/guid/attributes/value/source)
-    $result = [ordered]@{ method = 'unavailable'; status = 'not-attempted'; absence_provable = $false; variables = @() }
-    if (Initialize-NvramApi) {
-        try {
-            $length = [uint32]0
-            $st1 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]2, $null, [ref]$length)
-            $parsed = $null
-            $st2 = [int]0
-            $size = [uint32]$length
-            $tried = 0
-            while ($size -gt 0 -and $size -le 33554432 -and $tried -lt 4) {
-                $tried = $tried + 1
-                $buffer = New-Object byte[] ([int]$size)
-                $used = [uint32]$size
-                $st2 = [WimServicerFirmware]::NtEnumerateSystemEnvironmentValuesEx([uint32]2, $buffer, [ref]$used)
-                if ($st2 -ge 0) {
-                    $parsed = ConvertFrom-NtEnumBuffer -Buffer $buffer -Length $used
-                    $length = $used
-                    break
-                }
-                if ($used -le $size) { break }
-                $size = $used
-            }
-            if ($null -ne $parsed) {
-                $result.method = 'nt-enumerate'
-                $result.status = ('nt-status-0x{0:X8}' -f $st2)
-                $result.absence_provable = $true
-                $result.variables = $parsed
-                return $result
-            }
-            if ($tried -gt 0) {
-                $result.status = ('nt-status-0x{0:X8}' -f $st2)
-            }
-            else {
-                $result.status = ('nt-status-0x{0:X8}-no-size' -f $st1)
-            }
-        }
-        catch { $result.status = 'nt-threw:' + $_.Exception.Message }
-    }
-    else { $result.status = 'add-type-unavailable' }
-
-    # Fallback: curated candidate list (claims NVRAM-DEVICELINK-002, NVRAM-DFCI-VARS-003).
-    $probes = @()
-    $globalGuid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
-    foreach ($n in @('BootOrder', 'BootCurrent', 'BootNext', 'Timeout', 'SecureBoot', 'SetupMode', 'PK', 'KEK', 'db', 'dbx')) {
-        $probes += @{ Guid = $globalGuid; Name = $n }
-    }
-    foreach ($n in @('DeviceLinkId', 'DeviceLinkJwtCompressed', 'DeviceLinkJwtLastWrite', 'DeviceLinkCreationTimeUtc')) {
-        $probes += @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = $n }
-    }
-    foreach ($n in @('UEFISettingsCurrent', 'DfciSettingsCurrent')) {
-        $probes += @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = $n }
-    }
-    $probes += @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Name = 'DfciPermissionCurrent' }
-    $probes += @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Name = 'DfciIdentityCurrent' }
-    $probes += @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Name = 'DfciDeviceIdentifier' }
-    $variables = @()
-    $allResolved = $true
-    if (Initialize-NvramApi) {
-        foreach ($probe in $probes) {
-            $size = [uint32]16384
-            $buffer = New-Object byte[] ([int]$size)
-            $attributes = [uint32]0
-            $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx($probe.Name, $probe.Guid, $buffer, $size, [ref]$attributes)
-            if ($read -eq 0) {
-                $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-                if ($err -eq 122) {
-                    $size = [uint32]1048576
-                    $buffer = New-Object byte[] ([int]$size)
-                    $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx($probe.Name, $probe.Guid, $buffer, $size, [ref]$attributes)
-                    $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-                }
-                if ($read -eq 0 -and $err -eq 203) {
-                    $variables += [pscustomobject]@{ name = $probe.Name; guid = $probe.Guid; attributes = 0; value = (New-Object byte[] 0); source = 'probe-absent'; absence = 'proven-absent' }
-                    continue
-                }
-                if ($read -eq 0) {
-                    $allResolved = $false
-                    $variables += [pscustomobject]@{ name = $probe.Name; guid = $probe.Guid; attributes = 0; value = (New-Object byte[] 0); source = 'probe-error'; absence = 'unknown'; error = $err }
-                    continue
-                }
-            }
-            $value = New-Object byte[] ([int]$read)
-            [Array]::Copy($buffer, $value, [int]$read)
-            $variables += [pscustomobject]@{ name = $probe.Name; guid = $probe.Guid; attributes = $attributes; value = $value; source = 'probe'; absence = 'present' }
+function Get-FirmwareTargetIdentity {
+    param([string] $Epoch = 'InitialObservation')
+    $vendor = 'unknown'; $rev = 'unknown'; $mfg = 'unknown'; $model = 'unknown'; $virt = 'Unknown'
+    $osBuild = $null; $osUbr = $null
+    try {
+        $bios = Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop
+        if ($null -ne $bios) {
+            if ($bios.Manufacturer) { $vendor = [string]$bios.Manufacturer }
+            if ($bios.SMBIOSBIOSVersion) { $rev = [string]$bios.SMBIOSBIOSVersion }
         }
     }
-    else { $allResolved = $false }
-    $result.method = 'candidate-probe'
-    $result.status = 'fallback'
-    $result.absence_provable = $allResolved
-    $result.variables = $variables
-    return $result
+    catch { }
+    try {
+        $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        if ($null -ne $cs) {
+            if ($cs.Manufacturer) { $mfg = [string]$cs.Manufacturer }
+            if ($cs.Model) { $model = [string]$cs.Model }
+            if ($cs.Model -match 'Virtual|VMware|KVM|QEMU|Xen|Hyper-V') { $virt = 'VirtualMachine' } else { $virt = 'PhysicalOrUnknown' }
+        }
+    }
+    catch { }
+    try {
+        $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
+        if ($null -ne $cv) {
+            if ($cv.PSObject.Properties['CurrentBuildNumber']) { $osBuild = [string]$cv.CurrentBuildNumber }
+            if ($cv.PSObject.Properties['UBR']) { $osUbr = [string]$cv.UBR }
+        }
+    }
+    catch { }
+    $targetId = ('{0}|{1}|{2}|{3}|{4}' -f $mfg, $model, $vendor, $rev, $env:PROCESSOR_ARCHITECTURE)
+    return [ordered]@{
+        FirmwareTargetId = $targetId; AssociatedTargetId = $null
+        EnvironmentType = $(if ($virt -eq 'VirtualMachine') { 'VirtualFirmware' } else { 'PhysicalHardware' })
+        FirmwareType = 'UEFI-or-Legacy(see-provider-results)'; FirmwareVendor = $vendor; FirmwareRevision = $rev
+        PlatformManufacturer = $mfg; PlatformModel = $model; Architecture = [string]$env:PROCESSOR_ARCHITECTURE
+        BootMode = 'UnknownUntilProviderResolves'; OperatingSystemBuild = $osBuild; OperatingSystemUBR = $osUbr
+        VirtualizationType = $virt; ProviderIdentity = 'WimServicer-FirstBoot-ReadOnly'
+        ProviderVersion = $script:PayloadVersion; ObservationContext = 'SetupComplete-SYSTEM'
+        ObservationEpoch = $Epoch; ObservationTimeUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+        KnownAccessLimitations = @('No supported Windows API enumerates all vendor UEFI variables (FW-11).', 'Get-SecureBootUEFI omits dbr.')
+        EvidenceReferences = @('V8-FW-SAFE03-MIGRATION-001')
+    }
 }
 
 function Get-Sha256StringHex {
-    # Payload-local copy: the emitted script is standalone and must not depend on
-    # servicer-scope functions (the dump/restore steps hash dump text and config
-    # text through this helper at first boot).
-    param(
-        [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string] $Text
-    )
+    param([Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $Text)
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
     $algo = [System.Security.Cryptography.SHA256]::Create()
-    try {
-        return ([System.BitConverter]::ToString($algo.ComputeHash($bytes)) -replace '-', '').ToLowerInvariant()
-    }
+    try { return ([System.BitConverter]::ToString($algo.ComputeHash($bytes)) -replace '-', '').ToLowerInvariant() }
     finally { $algo.Dispose() }
 }
 
-function Get-ValueSha256Hex {
-    param([byte[]] $Bytes)
-    if ($null -eq $Bytes) { $Bytes = New-Object byte[] 0 }
-    $algo = [System.Security.Cryptography.SHA256]::Create()
-    try { return ([System.BitConverter]::ToString($algo.ComputeHash($Bytes))).Replace('-', '').ToLowerInvariant() }
-    finally { $algo.Dispose() }
-}
-
-function Invoke-NvramDumpStep {
+function Invoke-NvramInventoryStep {
+    if ($script:NvramModeEffective -eq 'Off') {
+        return [ordered]@{ status = 'skipped'; detail = 'nvram-mode-off (default safe read-only contract)' }
+    }
+    $target = Get-FirmwareTargetIdentity -Epoch 'InitialObservation'
     $enabled = Enable-NvramPrivilege
+    $providerResults = @(); $observations = @(); $exclusions = @()
+    $inaccessible = @(); $excludedSensitive = @(); $queriedOk = @()
+    $unobservable = @('Key####', 'Driver####', 'SysPrep####', 'PlatformRecovery####', 'Boot#### (beyond bcdedit)', 'Unlisted OEM vendor namespaces')
     try {
-        $enum = Get-NvramEnumeration
-        $entries = @()
-        foreach ($v in @($enum.variables)) {
-            $entries += [ordered]@{
-                name           = $v.name
-                guid           = $v.guid
-                attributes     = [int]$v.attributes
-                size           = @($v.value).Length
-                sha256         = Get-ValueSha256Hex -Bytes $v.value
-                classification = Get-NvramClassification -Name $v.name -GuidText $v.guid
-                absence        = [string]$v.absence
-                source         = $v.source
+        $sbConfirmOk = $false; $sbConfirmState = 'unavailable'
+        if ($null -ne (Get-Command -Name 'Confirm-SecureBootUEFI' -ErrorAction SilentlyContinue)) {
+            try { $sbVal = Confirm-SecureBootUEFI -ErrorAction Stop; $sbConfirmOk = $true; $sbConfirmState = [string]$sbVal; $target.BootMode = 'UEFI' }
+            catch { $sbConfirmState = 'error:' + $_.Exception.Message; $inaccessible += 'Confirm-SecureBootUEFI' }
+        }
+        $providerResults += [ordered]@{
+            ProviderId = 'Confirm-SecureBootUEFI'; ProviderVersion = 'SecureBoot-module'
+            ProviderSupportStatus = $(if ($sbConfirmOk) { 'Supported' } else { 'UnavailableOrUnsupported' })
+            RequestedClasses = @('secure-boot-state'); SupportedClasses = @('secure-boot-state')
+            AttemptedQueries = 1; SuccessfulQueries = $(if ($sbConfirmOk) { 1 } else { 0 })
+            FailedQueries = $(if ($sbConfirmOk) { 0 } else { 1 }); ReturnedMemberCount = $(if ($sbConfirmOk) { 1 } else { 0 })
+            CoverageBoundary = 'Boolean Secure Boot active flag only'; TerminationReason = $sbConfirmState
+            EvidenceReferences = @('MS-PS-CONFIRMSBPOWER-001')
+        }
+        $globalGuid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
+        $secDbGuid  = '{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}'
+        $sbNames = @('SecureBoot', 'SetupMode', 'PK', 'KEK', 'db', 'dbx', 'dbDefault', 'dbt')
+        $sbOkCount = 0; $sbFailCount = 0
+        $hasGetSb = $null -ne (Get-Command -Name 'Get-SecureBootUEFI' -ErrorAction SilentlyContinue)
+        if ($hasGetSb) {
+            foreach ($n in $sbNames) {
+                $g = if (@('db', 'dbx', 'dbt') -contains $n) { $secDbGuid } else { $globalGuid }
+                $cls = Get-NvramClassification -Name $n -GuidText $g
+                try {
+                    $item = Get-SecureBootUEFI -Name $n -ErrorAction Stop
+                    $sbOkCount++; $queriedOk += ($g + ':' + $n)
+                    $byteLen = if ($null -ne $item -and $item.PSObject.Properties['Bytes'] -and $null -ne $item.Bytes) { [int]$item.Bytes.Length } else { 0 }
+                    $permitted = $null; $valStatus = 'MetadataOnly'
+                    if ($cls.policy -eq 'PermittedValue' -and $byteLen -eq 1) {
+                        $b = [int]$item.Bytes[0]
+                        if ($b -eq 0 -or $b -eq 1) { $permitted = $b; $valStatus = 'Observed' } else { $valStatus = 'Malformed' }
+                    }
+                    $observations += [ordered]@{
+                        ObservationId = ('OBS-' + $n); FirmwareTargetId = $target.FirmwareTargetId; ObservationEpoch = $target.ObservationEpoch
+                        FirmwareEntryId = ('FW-SB-' + $n.ToUpperInvariant())
+                        VariableIdentity = [ordered]@{ NamespaceId = $g; ExactVariableName = $n }
+                        Classification = $cls.class; NameEvidence = 'Get-SecureBootUEFI'; NamespaceEvidence = 'UEFI-210'
+                        PresenceObservation = 'Present'; AccessResult = 'Success'; NativeError = (Get-Win32ErrorInfo -Code 0)
+                        ObservedAttributes = [ordered]@{ raw = [string]$item.Attributes }
+                        ObservedDataLength = $byteLen; ValueObservationStatus = $valStatus; PermittedObservedValue = $permitted
+                        SensitivityClass = $cls.sensitivity; CollectionPolicy = $cls.policy
+                        OwnershipAssessment = 'PlatformOwner'; ProtectionClass = $cls.protection
+                        Supportability = 'SupportedReadOnly'; RecoveryAuthority = $cls.recovery; RemovalSupportStatus = $cls.removal
+                        ResidualRisk = 'Read-only observation.'; EvidenceReferences = @('MS-PS-GETSECUREBOOTUEFI-001')
+                    }
+                }
+                catch { $sbFailCount++; $inaccessible += ($g + ':' + $n) }
             }
         }
-        $summary = [ordered]@{
-            method            = $enum.method
-            status            = $enum.status
-            absence_provable  = [bool]$enum.absence_provable
-            variable_count    = $entries.Count
-            privilege_enabled = [bool]$enabled
+        $providerResults += [ordered]@{
+            ProviderId = 'Get-SecureBootUEFI'; ProviderVersion = 'SecureBoot-module'
+            ProviderSupportStatus = $(if ($hasGetSb) { 'Supported' } else { 'Unavailable' })
+            RequestedClasses = @('secure-boot-state', 'secure-boot-database')
+            SupportedClasses = @('secure-boot-state', 'secure-boot-database (omits dbr)')
+            AttemptedQueries = $(if ($hasGetSb) { $sbNames.Count } else { 0 }); SuccessfulQueries = $sbOkCount; FailedQueries = $sbFailCount
+            ReturnedMemberCount = $sbOkCount; CoverageBoundary = 'Accepted Secure Boot names only; dbr omitted'
+            TerminationReason = $(if ($hasGetSb) { 'CompletedCandidateList' } else { 'CmdletUnavailable' })
+            EvidenceReferences = @('MS-PS-GETSECUREBOOTUEFI-001')
         }
-        if ($script:AuditMode) {
-            # Audit performs reads only: classification is computed in memory and reported;
-            # no .bin or dump file is written.
-            return [ordered]@{ status = 'ok'; detail = 'audit-read-only'; data = $summary }
-        }
-        Ensure-PayloadDirectory -Path $script:NvramDir
-        $dumpJsonPath = Join-Path $script:NvramDir ($script:RunId + '.json')
-        if (Test-Path -LiteralPath $dumpJsonPath -PathType Leaf) {
-            $summary['dump'] = 'existing-preserved'
-            $summary['dump_path'] = $dumpJsonPath
-            return [ordered]@{ status = 'ok'; detail = 'dump-exists-preserved'; data = $summary }
-        }
-        $binEntries = @()
-        foreach ($entry in $entries) {
-            $sourceVar = $null
-            foreach ($v in @($enum.variables)) { if ($v.name -eq $entry.name -and $v.guid -eq $entry.guid) { $sourceVar = $v; break } }
-            $safeName = ([string]$entry.name -replace '[^A-Za-z0-9._-]', '_')
-            $binName = $script:RunId + '-' + ([string]$entry.guid -replace '[^A-Za-z0-9]', '') + '-' + $safeName + '.bin'
-            $binPath = Join-Path $script:NvramDir $binName
-            if (-not (Test-Path -LiteralPath $binPath -PathType Leaf)) {
-                $bytes = New-Object byte[] 0
-                if ($null -ne $sourceVar) { $bytes = $sourceVar.value }
-                [System.IO.File]::WriteAllBytes($binPath, $bytes)
+        $candidates = @(
+            @{ Guid = $globalGuid; Name = 'BootOrder' }, @{ Guid = $globalGuid; Name = 'BootCurrent' },
+            @{ Guid = $globalGuid; Name = 'BootNext' },  @{ Guid = $globalGuid; Name = 'Timeout' },
+            @{ Guid = $globalGuid; Name = 'PlatformLang' }, @{ Guid = $globalGuid; Name = 'BootOptionSupport' },
+            @{ Guid = $secDbGuid;  Name = 'dbr' },
+            @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkId' },
+            @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
+            @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
+            @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
+            @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'UEFISettingsCurrent' },
+            @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'DfciSettingsCurrent' },
+            @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Name = 'DfciPermissionCurrent' },
+            @{ Guid = '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'; Name = 'DfciIdentityCurrent' },
+            @{ Guid = '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}'; Name = 'DfciDeviceIdentifier' }
+        )
+        $apiOk = Initialize-NvramApi; $pOk = 0; $pFail = 0
+        foreach ($cand in $candidates) {
+            $cls = Get-NvramClassification -Name $cand.Name -GuidText $cand.Guid
+            if ($cls.policy -eq 'DoNotCollect') {
+                $excludedSensitive += ($cand.Guid + ':' + $cand.Name)
+                $exclusions += [ordered]@{ NamespaceId = $cand.Guid; ExactVariableName = $cand.Name; SensitivityClass = $cls.sensitivity; CollectionPolicy = 'DoNotCollect'; Reason = 'Excluded by DATA-01 / FW-09 / I45' }
+                $observations += [ordered]@{
+                    ObservationId = ('OBS-' + $cand.Name); FirmwareTargetId = $target.FirmwareTargetId; ObservationEpoch = $target.ObservationEpoch
+                    FirmwareEntryId = ('FW-EXCL-' + $cand.Name.ToUpperInvariant())
+                    VariableIdentity = [ordered]@{ NamespaceId = $cand.Guid; ExactVariableName = $cand.Name }
+                    Classification = $cls.class; NameEvidence = 'Catalogue'; NamespaceEvidence = 'Catalogue'
+                    PresenceObservation = 'NotQueriedDoNotCollect'; AccessResult = 'ExcludedSensitive'; NativeError = (Get-Win32ErrorInfo -Code 0)
+                    ObservedAttributes = $null; ObservedDataLength = $null; ValueObservationStatus = 'ExcludedSensitive'; PermittedObservedValue = $null
+                    SensitivityClass = $cls.sensitivity; CollectionPolicy = 'DoNotCollect'
+                    OwnershipAssessment = 'RequiresExternalEvidence'; ProtectionClass = $cls.protection
+                    Supportability = 'ExcludedByPolicy'; RecoveryAuthority = $cls.recovery; RemovalSupportStatus = $cls.removal
+                    ResidualRisk = 'Sensitive payload intentionally excluded.'; EvidenceReferences = @('V8-FW-SAFE03-MIGRATION-001')
+                }
+                continue
             }
-            $entry['bin_file'] = $binName
-            $binEntries += $entry
-        }
-        $dump = [ordered]@{
-            schema           = 'wimservicer-nvram-dump/1'
-            run_id           = $script:RunId
-            payload_version  = $script:PayloadVersion
-            self_hash        = $script:SelfHash
-            servicer_sha256  = $script:ServicerSha256
-            generated_utc    = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-            enumeration      = $summary
-            variables        = $binEntries
-        }
-        $dumpJson = $dump | ConvertTo-Json -Depth 8
-        Write-JsonFileAtomic -Path $dumpJsonPath -Json $dumpJson
-        $dumpSha = Get-Sha256StringHex -Text $dumpJson
-        [System.IO.File]::WriteAllText($dumpJsonPath + '.sha256', $dumpSha + [char]10, (New-Object System.Text.UTF8Encoding($false)))
-        $summary['dump'] = 'written'
-        $summary['dump_path'] = $dumpJsonPath
-        $summary['dump_sha256'] = $dumpSha
-        return [ordered]@{ status = 'ok'; detail = 'dump-written'; data = $summary }
-    }
-    finally { Disable-NvramPrivilege }
-}
-
-function Get-Win32ErrorName {
-    param([int] $Code)
-    # Documented Win32 codes recorded verbatim per prompt section 13.
-    if ($Code -eq 0) { return 'NO_ERROR' }
-    if ($Code -eq 203) { return 'ERROR_ENVVAR_NOT_FOUND' }
-    if ($Code -eq 1450) { return 'ERROR_NO_SYSTEM_RESOURCES' }
-    if ($Code -eq 50) { return 'ERROR_NOT_SUPPORTED' }
-    if ($Code -eq 87) { return 'ERROR_INVALID_PARAMETER' }
-    if ($Code -eq 5) { return 'ERROR_ACCESS_DENIED' }
-    return 'WIN32_' + $Code
-}
-
-function Remove-NvramVariableEntry {
-    param($Entry)
-    # Deletion is attempted with a zero-length SetFirmwareEnvironmentVariableEx using the
-    # variable's recorded attributes (UNVERIFIED community-consistent mechanism, claim
-    # NVRAM-DELETE-ZERO-005). Success is only reported after readback proves absence.
-    $attributes = [uint32]$Entry.attributes
-    $set = [WimServicerFirmware]::SetFirmwareEnvironmentVariableEx([string]$Entry.name, [string]$Entry.guid, $null, [uint32]0, $attributes)
-    $win32 = 0
-    if (-not $set) { $win32 = [Runtime.InteropServices.Marshal]::GetLastWin32Error() }
-    $win32Name = Get-Win32ErrorName -Code $win32
-    $verifySize = [uint32]4096
-    $verifyBuffer = New-Object byte[] ([int]$verifySize)
-    $verifyAttributes = [uint32]0
-    $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx([string]$Entry.name, [string]$Entry.guid, $verifyBuffer, $verifySize, [ref]$verifyAttributes)
-    if ($read -eq 0) {
-        $readErr = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-        $readName = Get-Win32ErrorName -Code $readErr
-        if ($readErr -eq 203) { return [ordered]@{ outcome = 'deleted-verified'; win32_set = $win32; win32_set_name = $win32Name; win32_read = 203; win32_read_name = 'ERROR_ENVVAR_NOT_FOUND' } }
-        return [ordered]@{ outcome = 'blocked'; win32_set = $win32; win32_set_name = $win32Name; win32_read = $readErr; win32_read_name = $readName; detail = ('post-delete readback ' + $readName + ' (' + $readErr + ')') }
-    }
-    $detail = 'variable still present after delete attempt'
-    if (-not $set) { $detail = 'SetFirmwareEnvironmentVariableEx failed ' + $win32Name + ' (' + $win32 + '); variable still present' }
-    return [ordered]@{ outcome = 'delete-not-confirmed'; win32_set = $win32; win32_set_name = $win32Name; win32_read = 0; win32_read_name = 'NO_ERROR'; detail = $detail }
-}
-
-function Invoke-NvramCleanupStep {
-    if (-not (Initialize-NvramApi)) {
-        return [ordered]@{ status = 'blocked'; detail = 'nvram-api-unavailable: Add-Type P/Invoke compilation failed; no NVRAM action attempted' }
-    }
-    $dumpJsonPath = Join-Path $script:NvramDir ($script:RunId + '.json')
-    if (-not $script:AuditMode) {
-        if (-not (Test-Path -LiteralPath $dumpJsonPath -PathType Leaf)) {
-            return [ordered]@{ status = 'blocked'; detail = 'blocked-no-prerequisite-dump: run the nvram_dump step first (dump-before-delete is mandatory)' }
-        }
-    }
-    $enabled = Enable-NvramPrivilege
-    try {
-        $enum = Get-NvramEnumeration
-        $mode = $script:NvramModeEffective
-        $planned = @()
-        $outcomes = @()
-        foreach ($v in @($enum.variables)) {
-            $class = Get-NvramClassification -Name $v.name -GuidText $v.guid
-            $shouldDelete = Get-NvramDeletionDecision -Classification $class -Mode $mode
-            $record = [ordered]@{ name = $v.name; guid = $v.guid; classification = $class; action = 'keep'; absence = [string]$v.absence }
-            if ($shouldDelete) {
-                $record['action'] = 'delete'
-                $planned += $record
-                if ($script:AuditMode) {
-                    $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = 'audit-planned' }
-                    Write-PayloadEvidence -Level 'info' -Message ('nvram audit plan: delete ' + $v.name + ' (' + $class + ')') -Data $record
-                    continue
-                }
-                if ([string]$v.absence -eq 'proven-absent' -or [string]$v.source -eq 'probe-absent') {
-                    # Already proven absent by the probe enumeration: no firmware write is
-                    # attempted and the outcome is recorded as already-absent, never as a
-                    # deletion that did not happen.
-                    $record['outcome'] = 'already-absent'
-                    $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = 'already-absent' }
-                    Write-PayloadEvidence -Level 'info' -Message ('nvram delete skipped ' + $v.name + ': already absent') -Data $record
-                    continue
-                }
-                $outcome = Remove-NvramVariableEntry -Entry $v
-                $record['outcome'] = $outcome.outcome
-                $outcomes += [ordered]@{ name = $v.name; guid = $v.guid; outcome = $outcome.outcome; win32_set = $outcome.win32_set; win32_set_name = $outcome.win32_set_name }
-                Write-PayloadEvidence -Level 'info' -Message ('nvram delete ' + $v.name + ': ' + $outcome.outcome) -Data $record
+            if (-not $apiOk) { $pFail++; $inaccessible += ($cand.Guid + ':' + $cand.Name); continue }
+            $buf = New-Object byte[] 16384; $attrs = [uint32]0
+            $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx($cand.Name, $cand.Guid, $buf, [uint32]16384, [ref]$attrs)
+            $errCode = if ($read -eq 0) { [Runtime.InteropServices.Marshal]::GetLastWin32Error() } else { 0 }
+            $errInfo = Get-Win32ErrorInfo -Code $errCode
+            if ($read -eq 0 -and $errCode -eq 203) {
+                $pOk++; $queriedOk += ($cand.Guid + ':' + $cand.Name); $presence = 'NotObservedInProviderScope'; $access = 'VariableNotObserved'; $valStatus = 'MetadataOnly'
+            }
+            elseif ($read -eq 0) {
+                $pFail++; $inaccessible += ($cand.Guid + ':' + $cand.Name); $presence = 'Inaccessible'; $access = $errInfo.classification; $valStatus = 'NotAccessible'
             }
             else {
-                Write-PayloadEvidence -Level 'info' -Message ('nvram retain ' + $v.name + ' (' + $class + ')') -Data $record
+                $pOk++; $queriedOk += ($cand.Guid + ':' + $cand.Name); $presence = 'Present'; $access = 'Success'; $valStatus = 'MetadataOnly'
+            }
+            $observations += [ordered]@{
+                ObservationId = ('OBS-' + $cand.Name); FirmwareTargetId = $target.FirmwareTargetId; ObservationEpoch = $target.ObservationEpoch
+                FirmwareEntryId = ('FW-CAND-' + $cand.Name.ToUpperInvariant())
+                VariableIdentity = [ordered]@{ NamespaceId = $cand.Guid; ExactVariableName = $cand.Name }
+                Classification = $cls.class; NameEvidence = 'Catalogue'; NamespaceEvidence = 'Catalogue'
+                PresenceObservation = $presence; AccessResult = $access; NativeError = $errInfo
+                ObservedAttributes = [ordered]@{ raw = $attrs; decoded = (Get-UefiAttributeNames -Attributes $attrs) }
+                ObservedDataLength = $(if ($read -gt 0) { [int]$read } else { $null })
+                ValueObservationStatus = $valStatus; PermittedObservedValue = $null
+                SensitivityClass = $cls.sensitivity; CollectionPolicy = $cls.policy
+                OwnershipAssessment = 'RequiresExternalEvidence'; ProtectionClass = $cls.protection
+                Supportability = 'ReadOnlyCandidateProbe'; RecoveryAuthority = $cls.recovery; RemovalSupportStatus = $cls.removal
+                ResidualRisk = 'Candidate-list observation never proves store-wide absence (FW-11/I48).'; EvidenceReferences = @('MS-WIN32-GETFWVAREX-001')
             }
         }
+        $providerResults += [ordered]@{
+            ProviderId = 'GetFirmwareEnvironmentVariableExW'; ProviderVersion = 'kernel32.dll'
+            ProviderSupportStatus = $(if ($apiOk) { 'CandidateListOnly' } else { 'Unavailable' })
+            RequestedClasses = @('boot-platform', 'secure-boot-database(dbr)', 'device-association', 'dfci-management')
+            SupportedClasses = @('NamedCataloguedCandidatesOnly')
+            AttemptedQueries = ($pOk + $pFail); SuccessfulQueries = $pOk; FailedQueries = $pFail
+            ReturnedMemberCount = $pOk; CoverageBoundary = 'Named non-sensitive candidates only; NEVER full-store enumeration'
+            TerminationReason = $(if ($apiOk) { 'CompletedCandidateList' } else { 'AddTypeUnavailable' })
+            EvidenceReferences = @('MS-WIN32-GETFWVAREX-001', 'MS-WINERR-FW-001')
+        }
+        $coverage = [ordered]@{
+            RequestedScope = @('boot-platform', 'secure-boot-state', 'secure-boot-database', 'device-association', 'dfci-management')
+            KnownCandidateScope = @($candidates | ForEach-Object { $_.Guid + ':' + $_.Name })
+            SupportedProviderScope = @('Confirm-SecureBootUEFI', 'Get-SecureBootUEFI(no dbr)', 'bcdedit /enum firmware', 'GetFirmwareEnvironmentVariableExW(candidates)')
+            ObservedNamespaceScope = @($globalGuid, $secDbGuid, '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}', '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}', '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}', '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}', '{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}')
+            SuccessfullyQueriedScope = $queriedOk; InaccessibleScope = $inaccessible; ExcludedSensitiveScope = $excludedSensitive
+            UnobservableScope = $unobservable; CoverageClassification = $(if ($queriedOk.Count -gt 0) { 'CandidateListOnly' } else { 'Unavailable' })
+        }
         $summary = [ordered]@{
-            method            = $enum.method
-            enumeration       = $enum.status
-            absence_provable  = [bool]$enum.absence_provable
-            mode              = $mode
-            planned_deletes   = $planned.Count
-            outcomes          = $outcomes
-            privilege_enabled = [bool]$enabled
+            mode = $script:NvramModeEffective; coverage_classification = $coverage.CoverageClassification
+            privilege_enabled = [bool]$enabled; observation_count = $observations.Count
+            excluded_sensitive_count = $excludedSensitive.Count; inaccessible_count = $inaccessible.Count
         }
-        if (-not $enum.absence_provable) {
-            $summary['absence_note'] = 'blocked(unfalsifiable-by-available-artifacts): enumeration unavailable; absence not claimed for unprobed variables'
+        if ($script:AuditMode) { return [ordered]@{ status = 'ok'; detail = 'audit-read-only-no-files'; data = $summary } }
+        $runDir = Join-Path $script:NvramDir $script:RunId
+        Ensure-PayloadDirectory -Path $runDir
+        $invDoc = [ordered]@{
+            schema_version = 'firmware-observation/1.0'; runtime_run_id = $script:RunId; firmware_catalogue_version = '1.0.0'
+            firmware_catalogue_sha256 = $(if ($script:ConfigObject -and $script:ConfigObject.PSObject.Properties['firmware_catalogue_sha256']) { [string]$script:ConfigObject.firmware_catalogue_sha256 } else { '0' * 64 })
+            firmware_target = $target; coverage_dimensions = $coverage; provider_results = $providerResults
+            observations = $observations; exclusions = $exclusions
+            residuals = @('Candidate-list enumeration never establishes store-wide absence (FW-11/I48).', 'No raw firmware payload (.bin) or AuthenticationMaterial exported (DATA-01/FW-09/I45).')
         }
-        if ($script:AuditMode) { return [ordered]@{ status = 'ok'; detail = 'audit-read-only'; data = $summary } }
-        $deleted = @($outcomes | Where-Object { $_.outcome -eq 'deleted-verified' }).Count
-        $alreadyAbsent = @($outcomes | Where-Object { $_.outcome -eq 'already-absent' }).Count
-        $blocked = @($outcomes | Where-Object { $_.outcome -ne 'deleted-verified' -and $_.outcome -ne 'already-absent' }).Count
-        # Not-confirmed deletions are recorded outcomes (firmware-locked or write-protected
-        # variables stay with their exact error), never a simulated success. Report
-        # 'blocked' when no planned variable ended absent, 'partial' when mixed, and 'ok'
-        # only when every planned deletion verified absent (deleted or already absent).
-        $satisfied = $deleted + $alreadyAbsent
-        $nvramStatus = 'ok'
-        if ($planned.Count -gt 0 -and $satisfied -eq 0) { $nvramStatus = 'blocked' }
-        elseif ($satisfied -gt 0 -and $blocked -gt 0) { $nvramStatus = 'partial' }
-        $detail = ('deleted-verified=' + $deleted + '; already-absent=' + $alreadyAbsent + '; not-confirmed=' + $blocked)
-        return [ordered]@{ status = $nvramStatus; detail = $detail; data = $summary }
+        $invJson = $invDoc | ConvertTo-Json -Depth 10
+        Write-JsonFileAtomic -Path (Join-Path $runDir 'inventory.json') -Json $invJson
+        Write-JsonFileAtomic -Path (Join-Path $runDir 'coverage.json') -Json ($coverage | ConvertTo-Json -Depth 6)
+        Write-JsonFileAtomic -Path (Join-Path $runDir 'provider-results.json') -Json ($providerResults | ConvertTo-Json -Depth 6)
+        $jsonlLines = if ($observations.Count -gt 0) { (($observations | ForEach-Object { $_ | ConvertTo-Json -Compress -Depth 8 }) -join [char]10) + [char]10 } else { '' }
+        [System.IO.File]::WriteAllText((Join-Path $runDir 'observations.jsonl'), $jsonlLines, (New-Object System.Text.UTF8Encoding($false)))
+        $invSha = Get-Sha256StringHex -Text $invJson
+        $pkgManifest = [ordered]@{ schema = 'wimservicer-firmware-package/1'; run_id = $script:RunId; inventory_sha256 = $invSha; files = @('inventory.json', 'coverage.json', 'observations.jsonl', 'provider-results.json', 'manifest.json'); raw_binary_dumps = $false; snapshot_classification = 'EvidenceSnapshotOnly' }
+        Write-JsonFileAtomic -Path (Join-Path $runDir 'manifest.json') -Json ($pkgManifest | ConvertTo-Json -Depth 6)
+        $summary['package_dir'] = $runDir; $summary['inventory_sha256'] = $invSha
+        return [ordered]@{ status = 'ok'; detail = 'inventory-written-readonly'; data = $summary }
     }
     finally { Disable-NvramPrivilege }
+}
+
+function Invoke-NvramRecoveryAssessmentStep {
+    if ($script:NvramModeEffective -notin @('Inventory', 'RecoveryAssessment')) {
+        return [ordered]@{ status = 'skipped'; detail = ('recovery-assessment-skipped-mode-' + $script:NvramModeEffective) }
+    }
+    $assessment = [ordered]@{
+        schema = 'wimservicer-firmware-recovery-assessment/1'; run_id = $script:RunId
+        snapshot_classification = 'EvidenceSnapshotOnly'; automated_restoration_supported = $false
+        objects = @(
+            [ordered]@{ id = 'REC-FW-SNAPSHOT'; restoration_support = 'EvidenceSnapshotOnly'; authority = 'LocalOperator'; physical_access = $false },
+            [ordered]@{ id = 'REC-FW-BOOT-ENTRIES'; restoration_support = 'RecoveryRequiresPhysicalAccess'; authority = 'PlatformOwner'; physical_access = $true },
+            [ordered]@{ id = 'REC-FW-SECUREBOOT'; restoration_support = 'RecoveryRequiresVendor'; authority = 'OEMOrPlatformOwner'; physical_access = $true },
+            [ordered]@{ id = 'REC-FW-C32-DEVICELINK'; restoration_support = 'RecoveryRequiresAdministrator'; authority = 'OrganizationAdmin'; physical_access = $false },
+            [ordered]@{ id = 'REC-FW-C33-DFCI'; restoration_support = 'RecoveryRequiresVendor'; authority = 'OrganizationAdminAndOEM'; physical_access = $true }
+        )
+    }
+    if (-not $script:AuditMode) {
+        $runDir = Join-Path $script:NvramDir $script:RunId
+        Ensure-PayloadDirectory -Path $runDir
+        Write-JsonFileAtomic -Path (Join-Path $runDir 'recovery-assessment.json') -Json ($assessment | ConvertTo-Json -Depth 6)
+    }
+    return [ordered]@{ status = 'ok'; detail = 'recovery-assessment-readonly'; data = $assessment }
+}
+
+function Invoke-NvramCompareStep {
+    if ([string]::IsNullOrWhiteSpace($BaselineObservation) -or [string]::IsNullOrWhiteSpace($CurrentObservation)) {
+        Write-PayloadEvidence -Level 'error' -Message 'Compare refused: -BaselineObservation and -CurrentObservation are required' -Data $null
+        return 1
+    }
+    if ([string]::IsNullOrWhiteSpace($BaselineObservationHash) -or [string]::IsNullOrWhiteSpace($CurrentObservationHash)) {
+        Write-PayloadEvidence -Level 'error' -Message 'Compare refused: SHA-256 hashes are required' -Data $null
+        return 1
+    }
+    if (-not (Test-Path -LiteralPath $BaselineObservation -PathType Leaf) -or -not (Test-Path -LiteralPath $CurrentObservation -PathType Leaf)) {
+        Write-PayloadEvidence -Level 'error' -Message 'Compare refused: observation file missing' -Data $null
+        return 1
+    }
+    $bRaw = [System.IO.File]::ReadAllText($BaselineObservation); $cRaw = [System.IO.File]::ReadAllText($CurrentObservation)
+    $bSha = Get-Sha256StringHex -Text $bRaw; $cSha = Get-Sha256StringHex -Text $cRaw
+    if ($bSha -ne $BaselineObservationHash.Trim().ToLowerInvariant() -or $cSha -ne $CurrentObservationHash.Trim().ToLowerInvariant()) {
+        Write-PayloadEvidence -Level 'error' -Message 'Compare refused: SnapshotHashMismatch' -Data @{ baseline_sha = $bSha; current_sha = $cSha }
+        return 1
+    }
+    $bDoc = $bRaw | ConvertFrom-Json; $cDoc = $cRaw | ConvertFrom-Json
+    $compat = 'Compatible'
+    if ($bDoc.firmware_target.FirmwareTargetId -ne $cDoc.firmware_target.FirmwareTargetId) {
+        if (-not $CrossPlatformComparison) { Write-PayloadEvidence -Level 'error' -Message 'Compare refused: IncompatibleTarget without -CrossPlatformComparison' -Data $null; return 1 }
+        $compat = 'IncompatibleTarget'
+    }
+    elseif ($bDoc.firmware_target.FirmwareRevision -ne $cDoc.firmware_target.FirmwareRevision) { $compat = 'RevisionChanged' }
+    $bMap = @{}; foreach ($o in @($bDoc.observations)) { $bMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    $cMap = @{}; foreach ($o in @($cDoc.observations)) { $cMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    $diffs = @()
+    foreach ($k in @(@($bMap.Keys) + @($cMap.Keys) | Sort-Object -Unique)) {
+        $parts = $k -split '\|', 2; $b = $bMap[$k]; $c = $cMap[$k]
+        if ($null -eq $b) { $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation }
+        elseif ($null -eq $c) { $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot' }
+        elseif ($b.AccessResult -ne $c.AccessResult) { $cls = 'AccessChanged'; $bs = [string]$b.AccessResult; $cs = [string]$c.AccessResult }
+        elseif ($b.PresenceObservation -eq $c.PresenceObservation) { $cls = 'Unchanged'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
+        else { $cls = 'UnexpectedChange'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
+        $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $compat }
+    }
+    $cmp = [ordered]@{
+        schema_version = 'firmware-comparison/1.0'; comparison_id = ('CMP-' + $script:RunId)
+        cross_platform_comparison = [bool]$CrossPlatformComparison
+        baseline_snapshot_sha256 = $bSha; current_snapshot_sha256 = $cSha
+        baseline_firmware_target_id = [string]$bDoc.firmware_target.FirmwareTargetId
+        current_firmware_target_id = [string]$cDoc.firmware_target.FirmwareTargetId
+        baseline_epoch = [string]$bDoc.firmware_target.ObservationEpoch; current_epoch = [string]$cDoc.firmware_target.ObservationEpoch
+        compatibility_status = $compat; variable_diffs = $diffs; lifecycle_verifications = @()
+        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @(); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
+        residuals = @('Comparison is strictly read-only.')
+    }
+    if (-not $script:AuditMode) {
+        $runDir = Join-Path $script:NvramDir $script:RunId
+        Ensure-PayloadDirectory -Path $runDir
+        Write-JsonFileAtomic -Path (Join-Path $runDir 'comparison.json') -Json ($cmp | ConvertTo-Json -Depth 8)
+    }
+    return 0
+}
+
+function Invoke-NvramLifecycleVerifyStep {
+    if ([string]::IsNullOrWhiteSpace($AdminLifecycleEvidence) -or -not (Test-Path -LiteralPath $AdminLifecycleEvidence -PathType Leaf)) {
+        Write-PayloadEvidence -Level 'error' -Message 'VerifyLifecycle refused: -AdminLifecycleEvidence JSON is required' -Data $null
+        return 1
+    }
+    $ev = [System.IO.File]::ReadAllText($AdminLifecycleEvidence) | ConvertFrom-Json
+    $outcome = 'RemovalOutcomeInconclusive'
+    if ($ev.PSObject.Properties['pre_presence'] -and $ev.PSObject.Properties['post_presence'] -and $ev.PSObject.Properties['authorized_operation_completed']) {
+        $pre = [string]$ev.pre_presence; $post = [string]$ev.post_presence; $done = [bool]$ev.authorized_operation_completed
+        if (-not $done) { $outcome = 'RemovalVerificationPending' }
+        elseif ($pre -eq 'Present' -and $post -eq 'NotObservedInProviderScope') { $outcome = 'RemovalVerifiedWithinScope' }
+        elseif ($pre -eq 'Present' -and $post -eq 'Present') { $outcome = 'ResidualStateObserved' }
+        elseif ($pre -eq 'NotObservedInProviderScope' -and $post -eq 'Present') { $outcome = 'StateReappeared' }
+    }
+    Write-PayloadEvidence -Level 'info' -Message ('lifecycle verification outcome: ' + $outcome) -Data @{ outcome = $outcome }
+    return 0
 }
 
 function Invoke-BcdEditEnumStep {
@@ -8613,187 +8626,6 @@ function Invoke-NetworkVerifyStep {
     return [ordered]@{ status = 'ok'; detail = ('targets=' + $results.Count); data = @{ results = $results } }
 }
 
-function Invoke-BootRepairStep {
-    # Optional bcdboot repair; never run unless -RepairBoot was passed explicitly.
-    if ($script:AuditMode) { return [ordered]@{ status = 'ok'; detail = 'audit-planned'; data = @{ would_run = 'bcdboot.exe <SystemRoot>' } } }
-    $exe = Join-Path $env:SystemRoot 'System32\bcdboot.exe'
-    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return [ordered]@{ status = 'blocked'; detail = 'bcdboot-not-present' } }
-    $outFile = Join-Path $env:TEMP ('wimservicer-bcdboot-' + [Guid]::NewGuid().ToString('N') + '.txt')
-    $errFile = Join-Path $env:TEMP ('wimservicer-bcdboot-' + [Guid]::NewGuid().ToString('N') + '.err')
-    try {
-        $argList = [string[]]@(('"{0}"' -f $env:SystemRoot))
-        $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
-        $text = ''
-        if (Test-Path -LiteralPath $outFile -PathType Leaf) {
-            $raw = [System.IO.File]::ReadAllText($outFile)
-            if ($raw.Length -gt 32768) { $raw = $raw.Substring(0, 32768) }
-            $text = $raw
-        }
-        $errText = ''
-        if (Test-Path -LiteralPath $errFile -PathType Leaf) {
-            $errRaw = [System.IO.File]::ReadAllText($errFile)
-            if ($errRaw.Length -gt 4096) { $errRaw = $errRaw.Substring(0, 4096) }
-            $errText = $errRaw.Trim()
-        }
-        $status = 'ok'
-        $detail = 'bcdboot exit=' + $proc.ExitCode
-        if ($proc.ExitCode -ne 0) {
-            $status = 'failed'
-            if ($errText) { $detail = $detail + '; stderr=' + $errText }
-        }
-        return [ordered]@{ status = $status; detail = $detail; data = @{ output = $text; stderr = $errText } }
-    }
-    catch { return [ordered]@{ status = 'failed'; detail = ('bcdboot failed: ' + $_.Exception.Message) } }
-    finally {
-        try { if (Test-Path -LiteralPath $outFile) { Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue } } catch { }
-        try { if (Test-Path -LiteralPath $errFile) { Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue } } catch { }
-    }
-}
-
-function Invoke-NvramRestoreMode {
-    # Documented payload mode -RestoreNvram <dump.json> with -RestoreNvramHash
-    # <sha256> (required for a real restore; review P2-8): verifies the
-    # operator-supplied dump hash, refuses boot-critical variables and bin content
-    # mismatches, restores each recorded variable, and reports content-verified
-    # readback per variable (review P1-5).
-    if (-not (Initialize-NvramApi)) {
-        Write-PayloadEvidence -Level 'error' -Message 'restore refused: nvram P/Invoke api unavailable' -Data $null
-        return 1
-    }
-    $dumpPath = $RestoreNvram
-    if (-not (Test-Path -LiteralPath $dumpPath -PathType Leaf)) {
-        Write-PayloadEvidence -Level 'error' -Message ('restore refused: dump not found ' + $dumpPath) -Data $null
-        return 1
-    }
-    $dumpText = Get-Content -LiteralPath $dumpPath -Raw
-    # Operator-supplied dump hash (review P2-8): the companion .sha256 travels with
-    # the dump and is equally editable, so a real restore also requires the operator
-    # to present the expected SHA-256 of the dump file (from their own record or the
-    # first-boot evidence). Audit is read-only and stays runnable without it.
-    $dumpContentSha = Get-Sha256StringHex -Text $dumpText
-    if (-not [string]::IsNullOrWhiteSpace($RestoreNvramHash)) {
-        if ($dumpContentSha -ne $RestoreNvramHash.Trim().ToLowerInvariant()) {
-            Write-PayloadEvidence -Level 'error' -Message 'restore refused: dump sha256 does not match -RestoreNvramHash' -Data @{ expected = $RestoreNvramHash; actual = $dumpContentSha }
-            return 1
-        }
-    }
-    elseif (-not $script:AuditMode) {
-        Write-PayloadEvidence -Level 'error' -Message 'restore refused: -RestoreNvramHash is required (supply the SHA-256 of the dump file; the companion .sha256 alone is not an operator assertion)' -Data @{ dump_sha256 = $dumpContentSha }
-        return 1
-    }
-    $companion = $dumpPath + '.sha256'
-    if (Test-Path -LiteralPath $companion -PathType Leaf) {
-        $expected = (Get-Content -LiteralPath $companion -Raw).Trim()
-        $actual = Get-Sha256StringHex -Text $dumpText
-        if ($actual -ne $expected) {
-            Write-PayloadEvidence -Level 'error' -Message 'restore refused: dump sha256 mismatch' -Data @{ expected = $expected; actual = $actual }
-            return 1
-        }
-    }
-    else {
-        Write-PayloadEvidence -Level 'warn' -Message 'restore proceeding without companion dump hash (unverifiable dump)' -Data $null
-    }
-    $dump = $null
-    try { $dump = $dumpText | ConvertFrom-Json }
-    catch { Write-PayloadEvidence -Level 'error' -Message ('restore refused: dump json invalid ' + $_.Exception.Message) -Data $null; return 1 }
-    $entries = @()
-    if ($null -ne $dump -and $dump.PSObject.Properties['variables']) { $entries = @($dump.variables) }
-    if ($script:AuditMode) {
-        Write-PayloadEvidence -Level 'info' -Message ('restore audit: would restore ' + $entries.Count + ' variables from ' + $dumpPath) -Data $null
-        foreach ($e in $entries) { Write-PayloadEvidence -Level 'info' -Message ('restore audit plan: ' + [string]$e.name + ' @ ' + [string]$e.guid) -Data $null }
-        return 0
-    }
-    $enabled = Enable-NvramPrivilege
-    $restored = 0
-    $blocked = 0
-    try {
-        foreach ($e in $entries) {
-            $binName = ''
-            if ($e.PSObject.Properties['bin_file']) { $binName = [string]$e.bin_file }
-            if ([string]::IsNullOrWhiteSpace($binName)) { $blocked = $blocked + 1; Write-PayloadEvidence -Level 'warn' -Message ('restore blocked (no bin_file): ' + [string]$e.name) -Data $null; continue }
-            $binPath = Join-Path (Split-Path -Parent $dumpPath) $binName
-            if (-not (Test-Path -LiteralPath $binPath -PathType Leaf)) { $blocked = $blocked + 1; Write-PayloadEvidence -Level 'warn' -Message ('restore blocked (bin missing): ' + [string]$e.name) -Data $null; continue }
-            $entryClassification = ''
-            if ($e.PSObject.Properties['classification']) { $entryClassification = [string]$e.classification }
-            if ([string]::IsNullOrWhiteSpace($entryClassification)) { $entryClassification = Get-NvramClassification -Name ([string]$e.name) -GuidText ([string]$e.guid) }
-            if ($entryClassification -eq 'boot-critical') {
-                # Boot-critical variables are never restored (review P2-8): a stale or
-                # hostile dump must not be able to rewrite BootOrder and brick the
-                # machine; configure those from firmware setup instead. secure-boot
-                # variables stay restorable because spec section 13 keeps that Tier-B
-                # reversibility path and the dump hash gate already ran above.
-                $blocked = $blocked + 1
-                Write-PayloadEvidence -Level 'warn' -Message ('restore refused (boot-critical variable): ' + [string]$e.name) -Data @{ classification = $entryClassification }
-                continue
-            }
-            $bytes = [System.IO.File]::ReadAllBytes($binPath)
-            $expectedValueSha = ''
-            if ($e.PSObject.Properties['sha256']) { $expectedValueSha = ([string]$e.sha256).ToLowerInvariant() }
-            if (-not [string]::IsNullOrWhiteSpace($expectedValueSha)) {
-                # Bin content must match the value hash recorded at dump time (review
-                # P1-5): refuse a swapped or edited .bin before writing it anywhere.
-                $binShaAlgo = [System.Security.Cryptography.SHA256]::Create()
-                try { $actualBinSha = ([System.BitConverter]::ToString($binShaAlgo.ComputeHash($bytes)) -replace '-', '').ToLowerInvariant() } finally { $binShaAlgo.Dispose() }
-                if ($actualBinSha -ne $expectedValueSha) {
-                    $blocked = $blocked + 1
-                    Write-PayloadEvidence -Level 'warn' -Message ('restore blocked (bin sha256 mismatch): ' + [string]$e.name) -Data @{ expected = $expectedValueSha; actual = $actualBinSha }
-                    continue
-                }
-            }
-            $attributes = [uint32]0
-            if ($e.PSObject.Properties['attributes']) { $attributes = [uint32]$e.attributes }
-            $set = [WimServicerFirmware]::SetFirmwareEnvironmentVariableEx([string]$e.name, [string]$e.guid, $bytes, [uint32]$bytes.Length, $attributes)
-            $win32 = 0
-            if (-not $set) { $win32 = [Runtime.InteropServices.Marshal]::GetLastWin32Error() }
-            $verifySize = [Math]::Max([int]$bytes.Length, 4096)
-            if ($e.PSObject.Properties['size'] -and [int]$e.size -gt $verifySize) { $verifySize = [int]$e.size }
-            $verifyBuffer = New-Object byte[] $verifySize
-            $verifyAttributes = [uint32]0
-            $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx([string]$e.name, [string]$e.guid, $verifyBuffer, [uint32]$verifySize, [ref]$verifyAttributes)
-            # Readback must prove CONTENT, not just length (review P1-5): a buffer
-            # sized from the recorded value plus a SHA-256 compare detects a
-            # truncated read and a same-length write that landed different bytes.
-            $readMatches = ($set -and $read -eq $bytes.Length)
-            if ($readMatches -and -not [string]::IsNullOrWhiteSpace($expectedValueSha)) {
-                $readSlice = New-Object byte[] $read
-                [Array]::Copy($verifyBuffer, $readSlice, $read)
-                $readShaAlgo = [System.Security.Cryptography.SHA256]::Create()
-                try { $readSha = ([System.BitConverter]::ToString($readShaAlgo.ComputeHash($readSlice)) -replace '-', '').ToLowerInvariant() } finally { $readShaAlgo.Dispose() }
-                if ($readSha -ne $expectedValueSha) { $readMatches = $false }
-            }
-            if ($readMatches) {
-                $restored = $restored + 1
-                Write-PayloadEvidence -Level 'info' -Message ('restore verified: ' + [string]$e.name) -Data $null
-            }
-            else {
-                $blocked = $blocked + 1
-                $readErr = 0
-                if ($read -eq 0) { $readErr = [Runtime.InteropServices.Marshal]::GetLastWin32Error() }
-                Write-PayloadEvidence -Level 'warn' -Message ('restore not confirmed: ' + [string]$e.name) -Data @{ win32_set = $win32; win32_set_name = (Get-Win32ErrorName -Code $win32); read_back = $read; win32_read = $readErr; win32_read_name = (Get-Win32ErrorName -Code $readErr) }
-            }
-        }
-    }
-    finally { Disable-NvramPrivilege }
-    $report = [ordered]@{
-        schema          = 'wimservicer-nvram-restore/1'
-        run_id          = $script:RunId
-        payload_version = $script:PayloadVersion
-        self_hash       = $script:SelfHash
-        dump_path       = $dumpPath
-        restored        = $restored
-        blocked         = $blocked
-        finished_utc    = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-    }
-    try {
-        Ensure-PayloadDirectory -Path $script:LogDir
-        Write-JsonFileAtomic -Path (Join-Path $script:LogDir ('restore-' + $script:RunId + '.json')) -Json ($report | ConvertTo-Json -Depth 6)
-        Write-JsonFileAtomic -Path (Join-Path $script:ProgramDataDir ('restore-' + $script:RunId + '.json')) -Json ($report | ConvertTo-Json -Depth 6)
-    }
-    catch { }
-    Write-PayloadEvidence -Level 'info' -Message ('nvram restore finished: restored=' + $restored + '; blocked=' + $blocked) -Data $report
-    if ($blocked -gt 0) { return 1 }
-    return 0
-}
 
 function Load-PayloadConfig {
     if ([string]::IsNullOrEmpty($Config)) { throw 'Config path is required.' }
@@ -8803,15 +8635,12 @@ function Load-PayloadConfig {
     $script:ConfigObject = $cfg
     if ($cfg.PSObject.Properties['budget_seconds']) { $script:BudgetSeconds = [int]$cfg.budget_seconds }
     if ($cfg.PSObject.Properties['step_timeout_seconds']) { $script:StepTimeoutSeconds = [int]$cfg.step_timeout_seconds }
-    $configMode = 'EnrollmentOnly'
+    $configMode = 'Off'
     if ($cfg.PSObject.Properties['nvram_mode']) { $configMode = [string]$cfg.nvram_mode }
     if ($script:NvramModeParamBound) { $script:NvramModeEffective = $NvramMode }
     else { $script:NvramModeEffective = $configMode }
-    $script:AggressiveAck = $false
-    if ($cfg.PSObject.Properties['nvram_aggressive_ack']) { $script:AggressiveAck = [bool]$cfg.nvram_aggressive_ack }
-    if ($script:NvramModeEffective -eq 'Aggressive' -and -not $script:AggressiveAck) {
-        $script:NvramModeEffective = 'EnrollmentOnly'
-        Write-PayloadEvidence -Level 'warn' -Message 'Aggressive NVRAM mode requires nvram_aggressive_ack in config (operator confirmation at emission: -NvramMode Aggressive together with -ConfirmNvramAggressiveDeletion); effective mode EnrollmentOnly' -Data $null
+    if ($script:NvramModeEffective -notin @('Off', 'Inventory', 'RecoveryAssessment', 'Compare', 'VerifyLifecycle')) {
+        throw ('Refused deprecated/unsupported NvramMode: ' + $script:NvramModeEffective)
     }
     return $cfg
 }
@@ -8833,8 +8662,8 @@ function Invoke-ChildStep {
     if ([string]::IsNullOrEmpty($type)) { $type = $Step }
     $result = $null
     switch ($type) {
-        'nvram_dump' { $result = Invoke-NvramDumpStep; break }
-        'nvram_cleanup' { $result = Invoke-NvramCleanupStep; break }
+        'nvram_inventory' { $result = Invoke-NvramInventoryStep; break }
+        'nvram_recovery_assessment' { $result = Invoke-NvramRecoveryAssessmentStep; break }
         'bcdedit_enum' { $result = Invoke-BcdEditEnumStep; break }
         'verify_policy' { $result = Invoke-PolicyVerifyStep; break }
         'network_verify' { $result = Invoke-NetworkVerifyStep; break }
@@ -8985,15 +8814,6 @@ function Invoke-PayloadMain {
         if ($outcome.status -eq 'timeout') { $timeoutCount = $timeoutCount + 1 }
         Write-PayloadEvidence -Level 'info' -Message ('step ' + $stepId + ': ' + [string]$outcome.status) -Data $rec
     }
-    if ($RepairBoot) {
-        $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $repair = Invoke-BootRepairStep
-        $sw.Stop()
-        $rec = [ordered]@{ id = 'boot_repair'; type = 'boot_repair'; window = 'W2'; status = [string]$repair.status; detail = [string]$repair.detail; attempts = 1; duration_ms = [int]$sw.ElapsedMilliseconds }
-        $outcomes += $rec
-        if ($repair.status -eq 'failed') { $failedCount = $failedCount + 1 }
-        Write-PayloadEvidence -Level 'info' -Message ('boot_repair: ' + [string]$repair.status) -Data $rec
-    }
     $overall = 'completed'
     if ($failedCount -gt 0 -or $timeoutCount -gt 0) { $overall = 'completed_with_failures' }
     if ($deferred -gt 0 -and $overall -eq 'completed') { $overall = 'completed_with_deferrals' }
@@ -9020,7 +8840,7 @@ function Invoke-PayloadMain {
         limitations          = @(
             'Local state only: no server-side enrollment, tenant record or hardware-attested state is changed.',
             'SetupComplete.cmd does not run on OEM-keyed images except Enterprise/Server (SOURCED SETUPCOMPLETE-RUNTIME-004).',
-            'NVRAM absence is claimed only where enumeration or per-name probe resolved.'
+            'Firmware evidence is strictly read-only (v8.0.0 SAFE-03/FW-15); candidate-list absence never proves store-wide absence.'
         )
     }
     $reportJson = $report | ConvertTo-Json -Depth 8
@@ -9048,10 +8868,16 @@ function Invoke-PayloadMain {
     exit 0
 }
 
-if (-not [string]::IsNullOrEmpty($RestoreNvram)) {
+if ($NvramMode -eq 'Compare') {
     $restoreExit = 0
-    try { $restoreExit = Invoke-NvramRestoreMode }
-    catch { Write-PayloadEvidence -Level 'error' -Message ('restore mode failed: ' + $_.Exception.Message) -Data $null; $restoreExit = 1 }
+    try { $restoreExit = Invoke-NvramCompareStep }
+    catch { Write-PayloadEvidence -Level 'error' -Message ('compare mode failed: ' + $_.Exception.Message) -Data $null; $restoreExit = 1 }
+    exit $restoreExit
+}
+if ($NvramMode -eq 'VerifyLifecycle') {
+    $restoreExit = 0
+    try { $restoreExit = Invoke-NvramLifecycleVerifyStep }
+    catch { Write-PayloadEvidence -Level 'error' -Message ('verify-lifecycle mode failed: ' + $_.Exception.Message) -Data $null; $restoreExit = 1 }
     exit $restoreExit
 }
 if (-not [string]::IsNullOrEmpty($Step)) {
@@ -9096,23 +8922,28 @@ exit 0
         $w3Result = 'Planned'
         $w3Reason = 'first-logon task opt-in requested; task XML and marker script will be staged (TaskCache registration and first-logon execution remain UNVERIFIED until observed: OFFLINE-TASK-REGISTRATION-UNVERIFIED)'
     }
-    if ($NvramMode -eq 'Aggressive' -and -not $ConfirmNvramAggressiveDeletion) {
-        Write-StatusLog 'NvramMode Aggressive without -ConfirmNvramAggressiveDeletion: the emitted config sets nvram_aggressive_ack=false and the payload will run EnrollmentOnly (secure-boot variables retained).' -Level Warning
+    $fwCatFile = Join-Path $PSScriptRoot 'catalog\firmware.json'
+    $fwCatSha = ''
+    if (Test-Path -LiteralPath $fwCatFile -PathType Leaf) {
+        $fwCatSha = (Get-Sha256FileHex -Path $fwCatFile).ToLowerInvariant()
+    }
+    elseif ($NvramMode -ne 'Off') {
+        throw "First-boot emission refused: -NvramMode $NvramMode requires catalog\firmware.json adjacent to the servicer."
     }
     $configObject = [ordered]@{
-        schema                 = 'wimservicer-firstboot-config/1'
-        payload_version        = '0.9.0'
-        servicer_sha256        = $ServicerSha256
-        run_id                 = $RunId
-        nvram_mode             = $NvramMode
-        nvram_aggressive_ack   = [bool]($NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion)
-        budget_seconds         = $BudgetSeconds
-        step_timeout_seconds   = $StepTimeoutSeconds
-        verify_values          = @($verifyRows)
-        network_verify_targets = @($targets)
-        steps                  = @(
-            [ordered]@{ id = 'nvram_dump'; type = 'nvram_dump' },
-            [ordered]@{ id = 'nvram_cleanup'; type = 'nvram_cleanup' },
+        schema                    = 'wimservicer-firstboot-config/2'
+        payload_version           = '1.0.0'
+        servicer_sha256           = $ServicerSha256
+        firmware_catalogue_sha256 = $fwCatSha
+        run_id                    = $RunId
+        nvram_mode                = $NvramMode
+        budget_seconds            = $BudgetSeconds
+        step_timeout_seconds      = $StepTimeoutSeconds
+        verify_values             = @($verifyRows)
+        network_verify_targets    = @($targets)
+        steps                     = @(
+            [ordered]@{ id = 'nvram_inventory'; type = 'nvram_inventory' },
+            [ordered]@{ id = 'nvram_recovery_assessment'; type = 'nvram_recovery_assessment' },
             [ordered]@{ id = 'bcdedit_enum'; type = 'bcdedit_enum' },
             [ordered]@{ id = 'verify_policy'; type = 'verify_policy' },
             [ordered]@{ id = 'network_verify'; type = 'network_verify' }
@@ -9386,7 +9217,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-0.9.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-1.0.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -9458,8 +9289,8 @@ exit 0
             specialize_reason          = $preOobeReason
             limitations                = @(
                 'SetupComplete.cmd is disabled on OEM-keyed images except Enterprise/Server editions (SOURCED SETUPCOMPLETE-RUNTIME-004); the specialize RunSynchronous window (spec section 12 second window) is staged only when the existing answer file validates.',
-                'NVRAM enumeration uses the undocumented NtEnumerateSystemEnvironmentValuesEx (SOURCED-THIRD-PARTY NVRAM-ENUM-NT-001); absence claims require successful enumeration or per-name probe.',
-                'Deletion uses zero-length SetFirmwareEnvironmentVariableEx (UNVERIFIED community-consistent NVRAM-DELETE-ZERO-005) and is only reported after readback proves absence.',
+                'Firmware observation is strictly read-only per v8.0.0 SAFE-03/FW-15/FW-23: destructive modes, raw .bin payload exports, -RestoreNvram, -RepairBoot, and undocumented NtEnumerateSystemEnvironmentValuesEx are removed.',
+                'Supported documented providers only (Confirm-SecureBootUEFI, Get-SecureBootUEFI excluding dbr, bcdedit /enum firmware, and permitted read-only GetFirmwareEnvironmentVariableEx metadata); candidate-list absence never proves store-wide absence.',
                 'Tier B staging never embeds device IDs, UPNs, enrollment IDs or per-device hashes.'
             )
             actions                    = $actions
@@ -9596,11 +9427,10 @@ try {
         if (-not $PSBoundParameters.ContainsKey('EnableUnsourcedCatalogueRows')) { $EnableUnsourcedCatalogueRows = $true }
         if (-not $PSBoundParameters.ContainsKey('StageFirstBootPayload')) { $StageFirstBootPayload = $true }
         if (-not $PSBoundParameters.ContainsKey('StageFirstLogonTask')) { $StageFirstLogonTask = $true }
-        if (-not $PSBoundParameters.ContainsKey('ConfirmNvramAggressiveDeletion')) { $ConfirmNvramAggressiveDeletion = $true }
-        if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Aggressive' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, ConfirmNvramAggressiveDeletion, NvramMode=Aggressive (every non-mutually-exclusive explicit opt-in, unverified option, and destructive-write capability; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Inventory' }
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, NvramMode=Inventory (read-only v8.0.0 assessment; destructive firmware modes removed per SAFE-03; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-0.9.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-1.0.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"
@@ -9798,9 +9628,8 @@ try {
             Write-StatusLog 'AntiMDM skipped; the Automatic-Device-Join task would stay unchanged.'
         }
         if ($StageFirstBootPayload) {
-            $previewAggressiveAck = [bool]($NvramMode -eq 'Aggressive' -and $ConfirmNvramAggressiveDeletion)
             $previewW3 = if ($StageFirstLogonTask) { 'requested (task XML would be staged; TaskCache registration and first-logon execution stay UNVERIFIED until observed)' } else { 'not requested (-StageFirstLogonTask not set)' }
-            Write-StatusLog "Would stage the first-boot payload into <mount>\Windows\Setup\Scripts\WimServicer\ (payload, config, manifest, SetupComplete.cmd create/chain/refresh) with NvramMode=$NvramMode and nvram_aggressive_ack=$previewAggressiveAck; W3 first-logon: $previewW3. Emission runs only on a real (non-WhatIf) apply and prints its full plan then; preview creates no directory."
+            Write-StatusLog "Would stage the first-boot payload into <mount>\Windows\Setup\Scripts\WimServicer\ (payload, config, manifest, SetupComplete.cmd create/chain/refresh) with read-only v8.0.0 NvramMode=$NvramMode (no firmware writes, deletes, raw dumps, restores, or boot repairs); W3 first-logon: $previewW3. Emission runs only on a real (non-WhatIf) apply and prints its full plan then; preview creates no directory."
         }
         else {
             Write-StatusLog 'First-boot payload staging not requested; no payload, config, or SetupComplete.cmd would be written.'
@@ -13291,6 +13120,13 @@ finally {
                     $coveragePathWs1 = $coverageFileWs1
                     $coverageHashWs1 = Get-Sha256FileHex -Path $coverageFileWs1
                 }
+                $firmwareCatPathWs1 = $null
+                $firmwareCatHashWs1 = $null
+                $firmwareCatFileWs1 = Join-Path $PSScriptRoot 'catalog\firmware.json'
+                if (Test-Path -LiteralPath $firmwareCatFileWs1 -PathType Leaf) {
+                    $firmwareCatPathWs1 = $firmwareCatFileWs1
+                    $firmwareCatHashWs1 = Get-Sha256FileHex -Path $firmwareCatFileWs1
+                }
                 if ($null -ne $script:ClassRegistrySnapshot) {
                     $classRegPath = $script:ClassRegistrySnapshot.Path
                     $classRegHash = $script:ClassRegistrySnapshot.Sha256
@@ -13331,6 +13167,8 @@ finally {
                     class_registry_rows        = $classRegRows
                     coverage_path              = $coveragePathWs1
                     coverage_sha256            = $coverageHashWs1
+                    firmware_catalogue_path    = $firmwareCatPathWs1
+                    firmware_catalogue_sha256  = $firmwareCatHashWs1
                     settings_total            = $script:EvidenceRows.Count
                     catalogue_unverified_rows = $unverifiedIds
                     catalogue_unverified_detail = @($script:CatalogueUnverifiedRows)
