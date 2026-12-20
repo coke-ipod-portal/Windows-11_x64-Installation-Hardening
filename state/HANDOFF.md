@@ -1,10 +1,10 @@
 # HANDOFF
-Branch: `arena/f46403bc-windows-11-x64-installation-ha` (base `cc221b8`, PR #33 untouched).
-Product: `WIM-Servicer-1.0.0.ps1` (single UTF-8 BOM, LF-only; `SAFE-03` read-only `-NvramMode`; §14.4 stdout-only `-Audit`; §15.19 all 8 NVRAM artifacts incl. `lifecycle-verification.json`).
-CI at head: `b50f574` run `50601683934` (push, 5/5 green: `parse`, `portable-tests`, `state`, `r5b`, `analyzer-pwsh`; pre-Turn-43 deep closure).
-State: 30/30 v8.0.0 §5.1 files present; 36 classes x 29 §9.2 fields; 73 §0.3 normative rules; 9 goals x 11 fields; 5 capabilities x 14 fields; 66 surfaces (`S01`–`S66`).
-Checklist: `docs/CHECKLIST.md` 84/84 markers filled, 0 open, §23.6 sign-off block present (document completion != R7 execution).
-Validator: `tools/validate_v8_invariants.py` covers `I01-I60`, §14.4, §15.19, §9.2, §1.2/§1.3, §0.3, §23.6, §27, 39 general + 46 firmware fixtures.
-Latest ledger/delta: `IMPL-V8-SPEC-DEEP-CLOSURE-43-2026-12-20` / `CHG-0015`.
-Blocked / R7 human-only: real WIM servicing (DISM/reg.exe), booted disposable VM OOBE, physical UEFI observation, lab-tenant lifecycle release (`status: READY_FOR_HUMAN_VALIDATION`).
-Next safe action: commit/push Turn 43 and confirm 5/5 CI green, then execute R7 checklist on authorized Windows/UEFI lab hosts.
+Branch: `arena/6f5ac4d1-windows-11-x64-installation-ha` (base `101524f`; fresh branch, no PR yet — open one before closeout).
+Product: `WIM-Servicer-1.0.0.ps1` untouched this slice; version stays `1.0.0` (repo-established, mission carve-out; ARCH-01/I15 single active file). PromptVersion `9.0.0` in `state/ENVIRONMENT.json`.
+Governing spec: **v9.0.0** — `state/REQUIREMENTS.json` = 197 rules (73 conserved incl. ENG-02 matrix new + outcome principle re-IDed ENG-03; 53 renumbers), 6 requirements repointed with v8 origins preserved, conservation record (v8 body text unavailable — limitation recorded, reductions: []).
+Verification added: `tests/test_v9_contract.py` 40 tests (foundation F01-F10 + I61-I90 proxies, negative controls); `CAPABILITIES` 5 x 17 fields (Implementation/Execution/VerificationStatus split); MEMORY_INDEX re-derived 190/211/13/16/0; `TR-0002`; `DEC-V9-001`; surface `S67`.
+Battery: **945 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; resume --full PASS; `git diff --check` clean.
+CI at head: `b50f574` run `50601683934` (last recorded 5/5 green for this content line, cited by README R1-R6; turn-44 push on this fresh branch awaits its own run — after first green, closeout repoints README R-rungs/HANDOFF/BLOCKERS/`test_review_fixes` pins + `state/VERIFICATION.json` evaluated_commit_ci).
+Recorded gap (NOT a capability): AUTH-01 `AuthorizationId/Domain/Action/TargetIdentity/...` evidence-record schema unimplemented in the product — next incomplete safe increment (`V9-AUTH-RECORD-001`); existing separation = OfflineRemediation-only switches + PhaseGate dual-auth refusal.
+R7 human-only: real WIM servicing (DISM/reg.exe), booted disposable VM OOBE, physical UEFI observation, lab-tenant lifecycle release (`status: READY_FOR_HUMAN_VALIDATION`).
+Next safe action: wait for turn-44 CI green, run the closeout repoint, then implement the AUTH-01 authorization-record increment under `RepositoryEngineering` + `OfflineWorkingCopy` only.

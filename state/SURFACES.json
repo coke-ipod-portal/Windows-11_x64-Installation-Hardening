@@ -2,7 +2,7 @@
   "schema": "surfaces/1",
   "generated": "2026-12-20",
   "source": "catalog/surfaces.psd1",
-  "surface_count": 66,
+  "surface_count": 67,
   "surfaces": [
     {
       "Id": "S01",
@@ -1036,6 +1036,21 @@
       "Authority": "derived",
       "UpdateMode": "edit",
       "Verifier": "tools/validate_v8_invariants.py",
+      "CoverageStatus": "enumerated"
+    },
+    {
+      "Id": "S67",
+      "Glob": "tools/import_v9_requirements.py",
+      "Kind": "tool",
+      "Consumes": [
+        "schema",
+        "test",
+        "guard"
+      ],
+      "Applicability": "always",
+      "Authority": "derived",
+      "UpdateMode": "edit",
+      "Verifier": "tests/test_v9_contract.py",
       "CoverageStatus": "enumerated"
     }
   ],

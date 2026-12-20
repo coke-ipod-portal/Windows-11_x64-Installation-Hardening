@@ -259,8 +259,8 @@ class ReviewFixGuards(unittest.TestCase):
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
         blockers = read(ROOT / "state" / "BLOCKERS.md")
-        self.assertIn("arena/f46403bc-windows-11-x64-installation-ha", handoff)
-        self.assertIn("arena/f46403bc-windows-11-x64-installation-ha", blockers)
+        self.assertIn("arena/6f5ac4d1-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/6f5ac4d1-windows-11-x64-installation-ha", blockers)
         # Negative controls: superseded branch names must leave active state.
         for stale in (
             "arena/d5451532-windows-11-x64-installation-ha",
@@ -270,6 +270,7 @@ class ReviewFixGuards(unittest.TestCase):
             "arena/98045f4a-windows-11-x64-installation-ha",
             "arena/c8ee6ee3-windows-11-x64-installation-ha",
             "arena/5576eaa1-windows-11-x64-installation-ha",
+            "arena/f46403bc-windows-11-x64-installation-ha",
         ):
             self.assertNotIn(stale, handoff)
             self.assertNotIn(stale, blockers)

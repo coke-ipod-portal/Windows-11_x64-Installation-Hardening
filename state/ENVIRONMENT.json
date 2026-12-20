@@ -3,6 +3,9 @@
   "CapturedAtUtc": "2026-12-20T00:00:00Z",
   "AgentIdentity": "Arena.ai Agent Mode (single tool-using agent)",
   "AgentIdentityEvidence": "session runtime metadata; underlying model identity not disclosed",
+  "PromptVersion": "9.0.0",
+  "SpecVersion": "Defensive-Windows-Engineering-Agent v9.0.0",
+  "ProductionVersion": "1.0.0",
   "HarnessVersion": "1.0.0-v8-adopted",
   "ToolInterfaceVersion": "Arena Agent Mode",
   "HostOS": "Linux 6.1.158+",
@@ -15,13 +18,14 @@
   "VerifierVersions": {
     "verify_py": "M6",
     "pester_ci": "5.9.0-observed-in-ci-50601683934",
-    "psscriptanalyzer_pinned": "1.25.0"
+    "psscriptanalyzer_pinned": "1.25.0",
+    "v9_contract_tests": "tests/test_v9_contract.py (I61-I90 proxies, turn 44)"
   },
   "DependencyVersions": {
     "git": "2.39.5",
     "gh": "2.23.0"
   },
-  "RepositoryRevision": "b50f574df3291044ec12c3d8c59d9079c178fcc0",
+  "RepositoryRevision": "101524f8b86c02e8c33f07f47ee36448bbc94dd4",
   "SourceTreeIdentity": {
     "WIM-Servicer-1.0.0.ps1": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
     "WIM-Servicer-Catalogue.json": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376"

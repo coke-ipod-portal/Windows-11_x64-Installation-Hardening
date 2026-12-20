@@ -355,6 +355,9 @@
         "Untouched source ISO/WIM + working-copy discard/rollback; failed hive unload blocks commit."
       ],
       "CompletionPredicate": "PS 5.1 parse/analyzer/Pester/preview green in CI; real WIM servicing requires R7.",
+      "ImplementationStatus": "Implemented",
+      "ExecutionStatus": "CISyntheticOnly",
+      "VerificationStatus": "VerifiedWithinScope",
       "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
       "Residuals": [
         "Real DISM/reg.exe WIM mount/commit/discard unexecuted (B-DISM, R7)."
@@ -395,6 +398,9 @@
         "Working-copy restore; cloud/tenant release remains Tier C external dependency."
       ],
       "CompletionPredicate": "Contract tests green; lab-tenant lifecycle testing requires R7.",
+      "ImplementationStatus": "Implemented",
+      "ExecutionStatus": "CISyntheticOnly",
+      "VerificationStatus": "VerifiedWithinScope",
       "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
       "Residuals": [
         "CLASS-SWEEP-EXEC-002 offline hive wiring and B-WS2-LAB unexecuted."
@@ -450,6 +456,9 @@
         "No firmware writes performed; EvidenceSnapshotOnly is not restoration."
       ],
       "CompletionPredicate": "46+ synthetic FW fixtures and CI Pester green; real UEFI observation requires R7.",
+      "ImplementationStatus": "Implemented",
+      "ExecutionStatus": "CISyntheticOnly",
+      "VerificationStatus": "VerifiedWithinScope",
       "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
       "Residuals": [
         "Zero physical or virtual UEFI hardware observations performed (R7)."
@@ -489,6 +498,9 @@
         "Payload does not alter firmware or self-delete on -Audit; remove staging dir to revert W1."
       ],
       "CompletionPredicate": "Static -Audit zero-write invariant + CI Pester green; booted VM OOBE run requires R7.",
+      "ImplementationStatus": "Implemented",
+      "ExecutionStatus": "CISyntheticOnly",
+      "VerificationStatus": "VerifiedWithinScope",
       "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
       "Residuals": [
         "Booted disposable VM W2/W3 runtime execution unexecuted (R7)."
@@ -530,6 +542,9 @@
         "Requires organization admin or OEM recovery; never simulated locally."
       ],
       "CompletionPredicate": "Tier C actions emit DeferredBlocked and verify submitted evidence without claiming local removal.",
+      "ImplementationStatus": "Implemented",
+      "ExecutionStatus": "NotExecuted",
+      "VerificationStatus": "VerificationBlocked",
       "CurrentStatus": "BLOCKED",
       "Residuals": [
         "External lab-tenant release and OEM recovery require human-gated R7 execution."

@@ -8,10 +8,10 @@
     "guards_max_lines": 20
   },
   "counts": {
-    "ledger_rows": 187,
+    "ledger_rows": 190,
     "claims_rows": 211,
     "problems_rows": 13,
-    "delta_rows": 13,
+    "delta_rows": 16,
     "archive_rows": 0
   },
   "views": {

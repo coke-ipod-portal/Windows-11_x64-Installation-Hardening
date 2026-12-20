@@ -26,10 +26,11 @@
     "R6-ci"
   ],
   "PassedChecks": [
-    "R0-portable(905-pass-5-skipped-local)",
+    "R0-portable(945-pass-5-skipped-local)",
     "R0-verify-py(20-pass-1-skip-local)",
     "R0-turn-check-mutate(4/4-pass-local)",
     "R0-v8-invariants-deep(pass-local)",
+    "R0-v9-contracts(40-tests-pass-local)",
     "R1-win51-parse(b50f574)",
     "R2-psscriptanalyzer(b50f574)",
     "R3-catalogue",
