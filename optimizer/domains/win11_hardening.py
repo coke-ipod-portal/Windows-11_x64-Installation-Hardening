@@ -910,6 +910,7 @@ def _check_readme_nested_tiered_mapping(harness_dir: Path) -> TaskResult:
         "StagedFirstBoot",
         "Inventoried",
         "Planned",
+        "Eligible",
         "NotApplicable",
         "DeferredBlocked",
         "Blocked",
@@ -935,7 +936,7 @@ def _check_readme_nested_tiered_mapping(harness_dir: Path) -> TaskResult:
         task_id="prompt-readme-nested-tiered-mapping",
         passed=True,
         score=100.0,
-        summary="README documents nested tiered mapping, all 7 result codes, windows, and signing vs pinned hash",
+        summary="README documents nested tiered mapping, all 8 result codes, windows, and signing vs pinned hash",
         files_hint=[rel],
     )
 
@@ -1444,7 +1445,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="prompt-readme-nested-tiered-mapping",
             title="README nested tiered mapping and signing note",
             category="prompt_compliance",
-            description="Held-out Sections 1/15/19: all 7 result codes, W1/W2/W3, Authenticode vs pinned hash, fresh NTUSER note.",
+            description="Held-out Sections 1/15/19: all 8 result codes, W1/W2/W3, Authenticode vs pinned hash, fresh NTUSER note.",
             split="held_out",
         ),
         _check_readme_nested_tiered_mapping,

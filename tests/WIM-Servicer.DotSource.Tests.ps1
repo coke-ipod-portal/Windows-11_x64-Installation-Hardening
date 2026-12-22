@@ -205,7 +205,7 @@ $script:NestedWs2PhaseResults = [System.Collections.ArrayList]::new()
 $base = @{ RunCompleted = $true; Committed = $true; Discarded = $false; VerificationEnabled = $true; VerificationPassed = $true; SourceHashRecorded = $true; WorkingCopyHashVerified = $true; HivesUnloaded = $true; MountClean = $true; RecoverySourceAvailable = $true; ReductionAttempted = $true; ValuesSelected = $true }
 $pass = @(Get-OfflineNestedWs2PhaseResults @base)
 $risk = @($pass | Where-Object { $_.phase -eq 'RiskGate' })[0]
-if ($risk.status -ne 'Planned' -or $risk.checks.Count -ne 9 -or @($risk.checks.Values | Where-Object { -not $_ }).Count -ne 0) { throw 'Passing offline risk checks were not exact.' }
+if ($risk.status -ne 'Eligible' -or $risk.checks.Count -ne 9 -or @($risk.checks.Values | Where-Object { -not $_ }).Count -ne 0) { throw 'Passing offline risk checks were not exact.' }
 $verify = @($pass | Where-Object { $_.phase -eq 'Verify' })[0]
 $rollback = @($pass | Where-Object { $_.phase -eq 'Rollback' })[0]
 if ($verify.status -ne 'Applied' -or $rollback.status -ne 'NotApplicable') { throw 'Commit/verify phase results were wrong.' }

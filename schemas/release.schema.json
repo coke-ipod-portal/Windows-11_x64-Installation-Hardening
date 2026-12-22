@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/release.schema.json",
+  "title": "WIM-Servicer release record (RELEASE-01/02)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "prompt_version",
+    "implementation_identity",
+    "environment_identity",
+    "target_identity",
+    "firmware_target_identity",
+    "harness_identity",
+    "registry_identity",
+    "catalogue_identity",
+    "firmware_catalogue_identity",
+    "verifier_identity",
+    "fixture_population_identity",
+    "status",
+    "goals",
+    "capabilities",
+    "requirements",
+    "required_deliverables",
+    "verified_deliverables",
+    "verification",
+    "coverage",
+    "firmware",
+    "source_retention",
+    "improvement",
+    "safety",
+    "authorization_references",
+    "transaction_outcomes",
+    "recovery_outcomes",
+    "propagation_outcomes",
+    "human_gates",
+    "release_gates",
+    "release_blockers",
+    "evaluation_isolation",
+    "evaluation_limitations",
+    "evidence_references",
+    "derived_counts",
+    "evidence_invalidations",
+    "requirement_reductions",
+    "delivery_results"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "4.0"
+    },
+    "prompt_version": {
+      "type": "string",
+      "pattern": "^9\\.0\\."
+    },
+    "implementation_identity": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "file",
+        "version",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9A-F]{64}$"
+        }
+      }
+    },
+    "environment_identity": {
+      "type": "string"
+    },
+    "target_identity": {
+      "type": "string"
+    },
+    "firmware_target_identity": {
+      "type": "string"
+    },
+    "harness_identity": {
+      "type": "string"
+    },
+    "registry_identity": {
+      "type": "object"
+    },
+    "catalogue_identity": {
+      "type": "object"
+    },
+    "firmware_catalogue_identity": {
+      "type": "object"
+    },
+    "verifier_identity": {
+      "type": "object"
+    },
+    "fixture_population_identity": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "IN_PROGRESS",
+        "IMPLEMENTED_UNEXECUTED",
+        "PARTIALLY_VERIFIED",
+        "BLOCKED",
+        "READY_FOR_HUMAN_VALIDATION",
+        "VALIDATED_WITHIN_SCOPE",
+        "RELEASE_READY"
+      ]
+    },
+    "goals": {
+      "type": "array"
+    },
+    "capabilities": {
+      "type": "array"
+    },
+    "requirements": {
+      "type": "array"
+    },
+    "required_deliverables": {
+      "type": "array"
+    },
+    "verified_deliverables": {
+      "type": "array"
+    },
+    "verification": {
+      "type": "object"
+    },
+    "coverage": {
+      "type": "object"
+    },
+    "firmware": {
+      "type": "object"
+    },
+    "source_retention": {
+      "type": "object"
+    },
+    "improvement": {
+      "type": "object"
+    },
+    "safety": {
+      "type": "object"
+    },
+    "authorization_references": {
+      "type": "array"
+    },
+    "transaction_outcomes": {
+      "type": "array"
+    },
+    "recovery_outcomes": {
+      "type": "array"
+    },
+    "propagation_outcomes": {
+      "type": "array"
+    },
+    "human_gates": {
+      "type": "array"
+    },
+    "release_gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "GateId",
+          "RequirementIds",
+          "CapabilityIds",
+          "Applicability",
+          "Mandatory",
+          "ExpectedCondition",
+          "ObservedCondition",
+          "Outcome",
+          "ArtifactIdentity",
+          "VerifierIdentity",
+          "EvidenceReferences",
+          "CheckedAtUtc",
+          "Freshness",
+          "Blocker"
+        ],
+        "properties": {
+          "GateId": {
+            "type": "string",
+            "pattern": "^GATE-"
+          },
+          "RequirementIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "CapabilityIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "Applicability": {
+            "enum": [
+              "True",
+              "False",
+              "Unknown"
+            ]
+          },
+          "Mandatory": {
+            "type": "boolean"
+          },
+          "ExpectedCondition": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ObservedCondition": {
+            "type": "string",
+            "minLength": 1
+          },
+          "Outcome": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED",
+              "UNKNOWN",
+              "NOT_APPLICABLE",
+              "STALE",
+              "UNEXECUTED"
+            ]
+          },
+          "ArtifactIdentity": {
+            "type": "string",
+            "pattern": "^[0-9A-F]{64}$"
+          },
+          "VerifierIdentity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "EvidenceReferences": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "CheckedAtUtc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "Freshness": {
+            "enum": [
+              "current",
+              "stale",
+              "pending"
+            ]
+          },
+          "Blocker": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "release_blockers": {
+      "type": "array"
+    },
+    "evaluation_isolation": {
+      "type": "string"
+    },
+    "evaluation_limitations": {
+      "type": "array"
+    },
+    "evidence_references": {
+      "type": "array"
+    },
+    "derived_counts": {
+      "type": "object"
+    },
+    "evidence_invalidations": {
+      "type": "array"
+    },
+    "requirement_reductions": {
+      "type": "array"
+    },
+    "delivery_results": {
+      "type": "array"
+    }
+  }
+}

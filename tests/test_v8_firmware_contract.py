@@ -3,7 +3,7 @@
 Validates:
 - schemas/firmware*.schema.json structural contracts;
 - catalog/firmware.json (FW-04, FW-06, FW-07 Groups A-E, FW-08, FW-09);
-- catalog/actions.json (all 16 §17 tiered actions);
+- catalog/actions.json (the §17.2 tiered actions and §34.13 restored rows);
 - docs/firmware-v5-migration-and-lifecycle.md (FW-16, FW-19, FW-21, FW-23);
 - Synthetic evaluation logic covering all 46 FW-24 firmware fixture families and
   negative controls for invariants I41..I60 (clearly labeled synthetic R0/R4
@@ -129,11 +129,11 @@ class TestFirmwareCatalogueAndSchemas(unittest.TestCase):
             if ns != "UNKNOWN_NAMESPACE":
                 self.assertEqual([len(p) for p in ns.strip("{}").split("-")], [8, 4, 4, 4, 12], ns)
 
-    def test_actions_catalogue_covers_all_16_phases_and_c36(self):
+    def test_actions_catalogue_covers_all_rows_and_c36(self):
         acts = self.actions["actions"]
-        self.assertEqual(len(acts), 16)
+        self.assertEqual(len(acts), 18)
         ids = [a["ActionId"] for a in acts]
-        self.assertEqual(ids, [f"ACT-{i:02d}" for i in range(1, 17)])
+        self.assertEqual(ids, [f"ACT-{i:02d}" for i in range(1, 19)])
         act02 = next(a for a in acts if a["ActionId"] == "ACT-02")
         self.assertIn("C36", act02["ClassIds"])
         act12 = next(a for a in acts if a["ActionId"] == "ACT-12")

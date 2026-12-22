@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-2.0.0.ps1",
     "version": "2.0.0",
-    "sha256": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326"
+    "sha256": "44C1CCC1F4969EC72E9F1AF65BEF468AE662468CA63DB2E590942BAACE6496A2"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -12,7 +12,7 @@
   "harness_identity": "1.0.0-v8-adopted",
   "registry_identity": {
     "path": "catalog/classes.json",
-    "sha256": "0CE5F22EFA9337CD5E94E70A42A9A1441163974B31884DBD7E7325AE6A29AE31",
+    "sha256": "166B3DFEF6E64974D267A118504BD1A9E6A36D0F49BA4A888ED2666C20031701",
     "count": 36
   },
   "catalogue_identity": {
@@ -31,7 +31,7 @@
     "ci_b50f574": "run-50601683934-5/5-success"
   },
   "fixture_population_identity": "tests/discover+tests/test_v8_firmware_contract.py",
-  "status": "PARTIALLY_VERIFIED",
+  "status": "IMPLEMENTED_UNEXECUTED",
   "goals": [
     "G1",
     "G2",
@@ -421,16 +421,16 @@
       "Applicability": "True",
       "Mandatory": true,
       "ExpectedCondition": "All portable validators pass",
-      "ObservedCondition": "CI jobs state and portable-tests passed on commit 6ac9ea6",
-      "Outcome": "PASS",
+      "ObservedCondition": "Passed for a prior artifact: CI jobs state and portable-tests passed on commit 6ac9ea6",
+      "Outcome": "STALE",
       "ArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
         "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51149113273"
       ],
       "CheckedAtUtc": "2026-12-22T19:30:00Z",
-      "Freshness": "current",
-      "Blocker": ""
+      "Freshness": "stale",
+      "Blocker": "Re-execution on the current artifact pending"
     },
     {
       "GateId": "GATE-WINDOWS-CI",
@@ -448,16 +448,16 @@
       "Applicability": "True",
       "Mandatory": true,
       "ExpectedCondition": "Windows PowerShell 5.1 parse, PSScriptAnalyzer, Pester, preview and hive checks pass on synthetic fixtures",
-      "ObservedCondition": "CI jobs parse, analyzer-pwsh and r5b passed on commit 6ac9ea6; no real image or boot",
-      "Outcome": "PASS",
+      "ObservedCondition": "Passed for a prior artifact: CI jobs parse, analyzer-pwsh and r5b passed on commit 6ac9ea6; no real image or boot",
+      "Outcome": "STALE",
       "ArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
         "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51149113273"
       ],
       "CheckedAtUtc": "2026-12-22T19:30:00Z",
-      "Freshness": "current",
-      "Blocker": ""
+      "Freshness": "stale",
+      "Blocker": "Re-execution on the current artifact pending"
     },
     {
       "GateId": "GATE-ENGINEERING-SCOPE",
@@ -473,7 +473,7 @@
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
       "ObservedCondition": "Schemas, transaction journal, 36-class sweep, authorization chain and fixtures are not implemented",
       "Outcome": "FAIL",
-      "ArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
+      "ArtifactIdentity": "44C1CCC1F4969EC72E9F1AF65BEF468AE662468CA63DB2E590942BAACE6496A2",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [],
       "CheckedAtUtc": "2026-12-22T19:30:00Z",
@@ -495,7 +495,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
+      "ArtifactIdentity": "44C1CCC1F4969EC72E9F1AF65BEF468AE662468CA63DB2E590942BAACE6496A2",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"
@@ -525,7 +525,7 @@
   "derived_counts": {
     "classes": 36,
     "firmware_entries": 34,
-    "actions": 16,
+    "actions": 18,
     "claims": 211,
     "checklist_filled": 84,
     "checklist_open": 0,
@@ -571,6 +571,28 @@
         "R6"
       ],
       "RecordedAtUtc": "2026-12-22T00:00:00Z"
+    },
+    {
+      "InvalidationId": "INV-2026-12-22-003",
+      "Reason": "Production artifact changed by plan steps 3 and later",
+      "PriorArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
+      "NewArtifactIdentity": "44C1CCC1F4969EC72E9F1AF65BEF468AE662468CA63DB2E590942BAACE6496A2",
+      "AffectedGateIds": [
+        "GATE-R0-PORTABLE",
+        "GATE-WINDOWS-CI"
+      ],
+      "AffectedVerification": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R5b",
+        "R6"
+      ],
+      "RecordedAtUtc": "2026-12-22T00:00:00Z",
+      "Open": true
     }
   ],
   "requirement_reductions": [

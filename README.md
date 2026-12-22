@@ -105,7 +105,7 @@ What it does:
   re-enrollment-reduction policy values to the mounted image.
 - Emits evidence everywhere. JSON event logs, a JSON-lines evidence manifest that is
   written once and never overwritten, plan and inventory digests, nested WS2 phase
-  results with one of seven explicit result codes.
+  results with one of eight explicit result codes.
 
 What it doesn't do, and this part matters:
 
@@ -899,7 +899,25 @@ Every class above is produced by mapping the failure-class marker thrown inside
 | 0 | Every expected value matches |
 | 1 | At least one value is missing, different or of the wrong type |
 | 2 | Evidence incomplete or unreadable; nothing is reported as passed |
-| 10 | Parameter error (no or unsupported config, report file already exists) |
+| 10 | Parameter error (no or unsupported config, report file not new or not writable) |
+
+### Snapshot comparison
+
+Compares two `inventory.json` firmware snapshots on the servicing host. It reads no
+firmware and needs no elevation. Each file must match the SHA-256 you supply.
+
+```powershell
+.\WIM-Servicer-2.0.0.ps1 -BaselineObservation C:\evidence\before\inventory.json -BaselineObservationHash <sha256> `
+    -CurrentObservation C:\evidence\after\inventory.json -CurrentObservationHash <sha256> `
+    -ComparisonReportPath C:\evidence\comparison.json
+```
+
+| Code | Meaning |
+|------|---------|
+| 0 | Compared; differences are listed, not judged |
+| 10 | Refused: missing file, hash mismatch, unreadable snapshot, different firmware target without `-CrossPlatformComparison`, or report path not new |
+
+A change in visibility does not prove that firmware storage changed.
 
 ## Backup, recovery, and rollback
 
@@ -934,7 +952,7 @@ first-boot code.
 Stage with `-StageFirstBootPayload` during a real WS1 apply (`-Discard` runs record
 `NotApplicable`), or call `New-WimServicerFirstBootPayload` against a mounted image.
 While its mount is live, WS1 records every nested WS2 phase with a result from
-`AppliedOffline / StagedFirstBoot / Inventoried / Planned / NotApplicable / DeferredBlocked / Blocked`,
+`AppliedOffline / StagedFirstBoot / Inventoried / Planned / Eligible / NotApplicable / DeferredBlocked / Blocked`,
 plus a reason and evidence, under `nested_ws2_phases` in the evidence manifest.
 
 ### What gets written into the image
@@ -991,16 +1009,16 @@ result and the manifest; remove them or service a clean copy of the source image
 |---|---|---|---|---|---|
 | Inventory | A | Inspect mount, hives, files, cert stores, tasks, image shape (`golden` vs `captured`) | W1 | `Inventoried` | Live token, running service, current user, `dsregcmd` output |
 | Plan | A | Build plan bound to inventory, class-registry, and coverage hashes | W1 | `Planned` | Server-side state, per-device selection on a golden image |
-| Risk gate | A | Image integrity, cleanup, recovery-source gate | W1 | `Planned` | Real sign-in, EDR, and network impact |
+| Risk gate | A | Image integrity, cleanup, recovery-source gate | W1 | `Eligible` / `Blocked` | Real sign-in, EDR, and network impact |
 | Apply: policy/files | A | Write sourced machine Policies values only; artifact deletion refused | W1 | `AppliedOffline` / `Blocked` | Anything requiring a running OS or linked cleanup |
 | Apply: NVRAM/live APIs | B | Operator-run assessment staged; W1, W2 and W3 auto-run are all `DeferredBlocked` | manual | `StagedFirstBoot` / `DeferredBlocked` | Unattended first-boot execution; firmware-locked vars |
 | Re-enrollment reduction | A/B | Three sourced Policies rows offline; post-setup checks staged | W1/manual | `AppliedOffline` / `StagedFirstBoot` | Server-side unenrollment, tenant-side assignment |
 | Verify | A/B | Reread offline hives; collector folder judged on the host | W1/manual | `AppliedOffline` / `StagedFirstBoot` | Runtime confirmation without a real boot |
 | Rollback | A/B | Working copy restore, `EvidenceSnapshotOnly` (v8.0.0 `SAFE-03`) | W1 | `AppliedOffline` / `StagedFirstBoot` | Server-side re-enrollment, firmware state |
 
-Every nested phase returns one of the 7 result codes: `AppliedOffline`,
-`StagedFirstBoot`, `Inventoried`, `Planned`, `NotApplicable`, `DeferredBlocked`, or
-`Blocked`.
+Every nested phase returns one of the 8 result codes: `AppliedOffline`,
+`StagedFirstBoot`, `Inventoried`, `Planned`, `Eligible`, `NotApplicable`,
+`DeferredBlocked`, or `Blocked`.
 
 ## WS1 source validation (Part 11 steps 1-2)
 
@@ -1262,7 +1280,7 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, post-setup verification kit contracts (nothing auto-runs), audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`), the stage-0 and stage-9 propagation contracts (surface registry schema/enums/globs, `state/SURFACES.json` parity, 12-area/84-marker checklist skeleton with every area exactly one complete state - seven open markers, seven `(change: CHG-xxxx)`-cited filled slots, or one not-applicable line - marker-inventory hash plus inventory/document state parity and filled-change citations against `state/DELTA.jsonl`, `state/DELTA.jsonl` destinations), and the component-class registry / coverage / problem-memory / version contracts (`classes/1` schema + enum + ordered `Cnn` IDs, `ClaimsId` provenance resolution against `state/CLAIMS.csv`, coverage invariants with the registry sha pin, `state/PROBLEMS.jsonl` row contract + every 12-hex `state/LEDGER.jsonl` fingerprint attached exactly once, four-site version-declaration agreement, stale previous-version sweep outside append-only state, single-BOM LF script bytes, section 24.7 invariant 2 (exit-code reachability: the README WS1/WS2 exit-code tables agree bidirectionally with every executable exit path in the product, every documented WS2 code has a reachable dispatcher-literal or `$ExitCode.<key>` path, and the WS2 remediation function returns only the ExitCode-table value), invariant 3 (every registry class ID appears in the WS2 artifact matrix and the goal matrix, no invented IDs, goal-matrix status column locked to `state/COVERAGE.json`), invariant 5 (no relative link or anchor resolves to nothing across tracked markdown, with `#L` line-anchor and GitHub heading-slug semantics), and invariant 7 (each Safety-contracts rule statement has exactly one normative home across tracked markdown - other documents may link or paraphrase but not copy), and invariant 9 (help/parameter parity: every .PARAMETER entry in the comment-based help names a real script parameter and every script parameter appears in the help block), each with negative controls), and the v9.0.0 contract suite `tests/test_v9_contract.py` (initial-production-increment foundation F01-F10: PS 5.1 entry point, four-site version contract, parameter-set separation, side-effect-free dot-sourcing, read-only default and strict no-write preview, structured exit-code outcomes, error classification, evidence-manifest construction, authorization-domain separation with its documented AUTH-01 record-schema gap, guarded `-Force`/firmware-mode refusals; plus section 25.4 invariant proxies I61-I90 over state and product — acceptance-contract immutability, verifier identity, candidate independence, memory-index fidelity, plan-hash authority invalidation, registry-sha propagation, publication visibility, marker honesty, empty-population honesty, requirement dispositions, deliverable discovery, release reproducibility, capability bookkeeping — each with a negative control), and the merged 9.0.1 contract suite `tests/test_merged901_contract.py` (turn 45: section-34 R01-R25 requirement dispositions, FBR-01 Part-I-absence reconciliation under section 34.0/SAFE-03 with the capability Blocked, Part III unchecked exhaustive-crosswalk item preserved as blocked, section 34.25 historical-only interface absence, read-only five-mode ValidateSets, AUTH-01 record-schema gap honesty — each with a negative control) | **RUN — 954 tests pass** |
+| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, post-setup verification kit contracts (nothing auto-runs), audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`), the stage-0 and stage-9 propagation contracts (surface registry schema/enums/globs, `state/SURFACES.json` parity, 12-area/84-marker checklist skeleton with every area exactly one complete state - seven open markers, seven `(change: CHG-xxxx)`-cited filled slots, or one not-applicable line - marker-inventory hash plus inventory/document state parity and filled-change citations against `state/DELTA.jsonl`, `state/DELTA.jsonl` destinations), and the component-class registry / coverage / problem-memory / version contracts (`classes/1` schema + enum + ordered `Cnn` IDs, `ClaimsId` provenance resolution against `state/CLAIMS.csv`, coverage invariants with the registry sha pin, `state/PROBLEMS.jsonl` row contract + every 12-hex `state/LEDGER.jsonl` fingerprint attached exactly once, four-site version-declaration agreement, stale previous-version sweep outside append-only state, single-BOM LF script bytes, section 24.7 invariant 2 (exit-code reachability: the README WS1/WS2 exit-code tables agree bidirectionally with every executable exit path in the product, every documented WS2 code has a reachable dispatcher-literal or `$ExitCode.<key>` path, and the WS2 remediation function returns only the ExitCode-table value), invariant 3 (every registry class ID appears in the WS2 artifact matrix and the goal matrix, no invented IDs, goal-matrix status column locked to `state/COVERAGE.json`), invariant 5 (no relative link or anchor resolves to nothing across tracked markdown, with `#L` line-anchor and GitHub heading-slug semantics), and invariant 7 (each Safety-contracts rule statement has exactly one normative home across tracked markdown - other documents may link or paraphrase but not copy), and invariant 9 (help/parameter parity: every .PARAMETER entry in the comment-based help names a real script parameter and every script parameter appears in the help block), each with negative controls), and the v9.0.0 contract suite `tests/test_v9_contract.py` (initial-production-increment foundation F01-F10: PS 5.1 entry point, four-site version contract, parameter-set separation, side-effect-free dot-sourcing, read-only default and strict no-write preview, structured exit-code outcomes, error classification, evidence-manifest construction, authorization-domain separation with its documented AUTH-01 record-schema gap, guarded `-Force`/firmware-mode refusals; plus section 25.4 invariant proxies I61-I90 over state and product — acceptance-contract immutability, verifier identity, candidate independence, memory-index fidelity, plan-hash authority invalidation, registry-sha propagation, publication visibility, marker honesty, empty-population honesty, requirement dispositions, deliverable discovery, release reproducibility, capability bookkeeping — each with a negative control), and the merged 9.0.1 contract suite `tests/test_merged901_contract.py` (turn 45: section-34 R01-R25 requirement dispositions, FBR-01 Part-I-absence reconciliation under section 34.0/SAFE-03 with the capability Blocked, Part III unchecked exhaustive-crosswalk item preserved as blocked, section 34.25 historical-only interface absence, read-only five-mode ValidateSets, AUTH-01 record-schema gap honesty — each with a negative control) | **RUN — 962 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — Windows CI run 51086457424** (head `74904a9`, merged901-adoption): WS1 and WS2 PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. Future pushes require their own check. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — Windows CI run 51086457424** (head `74904a9`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses (both Windows PowerShell 5.1 and pwsh PS 5.1-target jobs). |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 177 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |

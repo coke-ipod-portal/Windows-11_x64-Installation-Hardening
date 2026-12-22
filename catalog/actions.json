@@ -1,7 +1,7 @@
 {
   "schema_version": "actions/1.0",
-  "actions_version": "1.0.0",
-  "normative_contract": "Defensive Windows Engineering Agent v8.0.0 \u00a717 (TIER-01, WINDOW-01)",
+  "actions_version": "1.1.0",
+  "normative_contract": "Defensive Windows engineering prompt 9.0.1 \u00a717.2 and \u00a734.13 (TIER-01, WINDOW-01)",
   "actions": [
     {
       "ActionId": "ACT-01",
@@ -214,7 +214,7 @@
         "ACT-03"
       ],
       "SupportedResultCodes": [
-        "Planned",
+        "Eligible",
         "Blocked"
       ],
       "VerificationContract": "Missing mandatory prerequisite blocks apply",
@@ -785,6 +785,107 @@
       "FailurePolicy": "Never self-certified by CI",
       "RemainingLimitations": [
         "Unexecutable in Linux CI"
+      ]
+    },
+    {
+      "ActionId": "ACT-17",
+      "Phase": "Offline verification",
+      "CapabilityIds": [
+        "CAP-WS1-APPLY",
+        "CAP-WS2-APPLY"
+      ],
+      "GoalIds": [
+        "G1",
+        "G2",
+        "G4",
+        "G5",
+        "G6"
+      ],
+      "ClassIds": [
+        "C02",
+        "C03",
+        "C04",
+        "C06",
+        "C22",
+        "C26",
+        "C36"
+      ],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Reread every written value from the mounted offline hive before commit (WS1) or on request (-Phase Verify)",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Test-OfflinePolicyValue"
+      ],
+      "InputArtifacts": [
+        "Mounted working copy",
+        "Values selected for apply"
+      ],
+      "OutputArtifacts": [
+        "Readback evidence rows",
+        "ws2-offline verification summary"
+      ],
+      "Prerequisites": [
+        "Values applied (ACT-05)"
+      ],
+      "Dependencies": [
+        "ACT-05"
+      ],
+      "SupportedResultCodes": [
+        "Verified",
+        "Blocked",
+        "Failed"
+      ],
+      "VerificationContract": "Each expected value is reread with the same type and data",
+      "RecoveryContract": "Read-only; a failed WS1 gate discards instead of committing",
+      "FailurePolicy": "A mismatch blocks commit",
+      "RemainingLimitations": [
+        "A stored value does not prove runtime enforcement",
+        "WS1 nested phase records report a passing readback as Applied"
+      ]
+    },
+    {
+      "ActionId": "ACT-18",
+      "Phase": "Offline snapshot comparison",
+      "CapabilityIds": [
+        "CAP-FW-COMPARE"
+      ],
+      "GoalIds": [
+        "G8"
+      ],
+      "ClassIds": [
+        "C32",
+        "C33"
+      ],
+      "Tier": "A",
+      "Window": "W1",
+      "OfflineMechanism": "Host-side comparison of two hash-identified inventory.json snapshots (-BaselineObservation and -CurrentObservation)",
+      "RuntimeMechanism": "n/a",
+      "SharedHelpers": [
+        "Invoke-OfflineSnapshotComparison"
+      ],
+      "InputArtifacts": [
+        "Baseline and current inventory.json with SHA-256"
+      ],
+      "OutputArtifacts": [
+        "firmware-comparison/1.0 report"
+      ],
+      "Prerequisites": [
+        "Snapshots collected (ACT-09)"
+      ],
+      "Dependencies": [
+        "ACT-09"
+      ],
+      "SupportedResultCodes": [
+        "Verified",
+        "Blocked"
+      ],
+      "VerificationContract": "Each snapshot matches its supplied SHA-256; the firmware target matches unless -CrossPlatformComparison",
+      "RecoveryContract": "Read-only",
+      "FailurePolicy": "Refuse on a hash, format or target mismatch; never overwrite a report",
+      "RemainingLimitations": [
+        "A visibility change does not prove a physical storage change",
+        "Cross-platform comparisons are research only"
       ]
     }
   ]

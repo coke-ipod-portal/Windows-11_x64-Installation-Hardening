@@ -68,6 +68,19 @@ PSScriptInfo
     Folder written by Verify-AfterSetup.cmd. Evaluated read-only; no image is mounted and no elevation is needed. Exit 0 match, 1 mismatch, 2 incomplete, 10 refused.
 .PARAMETER VerificationReportPath
     Optional new JSON report file for -VerificationEvidencePath.
+.PARAMETER BaselineObservation
+    Read-only host mode: an earlier firmware inventory.json to compare against -CurrentObservation.
+    Exit 0 when compared, 10 when refused.
+.PARAMETER BaselineObservationHash
+    SHA-256 of the -BaselineObservation file.
+.PARAMETER CurrentObservation
+    A later firmware inventory.json of the same firmware target.
+.PARAMETER CurrentObservationHash
+    SHA-256 of the -CurrentObservation file.
+.PARAMETER CrossPlatformComparison
+    Compare snapshots of different firmware targets; the result is labelled research only.
+.PARAMETER ComparisonReportPath
+    Optional new JSON comparison report file.
 .PARAMETER CataloguePath
     Custom settings catalogue JSON (alias -CatalogPath). Defaults to WIM-Servicer-Catalogue.json next to the script; must resolve through the FileSystem provider to an existing normal .json leaf.
 .PARAMETER ClassRegistryPath
@@ -323,6 +336,29 @@ param(
 
     [Parameter(Mandatory = $false, ParameterSetName = 'VerificationEvidence', HelpMessage = 'Optional new JSON report path; an existing file is never overwritten.')]
     [string] $VerificationReportPath,
+
+    # Read-only host-side comparison of two firmware observation snapshots.
+    [Parameter(Mandatory = $true, ParameterSetName = 'SnapshotComparison', HelpMessage = 'Baseline inventory.json written by the operator-run assessment.')]
+    [ValidateNotNullOrEmpty()]
+    [string] $BaselineObservation,
+
+    [Parameter(Mandatory = $true, ParameterSetName = 'SnapshotComparison', HelpMessage = 'SHA-256 of the baseline snapshot file.')]
+    [ValidateNotNullOrEmpty()]
+    [string] $BaselineObservationHash,
+
+    [Parameter(Mandatory = $true, ParameterSetName = 'SnapshotComparison', HelpMessage = 'Later inventory.json of the same firmware target.')]
+    [ValidateNotNullOrEmpty()]
+    [string] $CurrentObservation,
+
+    [Parameter(Mandatory = $true, ParameterSetName = 'SnapshotComparison', HelpMessage = 'SHA-256 of the current snapshot file.')]
+    [ValidateNotNullOrEmpty()]
+    [string] $CurrentObservationHash,
+
+    [Parameter(Mandatory = $false, ParameterSetName = 'SnapshotComparison', HelpMessage = 'Allow a different firmware target and label the result research only.')]
+    [switch] $CrossPlatformComparison,
+
+    [Parameter(Mandatory = $false, ParameterSetName = 'SnapshotComparison', HelpMessage = 'Optional new JSON report path; an existing file is never overwritten.')]
+    [string] $ComparisonReportPath,
 
     # Tier B: stage the post-setup verification kit into the mounted image during
     # WS1 apply (default off). Nothing is registered to run automatically.
@@ -970,7 +1006,7 @@ function Get-OfflineNestedWs2PhaseResults {
         reduction_attempted = $ReductionAttempted
     }
     $offlineRiskBlockers = @($offlineRiskChecks.GetEnumerator() | Where-Object { $_.Key -notin @('values_selected', 'reduction_attempted') -and -not $_.Value } | ForEach-Object { $_.Key })
-    $riskGateStatus = if ($RunCompleted -and $offlineRiskBlockers.Count -eq 0) { 'Planned' } else { 'Blocked' }
+    $riskGateStatus = if ($RunCompleted -and $offlineRiskBlockers.Count -eq 0) { 'Eligible' } else { 'Blocked' }
     $riskGateReason = if ($RunCompleted -and $offlineRiskBlockers.Count -eq 0) {
         'Offline image-risk checks passed for source integrity, working-copy integrity, hive/mount cleanup, verification, disposition, and recovery source. Live sign-in, tenant, network, and EDR risks remain unassessable offline.'
     }
@@ -6188,7 +6224,7 @@ function Add-Ws1NestedPhaseRecord {
     param(
         [Parameter(Mandatory = $true)][System.Collections.ArrayList] $Sink,
         [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $Phase,
-        [Parameter(Mandatory = $true)][ValidateSet('AppliedOffline', 'StagedFirstBoot', 'Inventoried', 'Planned', 'NotApplicable', 'DeferredBlocked', 'Blocked')][string] $Result,
+        [Parameter(Mandatory = $true)][ValidateSet('AppliedOffline', 'StagedFirstBoot', 'Inventoried', 'Planned', 'Eligible', 'NotApplicable', 'DeferredBlocked', 'Blocked')][string] $Result,
         [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $Reason,
         $Evidence
     )
@@ -6231,7 +6267,8 @@ function Invoke-Ws1NestedWs2Phases {
     $offlineRecoveryOk = $false
     if ($Context.Contains('OfflineRecoverySourceAvailable')) { $offlineRecoveryOk = [bool]$Context.OfflineRecoverySourceAvailable }
     $gate = Get-WS2OfflineRiskGateSummary -ImageRoot $mountDir -OfflineRecoverySourceAvailable:$offlineRecoveryOk
-    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'RiskGate' -Result 'Planned' -Reason ('risk gate summary computed for the mounted image (state=' + [string]$gate.state + '); WS1 commit gating remains its own Backup/verification contract') -Evidence $gate
+    $riskResult = if ($offlineRecoveryOk) { 'Eligible' } else { 'Blocked' }
+    Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'RiskGate' -Result $riskResult -Reason ('recovery source verified=' + $offlineRecoveryOk + ' (state=' + [string]$gate.state + '); WS1 commit gating remains its own Backup/verification contract') -Evidence $gate
 
     # Phase Apply + Re-enrollment reduction: the three researched rows, judged
     # from the WS1 evidence rows actually written and readback-verified.
@@ -7588,6 +7625,96 @@ function ConvertFrom-RegistryExportText {
     return $keys
 }
 
+function Write-NewReportFile {
+    # Report files are evidence: create-new only, so nothing is ever overwritten.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][string] $Json
+    )
+    $full = Get-FileSystemProviderPath -Path $Path
+    $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($Json)
+    try { $stream = New-Object System.IO.FileStream($full, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write) }
+    catch { throw "Report not written; the path must be a new file in an existing folder: $full (ParamError)" }
+    try { $stream.Write($bytes, 0, $bytes.Length) }
+    finally { $stream.Dispose() }
+    return $full
+}
+
+function Invoke-OfflineSnapshotComparison {
+    # Host-side, read-only comparison of two firmware observation snapshots
+    # (inventory.json) collected by the operator-run assessment. Each file must match
+    # the SHA-256 the operator supplies. Differences are reported, not judged: a
+    # visibility change does not prove a physical storage change.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $BaselinePath,
+        [Parameter(Mandatory = $true)][string] $BaselineSha256,
+        [Parameter(Mandatory = $true)][string] $CurrentPath,
+        [Parameter(Mandatory = $true)][string] $CurrentSha256,
+        [switch] $CrossPlatformComparison
+    )
+    $documents = @{}
+    $hashes = @{}
+    foreach ($side in @(
+            @{ Label = 'baseline'; Path = $BaselinePath; Expected = $BaselineSha256 },
+            @{ Label = 'current'; Path = $CurrentPath; Expected = $CurrentSha256 })) {
+        $label = [string]$side.Label
+        if ($side.Expected -notmatch '^\s*[0-9A-Fa-f]{64}\s*$') { throw "The $label snapshot SHA-256 must be 64 hexadecimal characters. (ParamError)" }
+        $full = Get-FileSystemProviderPath -Path $side.Path
+        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw "The $label snapshot file does not exist: $full (ParamError)" }
+        $actual = Get-ServicerFileHash -Path $full
+        if ($actual -ine $side.Expected.Trim()) { throw "SnapshotHashMismatch: the $label snapshot does not match the supplied SHA-256. (ParamError)" }
+        $usable = $false
+        try {
+            $document = [System.IO.File]::ReadAllText($full) | ConvertFrom-Json -ErrorAction Stop
+            $usable = ([string]$document.schema_version -ceq 'firmware-observation/1.0') -and
+                -not [string]::IsNullOrEmpty([string]$document.firmware_target.FirmwareTargetId) -and
+                -not [string]::IsNullOrEmpty([string]$document.firmware_target.ObservationEpoch) -and
+                $null -ne $document.observations
+        }
+        catch { $usable = $false }
+        if (-not $usable) { throw "IncompleteSnapshot: the $label snapshot is not a firmware-observation/1.0 inventory. (ParamError)" }
+        $documents[$label] = $document
+        $hashes[$label] = $actual.ToLowerInvariant()
+    }
+    $bDoc = $documents['baseline']; $cDoc = $documents['current']
+    $compat = 'Compatible'
+    if ($bDoc.firmware_target.FirmwareTargetId -ne $cDoc.firmware_target.FirmwareTargetId) {
+        if (-not $CrossPlatformComparison) { throw 'IncompatibleTarget: the snapshots describe different firmware targets; -CrossPlatformComparison labels the result as research only. (ParamError)' }
+        $compat = 'IncompatibleTarget'
+    }
+    elseif ($bDoc.firmware_target.FirmwareRevision -ne $cDoc.firmware_target.FirmwareRevision) { $compat = 'RevisionChanged' }
+    # BEGIN nvram-snapshot-diff (identical in the host servicer and this payload)
+    # UEFI variable names are case-sensitive, so identity is compared ordinally.
+    $bMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+    $cMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+    foreach ($o in @($bDoc.observations)) { $bMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    foreach ($o in @($cDoc.observations)) { $cMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    $diffs = @()
+    foreach ($k in @(@($bMap.Keys) + @($cMap.Keys) | Sort-Object -Unique -CaseSensitive)) {
+        $parts = $k -split '\|', 2; $b = $bMap[$k]; $c = $cMap[$k]
+        if ($null -eq $b) { $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation }
+        elseif ($null -eq $c) { $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot' }
+        elseif ($b.AccessResult -ne $c.AccessResult) { $cls = 'AccessChanged'; $bs = [string]$b.AccessResult; $cs = [string]$c.AccessResult }
+        elseif ($b.PresenceObservation -eq $c.PresenceObservation) { $cls = 'Unchanged'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
+        else { $cls = 'UnexpectedChange'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
+        $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $compat }
+    }
+    # END nvram-snapshot-diff
+    return [ordered]@{
+        schema_version = 'firmware-comparison/1.0'; comparison_id = ('CMP-' + (New-HardeningRunId))
+        cross_platform_comparison = [bool]$CrossPlatformComparison
+        baseline_snapshot_sha256 = $hashes['baseline']; current_snapshot_sha256 = $hashes['current']
+        baseline_firmware_target_id = [string]$bDoc.firmware_target.FirmwareTargetId
+        current_firmware_target_id = [string]$cDoc.firmware_target.FirmwareTargetId
+        baseline_epoch = [string]$bDoc.firmware_target.ObservationEpoch; current_epoch = [string]$cDoc.firmware_target.ObservationEpoch
+        compatibility_status = $compat; variable_diffs = $diffs; lifecycle_verifications = @()
+        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @(); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
+        residuals = @('Comparison is strictly read-only.')
+    }
+}
+
 function Test-VerificationEvidence {
     # Host-side judgement of a collector folder. Read-only. A value that could not
     # be collected is never counted as a match.
@@ -8361,10 +8488,14 @@ function Invoke-NvramCompareStep {
         $compat = 'IncompatibleTarget'
     }
     elseif ($bDoc.firmware_target.FirmwareRevision -ne $cDoc.firmware_target.FirmwareRevision) { $compat = 'RevisionChanged' }
-    $bMap = @{}; foreach ($o in @($bDoc.observations)) { $bMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
-    $cMap = @{}; foreach ($o in @($cDoc.observations)) { $cMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    # BEGIN nvram-snapshot-diff (identical in the host servicer and this payload)
+    # UEFI variable names are case-sensitive, so identity is compared ordinally.
+    $bMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+    $cMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+    foreach ($o in @($bDoc.observations)) { $bMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    foreach ($o in @($cDoc.observations)) { $cMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
     $diffs = @()
-    foreach ($k in @(@($bMap.Keys) + @($cMap.Keys) | Sort-Object -Unique)) {
+    foreach ($k in @(@($bMap.Keys) + @($cMap.Keys) | Sort-Object -Unique -CaseSensitive)) {
         $parts = $k -split '\|', 2; $b = $bMap[$k]; $c = $cMap[$k]
         if ($null -eq $b) { $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation }
         elseif ($null -eq $c) { $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot' }
@@ -8373,6 +8504,7 @@ function Invoke-NvramCompareStep {
         else { $cls = 'UnexpectedChange'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
         $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $compat }
     }
+    # END nvram-snapshot-diff
     $cmp = [ordered]@{
         schema_version = 'firmware-comparison/1.0'; comparison_id = ('CMP-' + $script:RunId)
         cross_platform_comparison = [bool]$CrossPlatformComparison
@@ -8975,17 +9107,39 @@ if ($MyInvocation.InvocationName -ne '.') {
         }
         foreach ($problem in @($verification.problems)) { Write-Host ('  problem: ' + $problem) }
         if (-not [string]::IsNullOrEmpty($VerificationReportPath)) {
-            $reportFullPath = Get-FileSystemProviderPath -Path $VerificationReportPath
-            if (Test-Path -LiteralPath $reportFullPath) {
-                Write-Host "VerificationReportPath already exists; report not written: $reportFullPath (ParamError)" -ForegroundColor Red
-                exit 10
+            if (-not $WhatIfPreference) {
+                try { $null = Write-NewReportFile -Path $VerificationReportPath -Json ($verification | ConvertTo-Json -Depth 8) }
+                catch {
+                    Write-Host $_.Exception.Message -ForegroundColor Red
+                    exit 10
+                }
             }
-            if (-not $WhatIfPreference) { [System.IO.File]::WriteAllText($reportFullPath, ($verification | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false))) }
-            else { Write-Host "WhatIf: report not written to $reportFullPath" }
+            else { Write-Host "WhatIf: report not written to $VerificationReportPath" }
         }
         if ($verification.overall -eq 'Passed') { exit 0 }
         if ($verification.overall -eq 'Failed') { exit 1 }
         exit 2
+    }
+    if ($PSCmdlet.ParameterSetName -eq 'SnapshotComparison') {
+        # Exit codes: 0 compared, 10 refused (Blocked).
+        try {
+            $comparison = Invoke-OfflineSnapshotComparison -BaselinePath $BaselineObservation -BaselineSha256 $BaselineObservationHash `
+                -CurrentPath $CurrentObservation -CurrentSha256 $CurrentObservationHash -CrossPlatformComparison:$CrossPlatformComparison
+            if (-not [string]::IsNullOrEmpty($ComparisonReportPath)) {
+                if (-not $WhatIfPreference) { $null = Write-NewReportFile -Path $ComparisonReportPath -Json ($comparison | ConvertTo-Json -Depth 8) }
+                else { Write-Host "WhatIf: report not written to $ComparisonReportPath" }
+            }
+        }
+        catch {
+            Write-Host ('Snapshot comparison Blocked: ' + $_.Exception.Message) -ForegroundColor Red
+            exit 10
+        }
+        $counts = @($comparison.variable_diffs | Group-Object -Property { $_.Classification } | Sort-Object Name | ForEach-Object { '{0}={1}' -f $_.Name, $_.Count })
+        Write-Host ('Snapshot comparison Verified ({0}): {1}' -f $comparison.compatibility_status, ($counts -join ', '))
+        foreach ($diff in @($comparison.variable_diffs | Where-Object { $_.Classification -ne 'Unchanged' })) {
+            Write-Host ('  {0}: {1} {2} ({3} -> {4})' -f $diff.Classification, $diff.NamespaceId, $diff.ExactVariableName, $diff.BaselineStatus, $diff.CurrentStatus)
+        }
+        exit 0
     }
     if ($PSCmdlet.ParameterSetName -eq 'OfflineRemediation') {
         $offlineParameters = @{}
