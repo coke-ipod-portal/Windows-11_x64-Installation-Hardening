@@ -6386,7 +6386,7 @@ function Get-OfflineImageShapeClassification {
 function Add-Ws1NestedPhaseRecord {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][System.Collections.ArrayList] $Sink,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][System.Collections.ArrayList] $Sink,
         [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $Phase,
         [Parameter(Mandatory = $true)][ValidateSet('AppliedOffline', 'StagedFirstBoot', 'Inventoried', 'Planned', 'Eligible', 'NotApplicable', 'DeferredBlocked', 'Blocked')][string] $Result,
         [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $Reason,
@@ -6406,7 +6406,7 @@ function Invoke-Ws1NestedWs2Phases {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Context,
-        [Parameter(Mandatory = $true)][System.Collections.ArrayList] $PhaseSink
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][System.Collections.ArrayList] $PhaseSink
     )
     $mountDir = [string]$Context.MountDir
     $whatif = [bool]$Context.WhatIf

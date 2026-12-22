@@ -196,6 +196,13 @@ Describe 'offline hive aliases' {
         }
         { Test-OfflineHiveNamePresent -HiveName 'SOFTWARE' } | Should -Throw '*Unexpected hive name*'
     }
+
+    It 'records the first WS1 nested phase into an empty sink' {
+        . (Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1')
+        $sink = New-Object System.Collections.ArrayList
+        Add-Ws1NestedPhaseRecord -Sink $sink -Phase 'Inventory' -Result 'Inventoried' -Reason 'fixture'
+        $sink.Count | Should -Be 1
+    }
 }
 
 Describe 'WS1 offline risk manifest and phase outcomes' {
