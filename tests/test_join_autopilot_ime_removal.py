@@ -305,7 +305,7 @@ class NegativeControls(unittest.TestCase):
 
     def test_doctored_reparse_guard_is_detected(self):
         block = _ime_block()
-        guard = 'if (($imeChild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {'
+        guard = 'if (Test-LinkReparsePoint -Item $imeChild) {'
         self.assertIn(guard, block)
         doctored = block.replace(guard, 'if ($false) {', 1)
         self.assertNotEqual(doctored, block)

@@ -81,7 +81,7 @@ class TestOfflineSurfaceInventories(unittest.TestCase):
         ):
             body = fn_body(self.src, name)
             with self.subTest(name=name):
-                self.assertIn('[System.IO.FileAttributes]::ReparsePoint', body)
+                self.assertIn('Test-LinkReparsePoint -Item', body)
                 self.assertIn("Status = 'SkippedReparsePoint'", body)
 
     # ------------------------------------------------------------- redaction

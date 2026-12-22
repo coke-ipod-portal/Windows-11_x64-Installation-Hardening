@@ -1723,7 +1723,7 @@ function Get-OfflineScheduledTaskInventory {
     }
 
     $rootItem = Get-Item -LiteralPath $TaskRoot -Force -ErrorAction Stop
-    if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    if (Test-LinkReparsePoint -Item $rootItem) {
         throw "Scheduled-task root must not be a reparse point: '$TaskRoot'."
     }
 
@@ -1747,7 +1747,7 @@ function Get-OfflineScheduledTaskInventory {
         }
 
         foreach ($child in $children) {
-            if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            if (Test-LinkReparsePoint -Item $child) {
                 $results.Add([pscustomobject]@{
                     TaskFile = $child.FullName; TaskUri = ''; Principal = ''; ActionTypes = ''
                     Commands = ''; Arguments = ''; WorkingDirectories = ''; TriggerCount = 0
@@ -3394,7 +3394,7 @@ function Get-OfflineAutopilotDiagnosticsInventory {
             $dirWalkOk = $false
             break
         }
-        if (($dirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $dirItem) {
             $results.Add([pscustomobject]@{ Locator = $locatorDir; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
             $dirWalkOk = $false
             break
@@ -3413,7 +3413,7 @@ function Get-OfflineAutopilotDiagnosticsInventory {
         $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.json'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
         return $results.ToArray()
     }
-    if (($fileItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    if (Test-LinkReparsePoint -Item $fileItem) {
         $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.json'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
         return $results.ToArray()
     }
@@ -3455,7 +3455,7 @@ function Get-OfflineHostsFileInventory {
             $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $null; WatchedHost = ''; Flagged = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
             return $results.ToArray()
         }
-        if (($dirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $dirItem) {
             $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = ''; Length = $null; WatchedHost = ''; Flagged = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
             return $results.ToArray()
         }
@@ -3470,7 +3470,7 @@ function Get-OfflineHostsFileInventory {
     $fileLength = $null
     try {
         $hostsItem = Get-Item -LiteralPath $hostsPath -Force -ErrorAction Stop
-        if (($hostsItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $hostsItem) {
             $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $null; WatchedHost = ''; Flagged = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
             return $results.ToArray()
         }
@@ -3531,7 +3531,7 @@ function Get-OfflineGroupPolicyFileInventory {
             }
             return $results.ToArray()
         }
-        if (($commonItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $commonItem) {
             foreach ($missingLocator in $locators) {
                 $results.Add([pscustomobject]@{ Locator = $missingLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
             }
@@ -3551,7 +3551,7 @@ function Get-OfflineGroupPolicyFileInventory {
             $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
             continue
         }
-        if (($storeItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $storeItem) {
             $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Directory link not traversed.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
             continue
         }
@@ -3567,7 +3567,7 @@ function Get-OfflineGroupPolicyFileInventory {
             $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
             continue
         }
-        if (($fileItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $fileItem) {
             $results.Add([pscustomobject]@{ Locator = $storeLocator; ItemType = 'File'; Extension = '.pol'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false; Parsed = $false })
             continue
         }
@@ -3594,7 +3594,7 @@ function Get-OfflineDefaultHiveCandidate {
                 $row.Status = 'UnexpectedType'
                 return [pscustomobject]$row
             }
-            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            if (Test-LinkReparsePoint -Item $item) {
                 $row.Status = 'SkippedReparsePoint'
                 return [pscustomobject]$row
             }
@@ -3648,7 +3648,7 @@ function Get-OfflineProvisioningPackageInventory {
             $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Mounted image root must be a normal FileSystem directory.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
-        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $item) {
             $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Image root not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
@@ -3670,7 +3670,7 @@ function Get-OfflineProvisioningPackageInventory {
             $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
-        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $item) {
             $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
@@ -3703,7 +3703,7 @@ function Get-OfflineProvisioningPackageInventory {
         if ($extension -ieq '.ppkg') {
             $packageEntries++
             $locator = $relative + '\' + (Get-RedactedIdentifierValue -Value $child.Name -Kind 'Id')
-            if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            if (Test-LinkReparsePoint -Item $child) {
                 $results.Add([pscustomobject]@{ Locator = $locator; ItemType = if ($child.PSIsContainer) { 'Directory' } else { 'File' }; Extension = '.ppkg'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Package link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
                 continue
             }
@@ -3743,7 +3743,7 @@ function Get-OfflineProgramDataProvisioningInventory {
             $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Mounted image root must be a normal FileSystem directory.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
-        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $item) {
             $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Image root not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
@@ -3765,7 +3765,7 @@ function Get-OfflineProgramDataProvisioningInventory {
             $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
-        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $item) {
             $results.Add([pscustomobject]@{ Locator = $relativeCursor; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
@@ -3797,7 +3797,7 @@ function Get-OfflineProgramDataProvisioningInventory {
         }
         $inspected++
         $locator = $relative + '\' + (Get-RedactedIdentifierValue -Value $child.Name -Kind 'Id')
-        if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $child) {
             $results.Add([pscustomobject]@{ Locator = $locator; ItemType = if ($child.PSIsContainer) { 'Directory' } else { 'File' }; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Entry not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
             continue
         }
@@ -3832,7 +3832,7 @@ function Get-OfflineProgramDataProvisioningInventory {
                 }
                 $inspected++
                 if ([System.IO.Path]::GetExtension($grandchild.Name) -ine '.ppkg') { continue }
-                if (($grandchild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                if (Test-LinkReparsePoint -Item $grandchild) {
                     $results.Add([pscustomobject]@{ Locator = $locator + '\' + (Get-RedactedIdentifierValue -Value $grandchild.Name -Kind 'Id'); ItemType = if ($grandchild.PSIsContainer) { 'Directory' } else { 'File' }; Extension = '.ppkg'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Package link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
                     continue
                 }
@@ -3873,11 +3873,11 @@ function Get-OfflineTokenBrokerInventory {
         }
         else {
             $usersItem = Get-Item -LiteralPath $usersRoot -Force -ErrorAction Stop
-            if (($usersItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            if (Test-LinkReparsePoint -Item $usersItem) {
                 $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Users root not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
             }
             else {
-                $profiles = @(Get-ChildItem -LiteralPath $usersRoot -Force -Directory -ErrorAction Stop | Where-Object { (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) } | Select-Object -First $MaximumProfiles)
+                $profiles = @(Get-ChildItem -LiteralPath $usersRoot -Force -Directory -ErrorAction Stop | Where-Object { (-not (Test-LinkReparsePoint -Item $_)) } | Select-Object -First $MaximumProfiles)
                 if ($profiles.Count -eq 0) {
                     $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoProfileDirectories'; Error = 'No immediate Users profile directory was observed; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
                 }
@@ -3916,7 +3916,7 @@ function Get-OfflineTokenBrokerInventory {
                 $packagesRoot = Join-Path (Join-Path $ImageRoot 'Users') (Join-Path $profile.Name 'AppData\Local\Packages')
                 try {
                     if (-not (Test-Path -LiteralPath $packagesRoot -PathType Container)) { continue }
-                    $packageDirs = @(Get-ChildItem -LiteralPath $packagesRoot -Force -Directory -ErrorAction Stop | Where-Object { $_.Name -like 'Microsoft.AAD.BrokerPlugin_*' -and (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) } | Select-Object -First 17)
+                    $packageDirs = @(Get-ChildItem -LiteralPath $packagesRoot -Force -Directory -ErrorAction Stop | Where-Object { $_.Name -like 'Microsoft.AAD.BrokerPlugin_*' -and (-not (Test-LinkReparsePoint -Item $_)) } | Select-Object -First 17)
                     if ($packageDirs.Count -gt 0) {
                         $surfaceHits[$surfaceRelative] = [int]$surfaceHits[$surfaceRelative] + $packageDirs.Count
                         $results.Add([pscustomobject]@{ Locator = $surfaceLocator + '*'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $packageDirs.Count })
@@ -3936,7 +3936,7 @@ function Get-OfflineTokenBrokerInventory {
                 $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
                 continue
             }
-            if (($surfaceItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            if (Test-LinkReparsePoint -Item $surfaceItem) {
                 $results.Add([pscustomobject]@{ Locator = $surfaceLocator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
                 continue
             }
@@ -3986,7 +3986,7 @@ function Get-OfflineTokenBrokerInventory {
             break
         }
         if ($null -eq $machineItem -or -not $machineItem.PSIsContainer) { $machineMissing = $true; break }
-        if (($machineItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $machineReparse = $true; break }
+        if (Test-LinkReparsePoint -Item $machineItem) { $machineReparse = $true; break }
     }
     if ($machineReparse) {
         $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
@@ -4039,7 +4039,7 @@ function Get-OfflineEventLogInventory {
             $results.Add([pscustomobject]@{ Locator = $logsRelative; ItemType = ''; Extension = ''; Length = $null; Status = 'UnexpectedType'; Error = 'Expected a normal directory.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
-        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $item) {
             $results.Add([pscustomobject]@{ Locator = $logsRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
             return $results.ToArray()
         }
@@ -4060,7 +4060,7 @@ function Get-OfflineEventLogInventory {
             $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
             continue
         }
-        if (($channelItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (Test-LinkReparsePoint -Item $channelItem) {
             $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = '.evtx'; Length = $null; Status = 'SkippedReparsePoint'; Error = 'File link not followed or opened.'; Attribution = 'unknown'; ContentsRead = $false })
             continue
         }
@@ -4077,7 +4077,7 @@ function Get-OfflineStartupFolderInventory {
         throw "Mounted image root does not exist: '$ImageRoot'."
     }
     $imageItem = Get-Item -LiteralPath $ImageRoot -Force -ErrorAction Stop
-    if (($imageItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    if (Test-LinkReparsePoint -Item $imageItem) {
         throw "Mounted image root must not be a reparse point: '$ImageRoot'."
     }
 
@@ -4096,7 +4096,7 @@ function Get-OfflineStartupFolderInventory {
     else {
         try {
             $usersItem = Get-Item -LiteralPath $usersRoot -Force -ErrorAction Stop
-            if (($usersItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            if (Test-LinkReparsePoint -Item $usersItem) {
                 $results.Add([pscustomobject]@{
                     Profile = ''; Path = $usersRoot; ItemType = 'Directory'; Length = $null
                     Extension = ''; Status = 'SkippedReparsePoint'; Error = 'Users root not traversed.'
@@ -4113,7 +4113,7 @@ function Get-OfflineStartupFolderInventory {
                 }
                 foreach ($profileDirectory in $profiles) {
                     $profileStartup = Join-Path $profileDirectory.FullName 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup'
-                    if (($profileDirectory.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    if (Test-LinkReparsePoint -Item $profileDirectory) {
                         $results.Add([pscustomobject]@{
                             Profile = $profileDirectory.Name; Path = $profileStartup; ItemType = 'Directory'; Length = $null
                             Extension = ''; Status = 'SkippedReparsePoint'; Error = 'Profile root not traversed.'
@@ -4159,7 +4159,7 @@ function Get-OfflineStartupFolderInventory {
                     break
                 }
                 $rootItem = Get-Item -LiteralPath $currentPath -Force -ErrorAction Stop
-                if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                if (Test-LinkReparsePoint -Item $rootItem) {
                     $results.Add([pscustomobject]@{
                         Profile = $startupRoot.Profile; Path = $currentPath; ItemType = 'Directory'; Length = $null
                         Extension = ''; Status = 'SkippedReparsePoint'; Error = 'Path component not traversed.'
@@ -4205,7 +4205,7 @@ function Get-OfflineStartupFolderInventory {
                         break
                     }
                     $itemsInspected++
-                    if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    if (Test-LinkReparsePoint -Item $child) {
                         $results.Add([pscustomobject]@{
                             Profile = $startupRoot.Profile; Path = $child.FullName
                             ItemType = if ($child.PSIsContainer) { 'Directory' } else { 'File' }
@@ -4574,6 +4574,79 @@ function Get-DismMountedImageInfoText {
         throw "DISM /Get-MountedImageInfo failed (exit $mountedInfoExitCode): $($mountedInfoLines -join "`n")"
     }
     return ($mountedInfoLines -join "`n")
+}
+
+function Test-LinkReparsePoint {
+    # A mounted WIM presents its files, and under /Optimize the directories not
+    # yet listed, as reparse points tagged IO_REPARSE_TAG_WIM. Those and
+    # WOF-compressed files are image content. Every other tag (junction, symbolic
+    # link) is a link that may leave the image and is never followed; a tag that
+    # cannot be read counts as a link.
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory = $true)] $Item)
+
+    if (($Item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) { return $false }
+    if (-not ('WimServicerReparse' -as [type])) {
+        $source = @"
+using System;
+using System.Runtime.InteropServices;
+public static class WimServicerReparse {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct FindData {
+        public uint Attributes;
+        public uint CreationLow, CreationHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
+        public uint SizeHigh, SizeLow, ReparseTag, Reserved;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string AlternateName;
+    }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr FindFirstFileW(string fileName, out FindData data);
+    [DllImport("kernel32.dll")]
+    private static extern bool FindClose(IntPtr handle);
+    public static bool IsImageBacked(string path) {
+        FindData data;
+        IntPtr handle = FindFirstFileW(path, out data);
+        if (handle == new IntPtr(-1)) { return false; }
+        FindClose(handle);
+        // A folder stops being a reparse point once it has been listed, and the
+        // tag field is only defined while the attribute is set.
+        if ((data.Attributes & 0x400u) == 0u) { return true; }
+        switch (data.ReparseTag) {
+            case 0x80000008u: // IO_REPARSE_TAG_WIM
+            case 0x80000017u: // IO_REPARSE_TAG_WOF
+                return true;
+            default:
+                return false;
+        }
+    }
+}
+"@
+        Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop | Out-Null
+    }
+    $path = ([string]$Item.FullName).TrimEnd('\')
+    if ($path.Length -ge 248 -and -not $path.StartsWith('\\')) { $path = '\\?\' + $path }
+    return -not [WimServicerReparse]::IsImageBacked($path)
+}
+
+function Assert-NoImageLinkPath {
+    # Image links can point anywhere on the servicing host (a captured symbolic
+    # link keeps its absolute target), so nothing is loaded or written through one.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $ImageRoot,
+        [Parameter(Mandatory = $true)][string] $RelativePath
+    )
+    $cursor = $ImageRoot
+    foreach ($part in @($RelativePath -split '[\\/]' | Where-Object { $_ })) {
+        $cursor = Join-Path $cursor $part
+        try { $attributes = [System.IO.File]::GetAttributes($cursor) }
+        catch [System.IO.FileNotFoundException] { return }
+        catch [System.IO.DirectoryNotFoundException] { return }
+        if (Test-LinkReparsePoint -Item ([pscustomobject]@{ Attributes = $attributes; FullName = $cursor })) {
+            throw "The image path '$RelativePath' goes through a link at '$cursor'; it is never followed. (ParamError)"
+        }
+    }
 }
 
 function Assert-NoReparsePointPath {
@@ -5967,6 +6040,12 @@ function Disable-OfflineDeviceJoinTask {
         backup_path = $null
         passed = $null
     }
+    try { Assert-NoImageLinkPath -ImageRoot $ImageRoot -RelativePath $TaskRelativePath }
+    catch {
+        $result['result'] = 'Blocked'
+        $result['reason'] = $_.Exception.Message
+        return [pscustomobject]$result
+    }
     if (-not (Test-Path -LiteralPath $taskFile -PathType Leaf)) {
         $result['result'] = 'NotApplicable'
         $result['reason'] = 'Automatic-Device-Join task file is not present in this image.'
@@ -7214,6 +7293,8 @@ function Invoke-WS2ImageTransaction {
         $mounted = $true
         Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'OutcomeObserved' -Observed 'Mounted' -Resources @($mountPath)
 
+        Assert-NoImageLinkPath -ImageRoot $mountPath -RelativePath 'Windows\System32\config\SYSTEM'
+        Assert-NoImageLinkPath -ImageRoot $mountPath -RelativePath 'Windows\System32\config\SOFTWARE'
         $systemHiveFile = Join-Path $mountPath 'Windows\System32\config\SYSTEM'
         $softwareHiveFile = Join-Path $mountPath 'Windows\System32\config\SOFTWARE'
         if (-not (Test-Path -LiteralPath $systemHiveFile -PathType Leaf) -or -not (Test-Path -LiteralPath $softwareHiveFile -PathType Leaf)) {
@@ -7388,6 +7469,12 @@ function Add-OfflineOobeUnattendAnswers {
         after_sha256 = $null
         backup_path = $null
         passed = $null
+    }
+    try { Assert-NoImageLinkPath -ImageRoot (Split-Path -Parent $WindowsDir) -RelativePath (Join-Path (Split-Path -Leaf $WindowsDir) 'Panther\unattend.xml') }
+    catch {
+        $result['result'] = 'Blocked'
+        $result['reason'] = $_.Exception.Message
+        return [pscustomobject]$result
     }
     $desired = [ordered]@{
         HideEULAPage = 'true'
@@ -7651,6 +7738,12 @@ function Disable-OfflineEnrollmentTask {
         after_sha256 = $null
         backup_path = $null
         passed = $null
+    }
+    try { Assert-NoImageLinkPath -ImageRoot $ImageRoot -RelativePath $TaskRelativePath }
+    catch {
+        $result['result'] = 'Blocked'
+        $result['reason'] = $_.Exception.Message
+        return [pscustomobject]$result
     }
     if (-not (Test-Path -LiteralPath $taskFile -PathType Leaf)) {
         $result['result'] = 'NotApplicable'
@@ -9435,6 +9528,9 @@ exit 0
         return [pscustomobject]$result
     }
 
+    foreach ($target in @($payloadPath, $configPath, $verifyCmdPath, $manifestPath)) {
+        Assert-NoImageLinkPath -ImageRoot $root -RelativePath $target.Substring($root.Length)
+    }
     if (-not (Test-Path -LiteralPath $payloadDir -PathType Container)) {
         New-Item -ItemType Directory -Path $payloadDir -Force -ErrorAction Stop | Out-Null
     }
@@ -10117,6 +10213,8 @@ try {
 
     if ($script:Mounted) {
         # --- Verify mount contents ---
+        Assert-NoImageLinkPath -ImageRoot $script:MountDirPath -RelativePath 'Windows\System32\config\SYSTEM'
+        Assert-NoImageLinkPath -ImageRoot $script:MountDirPath -RelativePath 'Windows\System32\config\SOFTWARE'
         $systemHiveFile = Join-Path $script:MountDirPath 'Windows\System32\config\SYSTEM'
         $softwareHiveFile = Join-Path $script:MountDirPath 'Windows\System32\config\SOFTWARE'
         if (-not (Test-Path -LiteralPath $systemHiveFile -PathType Leaf)) {
@@ -11110,6 +11208,7 @@ try {
         }
 
         # --- Default-User profile hive: read-only first-logon template inventory ---
+        Assert-NoImageLinkPath -ImageRoot $script:MountDirPath -RelativePath 'Users\Default\NTUSER.DAT'
         $defaultUserHiveFile = Join-Path $script:MountDirPath 'Users\Default\NTUSER.DAT'
         if (Test-Path -LiteralPath $defaultUserHiveFile -PathType Leaf) {
             try {
@@ -11986,7 +12085,7 @@ try {
                 try {
                     $apDirItem = Get-Item -LiteralPath $apFileDir -Force -ErrorAction Stop
                     if ($null -eq $apDirItem -or -not $apDirItem.PSIsContainer) { $apFileWalk = 'unexpected-type'; break }
-                    if (($apDirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $apFileWalk = 'reparse-point'; break }
+                    if (Test-LinkReparsePoint -Item $apDirItem) { $apFileWalk = 'reparse-point'; break }
                 }
                 catch { $apFileWalk = 'missing'; break }
             }
@@ -11997,7 +12096,7 @@ try {
                 if (Test-Path -LiteralPath $apFilePath -PathType Leaf) {
                     try {
                         $apFileItem = Get-Item -LiteralPath $apFilePath -Force -ErrorAction Stop
-                        if (($apFileItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $apFileWalk = 'reparse-point' }
+                        if (Test-LinkReparsePoint -Item $apFileItem) { $apFileWalk = 'reparse-point' }
                         else { $apFilePresent = $true }
                     }
                     catch { $apScanBlocked += ($apFilePath + ' : ' + $_.Exception.Message) }
@@ -12100,7 +12199,7 @@ try {
                     try {
                         $imeDirItem = Get-Item -LiteralPath $imeDirAbs -Force -ErrorAction Stop
                         if ($null -eq $imeDirItem -or -not $imeDirItem.PSIsContainer) { $imeWalk = 'unexpected-type'; break }
-                        if (($imeDirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $imeWalk = 'reparse-point'; break }
+                        if (Test-LinkReparsePoint -Item $imeDirItem) { $imeWalk = 'reparse-point'; break }
                     }
                     catch { $imeWalk = 'missing'; break }
                 }
@@ -12173,7 +12272,7 @@ try {
                         foreach ($imeChild in $imeChildren) {
                             if ($null -eq $imeChild) { continue }
                             if ($imeChild.PSIsContainer) {
-                                if (($imeChild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                                if (Test-LinkReparsePoint -Item $imeChild) {
                                     $imeSnapshotBlocked += ([string]$imeDirSpec.rel + ' : subdirectory reparse point encountered during prestate snapshot')
                                     break
                                 }
@@ -12257,7 +12356,7 @@ try {
                 try {
                     $nrPartItem = Get-Item -LiteralPath $nrWlanAbs -Force -ErrorAction Stop
                     if ($null -eq $nrPartItem -or -not $nrPartItem.PSIsContainer) { $nrWlanWalk = 'unexpected-type'; break }
-                    if (($nrPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $nrWlanWalk = 'reparse-point'; break }
+                    if (Test-LinkReparsePoint -Item $nrPartItem) { $nrWlanWalk = 'reparse-point'; break }
                 }
                 catch { $nrWlanWalk = 'missing'; break }
             }
@@ -12268,7 +12367,10 @@ try {
                 catch { $nrScanBlocked += ($nrWlanRel + ' : enumeration failed: ' + $_.Exception.Message); $nrWlanXml = @() }
                 foreach ($nrXml in $nrWlanXml) {
                     if ($null -eq $nrXml -or $nrXml.PSIsContainer) { continue }
-                    if (($nrXml.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                    if (Test-LinkReparsePoint -Item $nrXml) { continue }
+                    # -Recurse may descend into a linked folder, so check the whole path.
+                    try { Assert-NoImageLinkPath -ImageRoot $script:MountDirPath -RelativePath ([string]$nrXml.FullName).Substring($script:MountDirPath.Length) }
+                    catch { $nrScanBlocked += ($nrWlanRel + ' : ' + $_.Exception.Message); continue }
                     if ($nrFileTargets.Count -ge 4096) { $nrScanBlocked += ($nrWlanRel + ' : file target cap reached; completeness unprovable'); break }
                     $nrFileTargets.Add([string]$nrXml.FullName)
                 }
@@ -12283,7 +12385,7 @@ try {
                 foreach ($nrUserDir in $nrUserDirs) {
                     if ($null -eq $nrUserDir) { continue }
                     if ([string]$nrUserDir.Name -like '.*') { continue }
-                    if (($nrUserDir.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                    if (Test-LinkReparsePoint -Item $nrUserDir) { continue }
                     $nrPbkRelPaths.Add(('Users\' + [string]$nrUserDir.Name + '\AppData\Roaming\Microsoft\Network\Connections\Pbk\rasphone.pbk'))
                 }
             }
@@ -12295,7 +12397,7 @@ try {
                     try {
                         $nrPartItem = Get-Item -LiteralPath $nrPbkAbs -Force -ErrorAction Stop
                         if ($null -eq $nrPartItem -or $nrPartItem.PSIsContainer) { $nrPbkWalk = 'missing'; break }
-                        if (($nrPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $nrPbkWalk = 'reparse-point'; break }
+                        if (Test-LinkReparsePoint -Item $nrPartItem) { $nrPbkWalk = 'reparse-point'; break }
                     }
                     catch { $nrPbkWalk = 'missing'; break }
                 }
@@ -12447,7 +12549,7 @@ try {
                     try {
                         $ppPartItem = Get-Item -LiteralPath $ppRootAbs -Force -ErrorAction Stop
                         if ($null -eq $ppPartItem -or -not $ppPartItem.PSIsContainer) { $ppRootWalk = 'unexpected-type'; break }
-                        if (($ppPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $ppRootWalk = 'reparse-point'; break }
+                        if (Test-LinkReparsePoint -Item $ppPartItem) { $ppRootWalk = 'reparse-point'; break }
                     }
                     catch { $ppRootWalk = 'missing'; break }
                 }
@@ -12466,7 +12568,7 @@ try {
                         foreach ($ppChild in $ppChildren) {
                             if ($null -eq $ppChild) { continue }
                             if ($ppChild.PSIsContainer) {
-                                if (($ppChild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                                if (Test-LinkReparsePoint -Item $ppChild) {
                                     $ppScanBlocked += ([string]$ppChild.FullName + ' : subdirectory reparse point encountered; refusing to walk through a link')
                                     break
                                 }
@@ -12824,7 +12926,7 @@ try {
             try {
                 if (Test-Path -LiteralPath $tkUsersRoot -PathType Container) {
                     $tkUsersItem = Get-Item -LiteralPath $tkUsersRoot -Force -ErrorAction Stop
-                    if (($tkUsersItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    if (Test-LinkReparsePoint -Item $tkUsersItem) {
                         $tkScanBlocked += ('Users : path component is a reparse point; refusing to traverse through a link')
                     }
                     else {
@@ -12832,7 +12934,7 @@ try {
                         if ($tkProfileAll.Count -gt 64) {
                             $tkScanBlocked += ('Users : more than 64 profile directories; completeness unprovable')
                         }
-                        $tkProfiles = @($tkProfileAll | Where-Object { (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) })
+                        $tkProfiles = @($tkProfileAll | Where-Object { (-not (Test-LinkReparsePoint -Item $_)) })
                     }
                 }
             }
@@ -12859,7 +12961,7 @@ try {
                         try {
                             $tkPartItem = Get-Item -LiteralPath $tkCurrent -Force -ErrorAction Stop
                             if ($null -eq $tkPartItem -or -not $tkPartItem.PSIsContainer) { $tkWalk = 'unexpected-type'; break }
-                            if (($tkPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $tkWalk = 'reparse-point'; break }
+                            if (Test-LinkReparsePoint -Item $tkPartItem) { $tkWalk = 'reparse-point'; break }
                         }
                         catch { $tkWalk = 'missing'; break }
                     }
@@ -12890,7 +12992,7 @@ try {
                             catch { $tkScanBlocked += ($tkSubCurrent + ' : subtree enumeration failed: ' + $_.Exception.Message); $tkSubBlocked = $true; break }
                             foreach ($tkSubChild in $tkSubChildren) {
                                 if ($null -eq $tkSubChild.PSIsContainer) { continue }
-                                if (($tkSubChild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                                if (Test-LinkReparsePoint -Item $tkSubChild) {
                                     $tkScanBlocked += ($tkRel + ' : subtree contains a reparse point; refusing to delete through a link')
                                     $tkSubBlocked = $true
                                     break
@@ -12912,11 +13014,11 @@ try {
                 if (Test-Path -LiteralPath $tkPkgRoot -PathType Container) {
                     try {
                         $tkPkgItem = Get-Item -LiteralPath $tkPkgRoot -Force -ErrorAction Stop
-                        if (($tkPkgItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                        if (Test-LinkReparsePoint -Item $tkPkgItem) {
                             $tkScanBlocked += ('AppData\Local\Packages : path component is a reparse point; refusing to traverse through a link')
                         }
                         else {
-                            $tkPkgDirs = @(Get-ChildItem -LiteralPath $tkPkgRoot -Force -Directory -ErrorAction Stop | Where-Object { $_.Name -like 'Microsoft.AAD.BrokerPlugin_*' -and (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) } | Select-Object -First 17)
+                            $tkPkgDirs = @(Get-ChildItem -LiteralPath $tkPkgRoot -Force -Directory -ErrorAction Stop | Where-Object { $_.Name -like 'Microsoft.AAD.BrokerPlugin_*' -and (-not (Test-LinkReparsePoint -Item $_)) } | Select-Object -First 17)
                             foreach ($tkPkgDir in $tkPkgDirs) {
                                 if ($tkScanBlocked.Count -gt 0) { break }
                                 $tkWalk2 = 'missing'
@@ -12926,7 +13028,7 @@ try {
                                     try {
                                         $tkPartItem2 = Get-Item -LiteralPath $tkCur2 -Force -ErrorAction Stop
                                         if ($null -eq $tkPartItem2 -or -not $tkPartItem2.PSIsContainer) { $tkWalk2 = 'unexpected-type'; break }
-                                        if (($tkPartItem2.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $tkWalk2 = 'reparse-point'; break }
+                                        if (Test-LinkReparsePoint -Item $tkPartItem2) { $tkWalk2 = 'reparse-point'; break }
                                         $tkWalk2 = 'ok'
                                     }
                                     catch { $tkWalk2 = 'missing'; break }
@@ -12947,7 +13049,7 @@ try {
                                     catch { $tkScanBlocked += ($tkSubCurrent2 + ' : subtree enumeration failed: ' + $_.Exception.Message); $tkSubBlocked2 = $true; break }
                                     foreach ($tkSubChild2 in $tkSubChildren2) {
                                         if ($null -eq $tkSubChild2.PSIsContainer) { continue }
-                                        if (($tkSubChild2.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                                        if (Test-LinkReparsePoint -Item $tkSubChild2) {
                                             $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : subtree contains a reparse point; refusing to delete through a link')
                                             $tkSubBlocked2 = $true
                                             break

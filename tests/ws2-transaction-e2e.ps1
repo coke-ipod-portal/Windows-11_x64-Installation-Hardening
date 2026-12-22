@@ -87,7 +87,7 @@ function Get-JournalRecords {
 }
 
 function New-Hives {
-    param([string] $ConfigDirectory)
+    param([string] $ConfigDirectory, [string] $DefaultUserHive)
     $key = 'HKCU\Software\WimServicerE2E-' + [guid]::NewGuid().ToString('N')
     try {
         $null = Invoke-Tool $reg @('add', "$key\SYSTEM\Select", '/v', 'Default', '/t', 'REG_DWORD', '/d', '1', '/f')
@@ -96,6 +96,8 @@ function New-Hives {
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion", '/v', 'ProductName', '/t', 'REG_SZ', '/d', 'WIM-Servicer synthetic', '/f')
         $null = Invoke-Tool $reg @('save', "$key\SYSTEM", (Join-Path $ConfigDirectory 'SYSTEM'), '/y')
         $null = Invoke-Tool $reg @('save', "$key\SOFTWARE", (Join-Path $ConfigDirectory 'SOFTWARE'), '/y')
+        $null = Invoke-Tool $reg @('add', "$key\DefaultUser\Software", '/f')
+        $null = Invoke-Tool $reg @('save', "$key\DefaultUser", $DefaultUserHive, '/y')
     }
     finally { $null = Invoke-Tool $reg @('delete', $key, '/f') }
 }
@@ -105,8 +107,8 @@ try {
     $root = Join-Path $work 'image'
     $config = Join-Path $root 'Windows\System32\config'
     $taskDirectory = Join-Path $root 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join'
-    New-Item -ItemType Directory -Path $config, $taskDirectory | Out-Null
-    New-Hives -ConfigDirectory $config
+    New-Item -ItemType Directory -Path $config, $taskDirectory, (Join-Path $root 'Users\Default') | Out-Null
+    New-Hives -ConfigDirectory $config -DefaultUserHive (Join-Path $root 'Users\Default\NTUSER.DAT')
     $taskRelative = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
     Set-Content -LiteralPath (Join-Path $root $taskRelative) -Encoding Unicode -Value @'
 <?xml version="1.0" encoding="UTF-16"?>
@@ -124,6 +126,9 @@ try {
   </Actions>
 </Task>
 '@
+    $enrollRelative = 'Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt\{0e2e0e2e-0000-4000-8000-000000000001}\Schedule #1 created by enrollment client'
+    New-Item -ItemType Directory -Path (Split-Path -Parent (Join-Path $root $enrollRelative)) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $root $taskRelative) -Destination (Join-Path $root $enrollRelative)
     # Real links a mounted image may carry: these must still never be followed.
     $outside = Join-Path $work 'outside'
     New-Item -ItemType Directory -Path $outside | Out-Null
@@ -159,11 +164,12 @@ try {
                 '{0} : {1} linktype={2} tag={3}' -f $one, $item.Attributes, $item.LinkType, [regex]::Match($query, '0x[0-9a-fA-F]{8}').Value
             }
         }
-        $items = @('', 'Windows\System32\Tasks', 'Windows\System32\config', 'Windows', $taskRelative, 'Windows\System32\Tasks\Escape')
+        $items = @('', 'Windows\System32\Tasks', 'Windows\System32\config', 'Windows', $taskRelative, 'Windows\System32\Tasks\Escape', 'Windows\System32\linked.xml')
         $lines = @('before enumeration') + @(Get-TagReport $items)
         $walk = @(Get-ChildItem -LiteralPath (Join-Path $probe 'Windows') -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($probe.Length) })
         $lines += 'recurse follows junction=' + [bool]($walk -match 'Escape\\secret\.xml') + ' ; recurse sees task=' + [bool]($walk -match 'Automatic-Device-Join')
         $lines += @('after enumeration') + @(Get-TagReport $items)
+        $lines += @(& $env:ComSpec /c dir /a (Join-Path $probe 'Windows\System32\Tasks') 2>&1 | ForEach-Object { [string]$_ } | Where-Object { $_ -match '<' })
         Write-Host ('::notice title=Mounted item reparse tags::' + ($lines -join '%0A'))
         $reported = (Invoke-Tool $dism @('/English', '/Get-MountedImageInfo')) -split "`r?`n" | Where-Object { $_ -match '^Mount Dir' } | Select-Object -First 1
         Write-Host ('::notice title=Mount path forms::TEMP=' + $env:TEMP + ' ; GetFullPath=' + [System.IO.Path]::GetFullPath($env:TEMP) + ' ; DISM ' + $reported)
@@ -178,7 +184,9 @@ try {
     # --- Inventory and Plan ------------------------------------------------
     $inventoryCopy = Join-Path $work 'inventory.wim'
     Invoke-Phase 'Inventory' 0 (@('-Phase', 'Inventory', '-WorkingCopyPath', $inventoryCopy, '-OutputDirectory', (Join-Path $work 'inventory')) + $common)
-    Assert-True 'Inventory writes its evidence' (Test-Path -LiteralPath (Join-Path $work 'inventory\ws2-offline-inventory.json'))
+    $inventoryJson = Join-Path $work 'inventory\ws2-offline-inventory.json'
+    Assert-True 'Inventory writes its evidence' (Test-Path -LiteralPath $inventoryJson)
+    Assert-True 'Inventory followed no link out of the image' (-not ((Get-Content -LiteralPath $inventoryJson -Raw) -match 'secret\.xml'))
     $last = @(Get-JournalRecords $inventoryCopy) | Select-Object -Last 1
     Assert-True 'Inventory journal ends with the image discarded' ($last.RecordType -eq 'OutcomeCommitted' -and $last.ObservedState -eq 'Discarded') ($last | ConvertTo-Json -Compress)
 
@@ -254,7 +262,28 @@ try {
     $last = @(Get-JournalRecords $bareCopy) | Select-Object -Last 1
     Assert-True 'Failed run discards its mount' ($last.OperationIdentity -eq 'DiscardImage (cleanup)' -and $last.ObservedState -eq 'Discarded') ($last | ConvertTo-Json -Compress)
 
+    # --- WS1 servicing commits through the same link guards -----------------
+    $ws1Copy = Join-Path $work 'ws1.wim'
+    $ws1Evidence = Join-Path $work 'ws1'
+    New-Item -ItemType Directory -Path $ws1Evidence | Out-Null
+    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-EvidenceManifestPath', (Join-Path $ws1Evidence 'manifest.json'), '-LogPath', (Join-Path $ws1Evidence 'ws1.log')) + $common)
+    $last = @(Get-JournalRecords $ws1Copy) | Select-Object -Last 1
+    Assert-True 'WS1 journal ends with the image committed' ($last.RecordType -eq 'OutcomeCommitted' -and $last.ObservedState -eq 'Committed') ($last | ConvertTo-Json -Compress)
+    $ws1Check = Join-Path $work 'ws1-check'
+    New-Item -ItemType Directory -Path $ws1Check | Out-Null
+    $null = Invoke-Tool $dism @('/English', '/Mount-Image', "/ImageFile:$ws1Copy", '/Index:1', "/MountDir:$ws1Check", '/ReadOnly')
+    try {
+        foreach ($relative in @($taskRelative, $enrollRelative)) {
+            $text = Get-Content -LiteralPath (Join-Path $ws1Check $relative) -Raw
+            Assert-True "WS1 disabled $relative" ($text -match '<Enabled>false</Enabled>') $text
+        }
+        Assert-True 'WS1 wrote the OOBE answer file' (Test-Path -LiteralPath (Join-Path $ws1Check 'Windows\Panther\unattend.xml'))
+    }
+    finally { $null = Invoke-Tool $dism @('/English', '/Unmount-Image', "/MountDir:$ws1Check", '/Discard') }
+
     Assert-True 'Source image is unchanged' ((Get-Sha256 $source) -eq $sourceSha)
+    $outsideFiles = @(Get-ChildItem -LiteralPath $outside -Force)
+    Assert-True 'Nothing outside the images was changed' ($outsideFiles.Count -eq 1 -and (Get-Content -LiteralPath (Join-Path $outside 'secret.xml') -Raw).Trim() -eq '<Task/>')
 }
 catch {
     # Job logs are not readable through the API; keep every recorded failure.
@@ -265,4 +294,4 @@ finally {
 }
 
 if ($failures.Count -gt 0) { throw ('WS2 transaction end-to-end FAILED: ' + ($failures -join ' | ')) }
-Write-Host '::notice title=WS2 transaction end-to-end::synthetic image: inventory, plan, apply/commit, readback, verify, rollback, discard and cleanup paths passed'
+Write-Host '::notice title=WS2 transaction end-to-end::synthetic image: inventory, plan, apply/commit, readback, verify, rollback, discard and cleanup paths, plus a WS1 commit, passed'
