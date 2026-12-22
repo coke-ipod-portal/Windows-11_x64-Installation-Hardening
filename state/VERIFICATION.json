@@ -1,8 +1,8 @@
 {
  "schema": "verification/1",
  "generated": "2026-12-22",
- "evaluated_commit_ci": "74904a972ed4b07e4c490ced899a67da1f11e66a",
- "ci_run_id": 51086457424,
+ "evaluated_commit_ci": "50f8f772f66ab3f4173e7f2f71a18191bd8148fe",
+ "ci_run_id": 51104458101,
  "ci_url": "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/50653909799",
  "PlannedChecks": [
   "R0-portable",
