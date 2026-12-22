@@ -4624,6 +4624,7 @@ public static class WimServicerReparse {
 "@
         Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop | Out-Null
     }
+    if ($null -eq $Item.PSObject.Properties['FullName']) { return $true }
     $path = ([string]$Item.FullName).TrimEnd('\')
     if ($path.Length -ge 248 -and -not $path.StartsWith('\\')) { $path = '\\?\' + $path }
     return -not [WimServicerReparse]::IsImageBacked($path)
