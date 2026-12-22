@@ -124,6 +124,12 @@ try {
   </Actions>
 </Task>
 '@
+    # Real links a mounted image may carry: these must still never be followed.
+    $outside = Join-Path $work 'outside'
+    New-Item -ItemType Directory -Path $outside | Out-Null
+    Set-Content -LiteralPath (Join-Path $outside 'secret.xml') -Value '<Task/>' -Encoding ASCII
+    $null = Invoke-Tool $env:ComSpec @('/c', 'mklink', '/J', (Join-Path $root 'Windows\System32\Tasks\Escape'), $outside)
+    $null = Invoke-Tool $env:ComSpec @('/c', 'mklink', (Join-Path $root 'Windows\System32\linked.xml'), (Join-Path $outside 'secret.xml'))
     $source = Join-Path $work 'source.wim'
     $null = Invoke-Tool $dism @('/English', '/Capture-Image', "/ImageFile:$source", "/CaptureDir:$root", '/Name:ws2-e2e', '/CheckIntegrity')
     $sourceSha = Get-Sha256 $source
@@ -140,6 +146,18 @@ try {
     try {
         $reported = (Invoke-Tool $dism @('/English', '/Get-MountedImageInfo')) -split "`r?`n" | Where-Object { $_ -match '^Mount Dir' } | Select-Object -First 1
         Write-Host ('::notice title=Mount path forms::TEMP=' + $env:TEMP + ' ; GetFullPath=' + [System.IO.Path]::GetFullPath($env:TEMP) + ' ; DISM ' + $reported)
+        $lines = @(foreach ($relative in @('', 'Windows', 'Windows\System32\config', 'Windows\System32\config\SYSTEM', 'Windows\System32\Tasks', $taskRelative, 'Windows\System32\Tasks\Escape', 'Windows\System32\linked.xml')) {
+            $path = if ($relative) { Join-Path $probe $relative } else { $probe }
+            $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            if ($null -eq $item) { "$relative : absent"; continue }
+            $previous = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            $query = & (Join-Path $env:SystemRoot 'System32\fsutil.exe') reparsepoint query $item.FullName 2>&1 | Out-String
+            $ErrorActionPreference = $previous
+            $tag = [regex]::Match($query, '0x[0-9a-fA-F]{8}').Value
+            '{0} : attributes={1} linktype={2} tag={3} target={4}' -f $relative, $item.Attributes, $item.LinkType, $tag, ($item.Target -join ';')
+        })
+        Write-Host ('::notice title=Mounted item reparse tags::' + ($lines -join '%0A'))
     }
     finally { $null = Invoke-Tool $dism @('/English', '/Unmount-Image', "/MountDir:$probe", '/Discard') }
 
