@@ -189,6 +189,11 @@ try {
     Assert-True 'Apply writes its log' ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 0)
     $operations = @(Get-JournalRecords $serviced | Where-Object { $_.RecordType -eq 'OutcomeObserved' } | ForEach-Object { $_.ObservedState })
     Assert-True 'Apply journal observes unload before commit' (($operations -join ',') -match 'HiveUnloaded,HiveUnloaded,Committed') ($operations -join ',')
+    $records = @(Get-JournalRecords $serviced)
+    $unloaded = @($records | Where-Object { $_.ObservedState -eq 'HiveUnloaded' } | ForEach-Object { $_.Detail })
+    Assert-True 'Journal records each hive released and unloaded' ((@($unloaded | Where-Object { $_.HandleStatus -eq 'Released' -and $_.UnloadStatus -eq 'Unloaded' } | ForEach-Object { $_.HiveId } | Sort-Object) -join ',') -eq 'SOFTWARE,SYSTEM') ($unloaded | ConvertTo-Json -Compress)
+    $mountIntent = @($records | Where-Object { $_.OperationIdentity -eq 'MountImage' -and $_.RecordType -eq 'IntentRecorded' })[0]
+    Assert-True 'Journal records mount ownership and cleanup' ($mountIntent.OwningRunId -and $mountIntent.Detail.MountIdentity -and $mountIntent.Detail.CleanupContract) ($mountIntent | ConvertTo-Json -Compress)
 
     # --- independent readback of the committed image ------------------------
     $check = Join-Path $work 'check'

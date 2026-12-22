@@ -57,6 +57,19 @@ class JournalTests(unittest.TestCase):
         self.assertIn("ConfirmedAtUtc         = if ($confirms) { $now } else { $null }", append)
         self.assertIn("if ($Required) { throw", append)
 
+    def test_hive_and_mount_records_carry_ownership(self):
+        # TX-06 / 34.4: identity, status from load to unload, and the cleanup contract.
+        record = body(self.source, "New-OfflineHiveOwnershipRecord")
+        for field in ("HiveId", "OriginalPath", "TemporaryName", "LoadStatus", "HandleStatus", "UnloadStatus"):
+            self.assertRegex(record, r"%s\s+= " % field)
+        unload = body(self.source, "Dismount-OfflineHive")
+        self.assertTrue(ordered(unload, "'UnloadStatus'] = 'Failed'", "-Observed 'UnloadFailed'", 'throw "$lastError Hive handles'))
+        self.assertTrue(ordered(unload, "-Description \"reg.exe UNLOAD", "'HandleStatus'] = 'Released'"))
+        append = body(self.source, "Add-ServicingJournalRecord")
+        for marker in ("OwningRunId            = $Journal['OwningRunId']", "Detail                 = $Detail"):
+            self.assertIn(marker, append)
+        self.assertEqual(2, len(re.findall(r"-Operation 'MountImage' -RecordType 'IntentRecorded'.*CleanupContract = \$script:MountCleanupContract", self.source)))
+
     def test_only_observed_outcomes_advance_the_confirmed_state(self):
         append = body(self.source, "Add-ServicingJournalRecord")
         self.assertIn("$confirms = $RecordType -in @('OutcomeObserved', 'PostconditionVerified', 'OutcomeCommitted')", append)

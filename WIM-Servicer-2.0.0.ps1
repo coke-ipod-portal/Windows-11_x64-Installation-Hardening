@@ -564,6 +564,8 @@ $script:SystemHiveName = 'OWH_SYS_' + $runId
 $script:SoftwareHiveName = 'OWH_SOFT_' + $runId
 $script:DefaultUserHiveName = 'OWH_USR_' + $runId
 $script:ServicingJournal = $null
+# TX-06 cleanup contract, recorded with every mount.
+$script:MountCleanupContract = 'Commit only after every owned hive is unloaded and verification passes; otherwise discard. Never discard after a commit attempt. Keep a mount with a loaded hive, or one DISM still lists, for manual recovery.'
 # Always-defined evidence summaries so the manifest never references an unset variable.
 $script:TargetMetadata = [ordered]@{ status = 'not-read' }
 $script:DefaultUserProfileSummary = [ordered]@{ status = 'not-read' }
@@ -4276,6 +4278,7 @@ function New-ServicingJournal {
     param(
         [Parameter(Mandatory = $true)][string] $Path,
         [Parameter(Mandatory = $true)][string] $TransactionId,
+        [Parameter(Mandatory = $true)][string] $OwningRunId,
         [Parameter(Mandatory = $true)][string] $SourcePath,
         [Parameter(Mandatory = $true)][string] $SourceSha256,
         [Parameter(Mandatory = $true)][string] $WorkingCopyPath,
@@ -4287,6 +4290,8 @@ function New-ServicingJournal {
     return @{
         Path           = $Path
         TransactionId  = $TransactionId
+        OwningRunId    = $OwningRunId
+        Hives          = @{}
         Sequence       = 0
         ConfirmedState = 'Validated'
         Started        = @{}
@@ -4306,6 +4311,7 @@ function Add-ServicingJournalRecord {
         [string] $Observed = '',
         [string[]] $Resources = @(),
         [string] $RecoveryBoundary = 'The source image is never mounted or modified; recover from it.',
+        [AllowNull()][System.Collections.IDictionary] $Detail,
         [switch] $Required
     )
     if ($null -eq $Journal) { return }
@@ -4315,6 +4321,7 @@ function Add-ServicingJournalRecord {
     $Journal['Sequence'] = [int]$Journal['Sequence'] + 1
     $record = [ordered]@{
         TransactionId          = $Journal['TransactionId']
+        OwningRunId            = $Journal['OwningRunId']
         Sequence               = $Journal['Sequence']
         OperationIdentity      = $Operation
         RecordType             = $RecordType
@@ -4329,6 +4336,7 @@ function Add-ServicingJournalRecord {
         ConfirmedAtUtc         = if ($confirms) { $now } else { $null }
         EvidenceReferences     = @($Journal['Path'])
         RecoveryBoundary       = $RecoveryBoundary
+        Detail                 = $Detail
     }
     try {
         $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo-Json -InputObject $record -Compress -Depth 5) + "`n")
@@ -4343,6 +4351,25 @@ function Add-ServicingJournalRecord {
         if ($Required) { throw "Transaction journal write failed before '$Operation'; refusing to continue: $($_.Exception.Message)" }
         Write-StatusLog "Cleanup warning: journal record for '$Operation' was not written: $($_.Exception.Message)" -Level Warning
     }
+}
+
+function New-OfflineHiveOwnershipRecord {
+    # TX-06 record; kept in the journal so unload updates the same fields.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $HiveFile
+    )
+    $hive = [ordered]@{
+        HiveId        = if ($HiveName -eq $script:SystemHiveName) { 'SYSTEM' } elseif ($HiveName -eq $script:SoftwareHiveName) { 'SOFTWARE' } else { 'DEFAULT-USER' }
+        OriginalPath  = $HiveFile
+        TemporaryName = $HiveName
+        LoadStatus    = 'NotLoaded'
+        HandleStatus  = 'NotOpened'
+        UnloadStatus  = 'NotRequired'
+    }
+    if ($null -ne $script:ServicingJournal) { $script:ServicingJournal['Hives'][$HiveName] = $hive }
+    return $hive
 }
 
 function Mount-OfflineHive {
@@ -4368,13 +4395,17 @@ function Mount-OfflineHive {
     # The loaded flag is set only AFTER a successful reg.exe LOAD (F5 review fix): a failed
     # load must not leave a stale 'loaded' flag that would make cleanup attempt an UNLOAD of a
     # hive that was never loaded and emit a false 'hive residue' warning.
-    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "LoadHive $HiveName" -RecordType 'IntentRecorded' -Intended 'HiveLoaded' -Resources @("HKLM\$HiveName", $HiveFile) -Required
+    $hive = New-OfflineHiveOwnershipRecord -HiveName $HiveName -HiveFile $HiveFile
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "LoadHive $HiveName" -RecordType 'IntentRecorded' -Intended 'HiveLoaded' -Resources @("HKLM\$HiveName", $HiveFile) -Detail $hive -Required
     Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('LOAD', "HKLM\$HiveName", "`"$HiveFile`"") -Description "reg.exe LOAD HKLM\$HiveName"
     if ($HiveName -eq $script:SystemHiveName) { $script:SystemHiveLoaded = $true }
     elseif ($HiveName -eq $script:SoftwareHiveName) { $script:SoftwareHiveLoaded = $true }
     elseif ($HiveName -eq $script:DefaultUserHiveName) { $script:DefaultUserHiveLoaded = $true }
     else { throw 'Unexpected hive name.' }
-    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "LoadHive $HiveName" -RecordType 'OutcomeObserved' -Observed 'HiveLoaded' -Resources @("HKLM\$HiveName")
+    $hive['LoadStatus'] = 'Loaded'
+    $hive['HandleStatus'] = 'Unverified'
+    $hive['UnloadStatus'] = 'Pending'
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "LoadHive $HiveName" -RecordType 'OutcomeObserved' -Observed 'HiveLoaded' -Resources @("HKLM\$HiveName") -Detail $hive
     Write-StatusLog "Loaded offline hive HKLM\$HiveName from '$HiveFile'." -Level Success
 }
 
@@ -4401,7 +4432,9 @@ function Dismount-OfflineHive {
         }
         throw "Expected HKLM\$HiveName, but no key was observed. Refusing to continue."
     }
-    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "UnloadHive $HiveName" -RecordType 'IntentRecorded' -Intended 'HiveUnloaded' -Resources @("HKLM\$HiveName")
+    $hive = $null
+    if ($null -ne $script:ServicingJournal) { $hive = $script:ServicingJournal['Hives'][$HiveName] }
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "UnloadHive $HiveName" -RecordType 'IntentRecorded' -Intended 'HiveUnloaded' -Resources @("HKLM\$HiveName") -Detail $hive
     $lastError = $null
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         try {
@@ -4409,7 +4442,9 @@ function Dismount-OfflineHive {
             if ($HiveName -eq $script:SystemHiveName) { $script:SystemHiveLoaded = $false }
             elseif ($HiveName -eq $script:SoftwareHiveName) { $script:SoftwareHiveLoaded = $false }
             elseif ($HiveName -eq $script:DefaultUserHiveName) { $script:DefaultUserHiveLoaded = $false }
-            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "UnloadHive $HiveName" -RecordType 'OutcomeObserved' -Observed 'HiveUnloaded' -Resources @("HKLM\$HiveName")
+            # reg.exe UNLOAD refuses while handles are open, so success proves their release.
+            if ($null -ne $hive) { $hive['HandleStatus'] = 'Released'; $hive['UnloadStatus'] = 'Unloaded' }
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "UnloadHive $HiveName" -RecordType 'OutcomeObserved' -Observed 'HiveUnloaded' -Resources @("HKLM\$HiveName") -Detail $hive
             Write-StatusLog "Unloaded offline hive HKLM\$HiveName." -Level Success
             return
         }
@@ -4422,6 +4457,8 @@ function Dismount-OfflineHive {
         }
     }
 
+    if ($null -ne $hive) { $hive['HandleStatus'] = 'Unknown'; $hive['UnloadStatus'] = 'Failed' }
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "UnloadHive $HiveName" -RecordType 'OutcomeObserved' -Observed 'UnloadFailed' -Resources @("HKLM\$HiveName") -Detail $hive
     throw "$lastError Hive handles may still be open (e.g. an open regedit/Explorer window on the hive). Close them and unload manually: reg.exe UNLOAD `"HKLM\$HiveName`"."
 }
 
@@ -7271,7 +7308,7 @@ function Invoke-WS2ImageTransaction {
     }
 
     $runId = New-HardeningRunId
-    $script:ServicingJournal = New-ServicingJournal -Path ($working + '.TRANSACTIONS.jsonl') -TransactionId ('TX-' + $runId) -SourcePath $source -SourceSha256 $sourceSha -WorkingCopyPath $working -Index $index -Confirm:$false
+    $script:ServicingJournal = New-ServicingJournal -Path ($working + '.TRANSACTIONS.jsonl') -TransactionId ('TX-' + $runId) -OwningRunId $runId -SourcePath $source -SourceSha256 $sourceSha -WorkingCopyPath $working -Index $index -Confirm:$false
     $mountAttempted = $false
     $mounted = $false
     $mountCreated = $false
@@ -7291,7 +7328,7 @@ function Invoke-WS2ImageTransaction {
             [System.IO.Directory]::CreateDirectory($mountPath) | Out-Null
             $mountCreated = $true
         }
-        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'IntentRecorded' -Intended 'Mounted' -Resources @($mountPath) -Required
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'IntentRecorded' -Intended 'Mounted' -Resources @($mountPath) -Detail @{ MountIdentity = "$mountPath#$index"; MountPath = $mountPath; CleanupContract = $script:MountCleanupContract } -Required
         $mountAttempted = $true
         Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'ExecutionStarted' -Resources @($mountPath)
         Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Mount-Image', "/ImageFile:`"$working`"", "/Index:$index", "/MountDir:`"$mountPath`"", '/Optimize', '/CheckIntegrity') -Description 'DISM /Mount-Image' | Out-Host
@@ -10096,7 +10133,7 @@ try {
     # Copy only after output/log/manifest paths have been validated and reserved.
     # CreateNew semantics are provided by File.Copy(..., false); never overwrite.
     if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) {
-        $script:ServicingJournal = New-ServicingJournal -Path ($script:WorkingCopyPathResolved + '.TRANSACTIONS.jsonl') -TransactionId ('TX-' + $runId) -SourcePath $script:SourceImageFile -SourceSha256 $script:SourceSha256 -WorkingCopyPath $script:WorkingCopyPathResolved -Index $resolvedIndex -Confirm:$false
+        $script:ServicingJournal = New-ServicingJournal -Path ($script:WorkingCopyPathResolved + '.TRANSACTIONS.jsonl') -TransactionId ('TX-' + $runId) -OwningRunId $runId -SourcePath $script:SourceImageFile -SourceSha256 $script:SourceSha256 -WorkingCopyPath $script:WorkingCopyPathResolved -Index $resolvedIndex -Confirm:$false
         Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CopyWorkingImage' -RecordType 'IntentRecorded' -Intended 'WorkingCopyVerified' -Resources @($script:WorkingCopyPathResolved) -Required
         [System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)
         $workingCopyHash = (Get-ServicerFileHash -Path $script:WorkingCopyPathResolved)
@@ -10207,7 +10244,7 @@ try {
     if (-not [string]::IsNullOrEmpty($script:ScratchDirPath)) {
         $mountArgs += "/ScratchDir:`"$($script:ScratchDirPath)`""
     }
-    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'IntentRecorded' -Intended 'Mounted' -Resources @($script:MountDirPath) -Required
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'IntentRecorded' -Intended 'Mounted' -Resources @($script:MountDirPath) -Detail @{ MountIdentity = "$($script:MountDirPath)#$resolvedIndex"; MountPath = $script:MountDirPath; CleanupContract = $script:MountCleanupContract } -Required
     $script:MountAttempted = $true
     Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'ExecutionStarted' -Resources @($script:MountDirPath)
     Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'
