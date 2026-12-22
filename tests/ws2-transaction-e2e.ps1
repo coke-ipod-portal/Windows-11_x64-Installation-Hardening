@@ -139,6 +139,31 @@ try {
     # /NoRpFix keeps links that point outside the capture folder, as a hostile image would.
     $null = Invoke-Tool $dism @('/English', '/Capture-Image', "/ImageFile:$source", "/CaptureDir:$root", '/Name:ws2-e2e', '/CheckIntegrity', '/NoRpFix')
     $sourceSha = Get-Sha256 $source
+    # TEMP-PROBE: how do mounts present captured links?
+    $lines = New-Object System.Collections.Generic.List[string]
+    $listing = Invoke-Tool $dism @('/English', '/List-Image', "/ImageFile:$source", '/Index:1')
+    foreach ($match in ($listing -split "`r?`n" | Where-Object { $_ -match 'Escape|linked|Tasks\\$' })) { $lines.Add("list: $match") }
+    foreach ($mode in @('optimized', 'plain')) {
+        $probe = Join-Path $work ('probe-' + $mode)
+        New-Item -ItemType Directory -Path $probe | Out-Null
+        $mountArgs = @('/English', '/Mount-Image', "/ImageFile:$source", '/Index:1', "/MountDir:$probe", '/ReadOnly')
+        if ($mode -eq 'optimized') { $mountArgs += '/Optimize' }
+        $null = Invoke-Tool $dism $mountArgs
+        try {
+            $tasks = Join-Path $probe 'Windows\System32\Tasks'
+            foreach ($child in @(Get-ChildItem -LiteralPath $tasks -Force)) { $lines.Add("$mode enum: $($child.Name) attr=$($child.Attributes) link=$($child.LinkType)") }
+            foreach ($name in @('Escape', 'linked.xml')) {
+                $path = Join-Path $tasks $name
+                $exists = Test-Path -LiteralPath $path
+                $attributes = try { [string][System.IO.File]::GetAttributes($path) } catch { $_.Exception.GetType().Name }
+                $tag = try { (Invoke-Tool (Join-Path $env:SystemRoot 'System32\fsutil.exe') @('reparsepoint', 'query', $path)) -split "`r?`n" | Where-Object { $_ -match 'Tag value|Substitute Name|Print Name' } } catch { 'no reparse data' }
+                $lines.Add("$mode direct $name exists=$exists attr=$attributes $($tag -join '; ')")
+            }
+        }
+        finally { $null = Invoke-Tool $dism @('/English', '/Unmount-Image', "/MountDir:$probe", '/Discard') }
+    }
+    Write-Host ('::notice title=link probe::' + ($lines -join '%0A'))
+
     $bareRoot = Join-Path $work 'bare'
     New-Item -ItemType Directory -Path (Join-Path $bareRoot 'Windows') | Out-Null
     Set-Content -LiteralPath (Join-Path $bareRoot 'Windows\readme.txt') -Value 'no hives'
