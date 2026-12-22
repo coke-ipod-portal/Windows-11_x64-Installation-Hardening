@@ -1,6 +1,6 @@
 ﻿<#
 PSScriptInfo
-.VERSION 1.0.0
+.VERSION 2.0.0
 .AUTHOR Alex Eska (pseudonym)
 .TAGS wpbt, wim, dism, mdm, privacy, hardening
 .EXTERNALMODULEDEPENDENCIES
@@ -123,13 +123,13 @@ PSScriptInfo
 .PARAMETER AuthorizeOfflinePolicyWrite
     Required with -AuthorizeOfflineApply for a non-preview WS2 Apply phase: explicit authorization for policy-value writes.
 .EXAMPLE
-    .\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
+    .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -WhatIf
 .EXAMPLE
-    .\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
+    .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup
 .EXAMPLE
-    .\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
+    .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
 .EXAMPLE
-    .\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
+    .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -KitchenSink -WhatIf
 .NOTES
     Windows PowerShell 5.1 Desktop x64 on Windows, elevated; DISM must support
     the target image. Registry readback verifies data, not feature effectiveness.
@@ -439,7 +439,7 @@ $script:ExitCode = 0
 # Version contract (spec section 1): file name, this constant, the evidence
 # manifest script_version and the emitted payload banner must agree or the run
 # aborts at preflight (Assert-VersionDeclarationAgreement).
-$Script:Version = '1.0.0'
+$Script:Version = '2.0.0'
 $script:SourceSha256 = $null
 $script:SourceImageFile = $null
 $script:SourceRecoveryVerified = $null
@@ -4498,7 +4498,7 @@ function Read-OfflineCatalogueSnapshot {
     $catalogueFile = Get-FileSystemProviderPath -Path $catalogueFile
     $catalogueFile = [System.IO.Path]::GetFullPath($catalogueFile)
     if ([System.IO.Path]::GetExtension($catalogueFile) -ine '.json') { throw "CataloguePath must name a .json file: '$catalogueFile'." }
-    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-1.0.0.ps1." }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) { throw "Offline-policy catalogue not found: '$catalogueFile'. Supply an existing JSON catalogue; the default is adjacent to WIM-Servicer-2.0.0.ps1." }
     Assert-NoReparsePointPath -Path $catalogueFile -Label 'CataloguePath'
     $bytes = [System.IO.File]::ReadAllBytes($catalogueFile)
     if ($bytes.Length -eq 0) { throw "Offline-policy catalogue is empty: '$catalogueFile'." }
@@ -4921,7 +4921,7 @@ function Read-ClassRegistrySnapshot {
     $registryFile = Get-FileSystemProviderPath -Path $registryFile
     $registryFile = [System.IO.Path]::GetFullPath($registryFile)
     if ([System.IO.Path]::GetExtension($registryFile) -ine '.json') { throw "ClassRegistryPath must name a .json file: '$registryFile'." }
-    if (-not (Test-Path -LiteralPath $registryFile -PathType Leaf)) { throw "Component-class registry not found: '$registryFile'. Supply an existing JSON registry; the default is catalog\classes.json next to WIM-Servicer-1.0.0.ps1." }
+    if (-not (Test-Path -LiteralPath $registryFile -PathType Leaf)) { throw "Component-class registry not found: '$registryFile'. Supply an existing JSON registry; the default is catalog\classes.json next to WIM-Servicer-2.0.0.ps1." }
     Assert-NoReparsePointPath -Path $registryFile -Label 'ClassRegistryPath'
     $bytes = [System.IO.File]::ReadAllBytes($registryFile)
     if ($bytes.Length -eq 0) { throw "Component-class registry is empty: '$registryFile'." }
@@ -5499,7 +5499,7 @@ function Assert-NotWs1Parameters {
     )
     foreach ($key in $ws1Keys) {
         if ($BoundParameters.ContainsKey($key)) {
-            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-1.0.0.ps1 for offline image servicing. (ParamError)"
+            throw "WS2 refuses WS1 parameter '-$key'. Use WIM-Servicer-2.0.0.ps1 for offline image servicing. (ParamError)"
         }
     }
 }
@@ -7827,7 +7827,7 @@ function New-WimServicerFirstBootPayload {
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 <#
-    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-1.0.0.ps1; do not edit.
+    WimServicer first-boot payload (Tier B). Emitted by WIM-Servicer-2.0.0.ps1; do not edit.
     Runs once from SetupComplete.cmd in SYSTEM context before first logon (window W2).
     v8.0.0 SAFE-03 / FW-15 / FW-23: strictly read-only firmware evidence, recovery
     assessment, snapshot comparison, and administrative lifecycle verification.
@@ -7856,7 +7856,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$script:PayloadVersion = '1.0.0'
+$script:PayloadVersion = '2.0.0'
 $script:ServicerSha256 = '__WIM_SERVICER_SHA256__'
 if ([string]::IsNullOrEmpty($RunId)) {
     $RunId = 'RUN-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -8964,7 +8964,7 @@ exit 0
     }
     $configObject = [ordered]@{
         schema                    = 'wimservicer-firstboot-config/2'
-        payload_version           = '1.0.0'
+        payload_version           = '2.0.0'
         servicer_sha256           = $ServicerSha256
         firmware_catalogue_sha256 = $fwCatSha
         run_id                    = $RunId
@@ -9249,7 +9249,7 @@ exit 0
         # next to it, and still ends in exit /b 0 (the SetupComplete contract).
         $chainLines = @(
             '@echo off',
-            'rem WimServicer first-boot entry (emitted by WIM-Servicer-1.0.0.ps1; do not edit).',
+            'rem WimServicer first-boot entry (emitted by WIM-Servicer-2.0.0.ps1; do not edit).',
             'rem Window W2: runs as SYSTEM before first logon; exit codes are not verified by Setup,',
             'rem so this entry always terminates with an unconditional exit /b 0.',
             'rem Integrity gate: payload and config are pinned at emission; edited files are not run.',
@@ -9462,7 +9462,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Inventory' }
         Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, StageFirstLogonTask, NvramMode=Inventory (read-only v8.0.0 assessment; destructive firmware modes removed per SAFE-03; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
-    Write-StatusLog 'WIM-Servicer-1.0.0.ps1 offline WIM servicing starting.' -Level Success
+    Write-StatusLog 'WIM-Servicer-2.0.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
     Write-StatusLog "Discard   : $Discard | Backup: $Backup | WhatIf: $WhatIfPreference"

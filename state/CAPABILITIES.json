@@ -171,7 +171,7 @@
         "CAP-WS1-SERVICING"
       ],
       "RequiredArtifacts": [
-        "WIM-Servicer-1.0.0.ps1",
+        "WIM-Servicer-2.0.0.ps1",
         "state/RECOVERY.json",
         "docs/operator-runbook.md"
       ],
@@ -181,7 +181,7 @@
       ],
       "CompletionPredicate": "Source isolation, no-write -WhatIf preview, failure cleanup visibility, and recovery documentation verified.",
       "EvidenceIds": [
-        "WIM-Servicer-1.0.0.ps1",
+        "WIM-Servicer-2.0.0.ps1",
         "state/RECOVERY.json"
       ],
       "KnownLimitations": [
@@ -239,7 +239,7 @@
         "CAP-TIER-C-RELEASE"
       ],
       "RequiredArtifacts": [
-        "WIM-Servicer-1.0.0.ps1",
+        "WIM-Servicer-2.0.0.ps1",
         "catalog/firmware.json",
         "schemas/firmware.schema.json",
         "schemas/firmware-observation.schema.json",
@@ -333,11 +333,11 @@
         "PREVIEW-01",
         "TX-01"
       ],
-      "RequiredBehavior": "Single-file WIM-Servicer-1.0.0.ps1 offline servicing transaction with source preservation, no-write -WhatIf, and structured cleanup.",
+      "RequiredBehavior": "Single-file WIM-Servicer-2.0.0.ps1 offline servicing transaction with source preservation, no-write -WhatIf, and structured cleanup.",
       "ApplicabilityPredicate": "Windows PowerShell 5.1 host with authorized disposable Windows 11 x64 working copy.",
       "SupportedScope": "Tier A W1 offline working-copy servicing; single explicitly selected index by default.",
       "ImplementationReferences": [
-        "WIM-Servicer-1.0.0.ps1"
+        "WIM-Servicer-2.0.0.ps1"
       ],
       "VerificationReferences": [
         "verify.py",
@@ -380,7 +380,7 @@
       "ApplicabilityPredicate": "Active WS1 transaction handle; no standalone endpoint remediation.",
       "SupportedScope": "Mounted-image inventory, deterministic PlanCore, risk gate, verification, and recovery matrix.",
       "ImplementationReferences": [
-        "WIM-Servicer-1.0.0.ps1",
+        "WIM-Servicer-2.0.0.ps1",
         "docs/ws2-artifact-matrix.md"
       ],
       "VerificationReferences": [
@@ -433,7 +433,7 @@
       "ApplicabilityPredicate": "Authorized physical or virtual UEFI runtime for observations; synthetic fixtures in CI.",
       "SupportedScope": "Read-only inventory, bounded error/attribute interpretation, sensitive exclusions, snapshot comparison, and lifecycle evidence verification.",
       "ImplementationReferences": [
-        "WIM-Servicer-1.0.0.ps1",
+        "WIM-Servicer-2.0.0.ps1",
         "catalog/firmware.json",
         "schemas/firmware.schema.json",
         "schemas/firmware-observation.schema.json",
@@ -479,7 +479,7 @@
       "ApplicabilityPredicate": "Staged inside W1 working copy or inspected isolated via -Audit.",
       "SupportedScope": "Byte-stable emission, self-audit with zero files/logs/event-log/state.json writes, bounded timeouts.",
       "ImplementationReferences": [
-        "WIM-Servicer-1.0.0.ps1"
+        "WIM-Servicer-2.0.0.ps1"
       ],
       "VerificationReferences": [
         "tests/test_first_boot_payload.py",
@@ -523,7 +523,7 @@
       "ApplicabilityPredicate": "External tenant administrator or OEM physical-presence lifecycle operations.",
       "SupportedScope": "Refusal of direct mutations, lifecycle-verification.json evaluation of submitted evidence, honest RemovalOutcomeInconclusive default.",
       "ImplementationReferences": [
-        "WIM-Servicer-1.0.0.ps1",
+        "WIM-Servicer-2.0.0.ps1",
         "catalog/actions.json",
         "docs/firmware-v5-migration-and-lifecycle.md"
       ],

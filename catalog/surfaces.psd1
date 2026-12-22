@@ -379,7 +379,7 @@
         }
         @{
             Id = 'S35'
-            Glob = 'WIM-Servicer-1.0.0.ps1'
+            Glob = 'WIM-Servicer-2.0.0.ps1'
             Kind = 'code'
             Consumes = @('version-bump', 'parameter-change', 'exit-code', 'class-change', 'tier-change', 'guard', 'test', 'schema', 'evidence-label', 'doc-new', 'doc-superseded')
             Applicability = 'always'

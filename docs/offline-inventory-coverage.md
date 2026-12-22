@@ -1,12 +1,12 @@
 # Offline persistence inventory coverage
 
 > **STATUS: CODE-AUDITED, NOT RUNTIME-VERIFIED.** This is a source-code coverage map. The probes
-> listed below are **aspirational until executed**: they describe what `WIM-Servicer-1.0.0.ps1`
+> listed below are **aspirational until executed**: they describe what `WIM-Servicer-2.0.0.ps1`
 > *attempts* to enumerate against a mounted WIM, not behavior that has been validated against a real
 > image. Windows PowerShell 5.1 runtime and fixture coverage require Windows CI this repository does
 > not perform.
 
-**Review basis:** direct inspection of `WIM-Servicer-1.0.0.ps1` on 2026-12-14 (inventory functions and mounted-image orchestration), re-audited 2026-12-15 after the QuickNote endpoint-scope pass added five read-only detection surfaces (rows marked *2026-12-15*). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
+**Review basis:** direct inspection of `WIM-Servicer-2.0.0.ps1` on 2026-12-14 (inventory functions and mounted-image orchestration), re-audited 2026-12-15 after the QuickNote endpoint-scope pass added five read-only detection surfaces (rows marked *2026-12-15*). This is a source-code coverage map, not a claim of complete persistence detection or runtime validation.
 
 ## Normative component-class registry (added 2026-12-19)
 

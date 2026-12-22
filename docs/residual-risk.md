@@ -65,7 +65,7 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-1.0.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-2.0.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
   only against an already-mounted image (`-ImageRoot`).

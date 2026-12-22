@@ -204,7 +204,7 @@ class TestV8InvariantsAndAuditZeroWrite(unittest.TestCase):
         import sys
         sys.path.insert(0, str(ROOT))
         from tools import validate_v8_invariants as v8
-        src = (ROOT / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+        src = (ROOT / "WIM-Servicer-2.0.0.ps1").read_text(encoding="utf-8-sig")
         m = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", src)
         self.assertIsNotNone(m)
         payload = m.group(1)
@@ -213,7 +213,7 @@ class TestV8InvariantsAndAuditZeroWrite(unittest.TestCase):
         self.assertTrue(v8.check_audit_zero_write(poisoned))
 
     def test_section_15_19_lifecycle_verification_artifact_and_audit_guard(self):
-        src = (ROOT / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+        src = (ROOT / "WIM-Servicer-2.0.0.ps1").read_text(encoding="utf-8-sig")
         m = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", src)
         self.assertIsNotNone(m)
         payload = m.group(1)

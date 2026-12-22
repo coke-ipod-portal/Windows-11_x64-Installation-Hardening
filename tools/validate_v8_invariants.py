@@ -88,12 +88,12 @@ def validate_all(root: Path = ROOT) -> list[str]:
 
     # I01 / I15: sole production script
     prods = sorted(p.name for p in root.glob("WIM-Servicer-*.ps1"))
-    if prods != ["WIM-Servicer-1.0.0.ps1"]:
-        errors.append(f"I15: expected solely ['WIM-Servicer-1.0.0.ps1'], found {prods}")
+    if prods != ["WIM-Servicer-2.0.0.ps1"]:
+        errors.append(f"I15: expected solely ['WIM-Servicer-2.0.0.ps1'], found {prods}")
 
-    src = (root / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
-    if "$Script:Version = '1.0.0'" not in src:
-        errors.append("I01: $Script:Version != '1.0.0'")
+    src = (root / "WIM-Servicer-2.0.0.ps1").read_text(encoding="utf-8-sig")
+    if "$Script:Version = '2.0.0'" not in src:
+        errors.append("I01: $Script:Version != '2.0.0'")
     m_pl = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", src)
     if not m_pl:
         errors.append("payloadTemplate here-string missing")
@@ -155,7 +155,7 @@ def validate_all(root: Path = ROOT) -> list[str]:
             errors.append(f"FW-23: stale V5 active wording in {rel_doc}")
 
     # Section 15.19: all 8 NVRAM evidence filenames emitted (and lifecycle-verification.json gated by -Audit)
-    wim_text = (root / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+    wim_text = (root / "WIM-Servicer-2.0.0.ps1").read_text(encoding="utf-8-sig")
     pm = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", wim_text)
     if not pm:
         errors.append("§15.19: missing payloadTemplate")
@@ -252,7 +252,7 @@ def validate_all(root: Path = ROOT) -> list[str]:
     # Section 27: RELEASE.json transaction_outcomes populated & hashes match live tree
     if not rel.get("transaction_outcomes"):
         errors.append("§27: RELEASE.json transaction_outcomes must be non-empty")
-    wim_sha = hashlib.sha256((root / "WIM-Servicer-1.0.0.ps1").read_bytes()).hexdigest().upper()
+    wim_sha = hashlib.sha256((root / "WIM-Servicer-2.0.0.ps1").read_bytes()).hexdigest().upper()
     cls_sha = hashlib.sha256((root / "catalog" / "classes.json").read_bytes()).hexdigest().upper()
     if rel["implementation_identity"]["sha256"] != wim_sha:
         errors.append("I17/I40: RELEASE.json implementation_identity SHA-256 drifted")

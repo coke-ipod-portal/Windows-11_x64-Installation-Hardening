@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "WIM-Servicer-1.0.0.ps1"
+SCRIPT = ROOT / "WIM-Servicer-2.0.0.ps1"
 SRC = SCRIPT.read_text(encoding="utf-8-sig")
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 PREVIEW = ROOT / "tests" / "preview-powershell51.ps1"

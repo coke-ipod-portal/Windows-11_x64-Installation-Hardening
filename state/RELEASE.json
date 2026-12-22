@@ -2,9 +2,9 @@
   "schema_version": "3.0",
   "prompt_version": "8.0.0",
   "implementation_identity": {
-    "file": "WIM-Servicer-1.0.0.ps1",
-    "version": "1.0.0",
-    "sha256": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9"
+    "file": "WIM-Servicer-2.0.0.ps1",
+    "version": "2.0.0",
+    "sha256": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -59,7 +59,7 @@
     "R7-HUMAN-LAB"
   ],
   "required_deliverables": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "WIM-Servicer-Catalogue.json",
     "catalog/classes.json",
     "catalog/firmware.json",
@@ -71,7 +71,7 @@
     "state/*"
   ],
   "verified_deliverables": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "WIM-Servicer-Catalogue.json",
     "catalog/classes.json",
     "catalog/firmware.json",
@@ -419,16 +419,16 @@
       "Applicability": "True",
       "Mandatory": true,
       "ExpectedCondition": "All portable validators pass",
-      "ObservedCondition": "Executed after final edit",
-      "Outcome": "PASS",
+      "ObservedCondition": "Recorded PASS was for 1.0.0; artifact renamed and re-versioned to 2.0.0",
+      "Outcome": "STALE",
       "ArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
       "VerifierIdentity": "verify.py-M6",
       "EvidenceReferences": [
         "verify.py"
       ],
       "CheckedAtUtc": "2026-12-20T00:00:00Z",
-      "Freshness": "current",
-      "Blocker": null
+      "Freshness": "stale",
+      "Blocker": "Re-execution on the current artifact pending"
     },
     {
       "GateId": "GATE-R7-HUMAN",
@@ -445,7 +445,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
+      "ArtifactIdentity": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"
@@ -479,5 +479,27 @@
     "checklist_filled": 84,
     "checklist_open": 0,
     "state_files_v8": 30
-  }
+  },
+  "evidence_invalidations": [
+    {
+      "InvalidationId": "INV-2026-12-22-001",
+      "Reason": "Production artifact changed (1.0.0 to 2.0.0); evidence bound to the prior identity does not transfer.",
+      "PriorArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
+      "NewArtifactIdentity": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9",
+      "AffectedGateIds": [
+        "GATE-R0-PORTABLE"
+      ],
+      "AffectedVerification": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R5b",
+        "R6"
+      ],
+      "RecordedAtUtc": "2026-12-22T00:00:00Z"
+    }
+  ]
 }

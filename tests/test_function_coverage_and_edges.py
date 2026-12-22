@@ -5,7 +5,7 @@ gates (SOURCED, dille.name 2017: "create quality gates ... 100% function
 coverage"), Pester mock/verification patterns (SOURCED, pester.dev docs on
 mocking), and the community "three tests per function: happy path, edge
 case, error condition" habit (UNVERIFIED lead) motivated a durable gate:
-every function defined in WIM-Servicer-1.0.0.ps1 must be referenced by the
+every function defined in WIM-Servicer-2.0.0.ps1 must be referenced by the
 test corpus, and previously-unreferenced functions receive explicit
 happy/edge/error source contracts here.
 
@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 TESTS_DIR = ROOT / "tests"
 
 FUNCTION_RE = re.compile(r"(?im)^[ \t]*function\s+([A-Za-z][\w-]*)")

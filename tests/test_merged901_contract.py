@@ -28,7 +28,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 README = ROOT / "README.md"
 
 SPEC_VERSION = "Defensive-Windows-Engineering-Agent v9.0.1 (merged)"
@@ -220,7 +220,7 @@ class Merged901ContractTests(unittest.TestCase):
     def test_single_active_production_file(self) -> None:
         """ARCH-01/I15: exactly one active WIM-Servicer-*.ps1."""
         active = sorted(p.name for p in ROOT.glob("WIM-Servicer-*.ps1"))
-        self.assertEqual(active, ["WIM-Servicer-1.0.0.ps1"])
+        self.assertEqual(active, ["WIM-Servicer-2.0.0.ps1"])
         with self.assertRaises(AssertionError):
             names = active + ["WIM-Servicer-9.9.9.ps1"]
             if len(names) != 1:

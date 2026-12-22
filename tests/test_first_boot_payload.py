@@ -12,7 +12,7 @@ import unittest
 import test_ws2_source_contract as ws2_contract
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 TOKEN = "__WIM_SERVICER_SHA256__"
 
 

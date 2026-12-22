@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    Pester tests for the WS2 shared helper functions in WIM-Servicer-1.0.0.ps1.
+    Pester tests for the WS2 shared helper functions in WIM-Servicer-2.0.0.ps1.
 
 .DESCRIPTION
     R4 (Pester): this file covers the pure helpers and mocked adapter behavior defined in
-    the single production script (WIM-Servicer-1.0.0.ps1); destructive operations are not
+    the single production script (WIM-Servicer-2.0.0.ps1); destructive operations are not
     executed here. The separate WIM-Servicer.DotSource.Tests.ps1 covers mocked rollback,
     discovery and offline phase outcomes. Windows runtime and real endpoint/image coverage
     remain an R7 gate.
@@ -32,7 +32,7 @@ else { $global:WS2TestRepoRoot = (Get-Location).Path }
 # Note: Pester 5 discards functions defined during Discovery (file scope) before
 # executing Describe/It (Run scope). Each Describe block dot-sources the script
 # inside its own BeforeAll so functions and Mock targets share the Run scope.
-$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-1.0.0.ps1'
+$global:WS2ProductScript = Join-Path $global:WS2TestRepoRoot 'WIM-Servicer-2.0.0.ps1'
 if (-not (Test-Path -LiteralPath $global:WS2ProductScript -PathType Leaf)) {
     throw ('WS2 product script not found: {0}' -f $global:WS2ProductScript)
 }
@@ -49,7 +49,7 @@ Describe 'WS2 product script dot-source' {
             'Get-WS2PlanRegistryBinding', 'Assert-WS2PlanRegistryBinding',
             'Write-JsonEventLogLine', 'Write-HumanTranscriptLine', 'Export-EvidenceManifest',
             'Import-SettingsCatalogue', 'ConvertTo-RegistryValueSnapshot', 'Get-RegistryValueRestorePlan',
-            # adapter surface defined in WIM-Servicer-1.0.0.ps1
+            # adapter surface defined in WIM-Servicer-2.0.0.ps1
             'Assert-AllowListedPolicyValue', 'Read-RegistryPolicyValueState',
             'Save-RegistryPolicyValueSnapshot', 'Set-RegistryPolicyValueState',
             'Remove-RegistryPolicyValueState', 'Remove-NewEmptyRegistryPolicyKey',
@@ -611,8 +611,8 @@ Describe 'WS2 plan registry and coverage binding (spec sections 8/13)' {
         $scratch = Join-Path $env:TEMP ('ws2-bind-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $scratch -Force | Out-Null
         try {
-            Copy-Item -LiteralPath $global:WS2ProductScript -Destination (Join-Path $scratch 'WIM-Servicer-1.0.0.ps1')
-            { . (Join-Path $scratch 'WIM-Servicer-1.0.0.ps1'); Get-WS2PlanRegistryBinding } |
+            Copy-Item -LiteralPath $global:WS2ProductScript -Destination (Join-Path $scratch 'WIM-Servicer-2.0.0.ps1')
+            { . (Join-Path $scratch 'WIM-Servicer-2.0.0.ps1'); Get-WS2PlanRegistryBinding } |
                 Should -Throw '*component-class registry not found*'
         }
         finally {
@@ -627,9 +627,9 @@ Describe 'WS2 plan registry and coverage binding (spec sections 8/13)' {
         $scratch = Join-Path $env:TEMP ('ws2-cov-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path (Join-Path $scratch 'catalog') -Force | Out-Null
         try {
-            Copy-Item -LiteralPath $global:WS2ProductScript -Destination (Join-Path $scratch 'WIM-Servicer-1.0.0.ps1')
+            Copy-Item -LiteralPath $global:WS2ProductScript -Destination (Join-Path $scratch 'WIM-Servicer-2.0.0.ps1')
             Copy-Item -LiteralPath (Join-Path $global:WS2TestRepoRoot 'catalog\classes.json') -Destination (Join-Path $scratch 'catalog\classes.json')
-            { . (Join-Path $scratch 'WIM-Servicer-1.0.0.ps1'); Get-WS2PlanRegistryBinding } |
+            { . (Join-Path $scratch 'WIM-Servicer-2.0.0.ps1'); Get-WS2PlanRegistryBinding } |
                 Should -Throw '*coverage artifact not found*'
         }
         finally {

@@ -1,6 +1,6 @@
 # HANDOFF
 Branch: `arena/53ba76d3-windows-11-x64-installation-ha` (base `40808d7`; **PR #36 OPEN**, operator merge only).
-Product: `WIM-Servicer-1.0.0.ps1` untouched turn 45; version stays `1.0.0` (repo-established; ARCH-01/I15 single active file). PromptVersion `9.0.1` (merged) in `state/ENVIRONMENT.json`.
+Product: `WIM-Servicer-2.0.0.ps1` untouched turn 45; version stays `1.0.0` (repo-established; ARCH-01/I15 single active file). PromptVersion `9.0.1` (merged) in `state/ENVIRONMENT.json`.
 Governing spec: **merged v9.0.1** — sections 0-33 byte-identical to v9.0.0 (executed diff); §34 R01-R25 registered in `state/REQUIREMENTS.json` (22 Implemented / 2 Verified / 1 Pending) + `conservation.merged_901`; reductions: [].
 Reconciliation (recorded, not hidden): Part I/FBR-01 absent from both supplied merged files → `MERGED-FBR01` Blocked, SAFE-03 un-narrowed per §34.0; Part III exhaustive crosswalk unchecked → `MERGED-PARTIII-XWALK` Blocked + QUEUE `MERGED901-XWALK-001`.
 Verification added: `tests/test_merged901_contract.py` 14 tests (negative controls); i85 pin successor under `DEC-MERGED901-001`; `CHG-0017`; surface `S68`; `TR-0003`; MEMORY_INDEX 191/211/13/17/0.

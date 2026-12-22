@@ -16,7 +16,7 @@
    ],
    "NormativeOwner": "SPEC \u00a72.6",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_nvram_coverage.py"
@@ -31,7 +31,7 @@
     "G8"
    ],
    "DeliverySurfaces": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "docs/CHECKLIST.md",
     "state/RELEASE.json"
    ],
@@ -51,7 +51,7 @@
    ],
    "NormativeOwner": "SPEC \u00a715.4",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_v8_firmware_contract.py"
@@ -66,7 +66,7 @@
     "G8"
    ],
    "DeliverySurfaces": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "docs/CHECKLIST.md",
     "state/RELEASE.json"
    ],
@@ -102,7 +102,7 @@
     "G8"
    ],
    "DeliverySurfaces": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "docs/CHECKLIST.md",
     "state/RELEASE.json"
    ],
@@ -123,7 +123,7 @@
    ],
    "NormativeOwner": "SPEC \u00a716",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "docs/firmware-v5-migration-and-lifecycle.md"
    ],
    "VerificationReferences": [
@@ -140,7 +140,7 @@
     "G8"
    ],
    "DeliverySurfaces": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "docs/CHECKLIST.md",
     "state/RELEASE.json"
    ],
@@ -182,7 +182,7 @@
     "G9"
    ],
    "DeliverySurfaces": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "docs/CHECKLIST.md",
     "state/RELEASE.json"
    ],
@@ -222,7 +222,7 @@
     "G9"
    ],
    "DeliverySurfaces": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "docs/CHECKLIST.md",
     "state/RELEASE.json"
    ],
@@ -281,7 +281,7 @@
    "NormativeOwner": "merged-9.0.1 \u00a734.2",
    "ImplementationReferences": [
     "catalog/classes.json",
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_class_registry.py"
@@ -316,7 +316,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.3",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "docs/offline-inventory-coverage.md"
    ],
    "VerificationReferences": [
@@ -353,7 +353,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.4",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_v9_contract.py",
@@ -390,7 +390,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.5",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_v9_contract.py",
@@ -427,7 +427,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.6",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_first_boot_payload.py",
@@ -465,7 +465,7 @@
    "ImplementationReferences": [
     "catalog/firmware.json",
     "schemas/firmware.schema.json",
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_nvram_coverage.py",
@@ -504,7 +504,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.8",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_v9_contract.py"
@@ -616,7 +616,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.11",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "PSScriptAnalyzerSettings.psd1"
    ],
    "VerificationReferences": [
@@ -653,7 +653,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.12",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "WIM-Servicer-Catalogue.json"
    ],
    "VerificationReferences": [
@@ -1086,7 +1086,7 @@
    "RequirementId": "MERGED-R24",
    "Origin": "merged-9.0.1 \u00a734.24",
    "OriginalMeaning": "Single-file and workstream ownership",
-   "CurrentMeaning": "Exactly one active WIM-Servicer-1.0.0.ps1; WS2 nested via OfflineRemediation parameter set inside the WS1 transaction (section 34.24).",
+   "CurrentMeaning": "Exactly one active WIM-Servicer-2.0.0.ps1; WS2 nested via OfflineRemediation parameter set inside the WS1 transaction (section 34.24).",
    "Classification": "CONTRACT",
    "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
    "CapabilityIds": [
@@ -1095,7 +1095,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.24",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_single_file_architecture.py",
@@ -1133,7 +1133,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 \u00a734.25",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_merged901_contract.py",
@@ -1171,7 +1171,7 @@
    ],
    "NormativeOwner": "merged-9.0.1 Part III + section 34.0 precedence",
    "ImplementationReferences": [
-    "WIM-Servicer-1.0.0.ps1"
+    "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
     "tests/test_merged901_contract.py"
@@ -4204,7 +4204,7 @@
    ]
   },
   "regression": {
-   "interfaces": "Preserved (single-file WIM-Servicer-1.0.0.ps1, OfflineImage/OfflineRemediation sets, exit-code table 0/10-18 unchanged)",
+   "interfaces": "Preserved (single-file WIM-Servicer-2.0.0.ps1, OfflineImage/OfflineRemediation sets, exit-code table 0/10-18 unchanged)",
    "defaults": "Preserved (read-only default, NvramMode Off, opt-in gates unchanged)",
    "safety": "Preserved (SAFE-00..03, DATA-01, TRUST-01, PREVIEW-01, EXEC-01, REPO-01, IMP-01 classifications unchanged)",
    "coverage": "Strengthened (rule registry 73 -> 197; executable invariant coverage I01-I60 -> I01-I90; capabilities gain the v9 three-status split)",
