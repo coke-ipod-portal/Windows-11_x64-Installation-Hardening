@@ -229,6 +229,10 @@ try {
 
     Assert-True 'Source image is unchanged' ((Get-Sha256 $source) -eq $sourceSha)
 }
+catch {
+    # Job logs are not readable through the API; keep every recorded failure.
+    $failures.Add(('harness stopped at line {0}: {1}' -f $_.InvocationInfo.ScriptLineNumber, $_.Exception.Message))
+}
 finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
