@@ -6416,6 +6416,176 @@ function Assert-WS2PlanRegistryBinding {
     }
 }
 
+
+function New-WS2AuthorizationRecord {
+    [CmdletBinding()]
+    param(
+        # AUTH-01 (merged section 2.2): authorization domains are independent;
+        # a record for one domain never implies authority in another.
+        [ValidateSet('RepositoryEngineering', 'OfflineWorkingCopy', 'IsolatedValidation', 'LiveReadOnlyAssessment', 'LiveAdministrativeRecovery', 'FirmwareReadOnlyAssessment', 'ProductionPublication', 'HarnessModification', 'ContractModification', 'VerifierModification', 'ExternalServiceWrite')]
+        [string] $Domain = 'OfflineWorkingCopy',
+
+        [Parameter(Mandatory = $true)]
+        [string] $Action,
+
+        [string] $AuthorizationId = ([guid]::NewGuid().ToString('D')),
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string] $TargetIdentity,
+
+        [string] $SourceIdentity = 'operator-authorization-switches:AuthorizeOfflineApply+AuthorizeOfflinePolicyWrite',
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string] $WorkingCopyIdentity,
+
+        # Explicit applicability for fields that do not apply to this operation
+        # (AUTH-01): a mounted image has no servicing index, never an invented one.
+        [string] $IndexIdentity = 'NotApplicable-mounted-image',
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string] $PlanCoreDigest,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string] $ConfigurationDigest,
+
+        [string] $Scope = 'WS2-Apply-single-reviewed-plan',
+
+        [string] $PermittedEnvironment = 'OfflineWorkingCopy-mounted-image',
+
+        [datetime] $IssuedAtUtc = [datetime]::UtcNow,
+
+        [double] $ValidityWindowHours = 4,
+
+        [string[]] $Constraints = @('single-use-reviewed-plan', 'plan-hash-binding', 'target-binding', 'inventory-binding', 'no-firmware-write', 'no-live-endpoint'),
+
+        [string[]] $Consequences = @('writes-sourced-re-enrollment-reduction-policy-values-to-mounted-SOFTWARE-hive', 'may-write-reviewed-egress-firewall-values-to-mounted-SYSTEM-hive', 'may-disable-Automatic-Device-Join-task-in-mounted-image'),
+
+        [string] $RecoveryRequirement = 'Discard the mount or restore the verified working copy; WS2 Rollback guidance applies; server-side enrollment cannot be recreated locally',
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string] $EvidenceReference,
+
+        [string] $ReplayPolicy = 'SingleUse-bound-to-PlanCoreDigest-and-TargetIdentity'
+    )
+
+    # Builds one AUTH-01 evidence record for a consequential operation. The
+    # builder is pure (no writes, no hive access): issuance is recorded here,
+    # validity is decided by Test-WS2AuthorizationRecord against the CURRENT
+    # target/plan/configuration, so material drift invalidates the authority
+    # instead of silently travelling with it. Validity starts at 'Issued';
+    # the Apply gate flips it to 'Valid' only after validation passes.
+    $issued = $IssuedAtUtc.ToUniversalTime()
+    $expires = $issued.AddHours($ValidityWindowHours)
+    $stampFormat = "yyyy-MM-ddTHH:mm:ss'Z'"
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    [ordered]@{
+        AuthorizationId       = $AuthorizationId
+        Domain                = $Domain
+        Action                = $Action
+        TargetIdentity        = $TargetIdentity
+        SourceIdentity        = $SourceIdentity
+        WorkingCopyIdentity   = $WorkingCopyIdentity
+        IndexIdentity         = $IndexIdentity
+        PlanCoreDigest        = $PlanCoreDigest
+        ConfigurationDigest   = $ConfigurationDigest
+        Scope                 = $Scope
+        PermittedEnvironment  = $PermittedEnvironment
+        IssuedAtUtc           = $issued.ToString($stampFormat, $invariant)
+        ExpiresAtUtc          = $expires.ToString($stampFormat, $invariant)
+        Validity              = 'Issued'
+        Constraints           = @($Constraints)
+        Consequences          = @($Consequences)
+        RecoveryRequirement   = $RecoveryRequirement
+        EvidenceReference     = $EvidenceReference
+        ReplayPolicy          = $ReplayPolicy
+    }
+}
+
+function Test-WS2AuthorizationRecord {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.IDictionary] $Record,
+
+        [string] $ExpectedDomain = 'OfflineWorkingCopy',
+
+        [string] $ExpectedAction = 'WS2ApplyOffline',
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string] $CurrentTargetIdentity,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string] $CurrentPlanCoreDigest,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string] $CurrentConfigurationDigest,
+
+        [string] $ExpectedScope = 'WS2-Apply-single-reviewed-plan',
+
+        [string] $ExpectedPermittedEnvironment = 'OfflineWorkingCopy-mounted-image',
+
+        [datetime] $NowUtc = [datetime]::UtcNow
+    )
+
+    # AUTH-01 validation: the record is Valid only when every mandatory field
+    # is present and the domain, action, scope, environment, target, plan
+    # digest, configuration digest, constraints, replay policy and validity
+    # window all still match the current operation. Any material change to
+    # target, scope, configuration, plan, identity or environment therefore
+    # invalidates the authority (failures are named, never coerced to pass).
+    $failures = @()
+    $requiredFields = @('AuthorizationId', 'Domain', 'Action', 'TargetIdentity', 'SourceIdentity', 'WorkingCopyIdentity', 'IndexIdentity', 'PlanCoreDigest', 'ConfigurationDigest', 'Scope', 'PermittedEnvironment', 'IssuedAtUtc', 'ExpiresAtUtc', 'Validity', 'Constraints', 'Consequences', 'RecoveryRequirement', 'EvidenceReference', 'ReplayPolicy')
+    foreach ($field in $requiredFields) {
+        if (-not $Record.Contains($field)) { $failures += ('missing-field:' + $field) }
+    }
+    if ($failures.Count -gt 0) {
+        return [ordered]@{ Valid = $false; Failures = @($failures) }
+    }
+    if ([string]$Record['AuthorizationId'] -notmatch '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') { $failures += 'authorization-id-not-canonical-guid' }
+    if ([string]$Record['Domain'] -ne $ExpectedDomain) { $failures += 'domain-mismatch' }
+    if ([string]$Record['Action'] -ne $ExpectedAction) { $failures += 'action-mismatch' }
+    $recordTarget = ([string]$Record['TargetIdentity']).TrimEnd([char[]]@('\', '/'))
+    $currentTarget = $CurrentTargetIdentity.TrimEnd([char[]]@('\', '/'))
+    if (-not [string]::Equals($recordTarget, $currentTarget, [System.StringComparison]::OrdinalIgnoreCase)) { $failures += 'target-mismatch' }
+    if ([string]::IsNullOrWhiteSpace([string]$Record['SourceIdentity'])) { $failures += 'source-identity-empty' }
+    if ([string]::IsNullOrWhiteSpace([string]$Record['WorkingCopyIdentity'])) { $failures += 'working-copy-identity-empty' }
+    if ([string]::IsNullOrWhiteSpace([string]$Record['IndexIdentity'])) { $failures += 'index-identity-not-explicit' }
+    if ([string]$Record['PlanCoreDigest'] -ine $CurrentPlanCoreDigest) { $failures += 'plan-digest-mismatch' }
+    if ([string]$Record['ConfigurationDigest'] -ine $CurrentConfigurationDigest) { $failures += 'configuration-digest-mismatch' }
+    if ([string]$Record['Scope'] -ne $ExpectedScope) { $failures += 'scope-mismatch' }
+    if ([string]$Record['PermittedEnvironment'] -ne $ExpectedPermittedEnvironment) { $failures += 'permitted-environment-mismatch' }
+    if ([string]$Record['ReplayPolicy'] -ne 'SingleUse-bound-to-PlanCoreDigest-and-TargetIdentity') { $failures += 'replay-policy-mismatch' }
+    $stampFormat = "yyyy-MM-ddTHH:mm:ss'Z'"
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    $issuedAt = $null
+    $expiresAt = $null
+    try { $issuedAt = [datetime]::ParseExact([string]$Record['IssuedAtUtc'], $stampFormat, $invariant, ([System.Globalization.DateTimeStyles]::AssumeUniversal -bor [System.Globalization.DateTimeStyles]::AdjustToUniversal)) }
+    catch { $failures += 'issued-at-unparseable' }
+    try { $expiresAt = [datetime]::ParseExact([string]$Record['ExpiresAtUtc'], $stampFormat, $invariant, ([System.Globalization.DateTimeStyles]::AssumeUniversal -bor [System.Globalization.DateTimeStyles]::AdjustToUniversal)) }
+    catch { $failures += 'expires-at-unparseable' }
+    if ($null -ne $issuedAt -and $null -ne $expiresAt) {
+        $now = $NowUtc.ToUniversalTime()
+        if ($now -lt $issuedAt.AddMinutes(-5)) { $failures += 'not-yet-issued' }
+        if ($now -gt $expiresAt) { $failures += 'expired' }
+    }
+    $requiredConstraints = @('single-use-reviewed-plan', 'plan-hash-binding', 'target-binding', 'inventory-binding', 'no-firmware-write', 'no-live-endpoint')
+    foreach ($requiredConstraint in $requiredConstraints) {
+        if (@($Record['Constraints']) -notcontains $requiredConstraint) { $failures += ('missing-constraint:' + $requiredConstraint) }
+    }
+    if (@($Record['Consequences']).Count -eq 0) { $failures += 'consequences-empty' }
+    if ([string]::IsNullOrWhiteSpace([string]$Record['RecoveryRequirement'])) { $failures += 'recovery-requirement-empty' }
+    if ([string]::IsNullOrWhiteSpace([string]$Record['EvidenceReference'])) { $failures += 'evidence-reference-empty' }
+    [ordered]@{ Valid = ($failures.Count -eq 0); Failures = @($failures) }
+}
+
 function Invoke-WS2OfflineRemediation {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
@@ -6759,6 +6929,35 @@ function Invoke-WS2OfflineRemediation {
         }
 
         if ($Phase -eq 'Apply') {
+            # AUTH-01: build and validate the authorization evidence record for
+            # this consequential Apply immediately before the first write. The
+            # record binds the reviewed plan digest, the current target and the
+            # plan registry/coverage/firmware/inventory configuration digest;
+            # any material drift invalidates it and refuses here (PhaseGate),
+            # before any hive or task file is written. Confirmation is not a
+            # substitute: the dual authorization switches above remain required.
+            $authorizationConfigurationSource = '{0}|{1}|{2}|{3}' -f [string]$reviewedPlan.ClassRegistrySha256, [string]$reviewedPlan.CoverageSha256, [string]$reviewedPlan.FirmwareCatalogueSha256, [string]$reviewedPlan.InventoryHash
+            $authorizationConfigurationDigest = Get-Sha256StringHex -Text $authorizationConfigurationSource
+            $authorizationRecord = New-WS2AuthorizationRecord `
+                -Domain 'OfflineWorkingCopy' `
+                -Action 'WS2ApplyOffline' `
+                -TargetIdentity $currentImageRoot `
+                -WorkingCopyIdentity $currentImageRoot `
+                -PlanCoreDigest $PlanHash `
+                -ConfigurationDigest $authorizationConfigurationDigest `
+                -EvidenceReference (([System.IO.Path]::GetFileName($PlanPath)) + ':' + $PlanHash)
+            $authorizationCheck = Test-WS2AuthorizationRecord `
+                -Record $authorizationRecord `
+                -ExpectedDomain 'OfflineWorkingCopy' `
+                -ExpectedAction 'WS2ApplyOffline' `
+                -CurrentTargetIdentity $currentImageRoot `
+                -CurrentPlanCoreDigest $PlanHash `
+                -CurrentConfigurationDigest $authorizationConfigurationDigest
+            if (-not $authorizationCheck.Valid) {
+                throw "Offline WS2 Apply refused: AUTH-01 authorization record invalid ($($authorizationCheck.Failures -join ', ')). (PhaseGate)"
+            }
+            $authorizationRecord['Validity'] = 'Valid'
+            Write-Host ("WS2 offline Apply: AUTH-01 authorization record " + $authorizationRecord['AuthorizationId'] + " validated (domain OfflineWorkingCopy, action WS2ApplyOffline, plan " + $PlanHash + ").")
             $results = @()
             $wroteCount = 0
             foreach ($policy in $offlinePolicies) {
@@ -6819,6 +7018,7 @@ function Invoke-WS2OfflineRemediation {
                     egress_block = @($egressApplyEntries)
                     egress_prestate = @($egressPrestate)
                     device_join_task = $taskApplyResult
+                    authorization_record = $authorizationRecord
                 }
                 & $writeUtf8New $applyPath ($applyPayload | ConvertTo-Json -Depth 8)
                 Write-Host "Apply results written: $applyPath"

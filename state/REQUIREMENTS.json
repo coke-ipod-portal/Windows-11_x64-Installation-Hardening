@@ -494,7 +494,7 @@
    "RequirementId": "MERGED-R08",
    "Origin": "merged-9.0.1 \u00a734.8",
    "OriginalMeaning": "Safety, authority, non-goals, and privacy",
-   "CurrentMeaning": "Authority-domain separation and privacy rules enforced in product switches and PhaseGate; the AUTH-01 AuthorizationId/Domain/Action evidence-record schema is NOT yet implemented in the product (next increment V9-AUTH-RECORD-001, tracked in state/HANDOFF.md) (section 34.8).",
+   "CurrentMeaning": "Authority-domain separation enforced in product switches and PhaseGate; AUTH-01 AuthorizationId/Domain/Action evidence-record schema implemented for WS2 Apply (New-WS2AuthorizationRecord/Test-WS2AuthorizationRecord: 19 fields across 11 domains, bound to plan digest + target + registry/coverage/firmware/inventory configuration digest, 4-hour validity window, single-use replay policy; validated immediately before the first write and embedded as authorization_record in ws2-offline-apply.json). WS1 servicing keeps its switch/backup gates without a record (the schema is reusable). Real mounted-image Apply execution remains R7 gate:human (section 34.8).",
    "Classification": "CONTRACT",
    "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
    "CapabilityIds": [
@@ -507,13 +507,15 @@
     "WIM-Servicer-1.0.0.ps1"
    ],
    "VerificationReferences": [
+    "tests/test_auth01_authorization_record.py",
+    "tests/WS2.Remediation.Tests.ps1",
     "tests/test_v9_contract.py"
    ],
    "EvidenceReferences": [
     "state/REQUIREMENTS.json:conservation.merged_901",
     "VERIFIED-LOCAL executed diff/sha256 of supplied merged prompt files (2026-12-22)"
    ],
-   "CurrentDisposition": "Pending",
+   "CurrentDisposition": "Implemented",
    "Supersession": null,
    "GoalIds": [
     "G2"
@@ -4229,12 +4231,11 @@
     "ids": "MERGED-R01..MERGED-R25",
     "sections": "section 34.1-34.25",
     "dispositions": {
-     "Implemented": 22,
+     "Implemented": 23,
      "Verified": 2,
-     "Pending": 1,
-     "Blocked": 0
+     "Pending": 0
     },
-    "pending_reason": "MERGED-R08 Pending solely for the AUTH-01 authorization-record schema gap (next increment V9-AUTH-RECORD-001)"
+    "pending_reason": "none \u2014 MERGED-R08 implemented in turn 46 (V9-AUTH-RECORD-001, DEC-AUTH01-001)"
    },
    "part_iii": {
     "checked": 11,

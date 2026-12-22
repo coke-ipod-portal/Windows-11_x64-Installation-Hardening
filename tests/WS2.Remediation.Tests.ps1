@@ -638,3 +638,117 @@ Describe 'WS2 plan registry and coverage binding (spec sections 8/13)' {
         }
     }
 }
+
+Describe 'WS2 AUTH-01 authorization record' {
+    BeforeAll {
+        . $global:WS2ProductScript
+        $global:WS2Auth01Now = [datetime]::SpecifyKind([datetime]::new(2026, 12, 22, 12, 0, 0), [System.DateTimeKind]::Utc)
+        $global:WS2Auth01NewRecord = {
+            param([hashtable] $Overrides = @{})
+            $buildArgs = @{
+                Domain                = 'OfflineWorkingCopy'
+                Action                = 'WS2ApplyOffline'
+                AuthorizationId       = '11111111-2222-3333-4444-555555555555'
+                TargetIdentity        = 'D:\Mount\WHIM'
+                SourceIdentity        = 'operator-authorization-switches:AuthorizeOfflineApply+AuthorizeOfflinePolicyWrite'
+                WorkingCopyIdentity   = 'D:\Mount\WHIM'
+                PlanCoreDigest        = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                ConfigurationDigest   = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+                EvidenceReference     = 'ws2-offline-plan.json:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                IssuedAtUtc           = $global:WS2Auth01Now
+            }
+            foreach ($overrideKey in $Overrides.Keys) { $buildArgs[$overrideKey] = $Overrides[$overrideKey] }
+            New-WS2AuthorizationRecord @buildArgs
+        }
+        $global:WS2Auth01Check = {
+            param($Record, [datetime] $At, [hashtable] $Overrides = @{})
+            $testArgs = @{
+                Record                     = $Record
+                ExpectedDomain             = 'OfflineWorkingCopy'
+                ExpectedAction             = 'WS2ApplyOffline'
+                CurrentTargetIdentity      = 'D:\Mount\WHIM'
+                CurrentPlanCoreDigest      = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                CurrentConfigurationDigest = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+                ExpectedScope              = 'WS2-Apply-single-reviewed-plan'
+                ExpectedPermittedEnvironment = 'OfflineWorkingCopy-mounted-image'
+                NowUtc                     = $At
+            }
+            foreach ($overrideKey in $Overrides.Keys) { $testArgs[$overrideKey] = $Overrides[$overrideKey] }
+            Test-WS2AuthorizationRecord @testArgs
+        }
+    }
+
+    It 'builds a complete 19-field AUTH-01 record with explicit applicability' {
+        $record = & $global:WS2Auth01NewRecord
+        $record.Count | Should -Be 19
+        $record['AuthorizationId'] | Should -Be '11111111-2222-3333-4444-555555555555'
+        $record['Domain'] | Should -Be 'OfflineWorkingCopy'
+        $record['Action'] | Should -Be 'WS2ApplyOffline'
+        $record['TargetIdentity'] | Should -Be 'D:\Mount\WHIM'
+        $record['IndexIdentity'] | Should -Be 'NotApplicable-mounted-image'
+        $record['IssuedAtUtc'] | Should -Be '2026-12-22T12:00:00Z'
+        $record['ExpiresAtUtc'] | Should -Be '2026-12-22T16:00:00Z'
+        $record['Validity'] | Should -Be 'Issued'
+        $record['ReplayPolicy'] | Should -Be 'SingleUse-bound-to-PlanCoreDigest-and-TargetIdentity'
+    }
+
+    It 'validates a matching, fresh record' {
+        $result = & $global:WS2Auth01Check (& $global:WS2Auth01NewRecord) $global:WS2Auth01Now.AddHours(1)
+        $result['Valid'] | Should -BeTrue
+        @($result['Failures']).Count | Should -Be 0
+    }
+
+    It 'rejects a record issued for a different authorization domain' {
+        $record = & $global:WS2Auth01NewRecord @{ Domain = 'LiveAdministrativeRecovery' }
+        $result = & $global:WS2Auth01Check $record $global:WS2Auth01Now.AddHours(1)
+        $result['Valid'] | Should -BeFalse
+        $result['Failures'] | Should -Contain 'domain-mismatch'
+    }
+
+    It 'rejects an expired record' {
+        $result = & $global:WS2Auth01Check (& $global:WS2Auth01NewRecord) $global:WS2Auth01Now.AddHours(5)
+        $result['Valid'] | Should -BeFalse
+        $result['Failures'] | Should -Contain 'expired'
+    }
+
+    It 'rejects plan digest drift (material plan change invalidates authority)' {
+        $result = & $global:WS2Auth01Check (& $global:WS2Auth01NewRecord) $global:WS2Auth01Now.AddHours(1) @{ CurrentPlanCoreDigest = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc' }
+        $result['Valid'] | Should -BeFalse
+        $result['Failures'] | Should -Contain 'plan-digest-mismatch'
+    }
+
+    It 'rejects target drift' {
+        $result = & $global:WS2Auth01Check (& $global:WS2Auth01NewRecord) $global:WS2Auth01Now.AddHours(1) @{ CurrentTargetIdentity = 'D:\Mount\Other' }
+        $result['Valid'] | Should -BeFalse
+        $result['Failures'] | Should -Contain 'target-mismatch'
+    }
+
+    It 'rejects configuration digest drift' {
+        $result = & $global:WS2Auth01Check (& $global:WS2Auth01NewRecord) $global:WS2Auth01Now.AddHours(1) @{ CurrentConfigurationDigest = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc' }
+        $result['Valid'] | Should -BeFalse
+        $result['Failures'] | Should -Contain 'configuration-digest-mismatch'
+    }
+
+    It 'rejects a tampered constraint set' {
+        $record = & $global:WS2Auth01NewRecord
+        $record['Constraints'] = @('single-use-reviewed-plan')
+        $result = & $global:WS2Auth01Check $record $global:WS2Auth01Now.AddHours(1)
+        $result['Valid'] | Should -BeFalse
+        $result['Failures'] | Should -Contain 'missing-constraint:plan-hash-binding'
+    }
+
+    It 'rejects a non-canonical authorization id' {
+        $record = & $global:WS2Auth01NewRecord @{ AuthorizationId = 'not-a-guid' }
+        $result = & $global:WS2Auth01Check $record $global:WS2Auth01Now.AddHours(1)
+        $result['Valid'] | Should -BeFalse
+        $result['Failures'] | Should -Contain 'authorization-id-not-canonical-guid'
+    }
+
+    It 'rejects a tampered replay policy' {
+        $record = & $global:WS2Auth01NewRecord
+        $record['ReplayPolicy'] = 'Unbounded'
+        $result = & $global:WS2Auth01Check $record $global:WS2Auth01Now.AddHours(1)
+        $result['Valid'] | Should -BeFalse
+        $result['Failures'] | Should -Contain 'replay-policy-mismatch'
+    }
+}

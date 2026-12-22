@@ -16,9 +16,9 @@ is registered (MERGED-FBR01 = Blocked). This suite pins that
 reconciliation executably, with a negative control per helper.
 
 Scope honesty: nothing here executes PowerShell, DISM, firmware, or a
-real image. The AUTH-01 AuthorizationId evidence-record schema remains
-unimplemented in the product (MERGED-R08 = Pending, queued
-V9-AUTH-RECORD-001) and is asserted as absent, never as present.
+real image. The AUTH-01 record schema was implemented in turn 46
+(V9-AUTH-RECORD-001); this suite's successor test pins its presence and
+MERGED-R08 = Implemented, with behavioral execution in Pester CI.
 """
 from __future__ import annotations
 
@@ -149,7 +149,7 @@ class Merged901ContractTests(unittest.TestCase):
             self.assertEqual(rec["OriginDocument"], "merged-windows-engineering-prompt.md")
             self.assertTrue(rec["ImplementationReferences"], rec["RequirementId"])
             self.assertTrue(rec["VerificationReferences"], rec["RequirementId"])
-        self.assertEqual(tally, {"Implemented": 22, "Verified": 2, "Pending": 1})
+        self.assertEqual(tally, {"Implemented": 23, "Verified": 2})  # R08 Implemented turn 46 (DEC-AUTH01-001 successor)
         damaged = json.loads(json.dumps(self.req))
         damaged["requirements"] = [
             r for r in damaged["requirements"] if r["RequirementId"] != "MERGED-R07"
@@ -157,22 +157,23 @@ class Merged901ContractTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             r_records(damaged)
 
-    def test_r08_pending_auth01_gap_honest(self) -> None:
-        """AUTH-01 record schema is absent from the product (0 hits) and
-        R08 stays Pending with a queued todo — never claimed present."""
+    def test_r08_auth01_record_implemented(self) -> None:
+        """Successor pin (DEC-AUTH01-001, turn 46): the AUTH-01 record schema
+        is implemented for WS2 Apply; R08 moves Pending -> Implemented."""
         rec = requirement(self.req, "MERGED-R08")
-        self.assertEqual(rec["CurrentDisposition"], "Pending")
-        self.assertNotIn("AuthorizationId", self.source)
+        self.assertEqual(rec["CurrentDisposition"], "Implemented")
+        self.assertIn("function New-WS2AuthorizationRecord {", self.source)
+        self.assertIn("function Test-WS2AuthorizationRecord {", self.source)
+        self.assertIn("AuthorizationId", self.source)
         queue = load_json("state/QUEUE.json")
-        # Turn-44 convention: the next automatable increment is tracked in
-        # HANDOFF, not QUEUE, so QUEUE stays all-blocked under the
+        # Turn-44 convention: QUEUE stays all-blocked under the
         # READY_FOR_HUMAN_VALIDATION claim (review-fixes readiness guard).
         self.assertTrue(all(i["status"] == "blocked" for i in queue))
         handoff = (ROOT / "state/HANDOFF.md").read_text(encoding="utf-8")
         self.assertIn("V9-AUTH-RECORD-001", handoff)
         with self.assertRaises(AssertionError):
-            if "AuthorizationId" in (self.source + "AuthorizationId"):
-                raise AssertionError("AUTH-01 token present (negative control)")
+            self.assertIn("function New-WS2AuthorizationRecord {",
+                          self.source.replace("New-WS2AuthorizationRecord", "Removed"))
 
     def test_fbr01_blocked_part_i_absent(self) -> None:
         """Part I/FBR-01 text is absent from both supplied merged files;
@@ -267,8 +268,8 @@ class Merged901ContractTests(unittest.TestCase):
         self.assertEqual(counts["ledger_rows"], n_lines("state/LEDGER.jsonl"))
         self.assertEqual(counts["delta_rows"], n_lines("state/DELTA.jsonl"))
         self.assertEqual(counts["problems_rows"], n_lines("state/PROBLEMS.jsonl"))
-        self.assertEqual(counts["ledger_rows"], 191)
-        self.assertEqual(counts["delta_rows"], 17)
+        self.assertEqual(counts["ledger_rows"], 192)  # turn-46 watermark (DEC-AUTH01-001)
+        self.assertEqual(counts["delta_rows"], 18)  # turn-46 watermark
         with self.assertRaises(AssertionError):
             self.assertEqual(counts["ledger_rows"] + 1, n_lines("state/LEDGER.jsonl"))
 

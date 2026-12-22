@@ -1,9 +1,9 @@
 {
-  "SliceId": "MERGED901-ADOPT-001",
-  "RoundId": 45,
+  "SliceId": "V9-AUTH-RECORD-001",
+  "RoundId": 46,
   "ProblemIds": [],
-  "ChangeTarget": "merged prompt 9.0.1 governing-contract registration: section 34 R01-R25 restored-requirement dispositions in state/REQUIREMENTS.json, conservation.merged_901 record (core-vs-v9.0.0 executed diff, Part III audit, FBR-01 absence reconciliation under the section 34.0 stronger-constraint rule), ENVIRONMENT PromptVersion 9.0.1, executable contract tests; product file untouched",
-  "Scope": "state/REQUIREMENTS.json, state/ENVIRONMENT.json, state/INTENT.json, state/QUEUE.json, state/MEMORY_INDEX.json, state/VERIFICATION.json, state/TRANSITIONS.jsonl, state/DECISIONS.jsonl, state/CANDIDATES.jsonl, state/LEDGER.jsonl, state/DELTA.jsonl, state/HANDOFF.md, state/STATE.md, state/TURNLOG.md, state/RECEIPTS.log, tests/test_merged901_contract.py, tests/test_v9_contract.py (i85 pin successor), catalog/surfaces.psd1 + state/SURFACES.json (S68), README.md (R0 pin + suite clause)",
+  "ChangeTarget": "AUTH-01 authorization-record schema in product: New-WS2AuthorizationRecord + Test-WS2AuthorizationRecord (11 domains, 19-field record, plan/target/configuration binding, expiry + replay rules) wired as a PhaseGate immediately before WS2 Apply writes, record embedded in ws2-offline-apply.json evidence; MERGED-R08 Pending -> Implemented",
+  "Scope": "WIM-Servicer-1.0.0.ps1 (WS2 authorization functions + Apply gate + apply-evidence field), tests/test_auth01_authorization_record.py, tests/WS2.Remediation.Tests.ps1 (Pester AUTH-01 block), tests/test_merged901_contract.py (R08/tally verifier successor under DEC-AUTH01-001), state/REQUIREMENTS.json (MERGED-R08), README.md (AUTH-01 record), state/* receipts",
   "AffectedClassIds": [],
   "AffectedFirmwareClasses": [],
   "Tier": "A",
@@ -17,9 +17,9 @@
     "python3 tools/validate_v8_invariants.py",
     "python3 tools/resume_brief.py --full",
     "git diff --check",
-    "GitHub Actions windows-powershell51-parse.yml green on push"
+    "GitHub Actions windows-powershell51-parse.yml green on push (R1 parse, R2 analyzer, R4 Pester incl. AUTH-01 block)"
   ],
   "RecoveryMethod": "git revert on branch arena/53ba76d3-windows-11-x64-installation-ha",
-  "RequiredAuthority": "RepositoryEngineering",
-  "BaselineId": "40808d76e8fc014bb7c0b1843ab7e9e55d988b99"
+  "RequiredAuthority": "RepositoryEngineering + OfflineWorkingCopy (record domain; no new write authority)",
+  "BaselineId": "55ec40b (turn-45 replay commit on 40808d7)"
 }

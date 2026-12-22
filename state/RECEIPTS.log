@@ -70,3 +70,22 @@ Learning: A merged prompt can reference normative text (Part I/FBR-01) that neit
 Blocked: MERGED901-XWALK-001 (blocked: source archive session-only + atomic crosswalk scale); 7 pre-existing R7/evidence queue items unchanged.
 Residual: FBR-01 semantics unknown until operator supplies Part I or ratifies a contract change; RELEASE.json stays schema 3.0 under the v8-validator pin (turn-44 precedent); supplied prompt files are session uploads, not committed artifacts (SHAs pinned in conservation).
 NextSafeAction: push + both CI green + closeout repoint + open PR; then V9-AUTH-RECORD-001 (AUTH-01 authorization-record schema) under RepositoryEngineering + OfflineWorkingCopy.
+
+
+Slice: V9-AUTH-RECORD-001 (Turn 46)
+Problem: AUTH-01 AuthorizationId/Domain/Action evidence-record schema unimplemented in product (MERGED-R08 Pending; turn-44/45 recorded gap).
+Scope: WIM-Servicer-1.0.0.ps1 (New/Test-WS2AuthorizationRecord, Apply pre-write gate, authorization_record evidence), tests/test_auth01_authorization_record.py, tests/WS2.Remediation.Tests.ps1 (Pester block), tests/test_merged901_contract.py + tests/test_v9_contract.py (successor pins), state/REQUIREMENTS.json (MERGED-R08), state/RELEASE.json + state/ENVIRONMENT.json (live SHA pins), README.md, state/* receipts.
+Class: ProductChange, VerifierChange, MemoryChange, DocumentationChange, ContractChange
+Tier: A / W1 (record domain OfflineWorkingCopy; R7 gates unchanged)
+Baseline: 55ec40b (turn-45 tree committed in this instance; resume PASS 959)
+Candidate: CAND-AUTH01-001 (single minimal; retain-baseline = leave R08 Pending)
+Changed: +200 product lines (2 functions + gate + evidence field), no deletions, no new parameters; R08 Implemented; 14 portable tests + 10 Pester Its; SHA pins moved with the product file.
+Verified: 973 tests OK(5) locally (first AUTH-01 runs failed on my regex span bug, an omitted disposition flip, stale RELEASE gate pins, pending receipts — corrected in-layer); validate/turn_check/verify/validate_v8/regen/resume/diff-check green locally. Pester behavioral block executes on Windows CI only.
+NotRun: R1/R2/R4/R5/R5b locally (CI only); real mounted-image Apply (R7); WS1 record adoption; FBR-01; exhaustive crosswalk.
+Claims: none new (211 unchanged); AUTH-01 fields/names are VERIFIED-LOCAL against the supplied merged prompt section 2.2 text read turn 45.
+ObservedOutcome: WS2 Apply now cannot write without a valid, current, single-use AUTH-01 record bound to plan+target+configuration; invalid/drifted records refuse as PhaseGate before any write, and the validated record is persisted in apply evidence. Dual-switch authorization unchanged.
+Decision: Accept (DEC-AUTH01-001); MERGED-R08 Implemented. Status READY_FOR_HUMAN_VALIDATION (R7 only).
+Learning: pin successor discipline works (turn-45 R08 test rewritten, not deleted); RELEASE PASS-gate ArtifactIdentity pins must move with implementation_identity in the same edit (i89 caught it); scoping a regex to its function region prevents cross-ValidateSet spans.
+Blocked: MERGED901-XWALK-001 + 7 pre-existing R7/evidence queue items unchanged; FBR-01 capability blocked (Part I absent).
+Residual: record is tool-issued at Apply time (evidence of the operator's switch assertions + bindings, not an external token system); WS1 path has no record yet; expiry default 4h is an engineering choice recorded in builder default; real-environment behavior of the gate is CI-Pester + static evidence until R7.
+NextSafeAction: push, both CI green, closeout repoint, open PR; next intake selects the following automatable increment.

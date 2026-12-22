@@ -18,9 +18,9 @@ Two suites in one module:
 
 Scope honesty: nothing here executes PowerShell, DISM, firmware, or a real
 image.  Windows-runtime claims stay gate:human / CI.  The AUTH-01
-AuthorizationId/Domain/Action evidence-record schema is NOT implemented in
-the product and is deliberately not asserted as present; it is recorded as
-the next incomplete safe increment in state/HANDOFF.md.
+AuthorizationId/Domain/Action evidence-record schema was implemented in
+turn 46 (V9-AUTH-RECORD-001; tests/test_auth01_authorization_record.py +
+Pester AUTH-01 block).
 """
 from __future__ import annotations
 
@@ -229,9 +229,10 @@ class FoundationTests(unittest.TestCase):
         """AUTH-01 (domain separation as implemented): WS2 Apply dual-authorization
         gate, OfflineRemediation-only binding, KitchenSink never sets either switch.
 
-        Preserved remainder (NOT implemented, not asserted): the AUTH-01
-        AuthorizationId/Domain/Action/TargetIdentity evidence-record schema —
-        recorded as the next incomplete safe increment in state/HANDOFF.md.
+        Turn-46 successor: the AUTH-01 AuthorizationId/Domain/Action/
+        TargetIdentity evidence-record schema is now implemented for WS2
+        Apply (New/Test-WS2AuthorizationRecord); this foundation test keeps
+        asserting the switch-level separation it builds on.
         """
         require_all(
             self.source,
