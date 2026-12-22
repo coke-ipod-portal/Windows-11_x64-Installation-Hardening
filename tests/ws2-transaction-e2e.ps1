@@ -134,9 +134,10 @@ try {
     New-Item -ItemType Directory -Path $outside | Out-Null
     Set-Content -LiteralPath (Join-Path $outside 'secret.xml') -Value '<Task/>' -Encoding ASCII
     $null = Invoke-Tool $env:ComSpec @('/c', 'mklink', '/J', (Join-Path $root 'Windows\System32\Tasks\Escape'), $outside)
-    $null = Invoke-Tool $env:ComSpec @('/c', 'mklink', (Join-Path $root 'Windows\System32\linked.xml'), (Join-Path $outside 'secret.xml'))
+    $null = Invoke-Tool $env:ComSpec @('/c', 'mklink', (Join-Path $root 'Windows\System32\Tasks\linked.xml'), (Join-Path $outside 'secret.xml'))
     $source = Join-Path $work 'source.wim'
-    $null = Invoke-Tool $dism @('/English', '/Capture-Image', "/ImageFile:$source", "/CaptureDir:$root", '/Name:ws2-e2e', '/CheckIntegrity')
+    # /NoRpFix keeps links that point outside the capture folder, as a hostile image would.
+    $null = Invoke-Tool $dism @('/English', '/Capture-Image', "/ImageFile:$source", "/CaptureDir:$root", '/Name:ws2-e2e', '/CheckIntegrity', '/NoRpFix')
     $sourceSha = Get-Sha256 $source
     $bareRoot = Join-Path $work 'bare'
     New-Item -ItemType Directory -Path (Join-Path $bareRoot 'Windows') | Out-Null
@@ -154,7 +155,13 @@ try {
     Invoke-Phase 'Inventory' 0 (@('-Phase', 'Inventory', '-WorkingCopyPath', $inventoryCopy, '-OutputDirectory', (Join-Path $work 'inventory')) + $common)
     $inventoryJson = Join-Path $work 'inventory\ws2-offline-inventory.json'
     Assert-True 'Inventory writes its evidence' (Test-Path -LiteralPath $inventoryJson)
-    Assert-True 'Inventory followed no link out of the image' (-not ((Get-Content -LiteralPath $inventoryJson -Raw) -match 'secret\.xml'))
+    $inventoryText = Get-Content -LiteralPath $inventoryJson -Raw
+    $taskRecords = @(($inventoryText | ConvertFrom-Json).ScheduledTasks)
+    foreach ($link in @('Escape', 'linked.xml')) {
+        $skipped = @($taskRecords | Where-Object { ([string]$_.TaskFile).EndsWith('\Tasks\' + $link) -and $_.Status -eq 'SkippedReparsePoint' })
+        Assert-True "Inventory records the link Tasks\$link and does not follow it" ($skipped.Count -eq 1) (($taskRecords | Select-Object TaskFile, Status | ConvertTo-Json -Compress))
+    }
+    Assert-True 'Inventory followed no link out of the image' (-not ($inventoryText -match 'secret\.xml'))
     $last = @(Get-JournalRecords $inventoryCopy) | Select-Object -Last 1
     Assert-True 'Inventory journal ends with the image discarded' ($last.RecordType -eq 'OutcomeCommitted' -and $last.ObservedState -eq 'Discarded') ($last | ConvertTo-Json -Compress)
 
