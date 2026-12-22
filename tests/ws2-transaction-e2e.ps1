@@ -144,38 +144,6 @@ try {
     $bare = Join-Path $work 'bare.wim'
     $null = Invoke-Tool $dism @('/English', '/Capture-Image', "/ImageFile:$bare", "/CaptureDir:$bareRoot", '/Name:bare', '/CheckIntegrity')
 
-    # --- how TEMP and DISM spell the same directory ------------------------
-    $probe = Join-Path $env:TEMP ('ws2e2e-probe-' + [guid]::NewGuid().ToString('N'))
-    $probeImage = Join-Path $work 'probe.wim'
-    Copy-Item -LiteralPath $source -Destination $probeImage
-    New-Item -ItemType Directory -Path $probe | Out-Null
-    $null = Invoke-Tool $dism @('/English', '/Mount-Image', "/ImageFile:$probeImage", '/Index:1', "/MountDir:$probe", '/Optimize', '/CheckIntegrity')
-    try {
-        function Get-TagReport {
-            param([string[]] $Relative)
-            foreach ($one in $Relative) {
-                $path = if ($one) { Join-Path $probe $one } else { $probe }
-                $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-                if ($null -eq $item) { "$one : absent"; continue }
-                $previous = $ErrorActionPreference
-                $ErrorActionPreference = 'Continue'
-                $query = & (Join-Path $env:SystemRoot 'System32\fsutil.exe') reparsepoint query $item.FullName 2>&1 | Out-String
-                $ErrorActionPreference = $previous
-                '{0} : {1} linktype={2} tag={3}' -f $one, $item.Attributes, $item.LinkType, [regex]::Match($query, '0x[0-9a-fA-F]{8}').Value
-            }
-        }
-        $items = @('', 'Windows\System32\Tasks', 'Windows\System32\config', 'Windows', $taskRelative, 'Windows\System32\Tasks\Escape', 'Windows\System32\linked.xml')
-        $lines = @('before enumeration') + @(Get-TagReport $items)
-        $walk = @(Get-ChildItem -LiteralPath (Join-Path $probe 'Windows') -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($probe.Length) })
-        $lines += 'recurse follows junction=' + [bool]($walk -match 'Escape\\secret\.xml') + ' ; recurse sees task=' + [bool]($walk -match 'Automatic-Device-Join')
-        $lines += @('after enumeration') + @(Get-TagReport $items)
-        $lines += @(& $env:ComSpec /c dir /a (Join-Path $probe 'Windows\System32\Tasks') 2>&1 | ForEach-Object { [string]$_ } | Where-Object { $_ -match '<' })
-        Write-Host ('::notice title=Mounted item reparse tags::' + ($lines -join '%0A'))
-        $reported = (Invoke-Tool $dism @('/English', '/Get-MountedImageInfo')) -split "`r?`n" | Where-Object { $_ -match '^Mount Dir' } | Select-Object -First 1
-        Write-Host ('::notice title=Mount path forms::TEMP=' + $env:TEMP + ' ; GetFullPath=' + [System.IO.Path]::GetFullPath($env:TEMP) + ' ; DISM ' + $reported)
-    }
-    finally { $null = Invoke-Tool $dism @('/English', '/Unmount-Image', "/MountDir:$probe", '/Discard') }
-
     $egress = Join-Path $work 'egress.json'
     Set-Content -LiteralPath $egress -Encoding ASCII -Value '[{"id":"e2e1","remote_addresses":["198.51.100.1"],"evidence":"ws2 e2e fixture"}]'
     $common = @('-ImageFile', $source, '-Index', '1', '-Confirm:$false')
@@ -266,7 +234,15 @@ try {
     $ws1Copy = Join-Path $work 'ws1.wim'
     $ws1Evidence = Join-Path $work 'ws1'
     New-Item -ItemType Directory -Path $ws1Evidence | Out-Null
-    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-EvidenceManifestPath', (Join-Path $ws1Evidence 'manifest.json'), '-LogPath', (Join-Path $ws1Evidence 'ws1.log')) + $common)
+    $ws1Log = Join-Path $ws1Evidence 'ws1.log'
+    $ws1Manifest = Join-Path $ws1Evidence 'manifest.json'
+    $before = $failures.Count
+    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
+    if ($failures.Count -gt $before -and (Test-Path -LiteralPath $ws1Log)) {
+        $errors = @(Get-Content -LiteralPath $ws1Log | Where-Object { $_ -match '\[(Error|Warning)\]' } | Select-Object -First 40)
+        Write-Host ('::error title=WS1 log errors and warnings::' + ($errors -join '%0A'))
+    }
+    Assert-True 'WS1 manifest lists the written settings' (@(Select-String -LiteralPath $ws1Manifest -SimpleMatch '"kind":"setting"').Count -gt 0)
     $last = @(Get-JournalRecords $ws1Copy) | Select-Object -Last 1
     Assert-True 'WS1 journal ends with the image committed' ($last.RecordType -eq 'OutcomeCommitted' -and $last.ObservedState -eq 'Committed') ($last | ConvertTo-Json -Compress)
     $ws1Check = Join-Path $work 'ws1-check'

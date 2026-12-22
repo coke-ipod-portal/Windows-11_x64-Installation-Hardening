@@ -1064,7 +1064,7 @@ function Write-EvidenceManifest {
             runtime_validation = $row.RuntimeValidation
             still_needs_runtime_validation = $true
             applicability = $row.Applicability
-            blocked_reason = $row.BlockedReason
+            blocked_reason = if ($row.ContainsKey('BlockedReason')) { $row.BlockedReason } else { '' }
             provenance_role = if ($row.ContainsKey('ProvenanceRole')) { $row.ProvenanceRole } else { 'STATIC-CATALOGUE' }
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -13539,7 +13539,9 @@ finally {
                 Write-StatusLog "Evidence manifest written: $($script:ManifestPathResolved)." -Level Success
             }
             catch {
-                Write-StatusLog "Cleanup warning: evidence manifest could not be written: $($_.Exception.Message)" -Level Warning
+                $imageState = if ($script:Committed) { 'the image WAS committed' } else { 'the image was not committed' }
+                Write-StatusLog "Cleanup warning: evidence manifest could not be written ($imageState): $($_.Exception.Message)" -Level Error
+                if ($script:ExitCode -eq 0) { $script:ExitCode = 1 }
             }
         }
     }

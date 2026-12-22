@@ -213,6 +213,12 @@ if ($orderedEnvelope.run_id -ne 'ordered-fixture' -or $orderedEnvelope.schema -n
 Write-EvidenceManifest -ManifestPath $ordinaryPath -Run @{ run_id = 'ordinary-fixture' } -Confirm:$false
 $ordinary = @(Get-Content -LiteralPath $ordinaryPath -Encoding UTF8)
 if ($ordinary.Count -ne 1 -or ($ordinary[0] | ConvertFrom-Json).run_id -ne 'ordinary-fixture') { throw 'Ordinary hashtable manifest envelope was not written.' }
+# Rows exactly as the servicing loop builds them (hashtables without BlockedReason).
+$null = $script:EvidenceRows.Add(@{ Hive = 'SOFTWARE'; Path = 'P'; Name = 'N'; Type = 'REG_DWORD'; Desired = 1; Before = $null; BeforeKind = $null; After = 1; AfterKind = 'DWord'; Passed = $true; CatalogueId = 'c'; Claims = @(); Label = 'l'; Goal = 'g'; RuntimeValidation = 'r'; Applicability = 'a' })
+$rowPath = Join-Path '__OUT__' 'rows.jsonl'
+Write-EvidenceManifest -ManifestPath $rowPath -Run @{ run_id = 'rows-fixture' } -Confirm:$false
+$rowRecords = @(Get-Content -LiteralPath $rowPath -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json })
+if ($rowRecords.Count -ne 2 -or $rowRecords[1].kind -ne 'setting' -or $rowRecords[1].blocked_reason -ne '') { throw 'Setting row was not serialized.' }
 [Console]::WriteLine('MANIFEST_DICTIONARY_OK')
 '@
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
