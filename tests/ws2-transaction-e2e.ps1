@@ -129,6 +129,14 @@ try {
     $enrollRelative = 'Windows\System32\Tasks\Microsoft\Windows\EnterpriseMgmt\{0e2e0e2e-0000-4000-8000-000000000001}\Schedule #1 created by enrollment client'
     New-Item -ItemType Directory -Path (Split-Path -Parent (Join-Path $root $enrollRelative)) | Out-Null
     Copy-Item -LiteralPath (Join-Path $root $taskRelative) -Destination (Join-Path $root $enrollRelative)
+    # Token-cache directories that hold files, for WS1 -RemoveTokenCache.
+    $identity = 'Users\Tester\AppData\Local\Microsoft\IdentityCache'
+    $tbres = 'Users\Tester\AppData\Local\Microsoft\TokenBroker\Cache\e2e.tbres'
+    $brokerCache = 'Users\Tester\AppData\Local\Packages\Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy\AC\TokenBroker'
+    foreach ($file in @((Join-Path $identity 'sub\entry.bin'), $tbres, (Join-Path $brokerCache 'Accounts\entry.json'))) {
+        New-Item -ItemType Directory -Path (Split-Path -Parent (Join-Path $root $file)) -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $root $file) -Value 'synthetic' -Encoding ASCII
+    }
     # Links that point outside the image. A plain DISM mount presents them; the
     # /Optimize mount the product uses was observed not to (2026-12-22), so this run
     # only proves nothing outside was read or changed. ImageLinkGuards.Tests.ps1
@@ -245,7 +253,7 @@ try {
     $ws1Log = Join-Path $ws1Evidence 'ws1.log'
     $ws1Manifest = Join-Path $ws1Evidence 'manifest.json'
     $before = $failures.Count
-    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
+    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-RemoveTokenCache', '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
     if ($failures.Count -gt $before -and (Test-Path -LiteralPath $ws1Log)) {
         $errors = @(Get-Content -LiteralPath $ws1Log | Where-Object { $_ -match '\[(Error|Warning)\]' } | Select-Object -First 40)
         Write-Host ('::error title=WS1 log errors and warnings::' + ($errors -join '%0A'))
@@ -262,6 +270,9 @@ try {
             Assert-True "WS1 disabled $relative" ($text -match '<Enabled>false</Enabled>') $text
         }
         Assert-True 'WS1 wrote the OOBE answer file' (Test-Path -LiteralPath (Join-Path $ws1Check 'Windows\Panther\unattend.xml'))
+        foreach ($gone in @($identity, $tbres, $brokerCache)) {
+            Assert-True "WS1 removed $gone" (-not (Test-Path -LiteralPath (Join-Path $ws1Check $gone)))
+        }
     }
     finally { $null = Invoke-Tool $dism @('/English', '/Unmount-Image', "/MountDir:$ws1Check", '/Discard') }
 

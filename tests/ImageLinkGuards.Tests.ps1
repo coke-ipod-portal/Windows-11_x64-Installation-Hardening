@@ -66,6 +66,15 @@ Describe 'image link guards on real NTFS links' {
         @($rows | Where-Object { $_.TaskFile -like '*\Real\Task' }).Count | Should -Be 1
     }
 
+    It 'allows a recursive delete only when the whole tree holds no link' {
+        $clean = Join-Path $TestDrive 'clean'
+        New-Item -ItemType Directory -Path (Join-Path $clean 'a\b') -Force | Out-Null
+        foreach ($file in @('a\b\file.bin', 'a\file.bin', 'file.bin')) { Set-Content -LiteralPath (Join-Path $clean $file) -Value 'x' }
+        Get-ImageTreeDeleteBlocker -Path $clean | Should -BeExactly ''
+        Get-ImageTreeDeleteBlocker -Path $global:IlTasks | Should -Match 'is a link'
+        Get-ImageTreeDeleteBlocker -Path $clean -MaximumDirectories 2 | Should -Match 'more than 2 directories'
+    }
+
     It 'will not edit a task through a link' {
         $before = Get-Content -LiteralPath $global:IlSecret -Raw
         $result = Disable-OfflineEnrollmentTask -ImageRoot $global:IlRoot -RunId 'il' -EvidenceDirectory (Join-Path $TestDrive 'evidence') -TaskRelativePath 'Windows\System32\Tasks\Junction\secret.xml' -Confirm:$false

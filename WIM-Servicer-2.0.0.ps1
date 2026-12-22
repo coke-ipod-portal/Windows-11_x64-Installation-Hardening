@@ -4691,6 +4691,32 @@ function Assert-NoImageLinkPath {
     }
 }
 
+function Get-ImageTreeDeleteBlocker {
+    # Why an image directory must not be deleted recursively, or ''. Windows
+    # PowerShell 5.1 can delete through a junction, so every directory is listed;
+    # a link anywhere, or a walk that cannot finish, blocks the delete.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [ValidateRange(1, 1048576)][int] $MaximumDirectories = 4096
+    )
+    $queue = New-Object 'System.Collections.Generic.Queue[string]'
+    $queue.Enqueue($Path)
+    $visited = 0
+    while ($queue.Count -gt 0) {
+        $visited++
+        if ($visited -gt $MaximumDirectories) { return "more than $MaximumDirectories directories; cannot prove it holds no link" }
+        $current = $queue.Dequeue()
+        try { $children = @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop) }
+        catch { return "'$current' could not be listed: $($_.Exception.Message)" }
+        foreach ($child in $children) {
+            if (Test-LinkReparsePoint -Item $child) { return "'$($child.FullName)' is a link; nothing is deleted through a link" }
+            if ($child.PSIsContainer) { $queue.Enqueue($child.FullName) }
+        }
+    }
+    return ''
+}
+
 function Assert-NoReparsePointPath {
     param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $Label)
 
@@ -12245,7 +12271,11 @@ try {
                     }
                     catch { $imeWalk = 'missing'; break }
                 }
-                if ($imeWalk -eq 'ok') { $imeDirSpecs.Add([ordered]@{ rel = $imeDirRel; abs = $imeDirAbs }) }
+                if ($imeWalk -eq 'ok') {
+                    $imeBlocker = Get-ImageTreeDeleteBlocker -Path $imeDirAbs
+                    if ($imeBlocker) { $imeScanBlocked += ($imeDirRel + ' : ' + $imeBlocker) }
+                    else { $imeDirSpecs.Add([ordered]@{ rel = $imeDirRel; abs = $imeDirAbs }) }
+                }
                 elseif ($imeWalk -eq 'reparse-point') { $imeScanBlocked += ($imeDirRel + ' : path component is a reparse point; refusing to delete through a link') }
                 elseif ($imeWalk -eq 'unexpected-type') { $imeScanBlocked += ($imeDirRel + ' : path component is not a directory') }
             }
@@ -13019,31 +13049,9 @@ try {
                         }
                     }
                     else {
-                        # Directory target: refuse if any interior node is a
-                        # reparse point, so Remove-Item -Recurse can never
-                        # traverse out of the mounted image through a link.
-                        $tkSubQueue = New-Object 'System.Collections.Generic.Queue[string]'
-                        $tkSubQueue.Enqueue($tkAbs)
-                        $tkSubVisited = 0
-                        $tkSubBlocked = $false
-                        while ($tkSubQueue.Count -gt 0) {
-                            $tkSubVisited++
-                            if ($tkSubVisited -gt 512) { $tkScanBlocked += ($tkRel + ' : subtree walk visited-cap reached with directories remaining; completeness unprovable'); $tkSubBlocked = $true; break }
-                            $tkSubCurrent = [string]$tkSubQueue.Dequeue()
-                            try { $tkSubChildren = @(Get-ChildItem -LiteralPath $tkSubCurrent -Force -ErrorAction Stop) }
-                            catch { $tkScanBlocked += ($tkSubCurrent + ' : subtree enumeration failed: ' + $_.Exception.Message); $tkSubBlocked = $true; break }
-                            foreach ($tkSubChild in $tkSubChildren) {
-                                if ($null -eq $tkSubChild.PSIsContainer) { continue }
-                                if (Test-LinkReparsePoint -Item $tkSubChild) {
-                                    $tkScanBlocked += ($tkRel + ' : subtree contains a reparse point; refusing to delete through a link')
-                                    $tkSubBlocked = $true
-                                    break
-                                }
-                                $tkSubQueue.Enqueue($tkSubChild.FullName)
-                            }
-                            if ($tkSubBlocked) { break }
-                        }
-                        if ($tkSubBlocked) { continue }
+                        # Directory target: deleted recursively only if it holds no link.
+                        $tkBlocker = Get-ImageTreeDeleteBlocker -Path $tkAbs
+                        if ($tkBlocker) { $tkScanBlocked += ($tkRel + ' : ' + $tkBlocker); continue }
                         try { $tkDirItem = Get-Item -LiteralPath $tkAbs -Force -ErrorAction Stop }
                         catch { $tkScanBlocked += ($tkRel + ' : target disappeared during scan: ' + $_.Exception.Message); continue }
                         $tkTargets.Add(@{ Path = $tkAbs; Profile = $tkProfileRedacted; Surface = $tkRel; Kind = 'Directory'; Length = $null; LastWriteUtc = $tkDirItem.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ') })
@@ -13079,28 +13087,8 @@ try {
                                 if ($tkWalk2 -eq 'unexpected-type') { $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : path component is not a directory'); continue }
                                 if ($tkWalk2 -ne 'ok') { continue }
                                 $tkAcToken = $tkCur2
-                                $tkSubQueue2 = New-Object 'System.Collections.Generic.Queue[string]'
-                                $tkSubQueue2.Enqueue($tkAcToken)
-                                $tkSubVisited2 = 0
-                                $tkSubBlocked2 = $false
-                                while ($tkSubQueue2.Count -gt 0) {
-                                    $tkSubVisited2++
-                                    if ($tkSubVisited2 -gt 512) { $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : subtree walk visited-cap reached with directories remaining; completeness unprovable'); $tkSubBlocked2 = $true; break }
-                                    $tkSubCurrent2 = [string]$tkSubQueue2.Dequeue()
-                                    try { $tkSubChildren2 = @(Get-ChildItem -LiteralPath $tkSubCurrent2 -Force -ErrorAction Stop) }
-                                    catch { $tkScanBlocked += ($tkSubCurrent2 + ' : subtree enumeration failed: ' + $_.Exception.Message); $tkSubBlocked2 = $true; break }
-                                    foreach ($tkSubChild2 in $tkSubChildren2) {
-                                        if ($null -eq $tkSubChild2.PSIsContainer) { continue }
-                                        if (Test-LinkReparsePoint -Item $tkSubChild2) {
-                                            $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : subtree contains a reparse point; refusing to delete through a link')
-                                            $tkSubBlocked2 = $true
-                                            break
-                                        }
-                                        $tkSubQueue2.Enqueue($tkSubChild2.FullName)
-                                    }
-                                    if ($tkSubBlocked2) { break }
-                                }
-                                if ($tkSubBlocked2) { continue }
+                                $tkBlocker = Get-ImageTreeDeleteBlocker -Path $tkAcToken
+                                if ($tkBlocker) { $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : ' + $tkBlocker); continue }
                                 try { $tkAcItem = Get-Item -LiteralPath $tkAcToken -Force -ErrorAction Stop }
                                 catch { $tkScanBlocked += ('Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker : target disappeared during scan: ' + $_.Exception.Message); continue }
                                 $tkTargets.Add(@{ Path = $tkAcToken; Profile = $tkProfileRedacted; Surface = 'AppData\Local\Packages\Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker'; Kind = 'Directory'; Length = $null; LastWriteUtc = $tkAcItem.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ') })

@@ -6,7 +6,9 @@ evidence and can never be stronger than that evidence supports.
 VALIDATED_WITHIN_SCOPE is never derived: this record predeclares no bounded
 request narrower than the whole prompt.
 
-Usage: python3 tools/release_status.py  (prints the derived and recorded status)
+Usage: python3 tools/release_status.py [--repin]
+  Prints the derived and recorded status; --repin re-identifies the record after
+  a product change.
 """
 from __future__ import annotations
 
@@ -88,14 +90,41 @@ def artifact_identity(root: Path = ROOT) -> str:
     return hashlib.sha256((root / PRODUCT).read_bytes()).hexdigest().upper()
 
 
-def main() -> int:
-    record = json.loads((ROOT / "state" / "RELEASE.json").read_text(encoding="utf-8"))
-    errors = check(record, artifact_identity())
-    print(f"derived={derive(record, artifact_identity())} recorded={record.get('status')}")
+def repin(record: dict, artifact: str) -> bool:
+    """Re-identify the record after a product change. Evidence never moves with it:
+    a gate that passed on the old artifact becomes STALE; others are re-bound."""
+    old = record["implementation_identity"]["sha256"]
+    if old == artifact:
+        return False
+    record["implementation_identity"]["sha256"] = artifact
+    for gate in record.get("release_gates", []):
+        if gate.get("ArtifactIdentity") != old:
+            continue
+        if gate.get("Outcome") in ("PASS", "NOT_APPLICABLE"):
+            gate.update(Outcome="STALE", Freshness="stale",
+                        Blocker="Re-execution on the current artifact pending")
+        else:
+            gate["ArtifactIdentity"] = artifact
+    for entry in record.get("evidence_invalidations", []):
+        if entry.get("Open"):
+            entry["NewArtifactIdentity"] = artifact
+    record["status"] = derive(record, artifact)
+    return True
+
+
+def main(argv: list[str]) -> int:
+    path = ROOT / "state" / "RELEASE.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    artifact = artifact_identity()
+    if argv[1:] == ["--repin"] and repin(record, artifact):
+        path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        print(f"repinned to {artifact[:12]}")
+    errors = check(record, artifact)
+    print(f"derived={derive(record, artifact)} recorded={record.get('status')}")
     for error in errors:
         print(error)
     return 1 if errors else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv))

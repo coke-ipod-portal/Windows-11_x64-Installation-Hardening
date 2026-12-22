@@ -65,6 +65,18 @@ class Derivation(unittest.TestCase):
         del missing["release_gates"][0]["Freshness"]
         self.assertTrue(any("missing fields" in e for e in rs.check(missing, ART)))
 
+    def test_repin_stales_passes_and_rebinds_the_rest(self):
+        live = record(gate("PASSED"), gate("HUMAN", "UNEXECUTED", rs.HUMAN_VERIFIER), status="x")
+        live["implementation_identity"] = {"sha256": ART}
+        live["evidence_invalidations"] = [{"Open": True, "NewArtifactIdentity": ART}]
+        self.assertTrue(rs.repin(live, "B" * 64))
+        passed, human = live["release_gates"]
+        self.assertEqual(("STALE", "stale", ART), (passed["Outcome"], passed["Freshness"], passed["ArtifactIdentity"]))
+        self.assertEqual(("UNEXECUTED", "B" * 64), (human["Outcome"], human["ArtifactIdentity"]))
+        self.assertEqual("B" * 64, live["evidence_invalidations"][0]["NewArtifactIdentity"])
+        self.assertEqual(rs.check(live, "B" * 64), [])
+        self.assertFalse(rs.repin(live, "B" * 64))
+
     def test_live_record_matches_its_evidence(self):
         live = json.loads((ROOT / "state" / "RELEASE.json").read_text(encoding="utf-8"))
         self.assertEqual(rs.check(live, rs.artifact_identity()), [])

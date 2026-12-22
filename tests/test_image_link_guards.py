@@ -43,6 +43,11 @@ class ImageLinkGuardContract(unittest.TestCase):
         self.assertLess(PRODUCT.index("Assert-NoImageLinkPath -ImageRoot $root "),
                         PRODUCT.index("New-Item -ItemType Directory -Path $payloadDir"))
 
+    def test_recursive_image_deletes_need_a_complete_link_check(self):
+        self.assertEqual(["imeDirAbs", "tkAbs", "tkAcToken"],
+                         re.findall(r"Get-ImageTreeDeleteBlocker -Path \$(\w+)", PRODUCT))
+        self.assertEqual(2, len(re.findall(r"Remove-Item [^\n]*-Recurse", PRODUCT)))
+
 
 if __name__ == "__main__":
     unittest.main()
