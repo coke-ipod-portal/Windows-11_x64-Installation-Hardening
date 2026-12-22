@@ -51,3 +51,22 @@ Changed: lifecycle-verification.json (§15.19), classes.json (29 §9.2 fields), 
 Verified: pending post-edit local suite + CI watch on new push.
 NotRun: R7 physical UEFI / real WIM / booted VM OOBE / lab tenant.
 Decision: Accept (automatable deep closure); READY_FOR_HUMAN_VALIDATION.
+
+
+Slice: MERGED901-ADOPT-001 (Turn 45)
+Problem: Supplied merged governing prompt (9.0.1: sections 0-33 + section 34 R01-R25 + Part III) unregistered; PromptVersion stale at 9.0.0; Part III references Part I/FBR-01 text absent from both supplied files (false-capability risk if registered uncritically).
+Scope: state/REQUIREMENTS.json, state/ENVIRONMENT.json, state/INTENT.json, state/QUEUE.json, state/MEMORY_INDEX.json, state/VERIFICATION.json, state/TRANSITIONS.jsonl, state/DECISIONS.jsonl, state/CANDIDATES.jsonl, state/LEDGER.jsonl, state/DELTA.jsonl, state/HANDOFF.md, state/STATE.md, state/TURNLOG.md, state/RECEIPTS.log, tests/test_merged901_contract.py, tests/test_v9_contract.py (i85 successor), catalog/surfaces.psd1 + state/SURFACES.json, README.md.
+Class: ContractChange, VerifierChange, MemoryChange, DocumentationChange
+Tier: A / W1 (R7 human gates unchanged)
+Baseline: 40808d7 (resume PASS, 945 tests OK(5))
+Candidate: CAND-MERGED901-ADOPT-001 (single minimal; retain-baseline considered)
+Changed: REQUIREMENTS +27 MERGED-* records + conservation.merged_901; ENVIRONMENT 9.0.1; 14-test merged contract suite; i85 successor pin; QUEUE +1 blocked (crosswalk); AUTH-01 tracked in HANDOFF per turn-44 convention; TR-0003; S68; MEMORY_INDEX 191/17.
+Verified: 959 tests OK(5) (first new-suite run: 5 failures = 2 doc pins pending + 3 own negative-control bugs, corrected in-suite); validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; resume PASS; product SHA unchanged.
+NotRun: R1/R2/R4/R5/R5b locally (CI only); CI on this push (pending at receipt time); R7 physical UEFI / real WIM / booted VM OOBE / lab tenant; exhaustive ten-revision atomic crosswalk (Part III unchecked, queued blocked).
+Claims: none new (211 unchanged); supplied-file identities VERIFIED-LOCAL by executed diff/sha256/heading scan.
+ObservedOutcome: Merged 9.0.1 registered honestly: sections 0-33 = v9.0.0 core; section 34 R01-R25 dispositioned; FBR-01 Blocked with SAFE-03 un-narrowed (Part I absent); crosswalk Blocked; AUTH-01 gap Pending/todo. Reductions [].
+Decision: Accept (DEC-MERGED901-001); status READY_FOR_HUMAN_VALIDATION for R7 only — automatable AUTH-01 schema remains queued work, product capability unchanged.
+Learning: A merged prompt can reference normative text (Part I/FBR-01) that neither supplied file contains; heading-scan + executed diffs before registration prevented registering a phantom firmware-removal capability. Negative-control authoring bug recurred (3 instances) — fixed in-suite per turn-44 lesson.
+Blocked: MERGED901-XWALK-001 (blocked: source archive session-only + atomic crosswalk scale); 7 pre-existing R7/evidence queue items unchanged.
+Residual: FBR-01 semantics unknown until operator supplies Part I or ratifies a contract change; RELEASE.json stays schema 3.0 under the v8-validator pin (turn-44 precedent); supplied prompt files are session uploads, not committed artifacts (SHAs pinned in conservation).
+NextSafeAction: push + both CI green + closeout repoint + open PR; then V9-AUTH-RECORD-001 (AUTH-01 authorization-record schema) under RepositoryEngineering + OfflineWorkingCopy.

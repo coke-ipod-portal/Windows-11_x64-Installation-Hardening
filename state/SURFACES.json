@@ -1,8 +1,8 @@
 {
   "schema": "surfaces/1",
-  "generated": "2026-12-20",
+  "generated": "2026-12-22",
   "source": "catalog/surfaces.psd1",
-  "surface_count": 67,
+  "surface_count": 68,
   "surfaces": [
     {
       "Id": "S01",
@@ -1051,6 +1051,21 @@
       "Authority": "derived",
       "UpdateMode": "edit",
       "Verifier": "tests/test_v9_contract.py",
+      "CoverageStatus": "enumerated"
+    },
+    {
+      "Id": "S68",
+      "Glob": "tests/test_merged901_contract.py",
+      "Kind": "test",
+      "Consumes": [
+        "schema",
+        "test",
+        "guard"
+      ],
+      "Applicability": "always",
+      "Authority": "evidence",
+      "UpdateMode": "edit",
+      "Verifier": "tests/test_merged901_contract.py",
       "CoverageStatus": "enumerated"
     }
   ],

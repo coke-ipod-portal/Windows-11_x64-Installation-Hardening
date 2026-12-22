@@ -1,10 +1,11 @@
 # HANDOFF
-Branch: `arena/6f5ac4d1-windows-11-x64-installation-ha` (base `101524f`; **PR #35 OPEN**, operator merge only).
-Product: `WIM-Servicer-1.0.0.ps1` untouched this slice; version stays `1.0.0` (repo-established, mission carve-out; ARCH-01/I15 single active file). PromptVersion `9.0.0` in `state/ENVIRONMENT.json`.
-Governing spec: **v9.0.0** — `state/REQUIREMENTS.json` = 197 rules (73 conserved incl. ENG-02 matrix new + outcome principle re-IDed ENG-03; 53 renumbers), 6 requirements repointed with v8 origins preserved, conservation record (v8 body text unavailable — limitation recorded, reductions: []).
-Verification added: `tests/test_v9_contract.py` 40 tests (foundation F01-F10 + I61-I90 proxies, negative controls); `CAPABILITIES` 5 x 17 fields (Implementation/Execution/VerificationStatus split); MEMORY_INDEX re-derived 190/211/13/16/0; `TR-0002`; `DEC-V9-001`; surface `S67`.
-Battery: **945 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; resume --full PASS; `git diff --check` clean.
-CI at head: `9434091` run `50653909799` (push, green 5/5 — first CI on this branch); closeout `b450c0c` green via push `50654618160` + pull_request `50654882856` (5/5 each: parse, analyzer-pwsh, portable-tests, r5b, state). README R-rungs/HANDOFF/BLOCKERS/`test_review_fixes`/VERIFICATION pins cite this pair.
-Recorded gap (NOT a capability): AUTH-01 `AuthorizationId/Domain/Action/TargetIdentity/...` evidence-record schema unimplemented in the product — next incomplete safe increment (`V9-AUTH-RECORD-001`); existing separation = OfflineRemediation-only switches + PhaseGate dual-auth refusal.
+Branch: `arena/53ba76d3-windows-11-x64-installation-ha` (base `40808d7`; turn-45 push + PR this slice, operator merge only).
+Product: `WIM-Servicer-1.0.0.ps1` untouched turn 45; version stays `1.0.0` (repo-established; ARCH-01/I15 single active file). PromptVersion `9.0.1` (merged) in `state/ENVIRONMENT.json`.
+Governing spec: **merged v9.0.1** — sections 0-33 byte-identical to v9.0.0 (executed diff); §34 R01-R25 registered in `state/REQUIREMENTS.json` (22 Implemented / 2 Verified / 1 Pending) + `conservation.merged_901`; reductions: [].
+Reconciliation (recorded, not hidden): Part I/FBR-01 absent from both supplied merged files → `MERGED-FBR01` Blocked, SAFE-03 un-narrowed per §34.0; Part III exhaustive crosswalk unchecked → `MERGED-PARTIII-XWALK` Blocked + QUEUE `MERGED901-XWALK-001`.
+Verification added: `tests/test_merged901_contract.py` 14 tests (negative controls); i85 pin successor under `DEC-MERGED901-001`; `CHG-0017`; surface `S68`; `TR-0003`; MEMORY_INDEX 191/211/13/17/0.
+CI at head: `9434091` run `50653909799` (turn-44 closeout pair on the prior branch; turn-45 CI pair repointed at closeout).
+Battery: **959 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; resume --full PASS; `git diff --check` clean. (CI pair repointed at closeout.)
+Recorded gap (NOT a capability): AUTH-01 `AuthorizationId/Domain/Action/...` evidence-record schema unimplemented in product (`AuthorizationId` count 0) — `MERGED-R08` Pending; next increment `V9-AUTH-RECORD-001` (queued todo).
 R7 human-only: real WIM servicing (DISM/reg.exe), booted disposable VM OOBE, physical UEFI observation, lab-tenant lifecycle release (`status: READY_FOR_HUMAN_VALIDATION`).
-Next safe action: wait for turn-44 CI green, run the closeout repoint, then implement the AUTH-01 authorization-record increment under `RepositoryEngineering` + `OfflineWorkingCopy` only.
+Next safe action: push turn-45 content, watch BOTH CI runs green, closeout-repoint pins, open PR; then `V9-AUTH-RECORD-001` under `RepositoryEngineering` + `OfflineWorkingCopy` only.
