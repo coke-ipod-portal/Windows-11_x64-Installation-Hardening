@@ -5,7 +5,8 @@ Implements only the JSON Schema 2020-12 keywords these schemas use, with no
 third-party dependency. An unrecognised keyword is an error, so a constraint
 can never be silently skipped.
 
-Usage: python3 tools/schema_check.py
+Usage: python3 tools/schema_check.py                    # the repository documents
+       python3 tools/schema_check.py SCHEMA DOCUMENT    # any one pair
 """
 from __future__ import annotations
 
@@ -95,9 +96,20 @@ def check_all() -> list[str]:
     return [f"{doc} {e}" for schema, doc in DOCUMENTS.items() for e in errors(load(doc), load(schema))]
 
 
-if __name__ == "__main__":
-    problems = check_all()
+def main(argv: list[str]) -> int:
+    if argv and len(argv) != 2:
+        print("usage: schema_check.py [SCHEMA DOCUMENT]")
+        return 2
+    if argv:
+        schema, document = (json.loads(Path(a).read_text(encoding="utf-8-sig")) for a in argv)
+        problems = [f"{argv[1]} {e}" for e in errors(document, schema)]
+    else:
+        problems = check_all()
     for line in problems[:50]:
         print(line)
     print(f"{len(problems)} schema violation(s)")
-    sys.exit(1 if problems else 0)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

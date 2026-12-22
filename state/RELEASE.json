@@ -64,7 +64,7 @@
     "catalog/classes.json",
     "catalog/firmware.json",
     "catalog/actions.json",
-    "schemas/firmware*.schema.json",
+    "schemas/*.schema.json",
     "docs/firmware-v5-migration-and-lifecycle.md",
     "docs/CHECKLIST.md",
     "README.md",
@@ -76,7 +76,7 @@
     "catalog/classes.json",
     "catalog/firmware.json",
     "catalog/actions.json",
-    "schemas/firmware*.schema.json",
+    "schemas/*.schema.json",
     "docs/firmware-v5-migration-and-lifecycle.md",
     "docs/CHECKLIST.md",
     "README.md"

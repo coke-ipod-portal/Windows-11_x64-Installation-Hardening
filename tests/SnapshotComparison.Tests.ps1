@@ -90,6 +90,12 @@ Describe 'offline snapshot comparison' {
         $document = [System.IO.File]::ReadAllText($report) | ConvertFrom-Json
         $document.schema_version | Should -Be 'firmware-comparison/1.0'
         @($document.variable_diffs).Count | Should -Be 5
+        $python = @(Get-Command -Name python -CommandType Application -ErrorAction SilentlyContinue)
+        if ($env:GITHUB_ACTIONS) { $python.Count | Should -BeGreaterThan 0 -Because 'CI must check the report schema' }
+        if ($python.Count -gt 0) {
+            $check = & $python[0].Source (Join-Path $global:ScRepoRoot 'tools\schema_check.py') (Join-Path $global:ScRepoRoot 'schemas\firmware-comparison.schema.json') $report 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $check
+        }
         $again = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Wait -PassThru -NoNewWindow
         $again.ExitCode | Should -Be 10
     }

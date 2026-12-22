@@ -1,7 +1,10 @@
 """Every catalogue, registry and release record conforms to its schema."""
+import contextlib
+import io
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -36,6 +39,18 @@ class SchemaContracts(unittest.TestCase):
         del document["classes"][2]["HistoricalDisposition"]
         problems = schema_check.errors(document, schema)
         self.assertEqual(len(problems), 3, problems)
+
+    def test_one_pair_mode_reports_violations(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()) as out:
+            schema = Path(directory) / "s.json"
+            document = Path(directory) / "d.json"
+            schema.write_text('{"type": "object", "required": ["a"], "additionalProperties": false, "properties": {"a": {"type": "string"}}}')
+            document.write_text('\ufeff{"a": "x"}', encoding="utf-8")
+            self.assertEqual(0, schema_check.main([str(schema), str(document)]))
+            document.write_text('{"b": 1}', encoding="utf-8")
+            self.assertEqual(1, schema_check.main([str(schema), str(document)]))
+            self.assertIn("unexpected property b", out.getvalue())
+            self.assertEqual(2, schema_check.main([str(schema)]))
 
     def test_unimplemented_keywords_are_refused_not_ignored(self):
         with self.assertRaises(schema_check.SchemaError):
