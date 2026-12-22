@@ -1,95 +1,95 @@
 {
-  "EnvironmentId": "ENV-LINUX-PY311-2026-12-20",
-  "CapturedAtUtc": "2026-12-20T00:00:00Z",
-  "AgentIdentity": "Arena.ai Agent Mode (single tool-using agent)",
-  "AgentIdentityEvidence": "session runtime metadata; underlying model identity not disclosed",
-  "PromptVersion": "9.0.0",
-  "SpecVersion": "Defensive-Windows-Engineering-Agent v9.0.0",
-  "ProductionVersion": "1.0.0",
-  "HarnessVersion": "1.0.0-v8-adopted",
-  "ToolInterfaceVersion": "Arena Agent Mode",
-  "HostOS": "Linux 6.1.158+",
-  "HostArchitecture": "x86_64",
-  "RuntimeVersions": {
-    "python": "3.11.2",
-    "powershell_desktop_5_1": "Unavailable",
-    "pwsh": "Unavailable"
+ "EnvironmentId": "ENV-LINUX-PY311-2026-12-20",
+ "CapturedAtUtc": "2026-12-22T00:00:00Z",
+ "AgentIdentity": "Arena.ai Agent Mode (single tool-using agent)",
+ "AgentIdentityEvidence": "session runtime metadata; underlying model identity not disclosed",
+ "PromptVersion": "9.0.1",
+ "SpecVersion": "Defensive-Windows-Engineering-Agent v9.0.1 (merged: v9.0.0 sections 0-33 + section 34 R01-R25 + Part III)",
+ "ProductionVersion": "1.0.0",
+ "HarnessVersion": "1.0.0-v8-adopted",
+ "ToolInterfaceVersion": "Arena Agent Mode",
+ "HostOS": "Linux 6.1.158+",
+ "HostArchitecture": "x86_64",
+ "RuntimeVersions": {
+  "python": "3.11.2",
+  "powershell_desktop_5_1": "Unavailable",
+  "pwsh": "Unavailable"
+ },
+ "VerifierVersions": {
+  "verify_py": "M6",
+  "pester_ci": "5.9.0-observed-in-ci-50601683934",
+  "psscriptanalyzer_pinned": "1.25.0",
+  "v9_contract_tests": "tests/test_v9_contract.py (I61-I90 proxies, turn 44)"
+ },
+ "DependencyVersions": {
+  "git": "2.39.5",
+  "gh": "2.23.0"
+ },
+ "RepositoryRevision": "40808d76e8fc014bb7c0b1843ab7e9e55d988b99",
+ "SourceTreeIdentity": {
+  "WIM-Servicer-1.0.0.ps1": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
+  "WIM-Servicer-Catalogue.json": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376"
+ },
+ "SchemaVersions": {
+  "firmware_catalogue": "firmware-catalogue/1.0",
+  "firmware_observation": "firmware-observation/1.0",
+  "firmware_comparison": "firmware-comparison/1.0",
+  "firstboot_config": "wimservicer-firstboot-config/2",
+  "classes": "classes/1",
+  "release": "3.0"
+ },
+ "RegistryIdentity": {
+  "path": "catalog/classes.json",
+  "sha256": "4006CF978E7C5974F7CD9A796F348C38272B12FD357BCF8E288AAE21E54EEF3F",
+  "class_count": 36
+ },
+ "CatalogueIdentity": {
+  "path": "WIM-Servicer-Catalogue.json",
+  "sha256": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376",
+  "static_rows": 177
+ },
+ "FirmwareCatalogueIdentity": {
+  "path": "catalog/firmware.json",
+  "sha256": "33AF208A5DF4BE23DF01F0889DD44A13B1A4CBACD57A2BB8256114AE7BDA3F35",
+  "entry_count": 34
+ },
+ "FixtureIdentity": {
+  "path": "tests/test_v8_firmware_contract.py",
+  "synthetic_only": true
+ },
+ "AvailableCapabilities": [
+  "python3-unittest",
+  "validate_state",
+  "verify_py",
+  "turn_check",
+  "git",
+  "gh",
+  "github-actions-windows-latest"
+ ],
+ "UnavailableCapabilities": [
+  "local-windows-powershell-5.1",
+  "local-pwsh",
+  "local-dism",
+  "local-reg-exe",
+  "real-wim-media",
+  "physical-uefi-hardware",
+  "lab-entra-intune-tenant"
+ ],
+ "CapabilityProbes": [
+  {
+   "capability": "python3",
+   "status": "ValidatedForTask",
+   "command": "python3 --version",
+   "result": "3.11.2"
   },
-  "VerifierVersions": {
-    "verify_py": "M6",
-    "pester_ci": "5.9.0-observed-in-ci-50601683934",
-    "psscriptanalyzer_pinned": "1.25.0",
-    "v9_contract_tests": "tests/test_v9_contract.py (I61-I90 proxies, turn 44)"
-  },
-  "DependencyVersions": {
-    "git": "2.39.5",
-    "gh": "2.23.0"
-  },
-  "RepositoryRevision": "101524f8b86c02e8c33f07f47ee36448bbc94dd4",
-  "SourceTreeIdentity": {
-    "WIM-Servicer-1.0.0.ps1": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
-    "WIM-Servicer-Catalogue.json": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376"
-  },
-  "SchemaVersions": {
-    "firmware_catalogue": "firmware-catalogue/1.0",
-    "firmware_observation": "firmware-observation/1.0",
-    "firmware_comparison": "firmware-comparison/1.0",
-    "firstboot_config": "wimservicer-firstboot-config/2",
-    "classes": "classes/1",
-    "release": "3.0"
-  },
-  "RegistryIdentity": {
-    "path": "catalog/classes.json",
-    "sha256": "4006CF978E7C5974F7CD9A796F348C38272B12FD357BCF8E288AAE21E54EEF3F",
-    "class_count": 36
-  },
-  "CatalogueIdentity": {
-    "path": "WIM-Servicer-Catalogue.json",
-    "sha256": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376",
-    "static_rows": 177
-  },
-  "FirmwareCatalogueIdentity": {
-    "path": "catalog/firmware.json",
-    "sha256": "33AF208A5DF4BE23DF01F0889DD44A13B1A4CBACD57A2BB8256114AE7BDA3F35",
-    "entry_count": 34
-  },
-  "FixtureIdentity": {
-    "path": "tests/test_v8_firmware_contract.py",
-    "synthetic_only": true
-  },
-  "AvailableCapabilities": [
-    "python3-unittest",
-    "validate_state",
-    "verify_py",
-    "turn_check",
-    "git",
-    "gh",
-    "github-actions-windows-latest"
-  ],
-  "UnavailableCapabilities": [
-    "local-windows-powershell-5.1",
-    "local-pwsh",
-    "local-dism",
-    "local-reg-exe",
-    "real-wim-media",
-    "physical-uefi-hardware",
-    "lab-entra-intune-tenant"
-  ],
-  "CapabilityProbes": [
-    {
-      "capability": "python3",
-      "status": "ValidatedForTask",
-      "command": "python3 --version",
-      "result": "3.11.2"
-    },
-    {
-      "capability": "windows-powershell-5.1",
-      "status": "Unavailable",
-      "command": "which powershell powershell.exe pwsh",
-      "result": "none locally; CI run 50601683934 ran on windows-latest"
-    }
-  ],
-  "KnownLimitations": [
-    "No local Windows runtime, real WIM image, UEFI hardware, or lab tenant in sandbox."
-  ]
+  {
+   "capability": "windows-powershell-5.1",
+   "status": "Unavailable",
+   "command": "which powershell powershell.exe pwsh",
+   "result": "none locally; CI run 50601683934 ran on windows-latest"
+  }
+ ],
+ "KnownLimitations": [
+  "No local Windows runtime, real WIM image, UEFI hardware, or lab tenant in sandbox."
+ ]
 }

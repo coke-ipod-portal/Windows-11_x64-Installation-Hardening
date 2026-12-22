@@ -170,9 +170,9 @@ class ReviewFixGuards(unittest.TestCase):
 
     def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("Windows CI run 50653909799", readme)
-        self.assertIn("head `9434091`", readme)
-        self.assertIn("commit `9434091` passed branch CI 5/5", readme)
+        self.assertIn("Windows CI run 51086457424", readme)
+        self.assertIn("head `74904a9`", readme)
+        self.assertIn("commit `74904a9` passed branch CI 5/5", readme)
         self.assertIn("Future changes still require their own check", readme)
         # Drift control: superseded run/commit evidence must leave the rung
         # table when the current-run pointers move (history lives in state/).
@@ -205,7 +205,7 @@ class ReviewFixGuards(unittest.TestCase):
             "0ada590", "50498033703", "50498037787",
             "d355e96", "50499706236", "50499711967",
             "be7619c", "50600683568",
-            "b50f574", "50601683934",
+            "b50f574", "50601683934", "9434091", "50653909799",
         ):
             self.assertNotIn(stale, readme, "superseded CI evidence still in README: " + stale)
         claims = read(ROOT / "state" / "CLAIMS.csv")
@@ -260,8 +260,8 @@ class ReviewFixGuards(unittest.TestCase):
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
         blockers = read(ROOT / "state" / "BLOCKERS.md")
-        self.assertIn("arena/6f5ac4d1-windows-11-x64-installation-ha", handoff)
-        self.assertIn("arena/6f5ac4d1-windows-11-x64-installation-ha", blockers)
+        self.assertIn("arena/53ba76d3-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/53ba76d3-windows-11-x64-installation-ha", blockers)
         # Negative controls: superseded branch names must leave active state.
         for stale in (
             "arena/d5451532-windows-11-x64-installation-ha",
@@ -272,6 +272,7 @@ class ReviewFixGuards(unittest.TestCase):
             "arena/c8ee6ee3-windows-11-x64-installation-ha",
             "arena/5576eaa1-windows-11-x64-installation-ha",
             "arena/f46403bc-windows-11-x64-installation-ha",
+            "arena/6f5ac4d1-windows-11-x64-installation-ha",
         ):
             self.assertNotIn(stale, handoff)
             self.assertNotIn(stale, blockers)

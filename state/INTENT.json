@@ -1,15 +1,15 @@
 {
-  "SliceId": "V9-ADOPT-001",
-  "RoundId": 44,
+  "SliceId": "MERGED901-ADOPT-001",
+  "RoundId": 45,
   "ProblemIds": [],
-  "ChangeTarget": "v9.0.0 governing-contract import: 197-rule registry (54 section renumbers + ENG-02/ENG-03 identity conservation), requirement conservation per CONSERVE-01..05 with recorded v8-text limitation, I61-I90 executable invariant proxies, initial-increment foundation verification (12 items), v9 environment fingerprint",
-  "Scope": "state/REQUIREMENTS.json, state/ENVIRONMENT.json, state/* receipts, tests/test_v9_contract.py, README.md (R0 test-count pin only)",
+  "ChangeTarget": "merged prompt 9.0.1 governing-contract registration: section 34 R01-R25 restored-requirement dispositions in state/REQUIREMENTS.json, conservation.merged_901 record (core-vs-v9.0.0 executed diff, Part III audit, FBR-01 absence reconciliation under the section 34.0 stronger-constraint rule), ENVIRONMENT PromptVersion 9.0.1, executable contract tests; product file untouched",
+  "Scope": "state/REQUIREMENTS.json, state/ENVIRONMENT.json, state/INTENT.json, state/QUEUE.json, state/MEMORY_INDEX.json, state/VERIFICATION.json, state/TRANSITIONS.jsonl, state/DECISIONS.jsonl, state/CANDIDATES.jsonl, state/LEDGER.jsonl, state/DELTA.jsonl, state/HANDOFF.md, state/STATE.md, state/TURNLOG.md, state/RECEIPTS.log, tests/test_merged901_contract.py, tests/test_v9_contract.py (i85 pin successor), catalog/surfaces.psd1 + state/SURFACES.json (S68), README.md (R0 pin + suite clause)",
   "AffectedClassIds": [],
   "AffectedFirmwareClasses": [],
   "Tier": "A",
   "Window": "W1",
   "AcceptanceChecks": [
-    "python3 -m unittest discover -s tests (README R0 pin moved with count)",
+    "python3 -m unittest discover -s tests (README RUN pin moved with count)",
     "python3 tools/validate_state.py",
     "python3 tools/turn_check.py --mutate",
     "python3 verify.py",
@@ -19,7 +19,7 @@
     "git diff --check",
     "GitHub Actions windows-powershell51-parse.yml green on push"
   ],
-  "RecoveryMethod": "git revert on branch arena/6f5ac4d1-windows-11-x64-installation-ha",
+  "RecoveryMethod": "git revert on branch arena/53ba76d3-windows-11-x64-installation-ha",
   "RequiredAuthority": "RepositoryEngineering",
-  "BaselineId": "101524f8b86c02e8c33f07f47ee36448bbc94dd4"
+  "BaselineId": "40808d76e8fc014bb7c0b1843ab7e9e55d988b99"
 }

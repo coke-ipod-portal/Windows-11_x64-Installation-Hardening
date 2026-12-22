@@ -713,7 +713,10 @@ class InvariantTests(unittest.TestCase):
         """CONSERVE-01/04: spec version current, 197-rule registry consistent
         with the conservation record, every requirement disposition legal."""
         req = load_json("state/REQUIREMENTS.json")
-        self.assertEqual(req["spec_version"], "Defensive-Windows-Engineering-Agent v9.0.0")
+        # Turn-45 verifier successor (DEC-MERGED901-001): the governing
+        # registration moves to the merged 9.0.1 text; sections 0-33 remain
+        # the v9.0.0 rules below (byte-identical core, executed diff).
+        self.assertEqual(req["spec_version"], "Defensive-Windows-Engineering-Agent v9.0.1 (merged)")
         rules = req["rules"]
         self.assertEqual(len(rules), 197)
         self.assertEqual(len({r["RuleId"] for r in rules}), 197)
@@ -724,7 +727,17 @@ class InvariantTests(unittest.TestCase):
         for requirement in req["requirements"]:
             self.assertIn(requirement["CurrentDisposition"], DISPOSITION_ENUM)
             self.assertEqual(requirement["OriginSection"], requirement["Origin"].split(" ", 1)[1])
+        # Legacy six requirements keep their v8.0.0 origins (turn 44);
+        # turn-45 MERGED-* records carry the merged prompt as origin
+        # document (successor pin, DEC-MERGED901-001) — never v8-rewritten.
+        legacy = [r for r in req["requirements"] if not r["RequirementId"].startswith("MERGED-")]
+        merged = [r for r in req["requirements"] if r["RequirementId"].startswith("MERGED-")]
+        self.assertEqual(len(legacy), 6)
+        self.assertEqual(len(merged), 27)
+        for requirement in legacy:
             self.assertIn("v8.0.0", requirement["OriginDocument"])
+        for requirement in merged:
+            self.assertEqual(requirement["OriginDocument"], "merged-windows-engineering-prompt.md")
         cons = req["conservation"]
         self.assertEqual(cons["heading_map"]["total_v9_rules"], len(rules))
         self.assertEqual(cons["heading_map"]["v8_rules_conserved"], 73)
@@ -736,9 +749,9 @@ class InvariantTests(unittest.TestCase):
                 "KindOfDone",
                 {r["CurrentDisposition"] for r in req["requirements"]},
             )
-        damaged = dict(req, spec_version="Defensive-Windows-Engineering-Agent v8.0.0")
+        damaged = dict(req, spec_version="Defensive-Windows-Engineering-Agent v9.0.0")
         with self.assertRaises(AssertionError):
-            self.assertEqual(damaged["spec_version"], "Defensive-Windows-Engineering-Agent v9.0.0")
+            self.assertEqual(damaged["spec_version"], "Defensive-Windows-Engineering-Agent v9.0.1 (merged)")
 
     def test_i86_replacement_not_called_equivalent_without_proof(self) -> None:
         """Proxy: a non-null Supersession may only accompany the
