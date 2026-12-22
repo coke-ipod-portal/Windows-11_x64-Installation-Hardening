@@ -141,23 +141,32 @@ try {
 
     # --- how TEMP and DISM spell the same directory ------------------------
     $probe = Join-Path $env:TEMP ('ws2e2e-probe-' + [guid]::NewGuid().ToString('N'))
+    $probeImage = Join-Path $work 'probe.wim'
+    Copy-Item -LiteralPath $source -Destination $probeImage
     New-Item -ItemType Directory -Path $probe | Out-Null
-    $null = Invoke-Tool $dism @('/English', '/Mount-Image', "/ImageFile:$source", '/Index:1', "/MountDir:$probe", '/ReadOnly')
+    $null = Invoke-Tool $dism @('/English', '/Mount-Image', "/ImageFile:$probeImage", '/Index:1', "/MountDir:$probe", '/Optimize', '/CheckIntegrity')
     try {
+        function Get-TagReport {
+            param([string[]] $Relative)
+            foreach ($one in $Relative) {
+                $path = if ($one) { Join-Path $probe $one } else { $probe }
+                $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+                if ($null -eq $item) { "$one : absent"; continue }
+                $previous = $ErrorActionPreference
+                $ErrorActionPreference = 'Continue'
+                $query = & (Join-Path $env:SystemRoot 'System32\fsutil.exe') reparsepoint query $item.FullName 2>&1 | Out-String
+                $ErrorActionPreference = $previous
+                '{0} : {1} linktype={2} tag={3}' -f $one, $item.Attributes, $item.LinkType, [regex]::Match($query, '0x[0-9a-fA-F]{8}').Value
+            }
+        }
+        $items = @('', 'Windows\System32\Tasks', 'Windows\System32\config', 'Windows', $taskRelative, 'Windows\System32\Tasks\Escape')
+        $lines = @('before enumeration') + @(Get-TagReport $items)
+        $walk = @(Get-ChildItem -LiteralPath (Join-Path $probe 'Windows') -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($probe.Length) })
+        $lines += 'recurse follows junction=' + [bool]($walk -match 'Escape\\secret\.xml') + ' ; recurse sees task=' + [bool]($walk -match 'Automatic-Device-Join')
+        $lines += @('after enumeration') + @(Get-TagReport $items)
+        Write-Host ('::notice title=Mounted item reparse tags::' + ($lines -join '%0A'))
         $reported = (Invoke-Tool $dism @('/English', '/Get-MountedImageInfo')) -split "`r?`n" | Where-Object { $_ -match '^Mount Dir' } | Select-Object -First 1
         Write-Host ('::notice title=Mount path forms::TEMP=' + $env:TEMP + ' ; GetFullPath=' + [System.IO.Path]::GetFullPath($env:TEMP) + ' ; DISM ' + $reported)
-        $lines = @(foreach ($relative in @('', 'Windows', 'Windows\System32\config', 'Windows\System32\config\SYSTEM', 'Windows\System32\Tasks', $taskRelative, 'Windows\System32\Tasks\Escape', 'Windows\System32\linked.xml')) {
-            $path = if ($relative) { Join-Path $probe $relative } else { $probe }
-            $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-            if ($null -eq $item) { "$relative : absent"; continue }
-            $previous = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            $query = & (Join-Path $env:SystemRoot 'System32\fsutil.exe') reparsepoint query $item.FullName 2>&1 | Out-String
-            $ErrorActionPreference = $previous
-            $tag = [regex]::Match($query, '0x[0-9a-fA-F]{8}').Value
-            '{0} : attributes={1} linktype={2} tag={3} target={4}' -f $relative, $item.Attributes, $item.LinkType, $tag, ($item.Target -join ';')
-        })
-        Write-Host ('::notice title=Mounted item reparse tags::' + ($lines -join '%0A'))
     }
     finally { $null = Invoke-Tool $dism @('/English', '/Unmount-Image', "/MountDir:$probe", '/Discard') }
 
