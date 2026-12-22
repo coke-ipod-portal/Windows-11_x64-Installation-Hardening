@@ -89,32 +89,18 @@ the runbook, and the research matrix. It does not certify production readiness.
 
 ## Tier B first-boot payload and UEFI NVRAM limits
 
-- **`SetupComplete.cmd` OEM-key restriction (`SETUPCOMPLETE-RUNTIME-004`, SOURCED).**
-  `SetupComplete.cmd` runs as `SYSTEM` after Windows Setup and before first logon, does
-  not verify exit codes (chain ends unconditionally with `exit /b 0`), and is disabled on
-  OEM-keyed images except Enterprise/Server editions. Applicability to a target edition
-  must be confirmed at runtime (R7).
-- **W3 first-logon task is opt-in and unverified (`OFFLINE-TASK-REGISTRATION-UNVERIFIED`).**
-  `-StageFirstLogonTask` places a plain task XML file and standalone marker script
-  without calling `Register-ScheduledTask`; `TaskCache` registration and first-logon
-  execution remain unverified until observed on a real boot. The TaskCache *structure*
-  is researched (claim `TASKCACHE-STRUCT-001`, SOURCED-THIRD-PARTY): `Tree\<path>`
-  carries `Id`/`Index`/`SD` (the `SD` gates Task Scheduler visibility) and
-  `Tasks\{GUID}` carries `Path` plus binary `Actions`/`Triggers`/`DynamicInfo` blobs
-  whose layouts are undocumented reverse-engineered formats - offline registration
-  cannot be built without inventing them, so spec section 12 keeps `DeferredBlocked`
-  as the correct outcome rather than guessing.
-- **Specialize `RunSynchronous` staging is implemented as validated create-or-merge
-  (spec section 12 second window; claim `RUNSYNC-ADK-001`, SOURCED).**
-  `New-SpecializeRunSynchronousEntry` creates `Windows\Panther\unattend.xml` when
-  absent or merges a `Microsoft-Windows-Deployment\RunSynchronous` command into an
-  existing answer file only after parse, root/namespace, element-count,
-  pass-preservation and Path-preservation invariants all hold; any refusal records
-  `DeferredBlocked` with no write (backups as `unattend.xml.bak.<sha12>`, readback
-  hash verification on every write). What cannot be proven offline remains: the
-  specialize pass never runs in this environment (R7), so the merged file's effect
-  on a real OOBE is unobserved, and the entry's Path length/order guards (259/500)
-  follow the Learn string-type limits rather than an executed constraint test.
+- **Nothing runs automatically at first boot (R06).** The payload is unsigned and no
+  `ExecutionPolicy` override is used, so `specialize`, `SetupComplete.cmd` and first
+  logon are all `DeferredBlocked`. Post-setup verification is an operator step
+  (`Verify-AfterSetup.cmd`, then `-VerificationEvidencePath`); if nobody runs it,
+  nothing is verified on the target.
+- **Verification proves presence, not enforcement.** The evidence folder is unsigned,
+  `HKCU` rows reflect the account that ran the collector, and a key `reg.exe` cannot
+  export while others succeed is counted as a failure. Some target policies block
+  `reg.exe`; the verdict is then `Incomplete`, never a pass.
+- **Images staged by 1.0.0 keep their auto-run entries** until removed or re-serviced
+  from a clean source; re-staging reports them in `legacy_auto_run`.
+
 - **NVRAM enumeration uses an undocumented API (`NVRAM-ENUM-NT-001`, SOURCED-THIRD-PARTY).**
   `NtEnumerateSystemEnvironmentValuesEx` (plural `ValuesEx`; prompt text references
   singular `NtEnumerateSystemEnvironmentValueEx`) is undocumented and gated behind a

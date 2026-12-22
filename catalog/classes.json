@@ -2551,11 +2551,11 @@
         "locator": "SETUPCOMPLETE-RUNTIME-004",
         "disposition": "CLASS-DISPOSITION-SPEC9-116"
       },
-      "SkipHow": "inventory-only for third-party content; the servicer's own staged payload chain (create-or-chain with a preserved OEM copy) is documented separately in README.md and docs/operator-runbook.md.",
+      "SkipHow": "inventory-only for third-party content; the servicer's own staged verification kit (nothing auto-runs) is documented separately in README.md and docs/operator-runbook.md.",
       "Limitations": [
         "SetupComplete.cmd semantics (SYSTEM context, no exit-code verification, no reboot from within) are SOURCED (SETUPCOMPLETE-RUNTIME-004).",
-        "Existing OEM or setup scripts are preserved and chained, never overwritten.",
-        "An unattend.xml merge that cannot be validated records DeferredBlocked and relies on SetupComplete alone."
+        "Existing OEM or setup scripts are never edited or overwritten.",
+        "The servicer registers nothing in specialize, SetupComplete or first logon; unattended execution is DeferredBlocked."
       ],
       "Description": "Setup and workflow scripts: offline/runtime defensive assessment class (C34).",
       "Goals": [

@@ -691,51 +691,10 @@ class TestCRSILoop(unittest.TestCase):
             # Bug C/D/E in WIM-Servicer-2.0.0.ps1 ($configText order, PE bounds, ImageRoot trim).
             ps_path = buggy_ws / "WIM-Servicer-2.0.0.ps1"
             ps_txt = ps_path.read_bytes().decode("utf-8-sig")
-            cur_bot = (
-                "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
-                "        # Specialize window (spec section 12): stage or refuse via the validated\n"
-                "        # create-or-merge helper; the config and manifest record the real outcome.\n"
-                "        $specializeOutcome = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand\n"
-                "        $preOobeResult = [string]$specializeOutcome.Result\n"
-                "        $preOobeReason = [string]$specializeOutcome.Reason\n"
-                "        if ($preOobeResult -eq 'StagedSpecialize') { $actions += 'staged-specialize-entry' }\n"
-                "        elseif ($preOobeResult -eq 'AlreadyStaged') { $actions += 'specialize-already-staged' }\n"
-                "        else { $actions += 'specialize-deferred' }\n"
-                "        # Config records a STABLE window state (spec section 12): once staged the\n"
-                "        # label stays 'Staged' across re-emissions so the config stays byte-stable;\n"
-                "        # the per-run outcome (StagedSpecialize/AlreadyStaged) lives in the manifest.\n"
-                "        $specializeConfigStatus = if ($preOobeResult -eq 'StagedSpecialize' -or $preOobeResult -eq 'AlreadyStaged') { 'Staged' } else { $preOobeResult }\n"
-                "        $configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus\n"
-                "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
-                "        $configSha = Get-Sha256StringHex -Text $configText\n"
-                "        $configAction = 'Create'\n"
-                "        if (Test-Path -LiteralPath $configPath -PathType Leaf) {\n"
-                "            $existingConfigSha = Get-Sha256FileHex -Path $configPath\n"
-                "            if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }\n"
-                "            else { $configAction = 'Update' }\n"
-                "        }\n"
-                "        if ($configAction -eq 'Update') {"
-            )
-            bug_bot = (
-                "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
-                "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
-                "        if ($configAction -eq 'Update') {"
-            )
-            anchor_top = "        else { $payloadAction = 'Update' }\n    }\n\n    $setupAction = 'Create'"
-            bug_top = (
-                "        else { $payloadAction = 'Update' }\n    }\n"
-                "    $configBytes = [System.Text.Encoding]::UTF8.GetBytes($configText)\n"
-                "    $configSha = Get-Sha256StringHex -Text $configText\n"
-                "    $configAction = 'Create'\n"
-                "    if (Test-Path -LiteralPath $configPath -PathType Leaf) {\n"
-                "        $existingConfigSha = Get-Sha256FileHex -Path $configPath\n"
-                "        if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }\n"
-                "        else { $configAction = 'Update' }\n"
-                "    }\n\n    $setupAction = 'Create'"
-            )
-            self.assertEqual(ps_txt.count(cur_bot), 1)
+            anchor_top = "    $configObject = [ordered]@{\n"
+            bug_top = "    $configSha = Get-Sha256StringHex -Text $configText\n" + anchor_top
             self.assertEqual(ps_txt.count(anchor_top), 1)
-            ps_txt = ps_txt.replace(anchor_top, bug_top, 1).replace(cur_bot, bug_bot, 1)
+            ps_txt = ps_txt.replace(anchor_top, bug_top, 1)
 
             pe_fixed = (
                 "                        if ($archStream.Length -lt 0x40) {\n"
@@ -851,7 +810,7 @@ class TestCRSILoop(unittest.TestCase):
             # joined the suite.
             self.assertAlmostEqual(dst_summary["start_evolve_score"], 50.0, places=2)
             self.assertEqual(dst_summary["final_evolve_score"], 100.0)
-            # True root-cause fix preserved test_w3_first_logon.py + verify.py inside incumbent/.
+            # Held-out floor: the root-cause fixes must not break verify.py inside incumbent/.
             self.assertGreaterEqual(dst_summary["final_held_out_score"], 66.67)
 
             dst_sim = SIMStore.load(dst_out / "sim.json")

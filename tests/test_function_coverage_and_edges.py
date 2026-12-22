@@ -504,15 +504,6 @@ class TestWeakFunctionDepthContracts(unittest.TestCase):
         self.assertIn("StateReappeared", lc_fn)
         self.assertIsNotNone(function_body(self.product, "Get-FirmwareTargetIdentity"))
 
-    def test_invoke_payload_self_cleanup_scope_and_result(self):
-        body = function_body(self.product, "Invoke-PayloadSelfCleanup")
-        self.assertIn("Self-cleanup is limited to the payload script and config", body)
-        self.assertIn("Audit runs never self-clean (re-auditable).", body)
-        self.assertIn("foreach ($path in @($PSCommandPath, $Config))", body)
-        self.assertIn("[System.IO.File]::Delete($path)", body)
-        self.assertIn("'self-cleanup: removed=' + $removed.Count + '; failed=' + $failed.Count", body)
-        self.assertIn("return $failed.Count -eq 0", body)
-
     def test_remove_nvram_variable_entry_is_retired_safe03(self):
         self.assertNotIn("function Remove-NvramVariableEntry {", self.product)
 

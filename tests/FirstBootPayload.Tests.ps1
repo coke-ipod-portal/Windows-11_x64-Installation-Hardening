@@ -6,8 +6,8 @@
     Proves, on Windows PowerShell 5.1, the two claims the portable suite cannot:
     (1) the emitted payload parses under the Windows PowerShell parser, and
     (2) emission is byte-stable for a fixed servicer hash. Also covers WhatIf
-    performing no writes, SetupComplete.cmd creation/chaining with preservation
-    of an existing script, unconditional exit /b 0, idempotence, and the
+    performing no writes, that nothing is registered to auto-run, that existing
+    and legacy entry points are left untouched, idempotence, and the
     ImageRoot refusal. No endpoint, NVRAM, registry or image write is executed
     here; emission targets an isolated TestDrive directory only.
 
@@ -79,7 +79,7 @@ Describe 'first-boot payload emission on Windows PowerShell 5.1' {
         Test-Path -LiteralPath $r.ConfigPath -PathType Leaf | Should -BeTrue
         Test-Path -LiteralPath $r.EmissionManifestPath -PathType Leaf | Should -BeTrue
         $cfg = Get-Content -LiteralPath $r.ConfigPath -Raw | ConvertFrom-Json
-        $cfg.schema | Should -Be 'wimservicer-firstboot-config/2'
+        $cfg.schema | Should -Be 'wimservicer-verify-config/3'
         $cfg.servicer_sha256 | Should -Be $global:FirstBootFixedSha
         @($cfg.steps).Count | Should -Be 5
     }
@@ -91,54 +91,39 @@ Describe 'first-boot payload emission on Windows PowerShell 5.1' {
         Test-Path -LiteralPath (Join-Path $root 'Windows\Setup') | Should -BeFalse
     }
 
-    It 'creates SetupComplete.cmd with unconditional exit /b 0 when none exists' {
+    It 'registers nothing to auto-run' {
         $root = New-FirstBootFakeImageRoot -Parent $TestDrive
         $r = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
-        $setupPath = Join-Path $root 'Windows\Setup\Scripts\SetupComplete.cmd'
-        Test-Path -LiteralPath $setupPath -PathType Leaf | Should -BeTrue
-        $chain = [System.IO.File]::ReadAllText($setupPath)
-        $chain.Contains('WimServicer first-boot entry') | Should -BeTrue
-        $chain.Contains('WimServicer-FirstBoot.ps1') | Should -BeTrue
-        $chain.Contains('exit /b 0') | Should -BeTrue
-        $chain.Contains('call ') | Should -BeFalse
-        ($chain.TrimEnd() -split "`r?`n")[-1] | Should -Be 'exit /b 0'
-        $r.SetupCompleteAction | Should -Be 'Created'
+        $r.AutoRun | Should -Be 'DeferredBlocked'
+        @($r.LegacyAutoRun).Count | Should -Be 0
+        foreach ($relative in @('Windows\Setup\Scripts\SetupComplete.cmd', 'Windows\System32\Tasks', 'Windows\Panther', 'ProgramData')) {
+            Test-Path -LiteralPath (Join-Path $root $relative) | Should -BeFalse -Because $relative
+        }
     }
 
-    It 'chains an existing SetupComplete.cmd and preserves the original bytes' {
+    It 'leaves a 1.0.0 SetupComplete chain untouched and reports it' {
         $root = New-FirstBootFakeImageRoot -Parent $TestDrive
         $setupDir = Join-Path $root 'Windows\Setup\Scripts'
         New-Item -ItemType Directory -Path $setupDir -Force | Out-Null
         $setupPath = Join-Path $setupDir 'SetupComplete.cmd'
-        $originalText = "@echo off`r`necho original-oem-script`r`n"
-        [System.IO.File]::WriteAllText($setupPath, $originalText, (New-Object System.Text.UTF8Encoding($false)))
-        $originalSha = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
-        $r = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
-        $r.SetupCompleteAction | Should -Be 'Chained'
-        $preservedName = 'SetupComplete.cmd.oem.' + $originalSha.Substring(0, 12)
-        $preservedPath = Join-Path $setupDir $preservedName
-        Test-Path -LiteralPath $preservedPath -PathType Leaf | Should -BeTrue
-        (Get-Sha256FileHex -Path $preservedPath) | Should -Be $originalSha
-        $chain = [System.IO.File]::ReadAllText($setupPath)
-        $chain.Contains('call "%SystemRoot%\Setup\Scripts\' + $preservedName + '"') | Should -BeTrue
-        $chain.Contains('rem preserved-sha256: ' + $originalSha) | Should -BeTrue
-        ($chain.TrimEnd() -split "`r?`n")[-1] | Should -Be 'exit /b 0'
-        $r.PreservedSetupCompleteSha256 | Should -Be $originalSha
+        [System.IO.File]::WriteAllText($setupPath, "@echo off`r`nrem WimServicer first-boot entry`r`nexit /b 0`r`n", (New-Object System.Text.UTF8Encoding($false)))
+        $before = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash
+        $r = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false -WarningAction SilentlyContinue
+        (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash | Should -Be $before
+        @($r.LegacyAutoRun) | Should -Be @('Windows\Setup\Scripts\SetupComplete.cmd')
     }
 
     It 'second identical emission is idempotent and changes no bytes' {
         $root = New-FirstBootFakeImageRoot -Parent $TestDrive
         $first = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
         $payloadBefore = [System.IO.File]::ReadAllBytes($first.PayloadPath)
-        $setupPath = Join-Path $root 'Windows\Setup\Scripts\SetupComplete.cmd'
-        $chainBefore = [System.IO.File]::ReadAllBytes($setupPath)
+        $collectorBefore = (Get-FileHash -LiteralPath $first.VerifyCmdPath -Algorithm SHA256).Hash
         $second = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
         $second.Result | Should -Be 'AlreadyStaged'
         $second.PayloadSha256 | Should -Be $first.PayloadSha256
         $payloadAfter = [System.IO.File]::ReadAllBytes($first.PayloadPath)
         $payloadAfter.Length | Should -Be $payloadBefore.Length
-        $chainAfter = [System.IO.File]::ReadAllBytes($setupPath)
-        $chainAfter.Length | Should -Be $chainBefore.Length
+        (Get-FileHash -LiteralPath $second.VerifyCmdPath -Algorithm SHA256).Hash | Should -Be $collectorBefore
         for ($i = 0; $i -lt $payloadBefore.Length; $i++) {
             if ($payloadBefore[$i] -ne $payloadAfter[$i]) { throw ("payload bytes differ at offset {0}" -f $i) }
         }
@@ -191,7 +176,7 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
         $ids = @($cfg.steps | ForEach-Object { [string]$_.id })
         ($ids -join ',') | Should -Be 'nvram_inventory,nvram_recovery_assessment,bcdedit_enum,verify_policy,network_verify'
         [string]$cfg.nvram_mode | Should -Be 'Off'
-        [string]$cfg.schema | Should -Be 'wimservicer-firstboot-config/2'
+        [string]$cfg.schema | Should -Be 'wimservicer-verify-config/3'
     }
 
     It 'decodes all 8 UEFI 2.10 attribute bits and flags unknown high bits without overflow' {

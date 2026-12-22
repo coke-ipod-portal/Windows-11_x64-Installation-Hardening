@@ -111,7 +111,7 @@ class EnrollmentTaskParamContract(unittest.TestCase):
 
 class EnrollmentTaskMechanicsContract(unittest.TestCase):
     def _function(self):
-        return _slice(ENROLL_FN, "function New-SpecializeRunSynchronousEntry {")
+        return _slice(ENROLL_FN, "function ConvertTo-VerificationRows {")
 
     def test_single_enabled_flip_with_readback(self):
         body = self._function()

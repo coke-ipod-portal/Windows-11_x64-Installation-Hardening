@@ -57,7 +57,6 @@ ENABLED = [
     "EnableUnverifiedWorkplaceJoinValue",
     "EnableUnsourcedCatalogueRows",
     "StageFirstBootPayload",
-    "StageFirstLogonTask",
 ]
 
 # The one string-valued expansion: destructive NVRAM mode, presence-guarded so

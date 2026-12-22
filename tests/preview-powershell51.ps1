@@ -353,7 +353,7 @@ try {
         # 19th-increment maximum-scope KitchenSink implies the UNVERIFIED WPBT
         # opt-in and payload staging; the plan must disclose both as planned.
         'opt-in write of unverified DisableWpbtExecution value',
-        'Would stage the first-boot payload into',
+        'Would stage the post-setup verification kit into',
         'Would disable remote management services',
         'Would write OOBE unattend answers',
         'Would disable EnterpriseMgmt enrollment task XML files',

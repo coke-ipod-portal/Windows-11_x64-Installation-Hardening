@@ -59,7 +59,10 @@ REG_TYPE = {
     "longDecimal": "REG_QWORD",
     "multiString": "REG_MULTI_SZ",
 }
-HIVE_ROOT = {"SOFTWARE": "Software", "HKCU": "Software"}
+# Prefix that turns a catalogue path into the ADMX key. SOFTWARE rows are
+# relative to the SOFTWARE hive; HKCU rows are relative to the NTUSER.DAT root,
+# which is HKCU itself, so their path must already start with Software.
+HIVE_ROOT = {"SOFTWARE": "Software\\", "HKCU": ""}
 
 
 def _inner_value(node):
@@ -149,7 +152,7 @@ def check_setting(setting, corpus_dir=ADMX_CORPUS):
     if root_prefix is None:
         probs.append("unsupported hive %r for ADMX mapping" % hive)
         return probs
-    full_key = root_prefix + "\\" + setting.get("path", "")
+    full_key = root_prefix + setting.get("path", "")
     row_name = setting.get("name", "")
     row_type = setting.get("type")
     row_data = setting.get("data")

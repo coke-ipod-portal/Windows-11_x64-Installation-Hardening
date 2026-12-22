@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-2.0.0.ps1",
     "version": "2.0.0",
-    "sha256": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9"
+    "sha256": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -12,12 +12,12 @@
   "harness_identity": "1.0.0-v8-adopted",
   "registry_identity": {
     "path": "catalog/classes.json",
-    "sha256": "4006CF978E7C5974F7CD9A796F348C38272B12FD357BCF8E288AAE21E54EEF3F",
+    "sha256": "0CE5F22EFA9337CD5E94E70A42A9A1441163974B31884DBD7E7325AE6A29AE31",
     "count": 36
   },
   "catalogue_identity": {
     "path": "WIM-Servicer-Catalogue.json",
-    "sha256": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376",
+    "sha256": "2A7489B2F3F41C2FDC82E21167F6CF18423D14CEA9E618F7ABDC26043CE6E972",
     "static_rows": 177
   },
   "firmware_catalogue_identity": {
@@ -445,7 +445,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9",
+      "ArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"
@@ -486,6 +486,26 @@
       "Reason": "Production artifact changed (1.0.0 to 2.0.0); evidence bound to the prior identity does not transfer.",
       "PriorArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
       "NewArtifactIdentity": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9",
+      "AffectedGateIds": [
+        "GATE-R0-PORTABLE"
+      ],
+      "AffectedVerification": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R5b",
+        "R6"
+      ],
+      "RecordedAtUtc": "2026-12-22T00:00:00Z"
+    },
+    {
+      "InvalidationId": "INV-2026-12-22-002",
+      "Reason": "Production artifact and catalogue changed: first-boot auto-run removed (R06), post-setup verification kit added, default-user policy paths corrected.",
+      "PriorArtifactIdentity": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9",
+      "NewArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
       "AffectedGateIds": [
         "GATE-R0-PORTABLE"
       ],

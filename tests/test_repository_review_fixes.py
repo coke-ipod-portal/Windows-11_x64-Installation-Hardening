@@ -91,22 +91,13 @@ class P1Bugs(unittest.TestCase):
 
 
 class P2Security(unittest.TestCase):
-    def test_entry_point_hash_gate_in_setupcomplete_chain(self):
-        # P2-7: chain built after config write, pins both files, refuses edits.
-        chain_at = SRC.index("$chainLines = @(")
-        config_write_at = SRC.index("$actions += 'wrote-config'")
-        self.assertGreater(chain_at, config_write_at,
-                           "chain must be built after the config write to pin $configSha")
-        chain = SRC[chain_at:chain_at + 4000]
-        self.assertIn("certutil -hashfile", chain)
-        self.assertIn("$payloadSha", chain)
-        self.assertIn("$configSha", chain)
-        self.assertIn("entrypoint-gate.log", chain)
-        self.assertIn('if not "%WIMSERVICER_PAYLOAD_GATE%"=="fail"', chain)
-        # Gate failure must still end in the unconditional exit contract.
-        self.assertIn("'exit /b 0'", chain)
-        # README claim now says enforced, not merely pinned.
-        self.assertIn("enforced at run time", README)
+    def test_no_setupcomplete_chain_is_written(self):
+        # P2-7 pinned files from a SetupComplete chain; the chain itself is gone
+        # (R06), so nothing on the target is invoked without the operator.
+        self.assertNotIn("$chainLines", SRC)
+        self.assertNotIn("entrypoint-gate.log", SRC)
+        self.assertNotIn("WriteAllText($setupCmdPath", SRC)
+        self.assertNotIn("enforced at run time", README)
 
     def test_payload_directories_get_acl_lockdown(self):
         # P2-8: SYSTEM+Administrators, inheritance removed, SID-based rules.
@@ -135,7 +126,7 @@ class P2Security(unittest.TestCase):
             "EnableBiometricPolicy", "EnableRemoteManagementWinRM",
             "EnableNoAutoReboot", "EnableUnverifiedWpbtValue",
             "EnableUnverifiedWorkplaceJoinValue", "EnableUnsourcedCatalogueRows",
-            "StageFirstBootPayload", "StageFirstLogonTask",
+            "StageFirstBootPayload",
             "DisableRemoteManagementServices",
             "SetOobeUnattendAnswers", "DisableEnrollmentTasks",
             "DisableMdmPlatformServices", "RemoveCompanyPortalAppx",

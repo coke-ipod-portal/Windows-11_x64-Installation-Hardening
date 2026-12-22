@@ -54,7 +54,7 @@ class TestAuditFixes(unittest.TestCase):
 
     def test_tier_b_params_scoped_to_offline_image_parameterset(self) -> None:
         param_block = self.src[: self.src.find("\n)\n\nSet-StrictMode -Version Latest")]
-        for name in ("StageFirstBootPayload", "NvramMode", "StageFirstLogonTask"):
+        for name in ("StageFirstBootPayload", "NvramMode"):
             with self.subTest(param=name):
                 m = re.search(
                     rf"\[Parameter\([^\]]*ParameterSetName = 'OfflineImage'[^\]]*\)\]\s*(?:\[[^\]]+\]\s*)*\${name}\b",
@@ -65,7 +65,8 @@ class TestAuditFixes(unittest.TestCase):
     def test_nested_ws2_emit_contract_and_risk_gate_wiring(self) -> None:
         fn = _extract_top_level_fn(self.src, "Invoke-Ws1NestedWs2Phases")
         self.assertNotIn("$emit.chain", fn)
-        self.assertIn("$emit.SetupCompleteAction", fn)
+        self.assertNotIn("SetupCompleteAction", fn)
+        self.assertIn("auto-run DeferredBlocked", fn)
         self.assertIn("Result -eq 'Declined'", fn)
         self.assertIn("Result -eq 'AlreadyStaged'", fn)
         self.assertIn("OfflineRecoverySourceAvailable", fn)
@@ -116,16 +117,17 @@ class TestAuditFixes(unittest.TestCase):
         self.assertIn("$script:SourceRecoveryVerified = $nestedRecoveryOk", self.src[self.main_at :])
         self.assertIn("if ($null -ne $script:SourceRecoveryVerified)", self.src[self.main_at :])
 
-    def test_nvram_readonly_v8_and_payload_self_cleanup_and_w3_report(self) -> None:
+    def test_nvram_readonly_v8_and_payload_without_self_cleanup(self) -> None:
         fn = _extract_top_level_fn(self.src, "New-WimServicerFirstBootPayload")
         self.assertIn("function Invoke-NvramInventoryStep {", fn)
         self.assertIn("CandidateListOnly", fn)
         self.assertIn("DoNotCollect", fn)
         self.assertNotIn("SetFirmwareEnvironmentVariableEx(", fn)
         self.assertNotIn("NtEnumerateSystemEnvironmentValuesEx(", fn)
-        self.assertIn("if ($failedCount -eq 0 -and $timeoutCount -eq 0)", fn)
-        self.assertIn("self-cleanup skipped: retaining payload/config for diagnostics", fn)
-        self.assertIn("$reportedW3 = [string]$cfg.windows.w3_first_logon", fn)
+        # Operator-run payload: it never deletes itself or the config the collector needs.
+        self.assertNotIn("Invoke-PayloadSelfCleanup", fn)
+        self.assertNotIn("[System.IO.File]::Delete(", fn)
+        self.assertIn("auto_run             = 'DeferredBlocked'", fn)
 
     def test_parse_ws2_negative_control_preserves_bom_and_drops_real_marker(self) -> None:
         text = _read_utf8(PARSE_WS2)

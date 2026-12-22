@@ -167,7 +167,7 @@ class EgressBlockSourceContract(unittest.TestCase):
 
     def test_nested_context_and_manifest_carry_auxiliary_results(self):
         ctx_start = self.text.index("$nestedContext = [ordered]@{")
-        ctx = self.text[ctx_start : ctx_start + 1600]
+        ctx = self.text[ctx_start : self.text.index("\n        }\n", ctx_start)]
         for key in (
             "DeviceJoinTaskResult",
             "EgressResults",

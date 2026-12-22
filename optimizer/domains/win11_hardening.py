@@ -187,7 +187,7 @@ def _check_nested_emit_contract(harness_dir: Path) -> TaskResult:
         return TaskResult(task_id="ps-nested-emit-contract", passed=False, score=0.0, error="function missing", files_hint=[PRODUCT_SCRIPT])
     issues = []
     if "$emit.chain" in fn:
-        issues.append("references nonexistent property $emit.chain (should be $emit.SetupCompleteAction)")
+        issues.append("references nonexistent property $emit.chain (the emitter returns Result and AutoRun)")
     if "Result -eq 'Declined'" not in fn and "Declined" not in fn:
         issues.append("does not handle Declined return object from ShouldProcess")
     if issues:
@@ -203,7 +203,7 @@ def _check_nested_emit_contract(harness_dir: Path) -> TaskResult:
         task_id="ps-nested-emit-contract",
         passed=True,
         score=100.0,
-        summary="nested staging handles Declined and SetupCompleteAction",
+        summary="nested staging handles Declined and records auto-run as deferred",
         files_hint=[PRODUCT_SCRIPT],
     )
 
@@ -215,7 +215,7 @@ def _check_staging_paramset_isolation(harness_dir: Path) -> TaskResult:
     end = txt.find("\n)\n\nSet-StrictMode -Version Latest", start)
     param_block = txt[start:end] if start >= 0 and end > start else ""
     missing = []
-    for name in ("StageFirstBootPayload", "NvramMode", "StageFirstLogonTask"):
+    for name in ("StageFirstBootPayload", "NvramMode"):
         pat = re.search(
             rf"\[Parameter\([^\]]*ParameterSetName = 'OfflineImage'[^\]]*\)\]\s*(?:\[[^\]]+\]\s*)*\${name}\b",
             param_block,
@@ -1236,7 +1236,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="ps-nested-emit-contract",
             title="Invoke-Ws1NestedWs2Phases matches emitter return contract",
             category="structural",
-            description="Held-out check: handle Declined result and read SetupCompleteAction instead of chain.",
+            description="Held-out check: handle Declined result and never read a nonexistent chain property.",
             split="held_out",
         ),
         _check_nested_emit_contract,
@@ -1246,7 +1246,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="ps-staging-paramset-isolation",
             title="Tier B staging params scoped to OfflineImage",
             category="structural",
-            description="Held-out check: StageFirstBootPayload/NvramMode/StageFirstLogonTask must declare ParameterSetName = 'OfflineImage'.",
+            description="Held-out check: StageFirstBootPayload/NvramMode must declare ParameterSetName = 'OfflineImage'.",
             split="held_out",
         ),
         _check_staging_paramset_isolation,
@@ -1685,50 +1685,19 @@ class Win11HardeningDomain(DomainAdapter):
                     edits=[EditOp(path=WORKFLOW_FILE, op="replace", old_text=old_ci, new_text=new_ci)],
                 )
 
-        # Fix 3: Move $configBytes/$configSha/$configAction block AFTER W3 staging so
-        # $configText is assigned before hashing AND reflects the actual W3 outcome
-        # (preserving tests/test_w3_first_logon.py::test_config_text_is_built_after_w3_staging).
+        # Fix 3: drop a $configText hash that precedes its assignment.
         if "ps-configtext-init-order" in failing_ids:
-            old_top = (
-                "    $configBytes = [System.Text.Encoding]::UTF8.GetBytes($configText)\n"
-                "    $configSha = Get-Sha256StringHex -Text $configText\n"
-                "    $configAction = 'Create'\n"
-                "    if (Test-Path -LiteralPath $configPath -PathType Leaf) {\n"
-                "        $existingConfigSha = Get-Sha256FileHex -Path $configPath\n"
-                "        if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }\n"
-                "        else { $configAction = 'Update' }\n"
-                "    }\n"
-            )
-            old_bot = (
-                "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
-                "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
-                "        if ($configAction -eq 'Update') {"
-            )
-            new_bot = (
-                "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
-                "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
-                "        $configBytes = [System.Text.Encoding]::UTF8.GetBytes($configText)\n"
-                "        $configSha = Get-Sha256StringHex -Text $configText\n"
-                "        $configAction = 'Create'\n"
-                "        if (Test-Path -LiteralPath $configPath -PathType Leaf) {\n"
-                "            $existingConfigSha = Get-Sha256FileHex -Path $configPath\n"
-                "            if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }\n"
-                "            else { $configAction = 'Update' }\n"
-                "        }\n"
-                "        if ($configAction -eq 'Update') {"
-            )
+            fixed = "    $configObject = [ordered]@{\n"
+            premature = "    $configSha = Get-Sha256StringHex -Text $configText\n" + fixed
             ps = harness_dir / PRODUCT_SCRIPT
             ps_txt = _read_utf8(ps) if ps.is_file() else ""
-            if ps_txt.count(old_top) == 1 and ps_txt.count(old_bot) == 1:
+            if ps_txt.count(premature) == 1:
                 add_cand(
                     root_cause="uninitialized variable read before assignment under StrictMode",
-                    what="Move $configBytes/$configSha/$configAction computation below W3 staging after $configText assignment",
-                    rationale="Fixes VariableNotDefinedException on real emissions while ensuring config SHA-256 reflects actual W3 outcome (preserving test_w3_first_logon.py).",
+                    what="Remove the $configText hash that precedes its assignment",
+                    rationale="Fixes VariableNotDefinedException on real emissions; the emitter hashes $configText after building it.",
                     predicted=["ps-configtext-init-order"],
-                    edits=[
-                        EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=old_top, new_text=""),
-                        EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=old_bot, new_text=new_bot),
-                    ],
+                    edits=[EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=premature, new_text=fixed)],
                 )
 
         # Fix 4: WS2 offline ImageRoot trailing-backslash normalization.

@@ -299,7 +299,7 @@
       ],
       "Tier": "A",
       "Window": "W1",
-      "OfflineMechanism": "Deterministic in-file template emission into Setup\\Scripts\\WimServicer\\ with chained SetupComplete.cmd",
+      "OfflineMechanism": "Deterministic in-file template emission into Setup\\Scripts\\WimServicer\\ plus the Verify-AfterSetup.cmd collector; nothing registered to auto-run",
       "RuntimeMechanism": "n/a",
       "SharedHelpers": [
         "New-WimServicerFirstBootPayload"
@@ -311,6 +311,7 @@
       "OutputArtifacts": [
         "WimServicer-FirstBoot.ps1",
         "WimServicer-Config.json",
+        "Verify-AfterSetup.cmd",
         "WimServicer-Emission.json"
       ],
       "Prerequisites": [
@@ -327,8 +328,8 @@
         "Blocked"
       ],
       "VerificationContract": "Byte-stable emission for fixed source+config",
-      "RecoveryContract": "Restore SetupComplete.cmd.oem.<sha12>",
-      "FailurePolicy": "Refuse unvalidatable SetupComplete/unattend",
+      "RecoveryContract": "Delete Setup\\Scripts\\WimServicer or discard the mount",
+      "FailurePolicy": "Never register auto-run; report 1.0.0 entries without editing them",
       "RemainingLimitations": [
         "Staging != runtime execution"
       ]
@@ -351,9 +352,9 @@
         "C36"
       ],
       "Tier": "B",
-      "Window": "W2-SetupComplete",
+      "Window": "External",
       "OfflineMechanism": "n/a",
-      "RuntimeMechanism": "WimServicer-FirstBoot.ps1 verify_policy / network_verify (opt-in) / -Audit",
+      "RuntimeMechanism": "Operator-run Verify-AfterSetup.cmd, evaluated by -VerificationEvidencePath; optional WimServicer-FirstBoot.ps1 where policy permits",
       "SharedHelpers": [
         "Invoke-PolicyVerifyStep",
         "Invoke-NetworkVerifyStep"
@@ -381,7 +382,7 @@
       "RecoveryContract": "VM snapshot rollback",
       "FailurePolicy": "Bounded budget, max 1 retry, no network by default",
       "RemainingLimitations": [
-        "SetupComplete skipped on some OEM/licensing paths"
+        "Operator-run; unverified if nobody runs it"
       ]
     },
     {
@@ -446,7 +447,7 @@
         "C33"
       ],
       "Tier": "B",
-      "Window": "W2-SetupComplete",
+      "Window": "External",
       "OfflineMechanism": "n/a",
       "RuntimeMechanism": "Read-only Confirm-SecureBootUEFI, Get-SecureBootUEFI, bcdedit /enum firmware, permitted GetFirmwareEnvironmentVariableExW metadata (-NvramMode Inventory)",
       "SharedHelpers": [
