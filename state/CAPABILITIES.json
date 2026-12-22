@@ -30,7 +30,7 @@
         "G7",
         "R7-human-lab"
       ],
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Blockers": [
         "R7-hardware-wpbt-observation"
       ]
@@ -63,7 +63,7 @@
         "G7",
         "R7-human-lab"
       ],
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Blockers": [
         "B-WS2-LAB",
         "B-DIRECT-PATH"
@@ -128,7 +128,7 @@
         "G5",
         "R7-human-lab"
       ],
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Blockers": [
         "R7-booted-vm-network"
       ]
@@ -159,7 +159,7 @@
       "Dependencies": [
         "G3"
       ],
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Blockers": [
         "R7-vm-regression"
       ]
@@ -190,7 +190,7 @@
       "Dependencies": [
         "R7-human-lab"
       ],
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Blockers": [
         "B-DISM"
       ]
@@ -225,7 +225,7 @@
         "No real serviced image manifest exists yet (synthetic CI fixtures only)."
       ],
       "Dependencies": [],
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Blockers": [
         "R7-real-manifest"
       ]
@@ -265,7 +265,7 @@
         "G7",
         "R7-human-lab"
       ],
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Blockers": [
         "R7-uefi-hardware"
       ]
@@ -307,7 +307,7 @@
         "G7",
         "G8"
       ],
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Blockers": [
         "R7-signoff"
       ]
@@ -358,7 +358,7 @@
       "ImplementationStatus": "Implemented",
       "ExecutionStatus": "CISyntheticOnly",
       "VerificationStatus": "VerifiedWithinScope",
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Residuals": [
         "Real DISM/reg.exe WIM mount/commit/discard unexecuted (B-DISM, R7)."
       ]
@@ -401,7 +401,7 @@
       "ImplementationStatus": "Implemented",
       "ExecutionStatus": "CISyntheticOnly",
       "VerificationStatus": "VerifiedWithinScope",
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Residuals": [
         "CLASS-SWEEP-EXEC-002 offline hive wiring and B-WS2-LAB unexecuted."
       ]
@@ -459,7 +459,7 @@
       "ImplementationStatus": "Implemented",
       "ExecutionStatus": "CISyntheticOnly",
       "VerificationStatus": "VerifiedWithinScope",
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Residuals": [
         "Zero physical or virtual UEFI hardware observations performed (R7)."
       ]
@@ -501,7 +501,7 @@
       "ImplementationStatus": "Implemented",
       "ExecutionStatus": "CISyntheticOnly",
       "VerificationStatus": "VerifiedWithinScope",
-      "CurrentStatus": "READY_FOR_HUMAN_VALIDATION",
+      "CurrentStatus": "PARTIALLY_VERIFIED",
       "Residuals": [
         "Booted disposable VM W2/W3 runtime execution unexecuted (R7)."
       ]

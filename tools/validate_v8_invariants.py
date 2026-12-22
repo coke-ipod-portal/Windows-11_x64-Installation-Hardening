@@ -8,7 +8,7 @@ Checks:
 - Key section 24.7-24.8 invariants I01..I60 (version agreement, single production file,
   C01-C36, zero open release markers, §14.4 zero-write -Audit, SAFE-03 read-only
   firmware surface, UEFI 2.10 namespace/attribute/error contracts, DoNotCollect exclusion,
-  RELEASE.json schema 3.0 / prompt 8.0.0, honest R7 gate);
+  RELEASE.json schema 4.0 / prompt 9.0.x, status derived from gates);
 - Active-doc sweep confirming retired V5 destructive modes are not presented as active.
 """
 from __future__ import annotations
@@ -20,6 +20,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release_status  # noqa: E402  (sibling module)
 
 SECTION_5_1_STATE_FILES = [
     "HANDOFF.md", "QUEUE.json", "INTENT.json", "PLATFORM.md", "ENVIRONMENT.json",
@@ -137,10 +140,9 @@ def validate_all(root: Path = ROOT) -> list[str]:
         errors.append("I45: DeviceLinkJwtCompressed must be DoNotCollect")
 
     rel = json.loads((root / "state" / "RELEASE.json").read_text(encoding="utf-8"))
-    if rel.get("schema_version") != "3.0" or rel.get("prompt_version") != "8.0.0":
+    if rel.get("schema_version") != "4.0" or not str(rel.get("prompt_version", "")).startswith("9.0."):
         errors.append("I35: RELEASE.json schema/prompt version mismatch")
-    if rel.get("status") == "RELEASE_READY":
-        errors.append("I39: RELEASE_READY forbidden while R7 human gates remain unexecuted")
+    errors.extend(release_status.check(rel, release_status.artifact_identity(root)))
     fw_sha = hashlib.sha256((root / "catalog" / "firmware.json").read_bytes()).hexdigest().upper()
     if rel["firmware_catalogue_identity"]["sha256"] != fw_sha:
         errors.append("I40/I59: RELEASE.json firmware_catalogue_identity SHA-256 drifted")

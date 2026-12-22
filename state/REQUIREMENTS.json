@@ -941,7 +941,7 @@
    "RequirementId": "MERGED-R20",
    "Origin": "merged-9.0.1 \u00a734.20",
    "OriginalMeaning": "Final release decision",
-   "CurrentMeaning": "state/RELEASE.json (schema 3.0, read-only under the v8-validator pin from turn 44) derives READY_FOR_HUMAN_VALIDATION from frozen evidence arrays; R7 gates remain unexecuted (section 34.20).",
+   "CurrentMeaning": "state/RELEASE.json (schema 4.0) records a status that tools/release_status.py derives from frozen gate evidence; validate_v8_invariants.py refuses any other value. R7 gates remain unexecuted (section 34.20).",
    "Classification": "CONTRACT",
    "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
    "CapabilityIds": [
@@ -952,6 +952,7 @@
     "state/RELEASE.json"
    ],
    "VerificationReferences": [
+    "tests/test_release_status.py",
     "tests/test_v9_contract.py",
     "tools/validate_v8_invariants.py"
    ],
