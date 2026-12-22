@@ -1,7 +1,7 @@
 # WS2 artifact-category matrix (mounted-image-only; live path retired)
 
-> **STATUS: CODE-AUDITED, NOT RUNTIME-VERIFIED.** WS2 is restricted to an already-mounted
-> Windows image (`-ImageRoot`). The former live-endpoint parameter set, dispatcher, orchestrator,
+> **STATUS: CODE-AUDITED, NOT RUNTIME-VERIFIED.** WS2 is restricted to an offline image copy
+> that the run mounts itself (`-ImageFile`, `-WorkingCopyPath`). The former live-endpoint parameter set, dispatcher, orchestrator,
 > and live inventory/apply helpers have been removed from the canonical script. This matrix documents
 > bounded offline surfaces only; it does not claim runtime coverage.
 
@@ -97,7 +97,7 @@ row for the class: its `Locators`, `Enumeration`, `Disposition`, `Tier` and
 
 ## WS2 mounted-image-only (WHIM) remediation model, live path retired
 
-The correction point for WS2 is the **Windows image already mounted by WS1**, not a live endpoint.
+The correction point for WS2 is an **offline copy of the image WS1 produced**, mounted by the run itself, not a live endpoint.
 The `LiveRemediation` parameter set, dispatcher, orchestrator, and compatibility wrapper route have
 been retired. `Invoke-WS2OfflineRemediation` is the only supported WS2 adapter. It performs bounded
 file/hive inventory and image-applicable configuration work; it does not fabricate live state.
@@ -111,8 +111,8 @@ file/hive inventory and image-applicable configuration work; it does not fabrica
 | Risk gate | Not implemented. | `Get-WS2OfflineRiskGateSummary` checks/records an operator acknowledgment of an independent image recovery source, mount/hive cleanup, and commit/discard recovery. | Shared general refusal mechanics only; live sign-in risk is not reused. | Sign-in, account lockout, management, BitLocker escrow, network/VPN, and EDR risk. |
 | Apply | Not implemented. | Requires reviewed `-PlanPath` + matching `-PlanHash`, matching current offline inventory, component-class registry, and coverage hashes, explicit offline policy authorizations, recovery-source gate, `ShouldProcess`, and writes only the three allowlisted values. Artifact deletion is refused/not implemented. | Same policy row helper and offline add/readback validators as WS1. | Unenrollment, join leave, tenant-side changes, incident-specific artifact removal, runtime behaviors. |
 | Re-enrollment reduction | Not implemented. | Writes `AutoEnrollMDM=0`, `DisableRegistration=1`, and `BlockAADWorkplaceJoin=1` only to the mounted SOFTWARE hive. | Same three sourced Policies rows as WS1; subset of WS1 AntiMDM catalogue. | Guaranteed enrollment prevention or control over user, domain, provisioning, firmware, or online tenant workflows. |
-| Verify | Not implemented. | Rereads the three values from the mounted SOFTWARE hive and reports pass/fail; hives are unloaded in `finally`. | `Test-OfflinePolicyValue` and same row definitions as Apply. | Runtime effectiveness, boot/OOBE behavior, or server-side state. |
-| Rollback | Not implemented. | Discard the mount or restore the verified WS1 working copy; no live artifact rollback is claimed. | WS1 image recovery path. | Recreating server-side enrollment or undoing runtime actions that have not occurred. |
+| Verify | Not implemented. | Rereads the three values from the mounted SOFTWARE hive and reports pass/fail; the image transaction unloads hives before discarding. | `Test-OfflinePolicyValue` and same row definitions as Apply. | Runtime effectiveness, boot/OOBE behavior, or server-side state. |
+| Rollback | Not implemented. | Checks that the named image is the recorded Apply source and unchanged, then points back to it; mounts and writes nothing. No live artifact rollback is claimed. | Source image kept unchanged by Apply. | Recreating server-side enrollment or undoing runtime actions that have not occurred. |
 
 ### The three sourced Policies values (the only offline writes)
 

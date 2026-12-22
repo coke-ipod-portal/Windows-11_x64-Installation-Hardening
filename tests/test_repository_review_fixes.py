@@ -23,6 +23,11 @@ def ws2_function(src=SRC):
     return src[start:end]
 
 
+def function_body(name, src=SRC):
+    start = src.index("function %s {" % name)
+    return src[start:src.index("\n}\n", start)]
+
+
 def main_dispatch(src=SRC):
     start = src.index("$ws2Exit = 0\n        try {")
     return src[start:start + 2200]
@@ -72,14 +77,20 @@ class P1Bugs(unittest.TestCase):
         kitchen = re.search(r"if \(\$KitchenSink\) \{(.*?)\n    \}", SRC, re.DOTALL).group(1)
         self.assertIn("$NvramMode = 'Inventory'", kitchen)
 
-    def test_running_os_guard_refuses_drive_root_and_hashes_system_hive(self):
-        # P1-4: the dangerous C:\ value plus content-identity fallback.
-        fn = ws2_function()
-        self.assertRegex(fn, r"\^\[A-Za-z\]:\$")
-        self.assertIn("Get-FileHash -LiteralPath $imageSysHive -Algorithm SHA256", fn)
-        self.assertIn("Get-Item -LiteralPath $imageWindowsDir", fn)
-        # Old defect: the string-only compare against $liveRoot + suffixes.
-        self.assertNotIn("$liveRoot + '\\system32'", fn)
+    def test_ws2_only_targets_an_image_it_mounts_itself(self):
+        # P1-4 history: WS2 accepted -ImageRoot and had to guess whether it was
+        # the running OS. It now takes no mounted path: it copies a .wim and
+        # mounts the copy into an empty, non-root directory it checks itself.
+        start = SRC.index("\nparam(\n")
+        self.assertNotIn("$ImageRoot", SRC[start:SRC.index("\n)\n", start)])
+        check = function_body("Assert-WS2MountDirectory")
+        for marker in ("A filesystem root cannot be used as MountDir", "is not empty", "ReparsePoint"):
+            self.assertIn(marker, check)
+        owner = function_body("Invoke-WS2ImageTransaction")
+        self.assertIn("Assert-WS2MountDirectory -Path $mountPath", owner)
+        self.assertIn('"/ImageFile:`"$working`""', owner)
+        self.assertLess(owner.index("[System.IO.File]::Copy($source, $working, $false)"), owner.index("'/Mount-Image'"))
+        self.assertNotIn("$imageSysHive", SRC)
 
     def test_nvram_compare_replaces_restore_and_requires_hashes(self):
         # v8.0.0 SAFE-03/FW-19/FW-20: generic replay restore removed; Compare requires SHA-256 + matching target.

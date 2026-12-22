@@ -152,10 +152,10 @@ jobs:
       - name: WS2 CLI end-to-end exit-code smoke (review P4-13)
         shell: powershell
         run: |
-          # Runs the real script CLI per WS2 phase with -WhatIf and every WS2
-          # parameter as a child process, asserting the documented exit codes
-          # (0 for previews, 10 for parameter refusals, nonzero for WS1-only
-          # parameters on a WS2 invocation). See tests/ws2-cli-smoke.ps1.
+          # Runs the real script CLI as a child process against placeholder files
+          # and asserts the documented exit codes: previews, parameter refusals
+          # and the gates that refuse before anything is copied.
+          # See tests/ws2-cli-smoke.ps1.
           try {
             .\tests\ws2-cli-smoke.ps1
             # The smoke asserts per-case child exit codes itself and throws on
@@ -166,6 +166,20 @@ jobs:
             $diagnostic = $_ | Out-String
             $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Output "::error title=WS2 CLI smoke failure::$annotation"
+            exit 1
+          }
+      - name: WS2 servicing transaction end to end on a synthetic image
+        shell: powershell
+        run: |
+          # Real DISM mount/commit/discard and reg.exe load/unload on a small
+          # hand-made WIM. Mechanics only: the image is not Windows.
+          try {
+            .\tests\ws2-transaction-e2e.ps1
+            $global:LASTEXITCODE = 0
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=WS2 transaction end-to-end failure::$annotation"
             exit 1
           }
       - name: Verify preview leaves synthetic fixture unchanged

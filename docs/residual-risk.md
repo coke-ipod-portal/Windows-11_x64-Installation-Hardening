@@ -68,7 +68,8 @@ the runbook, and the research matrix. It does not certify production readiness.
   PowerShell logic lives in `WIM-Servicer-2.0.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
-  only against an already-mounted image (`-ImageRoot`).
+  only on a copy of an offline image that the run mounts itself (`-ImageFile`,
+  `-WorkingCopyPath`).
 - **Apply/Verify/Rollback are not runtime-validated against a real image.** They are
   gated (`-PlanPath`, `-PlanHash`, current inventory digest, `-AuthorizeOfflineApply`,
   `-AuthorizeOfflinePolicyWrite`, `-OfflineRecoverySourceAvailable` or categorized

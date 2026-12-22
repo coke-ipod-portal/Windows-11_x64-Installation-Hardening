@@ -13,8 +13,8 @@ before first logon, and first-logon windows. *Tier A / B / C* = offline byte-lev
 writes, staged verification kit, and server-side/out-of-reach state. *R0–R7* =
 verification rungs (R0 portable tests … R7 human lab gate). *G1–G9* = the
 catalogue's goals. *CRSI / SIM* = the self-improving optimizer under `optimizer/`.
-*IR* = incident response. *OOBE* = out-of-box experience. *WHIM* = the mounted-image
-artifact set WS2 inventories.
+*IR* = incident response. *OOBE* = out-of-box experience. *WHIM* = the mounted image
+WS2 inventories and changes.
 
 [![Windows PowerShell 5.1 parse](https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/workflows/windows-powershell51-parse.yml/badge.svg)](https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/workflows/windows-powershell51-parse.yml)
 
@@ -33,11 +33,12 @@ Two workstreams, kept strictly apart:
   offline-policy catalogue: privacy, hardening, Windows Update, the anti-MDM enrollment
   controls. Can also stage a post-setup verification kit. The source image is never
   touched. Every commit runs against a verified working copy.
-- **WS2, the `OfflineRemediation` set (mounted images only).** Inventory, plan, apply,
-  verify, roll back. All of it happens against an already-mounted Windows image, the
-  one you pass with `-ImageRoot`. The old live-endpoint mode is gone on purpose. No
-  live inventory, no endpoint mutation, no live rollback. See
-  `docs/ws2-artifact-matrix.md` and `docs/operator-runbook.md`.
+- **WS2, the `OfflineRemediation` set (offline images only).** Inventory, plan, apply,
+  verify, roll back. You name a `.wim` and a new `-WorkingCopyPath`; the script copies
+  the image, mounts the copy itself, runs one phase, unloads the hives, and commits
+  only a successful authorized Apply. Everything else is discarded, and the source is
+  never mounted. The old live-endpoint mode is gone on purpose. No live inventory, no
+  endpoint mutation, no live rollback. See `docs/ws2-artifact-matrix.md`.
 
 > **IR WARNING (WS2):** This is not a complete APT response. Use an authorized incident-response plan,
 > qualified forensic preservation before cleanup, out-of-band communications, and credential/secret rotation.
@@ -185,9 +186,9 @@ source markers, and the contract tests — not dangling references.
 - **WS1 needs** DISM, which ships with Windows, and a Windows 11 x64 `.wim` you're
   authorized to service. ESD and split-WIM variants are out of scope (see source
   validation below).
-- **WS2 needs** a Windows image already mounted at a dedicated directory. Pass the
-  root via `-ImageRoot`. It should contain `Windows\System32\config\SYSTEM`, and it
-  must not resolve to the running OS.
+- **WS2 needs** DISM and the same kind of `.wim` (usually the one WS1 produced), plus
+  free space for one more copy of it. Pass the copy's path with `-WorkingCopyPath`.
+  Don't mount anything yourself.
 - **Python 3** for the portable test suite. **Pester 5** on Windows for the
   Windows-only parse and runtime harnesses.
 - A disposable VM, if you plan to reach the R7 gates. This sandbox and its CI prove
@@ -247,17 +248,17 @@ with a JSON-lines evidence manifest on the side:
 .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -ReferenceSha256 <64-hex> -EvidenceManifestPath C:\evidence\ws1-manifest.jsonl
 ```
 
-WS2, against the image WS1 already mounted (we call it a WHIM). Inventory and Plan are
-read-only. Keep the Plan JSON and its SHA-256 somewhere safe before you Apply. Apply
-writes only the curated local policy rows to the mounted SOFTWARE hive:
+WS2, against the image WS1 produced. Each run copies the image you name, mounts the
+copy, and discards it unless it is a successful authorized Apply. Keep the Plan JSON
+and its SHA-256 somewhere safe before you Apply. Apply writes only the curated local
+policy rows (plus any plan-bound egress rules and the device-join task disable):
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -WhatIf
-.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
-.\WIM-Servicer-2.0.0.ps1 -Phase Plan -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
+.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\ws2-inventory.wim -WhatIf
+.\WIM-Servicer-2.0.0.ps1 -Phase Plan -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\ws2-plan.wim -OutputDirectory C:\evidence\ws2
 # Apply only after reviewing the generated plan and recording its SHA-256:
-.\WIM-Servicer-2.0.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
-.\WIM-Servicer-2.0.0.ps1 -Phase Verify -ImageRoot C:\mount\whim
+.\WIM-Servicer-2.0.0.ps1 -Phase Apply -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\hardened.wim -OutputDirectory C:\evidence\ws2 -PlanPath C:\evidence\ws2\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
+.\WIM-Servicer-2.0.0.ps1 -Phase Verify -ImageFile C:\work\hardened.wim -Index 1 -WorkingCopyPath C:\work\ws2-verify.wim -OutputDirectory C:\evidence\ws2
 ```
 
 There is no live-endpoint quick start. Live WS2 was deliberately retired. The legacy
@@ -379,18 +380,21 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 
 | Parameter | Type / default | Meaning |
 |---|---|---|
-| `-ImageRoot <path>` | string, **mandatory** | Root of an already-mounted Windows image (contains `Windows\System32\config\SYSTEM`). WS2 targets this mount, not a live endpoint. A root that resolves to the running OS gets refused. |
-| `-Phase <Inventory\|Plan\|Apply\|Verify\|Rollback>` | string, `Inventory` | Which remediation phase to run. Inventory and Plan are read-only. |
-| `-OutputDirectory <path>` | string | Where inventory and plan artifacts land. Must not resolve to a path inside the mounted image. |
+| `-ImageFile <path.wim>` | string, **mandatory** | The image to work from. Never mounted or changed. For Verify it is the committed copy from Apply; for Rollback it is Apply's source. |
+| `-Index <n>` | int, **mandatory** | Image index to service. |
+| `-WorkingCopyPath <path.wim>` | string | A new `.wim` in an existing folder. The run copies the image here and mounts the copy. Required for every phase but Rollback; an existing file is refused. |
+| `-MountDir <path>` | string, temp folder | Mount folder. Must be empty, or not exist yet. |
+| `-Discard` | switch | Apply rehearsal: run Apply, then discard instead of committing. |
+| `-ReferenceSha256 <64-hex>` | string, none | Expected SHA-256 of `-ImageFile`; a mismatch refuses the run. |
+| `-Phase <Inventory\|Plan\|Apply\|Verify\|Rollback>` | string, **mandatory** | Which phase to run. Only a successful Apply commits. |
+| `-OutputDirectory <path>` | string | Where inventory, plan and apply evidence lands. Required for Apply, Verify and Rollback (the Apply folder). Must not be inside a Windows image. Existing evidence is never overwritten. |
 | `-PlanPath <path>` | string | Path to the reviewed Plan JSON. Required for Apply. |
 | `-PlanHash <64-hex>` | string | Expected SHA-256 of that plan. Verified before the plan is parsed. Required for Apply. |
-| `-OfflineRecoverySourceAvailable` | switch | Your acknowledgment that an independently verified recovery source exists for the mounted image, either the discard path or a verified working-copy backup. Required before real Apply and Rollback unless you override it. |
+| `-OfflineRecoverySourceAvailable` | switch | Your acknowledgment that an independently verified recovery source exists for the image. Required before a real Apply unless you override it. |
 | `-RiskGateOverride` | switch | Acknowledged override path around the recovery-source gate. |
 | `-RiskGateOverrideReason <AuthorizedIRPlan\|DisposableLab\|OtherDocumentedReason>` | string | Mandatory category when `-RiskGateOverride` is used. The override is refused without it. |
 | `-InventoryPath <path>` | string | Declared on this parameter set for interface stability. The current offline implementation does not read it. Don't rely on it. |
 | `-SkipCertificateInventory` | switch | Skips the offline certificate-store walk during Inventory. Faster, narrower. |
-| `-SystemHiveName <alias>` | string, auto | Unique `reg.exe` load alias for the SYSTEM hive. Auto-generated when omitted. |
-| `-SoftwareHiveName <alias>` | string, auto | Unique `reg.exe` load alias for the SOFTWARE hive. Auto-generated when omitted. |
 | `-AuthorizeOfflineApply` | switch | First of the two mandatory Apply authorizations. Authorizes the offline Apply of selected re-enrollment-reduction values to the mounted image. |
 | `-AuthorizeOfflinePolicyWrite` | switch | Second mandatory Apply authorization. Authorizes writing the sourced policy values to the mounted image. Both switches are required together. |
 | `-EgressBlockListPath <path>` | string, none | Same egress block list as the WS1 set. At Plan time the validated rules are embedded in the hash-bound plan; Apply writes exactly those rules, Verify rereads them (run tags normalized across invocations), and a list that disagrees with the reviewed plan is refused. |
@@ -592,74 +596,74 @@ There are four gates before Apply will run: plan hash, the component-class
 registry / coverage bindings, authorization switches, and the recovery
 acknowledgment. Miss one and it stops with a clear exit code.
 
-**18. Inventory, preview first. No hive loads, no output directory created.**
+**18. Inventory, preview first. Nothing is read from the image, mounted or written.**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -WhatIf
+.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\ws2-inventory.wim -WhatIf
 ```
 
-**19. Inventory, real read-only run with artifacts**
+**19. Inventory, real run: copy, mount, read, discard**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
+.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\ws2-inventory.wim -OutputDirectory C:\evidence\inventory
 ```
 
 **20. Inventory without certificate stores. Narrower, faster.**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence -SkipCertificateInventory
+.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\ws2-inventory2.wim -OutputDirectory C:\evidence\inventory2 -SkipCertificateInventory
 ```
 
-**21. Inventory with explicit hive-load aliases. Handy for debugging or parallel runs.**
+**21. Your own mount folder, and a pinned source hash**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageRoot C:\mount\whim -OutputDirectory C:\evidence -SystemHiveName OWH_SYS_demo -SoftwareHiveName OWH_SOFT_demo
+.\WIM-Servicer-2.0.0.ps1 -Phase Inventory -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\ws2-inventory3.wim -MountDir C:\mount\ws2 -ReferenceSha256 <64-hex>
 ```
 
-**22. Plan. Read-only, hash-bound to the inventory, the component-class registry,
-and the coverage record.**
+**22. Plan. Bound to the source image hash and index, the inventory, the
+component-class registry, and the coverage record.**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Plan -ImageRoot C:\mount\whim -OutputDirectory C:\evidence
+.\WIM-Servicer-2.0.0.ps1 -Phase Plan -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\ws2-plan.wim -OutputDirectory C:\evidence\ws2
 ```
 
 **23. Apply, the full authorization chain. Review the plan and record its SHA-256
-first.**
+first. A successful run commits `hardened.wim`.**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
+.\WIM-Servicer-2.0.0.ps1 -Phase Apply -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\hardened.wim -OutputDirectory C:\evidence\ws2 -PlanPath C:\evidence\ws2\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
 ```
 
-**24. Apply with a categorized risk-gate override instead of the recovery
-acknowledgment**
+**24. Apply rehearsal with a categorized risk-gate override: everything runs,
+nothing is committed**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Apply -ImageRoot C:\mount\whim -PlanPath C:\evidence\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -RiskGateOverride -RiskGateOverrideReason DisposableLab -Confirm
+.\WIM-Servicer-2.0.0.ps1 -Phase Apply -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -OutputDirectory C:\evidence\rehearsal -PlanPath C:\evidence\ws2\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -RiskGateOverride -RiskGateOverrideReason DisposableLab -Discard -Confirm
 # Valid -RiskGateOverrideReason values: AuthorizedIRPlan | DisposableLab | OtherDocumentedReason
 # (omitting the reason is refused; so is -RiskGateOverride without the category)
 ```
 
-**25. Verify. Reread the offline hives after Apply.**
+**25. Verify. Point it at the committed image and the Apply evidence folder.**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Verify -ImageRoot C:\mount\whim
+.\WIM-Servicer-2.0.0.ps1 -Phase Verify -ImageFile C:\work\hardened.wim -Index 1 -WorkingCopyPath C:\work\ws2-verify.wim -OutputDirectory C:\evidence\ws2
 ```
 
-**26. Rollback. Working-copy restore path, gated on the recovery source or an
-override.**
+**26. Rollback. Checks the recorded source and tells you what to use; mounts
+nothing.**
 
 ```powershell
-.\WIM-Servicer-2.0.0.ps1 -Phase Rollback -ImageRoot C:\mount\whim -OfflineRecoverySourceAvailable -Confirm
+.\WIM-Servicer-2.0.0.ps1 -Phase Rollback -ImageFile C:\work\serviced.wim -Index 1 -OutputDirectory C:\evidence\ws2
 ```
 
 **27. What each WS2 phase refuses without**
 
 ```powershell
-# Plan without an inventory artifact: refused (phase gate, exit 12).
-# Apply without PlanPath+PlanHash: refused (phase gate / hash mismatch, exit 12/13).
-# Apply without both authorization switches: refused (ParamError path).
-# Apply without -OfflineRecoverySourceAvailable and without override+reason: refused (risk gate).
-# -ImageRoot pointing at the running OS: refused before anything loads.
+# Apply without PlanPath+PlanHash, or with a plan for another image or index: exit 12.
+# Apply with a wrong -PlanHash: exit 13.
+# Apply without both authorization switches: exit 12.
+# Verify or Rollback without the Apply record (ws2-offline-transaction.json): exit 12.
+# A WorkingCopyPath that already exists, or a non-empty MountDir: exit 10.
 ```
 
 ### Post-setup verification examples
@@ -809,33 +813,40 @@ C:\Windows\Setup\Scripts\WimServicer\Verify-AfterSetup.cmd
   `Dismount-OfflineHive` and `finally -HivesUnloaded`). Real Windows image execution
   remains `gate:human`.
 
-### WS2 mounted-image gates
+### WS2 image gates
 
-- WS2 exposes only the `OfflineRemediation` parameter set and **requires**
-  `-ImageRoot`, the root of a mounted image such as `C:\mount\whim` containing
-  `Windows\System32\config\SYSTEM`. An `-ImageRoot` pointing at the running OS root
-  gets refused. The live-endpoint parameter set and dispatch route are gone. The
-  mounted-image adapter does not inspect endpoint join state, current-user state,
-  running services, tokens, or tenant state.
+- WS2 exposes only the `OfflineRemediation` parameter set. It takes `-ImageFile`,
+  `-Index` and `-WorkingCopyPath`, never a mounted path. The run refuses a working
+  copy that already exists, a mount folder that is a root, a reparse point or not
+  empty, and a mount that DISM already lists. The live-endpoint parameter set and
+  dispatch route are gone. The adapter does not inspect endpoint join state,
+  current-user state, running services, tokens, or tenant state.
 - Offline WS2 Apply needs both `-PlanPath` and `-PlanHash` from a reviewed Plan
   phase, plus `-AuthorizeOfflineApply` and `-AuthorizeOfflinePolicyWrite`. The plan
-  hash is verified before parsing. Target must be `mounted-image` with the same
-  normalized `ImageRoot`. The current offline inventory digest gets compared, and a
-  plan whose three curated policy rows don't match the current allowlist is
-  rejected. All of that happens before `OutputDirectory` is created or any policy
-  value is written.
+  hash is verified before parsing; the plan must name the same source SHA-256 and
+  index and the current registry and coverage files. All of that happens before
+  anything is copied or mounted. Then the inventory digest is compared and the
+  three curated policy rows must match the current allowlist before any write.
+- A failed readback, a failed egress rule or a blocked task disable discards the
+  copy (exit 15). If DISM will not commit or unmount, the script says so and keeps
+  the mount for manual recovery; it never discards after a commit attempt.
+- Every run writes a journal next to the working copy
+  (`<name>.wim.TRANSACTIONS.jsonl`): intent before each change, then what was
+  observed. After an interruption, read it and `dism /Get-MountedImageInfo` before
+  retrying. Apply also writes `ws2-offline-transaction.json` into
+  `-OutputDirectory`; if that record can't be written after a commit, the run
+  says the image was committed and exits 15.
 - Offline WS2 doesn't select incident enrollments or remove artifacts. It
   inventories bounded offline metadata and keeps every discovered file,
-  certificate, task, package, and registry state. `Apply` writes only the three
-  allowed sourced policy values.
+  certificate, task, package, and registry state.
 - Offline WS2 inventory doesn't fabricate live UPN, tenant, device, token, join, or
-  service state. No incident identifier input exists in the mounted-image set.
+  service state. No incident identifier input exists in the set.
 
 ### Risk gate
 
-- Before real Apply or Rollback, the offline risk gate wants
-  `-OfflineRecoverySourceAvailable`, your acknowledgment that discard or a verified
-  working-copy recovery source exists. **These switches are operator
+- Before a real Apply, the offline risk gate wants
+  `-OfflineRecoverySourceAvailable`, your acknowledgment that a verified recovery
+  source exists. Rollback has no gate: it mounts and writes nothing. **These switches are operator
   acknowledgments, not verifications**: passing them records your assertion; the
   script does not check a backup file, a recovery source, or any other fact on your
   behalf. It never reads or hashes a backup you claim exists. An explicit categorized `-RiskGateOverride`
@@ -868,9 +879,10 @@ operation you decline at the `ShouldProcess` prompt. Both return early, perform 
 writes, and leave the process exit code to the natural script exit (the
 `exit $script:ExitCode` line is bypassed on those paths). Neither commits nor
 modifies any image. A `-WhatIf` run that reaches its preview return exits `0`;
-a preview that is refused earlier (bad arguments, missing hive files, missing
-elevation) exits the documented non-zero code (`10`–`18` on WS2, `1` on WS1) —
-preview never means "exit 0 whatever happens".
+a preview that is refused earlier (bad arguments, missing elevation, on WS1 also
+missing hive files) exits the documented non-zero code (`10`–`18` on WS2, `1` on
+WS1) — preview never means "exit 0 whatever happens". A WS2 preview mounts
+nothing, so it cannot check the image's hives.
 
 ### WS2 phases
 
@@ -882,12 +894,13 @@ preview never means "exit 0 whatever happens".
 | 12 | Phase gate (missing prior-phase artifact) |
 | 13 | Plan hash mismatch |
 | 14 | Inventory failure |
-| 15 | Apply failure |
+| 15 | Apply failure, including a failed readback (nothing committed) or a transaction record that could not be written (the message says whether the image was committed) |
 | 16 | Verify unresolved items |
 | 17 | Rollback failure |
 | 18 | Plan-phase evidence failure (e.g. refusing to overwrite an existing plan file) |
 
 Every class above is produced by mapping the failure-class marker thrown inside
+the transaction owner `Invoke-WS2ImageTransaction` or the phase function
 `Invoke-WS2OfflineRemediation` (`ParamError`, `NotElevated`, `PhaseGate`,
 `PlanHashMismatch`, `InventoryFailed`, `PlanFailed`, `ApplyFailed`,
 `RollbackFailed`) at the WS2 dispatch; an unmarked failure stays `1`.
@@ -929,10 +942,11 @@ A change in visibility does not prove that firmware storage changed.
   source and re-run. Nothing in WS1 edits the source in place, so recovery is
   copy-level, not registry-level. `-Discard` is the built-in no-op exit. Full
   pipeline, zero committed changes.
-- **WS2 rollback.** `-Phase Rollback` restores the working-copy state of the mounted
-  image. It does not edit `SetupComplete.cmd` chains written by 1.0.0; staging
-  reports those. Same recovery-source acknowledgment or categorized override as Apply
-  gates it. Automated firmware write-back is disabled (v8.0.0 `SAFE-03`): the payload
+- **WS2 rollback.** Apply only ever writes to a new working copy, so rolling back
+  means going back to the source image. `-Phase Rollback` checks that the image you
+  name is the recorded Apply source and unchanged, then says so; it mounts nothing.
+  It does not edit `SetupComplete.cmd` chains written by 1.0.0; staging reports
+  those. Automated firmware write-back is disabled (v8.0.0 `SAFE-03`): the payload
   produces `EvidenceSnapshotOnly` records and supports `-NvramMode Compare` and
   `-NvramMode VerifyLifecycle` only. See `docs/firmware-v5-migration-and-lifecycle.md`.
 - **Independent media.** Keep at least one verified copy of the original ISO/WIM
@@ -1280,7 +1294,7 @@ replace R1/R2/R4 or the human Windows gates.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
-| R0 | Local invariants (Python): BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, post-setup verification kit contracts (nothing auto-runs), audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`), the stage-0 and stage-9 propagation contracts (surface registry schema/enums/globs, `state/SURFACES.json` parity, 12-area/84-marker checklist skeleton with every area exactly one complete state - seven open markers, seven `(change: CHG-xxxx)`-cited filled slots, or one not-applicable line - marker-inventory hash plus inventory/document state parity and filled-change citations against `state/DELTA.jsonl`, `state/DELTA.jsonl` destinations), and the component-class registry / coverage / problem-memory / version contracts (`classes/1` schema + enum + ordered `Cnn` IDs, `ClaimsId` provenance resolution against `state/CLAIMS.csv`, coverage invariants with the registry sha pin, `state/PROBLEMS.jsonl` row contract + every 12-hex `state/LEDGER.jsonl` fingerprint attached exactly once, four-site version-declaration agreement, stale previous-version sweep outside append-only state, single-BOM LF script bytes, section 24.7 invariant 2 (exit-code reachability: the README WS1/WS2 exit-code tables agree bidirectionally with every executable exit path in the product, every documented WS2 code has a reachable dispatcher-literal or `$ExitCode.<key>` path, and the WS2 remediation function returns only the ExitCode-table value), invariant 3 (every registry class ID appears in the WS2 artifact matrix and the goal matrix, no invented IDs, goal-matrix status column locked to `state/COVERAGE.json`), invariant 5 (no relative link or anchor resolves to nothing across tracked markdown, with `#L` line-anchor and GitHub heading-slug semantics), and invariant 7 (each Safety-contracts rule statement has exactly one normative home across tracked markdown - other documents may link or paraphrase but not copy), and invariant 9 (help/parameter parity: every .PARAMETER entry in the comment-based help names a real script parameter and every script parameter appears in the help block), each with negative controls), and the v9.0.0 contract suite `tests/test_v9_contract.py` (initial-production-increment foundation F01-F10: PS 5.1 entry point, four-site version contract, parameter-set separation, side-effect-free dot-sourcing, read-only default and strict no-write preview, structured exit-code outcomes, error classification, evidence-manifest construction, authorization-domain separation with its documented AUTH-01 record-schema gap, guarded `-Force`/firmware-mode refusals; plus section 25.4 invariant proxies I61-I90 over state and product — acceptance-contract immutability, verifier identity, candidate independence, memory-index fidelity, plan-hash authority invalidation, registry-sha propagation, publication visibility, marker honesty, empty-population honesty, requirement dispositions, deliverable discovery, release reproducibility, capability bookkeeping — each with a negative control), and the merged 9.0.1 contract suite `tests/test_merged901_contract.py` (turn 45: section-34 R01-R25 requirement dispositions, FBR-01 Part-I-absence reconciliation under section 34.0/SAFE-03 with the capability Blocked, Part III unchecked exhaustive-crosswalk item preserved as blocked, section 34.25 historical-only interface absence, read-only five-mode ValidateSets, AUTH-01 record-schema gap honesty — each with a negative control) | **RUN — 962 tests pass** |
+| R0 | Local invariants (Python): WS2 transaction-owner and journal ordering, in-file call signatures, BOM, banned PS-7 syntax (incl. extracted emitted payload + negative control), canonical `[8,4,4,4,12]` GUID validator, guard markers, exit-code reachability, backup-or-abort, inventory redaction, fail-closed selection, WhatIf-safe hashing, Pester module scoping, catalogue schema/uniqueness, catalogue-to-ADMX semantic cross-check (policy/class/key/valueName/type/data re-derived from `vendor/admx` with negative controls), per-row documented catalogue fields (incl. `tier`/`window`), unverified-row disclosure, evidence provenance, workflow schema, Pester container/block/`$PSScriptRoot`/BeforeAll checks, image-shape classifier, WS2 RiskGate deferred risk dimensions, `bcdedit`/`bcdboot` quoting & stderr capture, post-setup verification kit contracts (nothing auto-runs), audit-fix regression guards, claims provenance, claims `recheck_by` freshness gate (time-sensitive labels require a valid ISO date after the access anchor; no default-on row may be gated by an expired claim), LEDGER.jsonl append-only row contract (unique id, ISO date, 12-hex fp or later supersede, ordered supersedes), optimizer workspace-copy exclusion of default `.crsi-runs` output (no recursive incumbent nesting), CRSI+SIM optimizer tests (`structural`, `safety_docs`, `prompt_compliance`, `deep_correctness`, `all`), the stage-0 and stage-9 propagation contracts (surface registry schema/enums/globs, `state/SURFACES.json` parity, 12-area/84-marker checklist skeleton with every area exactly one complete state - seven open markers, seven `(change: CHG-xxxx)`-cited filled slots, or one not-applicable line - marker-inventory hash plus inventory/document state parity and filled-change citations against `state/DELTA.jsonl`, `state/DELTA.jsonl` destinations), and the component-class registry / coverage / problem-memory / version contracts (`classes/1` schema + enum + ordered `Cnn` IDs, `ClaimsId` provenance resolution against `state/CLAIMS.csv`, coverage invariants with the registry sha pin, `state/PROBLEMS.jsonl` row contract + every 12-hex `state/LEDGER.jsonl` fingerprint attached exactly once, four-site version-declaration agreement, stale previous-version sweep outside append-only state, single-BOM LF script bytes, section 24.7 invariant 2 (exit-code reachability: the README WS1/WS2 exit-code tables agree bidirectionally with every executable exit path in the product, every documented WS2 code has a reachable dispatcher-literal or `$ExitCode.<key>` path, and the WS2 remediation function returns only the ExitCode-table value), invariant 3 (every registry class ID appears in the WS2 artifact matrix and the goal matrix, no invented IDs, goal-matrix status column locked to `state/COVERAGE.json`), invariant 5 (no relative link or anchor resolves to nothing across tracked markdown, with `#L` line-anchor and GitHub heading-slug semantics), and invariant 7 (each Safety-contracts rule statement has exactly one normative home across tracked markdown - other documents may link or paraphrase but not copy), and invariant 9 (help/parameter parity: every .PARAMETER entry in the comment-based help names a real script parameter and every script parameter appears in the help block), each with negative controls), and the v9.0.0 contract suite `tests/test_v9_contract.py` (initial-production-increment foundation F01-F10: PS 5.1 entry point, four-site version contract, parameter-set separation, side-effect-free dot-sourcing, read-only default and strict no-write preview, structured exit-code outcomes, error classification, evidence-manifest construction, authorization-domain separation with its documented AUTH-01 record-schema gap, guarded `-Force`/firmware-mode refusals; plus section 25.4 invariant proxies I61-I90 over state and product — acceptance-contract immutability, verifier identity, candidate independence, memory-index fidelity, plan-hash authority invalidation, registry-sha propagation, publication visibility, marker honesty, empty-population honesty, requirement dispositions, deliverable discovery, release reproducibility, capability bookkeeping — each with a negative control), and the merged 9.0.1 contract suite `tests/test_merged901_contract.py` (turn 45: section-34 R01-R25 requirement dispositions, FBR-01 Part-I-absence reconciliation under section 34.0/SAFE-03 with the capability Blocked, Part III unchecked exhaustive-crosswalk item preserved as blocked, section 34.25 historical-only interface absence, read-only five-mode ValidateSets, AUTH-01 record-schema gap honesty — each with a negative control) | **RUN — 977 tests pass** |
 | R1 | Windows PowerShell 5.1 parser | **RUN — Windows CI run 51086457424** (head `74904a9`, merged901-adoption): WS1 and WS2 PowerShell 5.1 parser checks plus malformed-input negative controls passed; no real WIM was serviced. Future pushes require their own check. |
 | R2 | PSScriptAnalyzer (pinned 1.25.0) | **RUN — Windows CI run 51086457424** (head `74904a9`): pinned settings, negative controls and fail-on-actionable-finding gate passed with zero findings over product files and test harnesses (both Windows PowerShell 5.1 and pwsh PS 5.1-target jobs). |
 | R3 | Catalogue cross-checks | **RUN — data-driven catalogue landed** (`WIM-Servicer-Catalogue.json`, 177 static rows; 4 param-driven rows + optional TargetRelease pin stay in code; per-row labels + CLAIMS id mapping; contract test proves byte-equivalence with the pre-refactor snapshot and rejects malformed data) |

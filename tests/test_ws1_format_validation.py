@@ -243,11 +243,12 @@ class FormatValidationSourceContract(unittest.TestCase):
     def test_existing_backup_refused_before_any_output_creation(self):
         guard = 'if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak"))'
         self.assertIn(guard, self.text)
-        guard_pos = self.text.index(guard)
-        should_process_pos = self.text.index('$PSCmdlet.ShouldProcess("source')
-        copy_pos = self.text.index('[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)')
-        log_create_pos = self.text.index('[System.IO.File]::Open($logFull, [System.IO.FileMode]::CreateNew')
-        manifest_create_pos = self.text.index('[System.IO.File]::Open($manifestFull, [System.IO.FileMode]::CreateNew')
+        main = self.text[self.text.index("\n# Main\n"):]  # WS1 flow; WS2 has its own.
+        guard_pos = main.index(guard)
+        should_process_pos = main.index('$PSCmdlet.ShouldProcess("source')
+        copy_pos = main.index('[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)')
+        log_create_pos = main.index('[System.IO.File]::Open($logFull, [System.IO.FileMode]::CreateNew')
+        manifest_create_pos = main.index('[System.IO.File]::Open($manifestFull, [System.IO.FileMode]::CreateNew')
         self.assertLess(guard_pos, should_process_pos)
         self.assertLess(guard_pos, copy_pos)
         self.assertLess(guard_pos, log_create_pos)
@@ -270,9 +271,10 @@ class FormatValidationSourceContract(unittest.TestCase):
     def test_working_copy_free_space_preflight_precedes_approval_and_copy(self):
         guard = "if ($workingCopyDrive.AvailableFreeSpace -lt $sourceBytes)"
         self.assertIn(guard, self.text)
-        space_pos = self.text.index(guard)
-        approval_pos = self.text.index('$PSCmdlet.ShouldProcess("source')
-        copy_pos = self.text.index('[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)')
+        main = self.text[self.text.index("\n# Main\n"):]  # WS1 flow; WS2 has its own.
+        space_pos = main.index(guard)
+        approval_pos = main.index('$PSCmdlet.ShouldProcess("source')
+        copy_pos = main.index('[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)')
         self.assertLess(space_pos, approval_pos)
         self.assertLess(space_pos, copy_pos)
         self.assertIn('not DISM mount/scratch space', self.text)

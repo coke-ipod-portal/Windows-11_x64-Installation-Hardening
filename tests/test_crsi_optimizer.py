@@ -688,7 +688,7 @@ class TestCRSILoop(unittest.TestCase):
             self.assertIn(wf_fixed, wf_txt)
             wf_path.write_text(wf_txt.replace(wf_fixed, wf_buggy, 1), encoding="utf-8")
 
-            # Bug C/D/E in WIM-Servicer-2.0.0.ps1 ($configText order, PE bounds, ImageRoot trim).
+            # Bug C/D/E in WIM-Servicer-2.0.0.ps1 ($configText order, PE bounds, plan source binding).
             ps_path = buggy_ws / "WIM-Servicer-2.0.0.ps1"
             ps_txt = ps_path.read_bytes().decode("utf-8-sig")
             anchor_top = "    $configObject = [ordered]@{\n"
@@ -741,10 +741,13 @@ class TestCRSILoop(unittest.TestCase):
                 1,
             )
 
-            ir_fixed = "$currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot).TrimEnd('\\')"
-            ir_buggy = "$currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot)"
-            self.assertIn(ir_fixed, ps_txt)
-            ps_txt = ps_txt.replace(ir_fixed, ir_buggy, 1)
+            binding_fixed = (
+                "if ($null -eq $planSource -or $null -eq $planIndex -or [string]$planSource.Value -ne $SourceSha256 "
+                "-or [string]$planIndex.Value -ne [string]$Index) {"
+            )
+            binding_buggy = "if ($null -eq $planSource -or $null -eq $planIndex) {"
+            self.assertEqual(ps_txt.count(binding_fixed), 1)
+            ps_txt = ps_txt.replace(binding_fixed, binding_buggy, 1)
             ps_path.write_bytes(b"\xef\xbb\xbf" + ps_txt.encode("utf-8"))
 
             src_out = Path(td) / "src"

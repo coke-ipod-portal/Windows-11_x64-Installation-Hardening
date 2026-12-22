@@ -113,25 +113,24 @@ foreach ($path in $bad) {
             $text | Should -Match 'Parameter set cannot be resolved'
             $text | Should -Not -Match 'WS2 offline preview'
         }
-        Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-ImageFile', $productPath)
-        Assert-OfflineContextMixRejected -ContextArguments @('-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot)
+        Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-ImageFile', $productPath, '-Index', '1', '-Backup')
+        Assert-OfflineContextMixRejected -ContextArguments @('-SkipEdge', '-OutputDirectory', $global:WimDotSourceRepoRoot)
         Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-CataloguePath', $cataloguePath)
 
-        # Negative control: a valid mounted-WIM parameter set reaches only the no-write preview.
-        # The product validates that the supplied mount has offline SYSTEM/SOFTWARE hive paths,
-        # so give the child a synthetic image-shaped fixture; WhatIf must leave it byte-identical.
-        $previewRoot = Join-Path $TestDrive 'mounted-wim-preview-fixture'
-        $configRoot = Join-Path $previewRoot 'Windows\System32\config'
-        New-Item -ItemType Directory -Path $configRoot -Force -ErrorAction Stop | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $configRoot 'SYSTEM'), 'synthetic SYSTEM fixture', [System.Text.Encoding]::ASCII)
-        [System.IO.File]::WriteAllText((Join-Path $configRoot 'SOFTWARE'), 'synthetic SOFTWARE fixture', [System.Text.Encoding]::ASCII)
+        # Negative control: a valid WS2 parameter set reaches only the no-write preview.
+        # WhatIf never reads the image, so a synthetic .wim is enough; it and its
+        # folder must be byte-identical afterwards.
+        $previewRoot = Join-Path $TestDrive 'ws2-preview-fixture'
+        New-Item -ItemType Directory -Path $previewRoot -Force -ErrorAction Stop | Out-Null
+        $previewImage = Join-Path $previewRoot 'install.wim'
+        [System.IO.File]::WriteAllText($previewImage, 'synthetic image fixture', [System.Text.Encoding]::ASCII)
         $beforePreview = @(Get-ChildItem -LiteralPath $previewRoot -Recurse -Force | Sort-Object FullName | ForEach-Object {
             $relative = $_.FullName.Substring($previewRoot.Length).TrimStart('\\')
             if ($_.PSIsContainer) { $relative + '|directory' }
             else { $relative + '|file|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
         })
         $global:LASTEXITCODE = 0
-        $valid = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageRoot', $previewRoot, '-Phase', 'Inventory', '-WhatIf'))
+        $valid = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageFile', $previewImage, '-Index', '1', '-WorkingCopyPath', (Join-Path $previewRoot 'whim.wim'), '-Phase', 'Inventory', '-WhatIf'))
         $validText = ($valid -join ' ') -replace '\s+', ' '
         $validText | Should -Match 'WS2 offline preview'
         $validText | Should -Match 'No hives loaded, no writes performed'
@@ -143,18 +142,51 @@ foreach ($path in $bad) {
         })
         ($afterPreview -join "`n") | Should -Be ($beforePreview -join "`n")
 
-        # A valid phase still requires ImageRoot; removed live-only phase names fail validation.
+        # A phase still requires an image; removed live-only names fail validation.
         $global:LASTEXITCODE = 0
-        $withoutRoot = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-WhatIf'))
+        $withoutImage = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-Index', '1', '-WhatIf'))
         $global:LASTEXITCODE | Should -BeGreaterThan 0
-        ($withoutRoot -join ' ') | Should -Not -Match 'WS2 offline preview'
-        $global:LASTEXITCODE = 0
-        $retired = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageRoot', 'C:\offline-test-mount', '-Phase', 'ReEnrollmentReduction'))
-        $global:LASTEXITCODE | Should -BeGreaterThan 0
-        ($retired -join ' ') | Should -Not -Match 'WS2 offline Apply'
+        ($withoutImage -join ' ') | Should -Not -Match 'WS2 offline preview'
+        foreach ($retiredArguments in @(
+                @('-ImageRoot', 'C:\offline-test-mount', '-Phase', 'Inventory', '-WhatIf'),
+                @('-ImageFile', $previewImage, '-Index', '1', '-Phase', 'ReEnrollmentReduction', '-WhatIf'))) {
+            $global:LASTEXITCODE = 0
+            $retired = @(Invoke-WimPesterChild -Executable $powershell -Arguments (@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath) + $retiredArguments))
+            $global:LASTEXITCODE | Should -BeGreaterThan 0
+            ($retired -join ' ') | Should -Not -Match 'WS2 offline preview'
+        }
     }
 }
 
+
+Describe 'In-file call signatures' {
+    It 'passes only declared parameters to every function the script defines' {
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
+        $tokens = $null
+        $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($productPath, [ref] $tokens, [ref] $errors)
+        @($errors).Count | Should -Be 0
+        $declared = @{}
+        foreach ($definition in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            $parameters = @()
+            if ($definition.Parameters) { $parameters += $definition.Parameters }
+            if ($definition.Body.ParamBlock) { $parameters += $definition.Body.ParamBlock.Parameters }
+            $declared[$definition.Name] = @($parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+        }
+        $common = @('Verbose', 'Debug', 'ErrorAction', 'WarningAction', 'InformationAction', 'ErrorVariable', 'WarningVariable', 'InformationVariable', 'OutVariable', 'OutBuffer', 'PipelineVariable', 'WhatIf', 'Confirm')
+        $problems = @()
+        foreach ($command in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+            $name = $command.GetCommandName()
+            if (-not $name -or -not $declared.ContainsKey($name)) { continue }
+            foreach ($element in $command.CommandElements) {
+                if ($element -isnot [System.Management.Automation.Language.CommandParameterAst]) { continue }
+                if ($declared[$name] -contains $element.ParameterName -or $common -contains $element.ParameterName) { continue }
+                $problems += 'line {0}: {1} -{2}' -f $element.Extent.StartLineNumber, $name, $element.ParameterName
+            }
+        }
+        ($problems -join '; ') | Should -BeNullOrEmpty
+    }
+}
 
 Describe 'WS1 offline risk manifest and phase outcomes' {
     It 'writes reserved manifests from ordered and ordinary run dictionaries' {
@@ -465,7 +497,7 @@ if (-not $threw) { throw 'HKCU row with machine scope was not refused by hive/sc
 
 
 Describe 'WS2 mounted-image incident-response warning' {
-    It 'prints the required IR caution and states that WS2 only targets a mounted image' {
+    It 'prints the required IR caution and states that WS2 only services a mounted image copy it makes itself' {
         $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'ir-warning.ps1'
@@ -474,7 +506,7 @@ $ErrorActionPreference = 'Stop'
 . '__PRODUCT__'
 $captured = @(& { Show-IrWarning } 6>&1 | ForEach-Object { $_.ToString() })
 $text = [regex]::Replace(($captured -join ' '), '\s+', ' ')
-foreach ($required in @('This is not a complete APT response.', 'authorized incident-response plan', 'qualified forensic preservation', 'out-of-band communications', 'credential/secret rotation', 'professional IR escalation', 'reimaging from trusted media', 'only targets an already-mounted image', 'NEVER contacts,')) {
+foreach ($required in @('This is not a complete APT response.', 'authorized incident-response plan', 'qualified forensic preservation', 'out-of-band communications', 'credential/secret rotation', 'professional IR escalation', 'reimaging from trusted media', 'only services an offline image copy that it mounts itself', 'NEVER contacts,')) {
     if ($text -notlike "*$required*") { throw "Required IR warning text missing: $required" }
 }
 if ($text -match 'This tool only targets a live endpoint') { throw 'Negative control: incorrect live scope accepted.' }

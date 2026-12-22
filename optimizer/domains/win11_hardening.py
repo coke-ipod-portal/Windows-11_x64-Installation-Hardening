@@ -277,22 +277,29 @@ def _check_pe_bounds(harness_dir: Path) -> TaskResult:
     )
 
 
-def _check_ws2_imageroot_trim(harness_dir: Path) -> TaskResult:
-    fn = _extract_function_body(_read_utf8(harness_dir / PRODUCT_SCRIPT), "Invoke-WS2OfflineRemediation")
-    if "[System.IO.Path]::GetFullPath($ImageRoot).TrimEnd" in fn:
+WS2_PLAN_SOURCE_GUARD = (
+    "if ($null -eq $planSource -or $null -eq $planIndex -or [string]$planSource.Value -ne $SourceSha256 "
+    "-or [string]$planIndex.Value -ne [string]$Index) {"
+)
+WS2_PLAN_SOURCE_WEAKENED = "if ($null -eq $planSource -or $null -eq $planIndex) {"
+
+
+def _check_ws2_plan_source_binding(harness_dir: Path) -> TaskResult:
+    fn = _extract_function_body(_read_utf8(harness_dir / PRODUCT_SCRIPT), "Read-WS2ReviewedPlan")
+    if WS2_PLAN_SOURCE_GUARD in fn:
         return TaskResult(
-            task_id="ws2-imageroot-trim",
+            task_id="ws2-plan-source-binding",
             passed=True,
             score=100.0,
-            summary="ImageRoot normalized with TrimEnd",
+            summary="Reviewed plan is bound to the source image hash and index",
             files_hint=[PRODUCT_SCRIPT],
         )
     return TaskResult(
-        task_id="ws2-imageroot-trim",
+        task_id="ws2-plan-source-binding",
         passed=False,
         score=0.0,
-        summary="GetFullPath($ImageRoot) omits TrimEnd('\\')",
-        error="Trailing backslash mismatch causes valid reviewed plans to be refused",
+        summary="Apply does not compare the plan's source image hash and index",
+        error="A plan reviewed for another image could be applied",
         files_hint=[PRODUCT_SCRIPT],
     )
 
@@ -1263,15 +1270,15 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
         ),
         _check_pe_bounds,
     ),
-    "ws2-imageroot-trim": (
+    "ws2-plan-source-binding": (
         TaskSpec(
-            id="ws2-imageroot-trim",
-            title="WS2 offline ImageRoot normalizes trailing separator",
+            id="ws2-plan-source-binding",
+            title="WS2 reviewed plan is bound to the source image",
             category="safety_docs",
-            description="Call TrimEnd('\\') on GetFullPath($ImageRoot) before comparing to reviewed Plan.",
+            description="Read-WS2ReviewedPlan must compare SourceImageSha256 and ImageIndex before anything is mounted.",
             split="evolve",
         ),
-        _check_ws2_imageroot_trim,
+        _check_ws2_plan_source_binding,
     ),
     "repo-validate-state": (
         TaskSpec(
@@ -1701,18 +1708,16 @@ class Win11HardeningDomain(DomainAdapter):
                     edits=[EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=premature, new_text=fixed)],
                 )
 
-        # Fix 4: WS2 offline ImageRoot trailing-backslash normalization.
-        if "ws2-imageroot-trim" in failing_ids:
-            old_ir = "$currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot)"
-            new_ir = "$currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot).TrimEnd('\\')"
+        # Fix 4: WS2 reviewed-plan source-image binding.
+        if "ws2-plan-source-binding" in failing_ids:
             ps = harness_dir / PRODUCT_SCRIPT
-            if ps.is_file() and _read_utf8(ps).count(old_ir) == 1:
+            if ps.is_file() and _read_utf8(ps).count(WS2_PLAN_SOURCE_WEAKENED) == 1:
                 add_cand(
-                    root_cause="unnormalized trailing separator causes false path mismatch in WS2 plan verification",
-                    what="Trim trailing backslash from GetFullPath($ImageRoot) before comparison",
-                    rationale="Prevents valid reviewed plans from failing when ImageRoot differs only by a trailing backslash.",
-                    predicted=["ws2-imageroot-trim"],
-                    edits=[EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=old_ir, new_text=new_ir)],
+                    root_cause="Apply accepts a plan reviewed for a different source image",
+                    what="Compare the plan's SourceImageSha256 and ImageIndex with the current image",
+                    rationale="Keeps a reviewed plan from being applied to an image it was not made from.",
+                    predicted=["ws2-plan-source-binding"],
+                    edits=[EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=WS2_PLAN_SOURCE_WEAKENED, new_text=WS2_PLAN_SOURCE_GUARD)],
                 )
 
         # Fix 5: ntdll.dll PE header bounds validation.

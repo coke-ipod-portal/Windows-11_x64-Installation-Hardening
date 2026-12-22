@@ -84,13 +84,18 @@ class TestAuditFixes(unittest.TestCase):
         self.assertNotIn("[System.IO.File]::WriteAllText(", fn)
         self.assertIn("[System.IO.FileMode]::CreateNew", fn)
         self.assertEqual(fn.count("Refusing to overwrite existing evidence file:"), 3)
-        # ImageRoot normalized consistently with TrimEnd('\').
-        self.assertIn("[System.IO.Path]::GetFullPath($ImageRoot).TrimEnd('\\')", fn)
-        # Plan validation precedes hive mounting.
-        plan_pos = fn.find("if ($actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant())")
-        mount_pos = fn.find("Mount-OfflineHive -HiveName $script:SystemHiveName")
-        self.assertGreater(plan_pos, 0)
-        self.assertGreater(mount_pos, plan_pos, "PlanPath/PlanHash checks must run before Mount-OfflineHive")
+        # The runner is handed a mounted image and a verified plan: it never
+        # mounts or loads a hive itself (spec 3.4).
+        for token in ("Mount-OfflineHive", "Dismount-OfflineHive", "/Mount-Image", "/Unmount-Image"):
+            self.assertNotIn(token, fn)
+        # Plan validation precedes the working copy, the mount and hive loading.
+        owner = _extract_top_level_fn(self.src, "Invoke-WS2ImageTransaction")
+        gate = _extract_top_level_fn(self.src, "Read-WS2ReviewedPlan")
+        self.assertIn("if ($actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant())", gate)
+        plan_pos = owner.find("Read-WS2ReviewedPlan -PlanPath")
+        copy_pos = owner.find("[System.IO.File]::Copy($source, $working, $false)")
+        mount_pos = owner.find("Mount-OfflineHive -HiveName $script:SystemHiveName")
+        self.assertTrue(0 < plan_pos < copy_pos < mount_pos)
         # Verify skips the 11 expensive inventories.
         self.assertIn("if ($Phase -in @('Inventory', 'Plan', 'Apply')) {", fn)
         # Apply counts only ShouldProcess-approved writes and records prior value snapshot.
@@ -100,7 +105,7 @@ class TestAuditFixes(unittest.TestCase):
         # Function returns exit code instead of calling exit directly.
         self.assertIsNone(re.search(r"(?m)^\s*exit\b", fn))
         self.assertIn("return $phaseExitCode", fn)
-        self.assertIn("$ws2Exit = Invoke-WS2OfflineRemediation -BoundParameters $offlineParameters @offlineParameters", self.src[self.main_at :])
+        self.assertIn("$ws2Exit = Invoke-WS2ImageTransaction -BoundParameters $offlineParameters", self.src[self.main_at :])
         self.assertIn("exit ([int]$ws2Exit)", self.src[self.main_at :])
 
     def test_pe_header_reader_checks_stream_bounds(self) -> None:

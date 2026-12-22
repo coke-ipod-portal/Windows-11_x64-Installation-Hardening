@@ -7,40 +7,49 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 
 
-def offline_adapter(source):
-    start = source.find("function Invoke-WS2OfflineRemediation {")
-    end = source.find("# Main\n", start)
-    return source[start:end] if start >= 0 and end >= 0 else ""
+def function_body(source, name):
+    start = source.find("function %s {" % name)
+    end = source.find("\n}\n", start)
+    return source[start:end + 3] if start >= 0 and end >= 0 else ""
+
+
+COPY = "[System.IO.File]::Copy($source, $working, $false)"
 
 
 class PlanSnapshotGuardTests(unittest.TestCase):
     def setUp(self):
         self.source = PRODUCT.read_text(encoding="utf-8-sig")
-        self.adapter = offline_adapter(self.source)
+        self.phase = function_body(self.source, "Invoke-WS2OfflineRemediation")
+        self.owner = function_body(self.source, "Invoke-WS2ImageTransaction")
+        self.reviewed = function_body(self.source, "Read-WS2ReviewedPlan")
 
-    def test_apply_requires_hash_verified_plan_bound_to_current_offline_inventory(self):
-        markers = (
+    def test_apply_requires_hash_verified_plan_bound_to_source_image_and_inventory(self):
+        gate_markers = (
             "Offline WS2 Apply requires both -PlanPath and -PlanHash",
             "Get-Sha256FileHex -Path $PlanPath",
             "Offline WS2 Plan hash mismatch",
             "ConvertFrom-Json -ErrorAction Stop",
             "$reviewedPlan.Target -ne 'mounted-image'",
-            "$reviewedPlan.ImageRoot -ne $currentImageRoot",
+            "[string]$planSource.Value -ne $SourceSha256",
+            "[string]$planIndex.Value -ne [string]$Index",
+        )
+        phase_markers = (
             "[string]$reviewedPlan.InventoryHash -ne [string]$invHash",
             "$plannedRows.Count -ne $expectedRows.Count",
             "current allowlisted reduction catalogue",
         )
-        self.assertTrue(all(marker in self.adapter for marker in markers))
-        output_creation = self.adapter.find("New-Item -ItemType Directory -Path $OutputDirectory")
-        plan_validation = self.adapter.find("$reviewedPlan.InventoryHash")
-        policy_write = self.adapter.find("Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName")
-        self.assertLess(plan_validation, output_creation)
-        self.assertLess(plan_validation, policy_write)
+        self.assertTrue(all(marker in self.reviewed for marker in gate_markers))
+        self.assertTrue(all(marker in self.phase for marker in phase_markers))
+        # The plan is verified before anything is copied or mounted.
+        gate = self.owner.find("Read-WS2ReviewedPlan -PlanPath")
+        self.assertTrue(0 <= gate < self.owner.find(COPY) < self.owner.find("'/Mount-Image'"))
+        check = self.phase.find("$reviewedPlan.InventoryHash")
+        self.assertLess(check, self.phase.find("New-Item -ItemType Directory -Path $OutputDirectory"))
+        self.assertLess(check, self.phase.find("Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName"))
 
         # Negative control: a missing inventory-binding guard is detected.
-        damaged = self.adapter.replace("[string]$reviewedPlan.InventoryHash -ne [string]$invHash", "$false", 1)
-        self.assertNotIn("[string]$reviewedPlan.InventoryHash -ne [string]$invHash", damaged)
-        self.assertFalse(all(marker in damaged for marker in markers))
+        damaged = self.phase.replace(phase_markers[0], "$false", 1)
+        self.assertFalse(all(marker in damaged for marker in phase_markers))
 
     def test_apply_rejects_malformed_or_changed_plan_before_output_creation(self):
         markers = (
@@ -49,23 +58,22 @@ class PlanSnapshotGuardTests(unittest.TestCase):
             "$actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant()",
             "catch { throw \"Offline WS2 Apply could not parse the hash-verified plan:",
         )
-        self.assertTrue(all(marker in self.adapter for marker in markers))
-        first_output = self.adapter.find("New-Item -ItemType Directory -Path $OutputDirectory")
-        for marker in markers:
-            self.assertLess(self.adapter.find(marker), first_output)
+        self.assertTrue(all(marker in self.reviewed for marker in markers))
+        # The gate itself writes and runs nothing.
+        for token in ("New-Item", "File]::Copy", "CreateNew", "WriteAll", "Invoke-NativeCommand"):
+            self.assertNotIn(token, self.reviewed)
         # Negative control: stripping the hash comparison invalidates the verifier.
-        damaged = self.adapter.replace(markers[2], "$true", 1)
+        damaged = self.reviewed.replace(markers[2], "$true", 1)
         self.assertFalse(all(marker in damaged for marker in markers))
 
     def test_plan_binds_class_registry_and_coverage_hashes_before_any_hive_load(self):
         """Spec sections 8/13: plan binds registry+coverage hashes; Apply refuses drift."""
-        adapter_markers = (
+        phase_markers = (
             "$registryBinding = Get-WS2PlanRegistryBinding",
             "ClassRegistryPath = $registryBinding.ClassRegistryPath",
             "ClassRegistrySha256 = $registryBinding.ClassRegistrySha256",
             "CoveragePath = $registryBinding.CoveragePath",
             "CoverageSha256 = $registryBinding.CoverageSha256",
-            "Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan",
         )
         source_markers = (
             "function Get-WS2PlanRegistryBinding {",
@@ -77,21 +85,19 @@ class PlanSnapshotGuardTests(unittest.TestCase):
             "component-class registry not found:",
             "coverage artifact not found:",
         )
-        self.assertTrue(all(marker in self.adapter for marker in adapter_markers))
+        refusal = "Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan"
+        self.assertTrue(all(marker in self.phase for marker in phase_markers))
+        self.assertIn(refusal, self.reviewed)
         self.assertTrue(all(marker in self.source for marker in source_markers))
         # The Apply refusal runs before any hive is loaded (pre-mount gate).
-        gate = self.adapter.find("Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan")
-        hive_mount = self.adapter.find("Mount-OfflineHive -HiveName $script:SystemHiveName")
-        self.assertGreater(gate, 0)
-        self.assertLess(gate, hive_mount)
+        gate = self.owner.find("Read-WS2ReviewedPlan -PlanPath")
+        hive_mount = self.owner.find("Mount-OfflineHive -HiveName $script:SystemHiveName")
+        self.assertTrue(0 < gate < hive_mount)
         # The Plan phase computes the binding before the plan object is built.
-        binding = self.adapter.find("$registryBinding = Get-WS2PlanRegistryBinding")
-        plan_build = self.adapter.find("$plan = [pscustomobject]@{")
-        self.assertLess(binding, plan_build)
+        binding = self.phase.find("$registryBinding = Get-WS2PlanRegistryBinding")
+        self.assertLess(binding, self.phase.find("$plan = [pscustomobject]@{"))
         # Negative control: stripping the Apply gate invalidates the contract.
-        damaged = self.adapter.replace(
-            "Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan", "$true", 1)
-        self.assertFalse(all(marker in damaged for marker in adapter_markers))
+        self.assertNotIn(refusal, self.reviewed.replace(refusal, "$true", 1))
         # Negative control: renaming the refusal message invalidates the source contract.
         damaged_source = self.source.replace(
             "component-class registry hash differs from the reviewed Plan",
@@ -100,14 +106,13 @@ class PlanSnapshotGuardTests(unittest.TestCase):
 
     def test_offline_writes_are_explicitly_authorized_and_shouldprocess_gated(self):
         auth = "Offline WS2 Apply refused: -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite are both required."
-        should = "$PSCmdlet.ShouldProcess(($ImageRoot + '\\\\Windows\\\\System32\\\\config\\\\SOFTWARE')"
-        self.assertIn(auth, self.adapter)
-        self.assertIn("$PSCmdlet.ShouldProcess(", self.adapter)
-        self.assertIn("AuthorizeOfflinePolicyWrite", self.adapter)
-        self.assertLess(self.adapter.find(auth), self.adapter.find("Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName"))
-        # Negative control: mutate the exact guard message and confirm the contract notices.
-        damaged = self.adapter.replace(auth, "Apply authorization removed", 1)
-        self.assertNotIn(auth, damaged)
+        for body, first_write in ((self.owner, COPY), (self.phase, "Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName")):
+            self.assertIn(auth, body)
+            self.assertLess(body.find(auth), body.find(first_write))
+            self.assertIn("$PSCmdlet.ShouldProcess(", body)
+            self.assertLess(body.find("$PSCmdlet.ShouldProcess("), body.find(first_write))
+            # Negative control: mutate the exact guard message and confirm the contract notices.
+            self.assertNotIn(auth, body.replace(auth, "Apply authorization removed", 1))
 
     def test_offline_recovery_gate_describes_only_assessable_image_risks(self):
         function_start = self.source.find("function Get-WS2OfflineRiskGateSummary {")
@@ -122,11 +127,13 @@ class PlanSnapshotGuardTests(unittest.TestCase):
         self.assertIn("live_risk_assessable = $true", damaged)
 
     def test_offline_hive_cleanup_remains_in_finally(self):
-        self.assertIn("finally {", self.adapter)
-        self.assertIn("Dismount-OfflineHive -HiveName $offlineSysHive", self.adapter)
-        self.assertIn("Dismount-OfflineHive -HiveName $offlineSwHive", self.adapter)
-        damaged = self.adapter.replace("Dismount-OfflineHive -HiveName $offlineSwHive", "Removed", 1)
-        self.assertNotIn("Dismount-OfflineHive -HiveName $offlineSwHive", damaged)
+        cleanup = self.owner[self.owner.find("\n    finally {"):]
+        for marker in ("Dismount-OfflineHive -HiveName $script:SystemHiveName -AllowMissing",
+                       "Dismount-OfflineHive -HiveName $script:SoftwareHiveName -AllowMissing"):
+            self.assertIn(marker, cleanup)
+            self.assertNotIn(marker, cleanup.replace(marker, "Removed", 1))
+        self.assertNotIn("Mount-OfflineHive", self.phase)
+        self.assertNotIn("Dismount-OfflineHive", self.phase)
 
     def test_no_live_endpoint_dispatch_survives_in_main(self):
         main = self.source[self.source.find("# Main\n"):]

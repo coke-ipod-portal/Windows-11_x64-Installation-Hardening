@@ -29,7 +29,12 @@ PSScriptInfo
     -WhatIf previews without creating a log, backup, copy, mount, or registry changes.
     It invokes no native DISM command; supply a positive -Index (metadata is not validated).
     -Discard requires a distinct working copy, performs real servicing and discards mounted changes.
-    -Phase selects nested WS2 work against -ImageRoot, which must be a separately mounted image; no live-endpoint parameter set exists. Offline Apply requires explicit authorization.
+    -Phase runs one WS2 phase (Inventory, Plan, Apply, Verify, Rollback) in a
+    transaction this run owns: it copies -ImageFile to -WorkingCopyPath, mounts
+    the copy, loads its hives, runs the phase, and commits only a successful,
+    explicitly authorized Apply. No live-endpoint parameter set exists.
+    Every mount writes a transaction journal beside the working copy
+    (<working copy>.TRANSACTIONS.jsonl).
     -StageFirstBootPayload stages a post-setup verification kit and registers
     nothing to run automatically: Verify-AfterSetup.cmd (reg.exe/bcdedit.exe,
     no PowerShell) is run by the operator after setup, and its output folder is
@@ -120,11 +125,11 @@ PSScriptInfo
 .PARAMETER EvidenceManifestPath
     Explicit path for the evidence manifest JSON. It must be a new path (never overwritten) and must not be the image, its backup, or the log file; several backup-dependent actions require it or -LogPath to define the evidence directory.
 .PARAMETER OutputDirectory
-    Mounted-image WS2 directory for inventory, plan and evidence output; a mounted image path is refused.
+    WS2 evidence directory (inventory, plan, apply and transaction records); required for Apply, Verify and Rollback. A mounted image path is refused.
 .PARAMETER PlanPath
-    Mounted-image WS2 path to the phase plan JSON; required together with -PlanHash for the Apply, Verify and Rollback phases.
+    WS2 plan JSON from the Plan phase; required with -PlanHash for Apply.
 .PARAMETER PlanHash
-    Mounted-image WS2 expected SHA-256 of the plan file; both this and the plan path must be supplied for Apply, Verify and Rollback, and a mismatch refuses the phase.
+    Expected SHA-256 of the plan file; a mismatch refuses Apply (exit 13).
 .PARAMETER OfflineRecoverySourceAvailable
     Risk-gate acknowledgment that an independent image recovery source (backup or reinstall media) is available; an enforced gate without this or a categorized override refuses offline Apply.
 .PARAMETER RiskGateOverride
@@ -135,10 +140,6 @@ PSScriptInfo
     Declared on the WS2 parameter set for interface stability. The current offline implementation does not read it. Do not rely on it.
 .PARAMETER SkipCertificateInventory
     Mounted-image WS2: omit the offline certificate-store sweep from the Inventory phase.
-.PARAMETER SystemHiveName
-    Mounted-image WS2: optional alias for the temporary offline SYSTEM hive; defaults to a run-scoped unique alias.
-.PARAMETER SoftwareHiveName
-    Mounted-image WS2: optional alias for the temporary offline SOFTWARE hive; defaults to a run-scoped unique alias.
 .PARAMETER AuthorizeOfflineApply
     Required with -AuthorizeOfflinePolicyWrite for a non-preview WS2 Apply phase: explicit authorization for the offline apply actions.
 .PARAMETER AuthorizeOfflinePolicyWrite
@@ -161,11 +162,13 @@ PSScriptInfo
 param(
 
     [Parameter(Mandatory = $false, Position = 0, HelpMessage = 'Specify the .wim file to mount when invoking the servicing operation', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $true, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Source .wim whose working copy the WS2 phase mounts; for Verify, the image the Apply committed.')]
     [ValidateNotNullOrEmpty()]
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
     [string] $ImageFile,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional new WIM path to copy the source to and service; destination must not exist.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation', HelpMessage = 'New .wim the run copies the source to and mounts; required except for preview and Rollback.')]
     [string] $WorkingCopyPath,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional JSON catalogue path; defaults to the adjacent shipped catalogue.', ParameterSetName = 'OfflineImage')]
@@ -178,10 +181,12 @@ param(
     [string] $ClassRegistryPath,
 
     [Parameter(Mandatory = $false, Position = 1, HelpMessage = 'Image index to service (1-based). 0 = list and prompt on real runs; preview requires a positive index.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $true, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Image index (1 or higher) the WS2 phase services.')]
     [ValidateRange(0, 2147483647)]
     [int] $Index = 0,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional mount directory (must be empty).', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation')]
     [string] $MountDir,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional empty local DISM scratch directory.', ParameterSetName = 'OfflineImage')]
@@ -191,6 +196,7 @@ param(
     [switch] $Backup,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Discard changes instead of committing (test mode).', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation')]
     [switch] $Discard,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Skip Edge policies.', ParameterSetName = 'OfflineImage')]
@@ -323,6 +329,7 @@ param(
     [string] $LogPath,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional expected SHA-256 of the source image. If supplied, the script refuses to service the image when its computed hash differs (Part 11 step 1).', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation')]
     [ValidateScript({ if ([string]::IsNullOrEmpty($_)) { return $true }; if ($_ -match '^[0-9a-fA-F]{64}$') { return $true }; throw 'ReferenceSha256 must be a 64-character hexadecimal SHA-256 value.' })]
     [string] $ReferenceSha256,
 
@@ -404,9 +411,9 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'No longer supported: backups are never overwritten.', ParameterSetName = 'OfflineImage')]
     [switch] $Force,
 
-    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Choose one mounted-image (WHIM) remediation phase; default Inventory is read-only.')]
+    [Parameter(Mandatory = $true, ParameterSetName = 'OfflineRemediation', HelpMessage = 'WS2 phase. Inventory, Plan, Verify and Rollback never commit; only an authorized Apply does.')]
     [ValidateSet('Inventory', 'Plan', 'Apply', 'Verify', 'Rollback')]
-    [string] $Phase = 'Inventory',
+    [string] $Phase,
 
     [Parameter(ParameterSetName = 'OfflineRemediation')]
     [ValidateNotNullOrEmpty()]
@@ -437,22 +444,11 @@ param(
     [Parameter(ParameterSetName = 'OfflineRemediation')]
     [switch] $SkipCertificateInventory,
 
-    # --- OfflineRemediation parameter set (WS2 against an already-mounted WIM image / "WHIM") ---
-    # WS2 runs against the mounted image, not a live endpoint: inventories files + loaded offline
-    # hives, plans image-applicable config (no live incident selection), applies only WS1-permitted
+    # --- OfflineRemediation parameter set (WS2 against a mounted working copy / "WHIM") ---
+    # The run owns the mount: it copies -ImageFile, mounts the copy and loads its hives, then
+    # hands WS2 a transaction handle. WS2 inventories files + loaded offline hives, plans
+    # image-applicable config (no live incident selection), applies only WS1-permitted
     # catalogue/re-enrollment-reduction values, and refuses prohibited artifact deletion.
-    [Parameter(Mandatory = $true, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Root of an already-mounted Windows image (contains Windows\System32\config\SYSTEM). WS2 targets this mount, not a live endpoint.')]
-    [ValidateNotNullOrEmpty()]
-    [string] $ImageRoot,
-
-    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Unique reg.exe load alias for the SYSTEM hive; auto-generated when omitted.')]
-    [ValidateNotNullOrEmpty()]
-    [string] $SystemHiveName,
-
-    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Unique reg.exe load alias for the SOFTWARE hive; auto-generated when omitted.')]
-    [ValidateNotNullOrEmpty()]
-    [string] $SoftwareHiveName,
-
     [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Authorize the offline Apply of selected re-enrollment-reduction policy values to the mounted image.')]
     [switch] $AuthorizeOfflineApply,
 
@@ -567,6 +563,7 @@ $runId = [guid]::NewGuid().ToString('N')
 $script:SystemHiveName = 'OWH_SYS_' + $runId
 $script:SoftwareHiveName = 'OWH_SOFT_' + $runId
 $script:DefaultUserHiveName = 'OWH_USR_' + $runId
+$script:ServicingJournal = $null
 # Always-defined evidence summaries so the manifest never references an unset variable.
 $script:TargetMetadata = [ordered]@{ status = 'not-read' }
 $script:DefaultUserProfileSummary = [ordered]@{ status = 'not-read' }
@@ -4264,6 +4261,86 @@ function Test-OfflineHiveNamePresent {
     return @([Microsoft.Win32.Registry]::LocalMachine.GetSubKeyNames()) -contains $HiveName
 }
 
+# ---------------------------------------------------------------------------
+# Transaction journal (spec 10.3, TX-03). One JSON line per transition, flushed
+# to disk beside the working copy. Intent is recorded before the operation and
+# an outcome only after it is observed. It is device-specific run evidence, not
+# part of the repository's engineering state.
+# ---------------------------------------------------------------------------
+function New-ServicingJournal {
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][string] $TransactionId,
+        [Parameter(Mandatory = $true)][string] $SourcePath,
+        [Parameter(Mandatory = $true)][string] $SourceSha256,
+        [Parameter(Mandatory = $true)][string] $WorkingCopyPath,
+        [Parameter(Mandatory = $true)][int] $Index
+    )
+    if (-not $PSCmdlet.ShouldProcess($Path, 'Create the transaction journal')) { return $null }
+    try { [System.IO.File]::Open($Path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None).Dispose() }
+    catch { throw "Transaction journal '$Path' was not created. An earlier run may have used this working-copy path: inspect the journal and 'dism /Get-MountedImageInfo' before retrying, or choose a new -WorkingCopyPath. $($_.Exception.Message)" }
+    return @{
+        Path           = $Path
+        TransactionId  = $TransactionId
+        Sequence       = 0
+        ConfirmedState = 'Validated'
+        Started        = @{}
+        Source         = @{ path = $SourcePath; sha256 = $SourceSha256 }
+        WorkingCopy    = @{ path = $WorkingCopyPath; sha256 = $null }
+        Index          = $Index
+    }
+}
+
+function Add-ServicingJournalRecord {
+    [CmdletBinding()]
+    param(
+        [AllowNull()][System.Collections.IDictionary] $Journal,
+        [Parameter(Mandatory = $true)][string] $Operation,
+        [Parameter(Mandatory = $true)][ValidateSet('IntentRecorded', 'ExecutionStarted', 'OutcomeObserved', 'PostconditionVerified', 'OutcomeCommitted')][string] $RecordType,
+        [string] $Intended = '',
+        [string] $Observed = '',
+        [string[]] $Resources = @(),
+        [string] $RecoveryBoundary = 'The source image is never mounted or modified; recover from it.',
+        [switch] $Required
+    )
+    if ($null -eq $Journal) { return }
+    $now = [DateTime]::UtcNow.ToString('o')
+    if ($RecordType -eq 'IntentRecorded') { $Journal['Started'][$Operation] = $now }
+    $confirms = $RecordType -in @('OutcomeObserved', 'PostconditionVerified', 'OutcomeCommitted')
+    $Journal['Sequence'] = [int]$Journal['Sequence'] + 1
+    $record = [ordered]@{
+        TransactionId          = $Journal['TransactionId']
+        Sequence               = $Journal['Sequence']
+        OperationIdentity      = $Operation
+        RecordType             = $RecordType
+        PreviousConfirmedState = $Journal['ConfirmedState']
+        IntendedState          = $Intended
+        ObservedState          = $Observed
+        SourceIdentity         = $Journal['Source']
+        WorkingCopyIdentity    = $Journal['WorkingCopy']
+        IndexIdentity          = $Journal['Index']
+        ResourceIdentities     = @($Resources)
+        StartedAtUtc           = $Journal['Started'][$Operation]
+        ConfirmedAtUtc         = if ($confirms) { $now } else { $null }
+        EvidenceReferences     = @($Journal['Path'])
+        RecoveryBoundary       = $RecoveryBoundary
+    }
+    try {
+        $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo-Json -InputObject $record -Compress -Depth 5) + "`n")
+        $stream = [System.IO.File]::Open([string]$Journal['Path'], [System.IO.FileMode]::Append, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
+        try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
+        finally { $stream.Dispose() }
+        if ($confirms -and $Observed) { $Journal['ConfirmedState'] = $Observed }
+    }
+    catch {
+        # Intent must be durable before a change. After a change, a failed
+        # record must not hide or undo the operation that already happened.
+        if ($Required) { throw "Transaction journal write failed before '$Operation'; refusing to continue: $($_.Exception.Message)" }
+        Write-StatusLog "Cleanup warning: journal record for '$Operation' was not written: $($_.Exception.Message)" -Level Warning
+    }
+}
+
 function Mount-OfflineHive {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
@@ -4287,11 +4364,13 @@ function Mount-OfflineHive {
     # The loaded flag is set only AFTER a successful reg.exe LOAD (F5 review fix): a failed
     # load must not leave a stale 'loaded' flag that would make cleanup attempt an UNLOAD of a
     # hive that was never loaded and emit a false 'hive residue' warning.
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "LoadHive $HiveName" -RecordType 'IntentRecorded' -Intended 'HiveLoaded' -Resources @("HKLM\$HiveName", $HiveFile) -Required
     Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('LOAD', "HKLM\$HiveName", "`"$HiveFile`"") -Description "reg.exe LOAD HKLM\$HiveName"
     if ($HiveName -eq $script:SystemHiveName) { $script:SystemHiveLoaded = $true }
     elseif ($HiveName -eq $script:SoftwareHiveName) { $script:SoftwareHiveLoaded = $true }
     elseif ($HiveName -eq $script:DefaultUserHiveName) { $script:DefaultUserHiveLoaded = $true }
     else { throw 'Unexpected hive name.' }
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "LoadHive $HiveName" -RecordType 'OutcomeObserved' -Observed 'HiveLoaded' -Resources @("HKLM\$HiveName")
     Write-StatusLog "Loaded offline hive HKLM\$HiveName from '$HiveFile'." -Level Success
 }
 
@@ -4318,6 +4397,7 @@ function Dismount-OfflineHive {
         }
         throw "Expected HKLM\$HiveName, but no key was observed. Refusing to continue."
     }
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "UnloadHive $HiveName" -RecordType 'IntentRecorded' -Intended 'HiveUnloaded' -Resources @("HKLM\$HiveName")
     $lastError = $null
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         try {
@@ -4325,6 +4405,7 @@ function Dismount-OfflineHive {
             if ($HiveName -eq $script:SystemHiveName) { $script:SystemHiveLoaded = $false }
             elseif ($HiveName -eq $script:SoftwareHiveName) { $script:SoftwareHiveLoaded = $false }
             elseif ($HiveName -eq $script:DefaultUserHiveName) { $script:DefaultUserHiveLoaded = $false }
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation "UnloadHive $HiveName" -RecordType 'OutcomeObserved' -Observed 'HiveUnloaded' -Resources @("HKLM\$HiveName")
             Write-StatusLog "Unloaded offline hive HKLM\$HiveName." -Level Success
             return
         }
@@ -5612,7 +5693,7 @@ function Show-IrWarning {
         ' Local inventory may be incomplete or deceived because the endpoint OS may be untrustworthy.'
         ' For suspected nation-state compromise, professional IR escalation and reimaging from trusted media are the'
         ' default recommendation. In-place remediation is a containment stopgap.'
-        ' Scope: this script only targets an already-mounted image; it does not remediate a live endpoint.'
+        ' Scope: this script only services an offline image copy that it mounts itself; it does not remediate a live endpoint.'
         ' This script NEVER contacts, authenticates to, probes, or modifies tenant/attacker infrastructure. No counter-actions.'
         '================================================================================'
     )
@@ -5625,7 +5706,6 @@ function Show-IrWarning {
 function Get-WS2OfflineRiskGateSummary {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][string] $ImageRoot,
         [switch] $OfflineRecoverySourceAvailable,
         [switch] $RiskGateOverride,
         [string] $RiskGateOverrideReason,
@@ -6266,7 +6346,7 @@ function Invoke-Ws1NestedWs2Phases {
     # Backup/verification commit contract and never silently enforces this gate.
     $offlineRecoveryOk = $false
     if ($Context.Contains('OfflineRecoverySourceAvailable')) { $offlineRecoveryOk = [bool]$Context.OfflineRecoverySourceAvailable }
-    $gate = Get-WS2OfflineRiskGateSummary -ImageRoot $mountDir -OfflineRecoverySourceAvailable:$offlineRecoveryOk
+    $gate = Get-WS2OfflineRiskGateSummary -OfflineRecoverySourceAvailable:$offlineRecoveryOk
     $riskResult = if ($offlineRecoveryOk) { 'Eligible' } else { 'Blocked' }
     Add-Ws1NestedPhaseRecord -Sink $PhaseSink -Phase 'RiskGate' -Result $riskResult -Reason ('recovery source verified=' + $offlineRecoveryOk + ' (state=' + [string]$gate.state + '); WS1 commit gating remains its own Backup/verification contract') -Evidence $gate
 
@@ -6467,14 +6547,13 @@ function Invoke-WS2OfflineRemediation {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory = $true)][System.Collections.IDictionary] $BoundParameters,
+        # The handle from Invoke-WS2ImageTransaction. This function never mounts
+        # an image or loads/unloads a hive (spec 3.4).
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Transaction,
         [string] $Phase = 'Inventory',
-        [string] $ImageRoot,
-        [string] $SystemHiveName,
-        [string] $SoftwareHiveName,
-        # Declared as parameters, never read from script scope (review P6-24): Main
-        # splats every bound OfflineRemediation parameter into this function, so an
-        # undeclared name was a binding crash, and an unqualified read resolved to the
-        # script-scope WS1 parameter instead of the operator's WS2 value.
+        # Declared as parameters, never read from script scope (review P6-24): the
+        # owner splats the bound WS2 parameters into this function, so an undeclared
+        # name is a binding crash and an unqualified read resolves to script scope.
         [AllowEmptyString()][string] $EgressBlockListPath = '',
         [AllowEmptyString()][string] $InventoryPath = '',
         [string] $OutputDirectory,
@@ -6489,7 +6568,7 @@ function Invoke-WS2OfflineRemediation {
         [switch] $AuthorizeOfflinePolicyWrite
     )
 
-    # WS2 against an already-mounted WIM image ("WHIM"), not a live endpoint.
+    # WS2 against a mounted working copy ("WHIM"), not a live endpoint.
     # Converges on the same offline inventory + re-enrollment-reduction helpers WS1 uses;
     # it never simulates dsregcmd, live token, running-service, or current-user state.
     # Exit codes returned to the caller (documented in README): every failure class
@@ -6502,79 +6581,30 @@ function Invoke-WS2OfflineRemediation {
         VerifyUnresolved = 16; RollbackFailed = 17; PlanFailed = 18
     }
 
-    $script:RunId = New-HardeningRunId
+    $script:RunId = [string]$Transaction['OwningRunId']
     Show-IrWarning
 
     # Elevation guard at entry (review P1-2): every WS2 phase writes evidence files
-    # and Apply writes hives; a non-elevated run stops with NotElevated (11) before
-    # any phase work. The old in-function -Force check was dead code (-Force is an
-    # OfflineImage-only parameter and is rejected by Assert-NotWs1Parameters long
-    # before this function is entered) and is removed (review P6-25).
+    # and Apply writes hives; a non-elevated run stops with NotElevated (11).
     try { Assert-Administrator }
     catch { throw "Offline WS2 requires an elevated PowerShell session (Run as administrator). (NotElevated)" }
 
     # Guard: refuse WS1-only / live-only parameters that do not apply to a mounted image.
     Assert-NotWs1Parameters -BoundParameters $BoundParameters
-
-    # Refuse an ImageRoot that resolves to the running OS root (defensive: must
-    # target a mounted image). The old string compare missed the dangerous value
-    # C:\ (a drive root is never equal to C:\Windows) and trusted operator casing;
-    # the check now (1) refuses any drive-root ImageRoot, (2) compares the normalised
-    # full path of the image's Windows folder against the live $env:SystemRoot, and
-    # (3) falls back to a content-identity check of the SYSTEM hive (SHA-256), which
-    # catches alias roots (subst/junction) and byte clones of the running OS that
-    # path strings cannot (review P1-4).
-    if (-not [string]::IsNullOrWhiteSpace($ImageRoot)) {
-        # TrimEnd on its own statement: the reviewed plan-comparison normalisation
-        # (ws2-imageroot-trim contract) keys on the exact GetFullPath().TrimEnd
-        # expression at $currentImageRoot, and this guard must not mask a regression
-        # there (optimizer end-to-end start score).
-        $norm = [System.IO.Path]::GetFullPath($ImageRoot)
-        $norm = $norm.TrimEnd('\')
-        if ($norm -match '^[A-Za-z]:$') {
-            throw "Offline WS2 refuses ImageRoot '$ImageRoot': a drive root is the running OS volume, not a mounted image. (ParamError $($ExitCode.ParamError))"
-        }
-        $liveRoot = if ($env:SystemRoot) { [System.IO.Path]::GetFullPath($env:SystemRoot).TrimEnd('\') } else { 'C:\Windows' }
-        $imageWindowsDir = Join-Path $norm 'Windows'
-        # Direct hit first: ImageRoot itself may BE the live Windows directory.
-        $sameWindowsDir = [string]::Equals($norm, $liveRoot, [System.StringComparison]::OrdinalIgnoreCase)
-        if (-not $sameWindowsDir -and (Test-Path -LiteralPath $imageWindowsDir)) {
-            try {
-                $imageWindowsFull = [System.IO.Path]::GetFullPath((Get-Item -LiteralPath $imageWindowsDir).FullName).TrimEnd('\')
-                $sameWindowsDir = [string]::Equals($imageWindowsFull, $liveRoot, [System.StringComparison]::OrdinalIgnoreCase)
-            }
-            catch { }
-        }
-        if (-not $sameWindowsDir) {
-            $imageSysHive = Join-Path $norm 'Windows\System32\config\SYSTEM'
-            $liveSysHive = Join-Path $liveRoot 'System32\config\SYSTEM'
-            if ((Test-Path -LiteralPath $imageSysHive) -and (Test-Path -LiteralPath $liveSysHive)) {
-                try {
-                    $imageSysHash = (Get-FileHash -LiteralPath $imageSysHive -Algorithm SHA256).Hash
-                    $liveSysHash = (Get-FileHash -LiteralPath $liveSysHive -Algorithm SHA256).Hash
-                    if ($imageSysHash -eq $liveSysHash) { $sameWindowsDir = $true }
-                }
-                catch { }
-            }
-        }
-        if ($sameWindowsDir) {
-            throw "Offline WS2 refuses ImageRoot '$ImageRoot': its Windows folder resolves to the running OS root ('$liveRoot'). Target an image mounted at a distinct directory. (ParamError $($ExitCode.ParamError))"
-        }
-    }
+    Assert-WS2TransactionHandle -Transaction $Transaction -Phase $Phase
 
     # Refuse image-file / live output paths.
     Assert-NotMountedImagePath -Path $OutputDirectory
     Assert-NotMountedImagePath -Path $PlanPath
     Assert-NotMountedImagePath -Path $LogPath
 
-    if ([string]::IsNullOrWhiteSpace($ImageRoot)) { throw 'OfflineRemediation requires -ImageRoot (root of an already-mounted Windows image). (ParamError)' }
+    $ImageRoot = [string]$Transaction['MountPath']
 
     # Offline risk gate: source-copy integrity / mount-hive cleanup / commit-discard / image rollback.
     # Live sign-in, management, BitLocker, network, and EDR risk are unassessable offline.
     $script:RiskGateSummary = $null
-    if ($Phase -in @('Apply', 'Rollback')) {
+    if ($Phase -eq 'Apply') {
         $script:RiskGateSummary = Get-WS2OfflineRiskGateSummary `
-            -ImageRoot $ImageRoot `
             -OfflineRecoverySourceAvailable:$OfflineRecoverySourceAvailable `
             -RiskGateOverride:$RiskGateOverride `
             -RiskGateOverrideReason $RiskGateOverrideReason `
@@ -6586,65 +6616,19 @@ function Invoke-WS2OfflineRemediation {
         throw 'Offline WS2 Apply refused: -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite are both required. (PhaseGate)'
     }
 
-    # Resolve mounted-image hive files.
-    $systemHiveFile = Join-Path $ImageRoot 'Windows\System32\config\SYSTEM'
-    $softwareHiveFile = Join-Path $ImageRoot 'Windows\System32\config\SOFTWARE'
-    if (-not (Test-Path -LiteralPath $systemHiveFile -PathType Leaf)) { throw "Mounted image is missing '$systemHiveFile'. Mount may have failed or this is not a Windows image. (ParamError)" }
-    if (-not (Test-Path -LiteralPath $softwareHiveFile -PathType Leaf)) { throw "Mounted image is missing '$softwareHiveFile'. Mount may have failed or this is not a Windows image. (ParamError)" }
+    # The owner's hive aliases, from the handle.
+    $script:SystemHiveName = [string](@($Transaction['HiveRecords'] | Where-Object { $_.HiveId -eq 'SYSTEM' })[0].TemporaryName)
+    $script:SoftwareHiveName = [string](@($Transaction['HiveRecords'] | Where-Object { $_.HiveId -eq 'SOFTWARE' })[0].TemporaryName)
 
-    # Unique hive aliases (script-scoped so Add-OfflinePolicyValue / Mount-OfflineHive share them).
-    if ([string]::IsNullOrWhiteSpace($SystemHiveName)) { $script:SystemHiveName = ('SYSTEM_' + $script:RunId) } else { $script:SystemHiveName = $SystemHiveName }
-    if ([string]::IsNullOrWhiteSpace($SoftwareHiveName)) { $script:SoftwareHiveName = ('SOFTWARE_' + $script:RunId) } else { $script:SoftwareHiveName = $SoftwareHiveName }
-
-    # Egress block list (opt-in): validated before the preview return and before any
-    # hive is loaded, so a malformed list fails while the run is still read-only.
     $egressRules = @()
     if (-not [string]::IsNullOrWhiteSpace($EgressBlockListPath)) {
         $egressRules = @(Get-EgressBlockRulesFromList -ListPath $EgressBlockListPath)
     }
 
-    if ($WhatIfPreference) {
-        Write-Host "WS2 offline preview: phase=$Phase; target mount='$ImageRoot'; would load hives under aliases '$($script:SystemHiveName)'/'$($script:SoftwareHiveName)', run read-only offline inventories, and (Apply) write only the sourced re-enrollment-reduction policy values. No hives loaded, no writes performed."
-        if ($egressRules.Count -gt 0) {
-            Write-Host ("WS2 offline preview: " + $egressRules.Count + " egress block rule(s) parsed from the supplied list; Apply would write them as outbound FirewallRules values after the reviewed plan binds them.")
-        }
-        else {
-            Write-Host 'WS2 offline preview: no egress block list supplied; zero firewall rules would be written.'
-        }
-        return
-    }
-
-    # Pre-mount plan binding: refuse missing/tampered/mismatched plans before loading hives.
     $reductionRows = @(Get-WS2ReEnrollmentPolicyRows)
-    $currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot).TrimEnd('\')
-    $reviewedPlan = $null
-    if ($Phase -eq 'Apply') {
-        if ([string]::IsNullOrWhiteSpace($PlanPath) -or [string]::IsNullOrWhiteSpace($PlanHash)) {
-            throw 'Offline WS2 Apply requires both -PlanPath and -PlanHash from a reviewed Plan phase. (PhaseGate)'
-        }
-        if (-not (Test-Path -LiteralPath $PlanPath -PathType Leaf)) {
-            throw "Offline WS2 Apply plan file not found: '$PlanPath'. (PhaseGate)"
-        }
-        $actualPlanHash = Get-Sha256FileHex -Path $PlanPath
-        if ($actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant()) {
-            throw "Offline WS2 Plan hash mismatch (expected $PlanHash, got $actualPlanHash). Refusing Apply. ($($ExitCode.PlanHashMismatch))"
-        }
-        try { $reviewedPlan = Get-Content -LiteralPath $PlanPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
-        catch { throw "Offline WS2 Apply could not parse the hash-verified plan: $($_.Exception.Message) (PhaseGate)" }
-        if ($reviewedPlan.Phase -ne 'Plan' -or $reviewedPlan.Target -ne 'mounted-image') {
-            throw 'Offline WS2 Apply refused a plan with a wrong phase or target. (PhaseGate)'
-        }
-        if (-not [string]::IsNullOrWhiteSpace([string]$reviewedPlan.ImageRoot)) {
-            $reviewedPlan.ImageRoot = ([string]$reviewedPlan.ImageRoot).TrimEnd('\')
-        }
-        if ([string]$reviewedPlan.ImageRoot -ne $currentImageRoot) {
-            throw 'Offline WS2 Apply refused: reviewed Plan targets a different mounted-image path. (PhaseGate)'
-        }
-        # Spec section 8: refuse a plan whose component-class registry or coverage
-        # binding is absent or no longer matches the current files - still before
-        # any hive is loaded. (Slice CLASS-REGISTRY-PLANBIND-002.)
-        Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan
-    }
+    # Apply: the owner verified this plan (hash, source image, index and registry
+    # binding) before it created the working copy.
+    $reviewedPlan = $Transaction['ReviewedPlan']
 
     $writeUtf8New = {
         param([string] $Path, [string] $Content)
@@ -6660,298 +6644,711 @@ function Invoke-WS2OfflineRemediation {
     $subKeyReader = { param($HiveName, $KeyPath, $MaximumSubKeys = 256) Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys }
     $keyReader = { param($HiveName, $KeyPath, $MaximumValues = 8192) Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues }
 
-    Mount-OfflineHive -HiveName $script:SystemHiveName -HiveFile $systemHiveFile -Confirm:$false
-    Mount-OfflineHive -HiveName $script:SoftwareHiveName -HiveFile $softwareHiveFile -Confirm:$false
     $controlSet = Get-OfflineControlSet -HiveName $script:SystemHiveName
 
     $phaseExitCode = $ExitCode.Success
-    try {
-        $invObj = $null
-        $invJson = ''
-        $invHash = $null
-        $inventory = $null
-        if ($Phase -in @('Inventory', 'Plan', 'Apply')) {
-            $inventory = [ordered]@{
-                Enrollment = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader)
-                Autopilot = @(Get-OfflineAutopilotInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader -KeyReader $keyReader)
-                MdmPolicyValues = @(Get-OfflineMdmPolicyValueInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
-                EnrollmentDetection = @(Get-OfflineEnrollmentStateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader -KeyReader $keyReader)
-                AutopilotDiagnostics = @(Get-OfflineAutopilotDiagnosticsInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader -ImageRoot $ImageRoot)
-                Hosts = @(Get-OfflineHostsFileInventory -ImageRoot $ImageRoot)
-                LocalPolicyFiles = @(Get-OfflineGroupPolicyFileInventory -ImageRoot $ImageRoot)
-                Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
-                ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
-                ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
-                Services = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
-                RunKeys = @(Get-OfflineRunKeyInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
-                WinlogonPersistence = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
-                AutoLogon = @(Get-OfflineAutoLogonInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
-                Lsa = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
-                PrintMonitors = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
-                TimeProviders = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
-                ProgramDataProvisioning = @(Get-OfflineProgramDataProvisioningInventory -ImageRoot $ImageRoot)
-                TokenBroker = @(Get-OfflineTokenBrokerInventory -ImageRoot $ImageRoot)
-                EventLogs = @(Get-OfflineEventLogInventory -ImageRoot $ImageRoot)
-            }
-
-            $invObj = [pscustomobject]$inventory
-            $imageShape = Get-OfflineImageShapeClassification `
-                -EnrollmentInventory @($inventory.Enrollment) `
-                -ScheduledTaskInventory @($inventory.ScheduledTasks) `
-                -ProvisioningPackageInventory @($inventory.ProvisioningPackages) `
-                -ProgramDataProvisioningInventory @($inventory.ProgramDataProvisioning) `
-                -TokenBrokerInventory @($inventory.TokenBroker) `
-                -EventLogInventory @($inventory.EventLogs) `
-                -SoftwareHiveName $script:SoftwareHiveName `
-                -SystemHiveName $script:SystemHiveName `
-                -ControlSet $controlSet `
-                -SubKeyReader $subKeyReader
-            $invObj | Add-Member -NotePropertyName 'ImageShape' -NotePropertyValue $imageShape -Force
-            $invJson = $invObj | ConvertTo-Json -Depth 8
-            $invHash = Get-Sha256StringHex -Text $invJson
+    $invObj = $null
+    $invJson = ''
+    $invHash = $null
+    $inventory = $null
+    if ($Phase -in @('Inventory', 'Plan', 'Apply')) {
+        $inventory = [ordered]@{
+            Enrollment = @(Get-OfflineEnrollmentInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader)
+            Autopilot = @(Get-OfflineAutopilotInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader -KeyReader $keyReader)
+            MdmPolicyValues = @(Get-OfflineMdmPolicyValueInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
+            EnrollmentDetection = @(Get-OfflineEnrollmentStateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader -KeyReader $keyReader)
+            AutopilotDiagnostics = @(Get-OfflineAutopilotDiagnosticsInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader -ImageRoot $ImageRoot)
+            Hosts = @(Get-OfflineHostsFileInventory -ImageRoot $ImageRoot)
+            LocalPolicyFiles = @(Get-OfflineGroupPolicyFileInventory -ImageRoot $ImageRoot)
+            Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
+            ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
+            ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
+            Services = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+            RunKeys = @(Get-OfflineRunKeyInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
+            WinlogonPersistence = @(Get-OfflineWinlogonPersistenceInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
+            AutoLogon = @(Get-OfflineAutoLogonInventory -HiveName $script:SoftwareHiveName -KeyReader $keyReader)
+            Lsa = @(Get-OfflineLsaPersistenceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
+            PrintMonitors = @(Get-OfflinePrintMonitorInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+            TimeProviders = @(Get-OfflineTimeProviderInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
+            ProgramDataProvisioning = @(Get-OfflineProgramDataProvisioningInventory -ImageRoot $ImageRoot)
+            TokenBroker = @(Get-OfflineTokenBrokerInventory -ImageRoot $ImageRoot)
+            EventLogs = @(Get-OfflineEventLogInventory -ImageRoot $ImageRoot)
         }
 
-        # Live-hive checks for Apply: inventory digest and curated allowlist match.
-        if ($Phase -eq 'Apply') {
-            if ([string]$reviewedPlan.InventoryHash -ne [string]$invHash) {
-                throw 'Offline WS2 Apply refused: current mounted-image inventory differs from the reviewed Plan. (PhaseGate)'
+        $invObj = [pscustomobject]$inventory
+        $imageShape = Get-OfflineImageShapeClassification `
+            -EnrollmentInventory @($inventory.Enrollment) `
+            -ScheduledTaskInventory @($inventory.ScheduledTasks) `
+            -ProvisioningPackageInventory @($inventory.ProvisioningPackages) `
+            -ProgramDataProvisioningInventory @($inventory.ProgramDataProvisioning) `
+            -TokenBrokerInventory @($inventory.TokenBroker) `
+            -EventLogInventory @($inventory.EventLogs) `
+            -SoftwareHiveName $script:SoftwareHiveName `
+            -SystemHiveName $script:SystemHiveName `
+            -ControlSet $controlSet `
+            -SubKeyReader $subKeyReader
+        $invObj | Add-Member -NotePropertyName 'ImageShape' -NotePropertyValue $imageShape -Force
+        # Mount paths and hive aliases change every run; record placeholders so
+        # the Plan's inventory hash still matches at Apply.
+        $invJson = ConvertTo-WS2PortableJson -Json ($invObj | ConvertTo-Json -Depth 8) -MountPath $ImageRoot -SystemHiveName $script:SystemHiveName -SoftwareHiveName $script:SoftwareHiveName
+        $invHash = Get-Sha256StringHex -Text $invJson
+    }
+
+    # Live-hive checks for Apply: inventory digest and curated allowlist match.
+    if ($Phase -eq 'Apply') {
+        if ([string]$reviewedPlan.InventoryHash -ne [string]$invHash) {
+            throw 'Offline WS2 Apply refused: current mounted-image inventory differs from the reviewed Plan. (PhaseGate)'
+        }
+        $expectedRows = @($reductionRows | ForEach-Object { '{0}|{1}|{2}|{3}' -f $_.Path, $_.Name, $_.Data, $_.Claim } | Sort-Object)
+        $plannedRows = @($reviewedPlan.ApplicableReEnrollmentReduction | ForEach-Object { '{0}|{1}|{2}|{3}' -f $_.Path, $_.Name, $_.Data, $_.Claim } | Sort-Object)
+        if ($plannedRows.Count -ne $expectedRows.Count -or [string]::Join("`n", $plannedRows) -cne [string]::Join("`n", $expectedRows)) {
+            throw 'Offline WS2 Apply refused: reviewed policy rows do not match the current allowlisted reduction catalogue. (PhaseGate)'
+        }
+        # Egress rules come from the hash-verified plan. A list supplied at Apply
+        # time must match the reviewed plan exactly; an absent list inherits the
+        # plan's rules, and a plan without rules refuses a late list.
+        $planEgress = @()
+        if ($reviewedPlan.PSObject.Properties['EgressBlockRules'] -and $null -ne $reviewedPlan.EgressBlockRules) {
+            $planEgress = @($reviewedPlan.EgressBlockRules)
+        }
+        $planEgressRules = @($planEgress | ForEach-Object {
+            [ordered]@{
+                id = [string]$_.id
+                remote_addresses = @($_.remote_addresses | ForEach-Object { [string]$_ })
+                evidence = [string]$_.evidence
+                description = [string]$_.description
             }
-            $expectedRows = @($reductionRows | ForEach-Object { '{0}|{1}|{2}|{3}' -f $_.Path, $_.Name, $_.Data, $_.Claim } | Sort-Object)
-            $plannedRows = @($reviewedPlan.ApplicableReEnrollmentReduction | ForEach-Object { '{0}|{1}|{2}|{3}' -f $_.Path, $_.Name, $_.Data, $_.Claim } | Sort-Object)
-            if ($plannedRows.Count -ne $expectedRows.Count -or [string]::Join("`n", $plannedRows) -cne [string]::Join("`n", $expectedRows)) {
-                throw 'Offline WS2 Apply refused: reviewed policy rows do not match the current allowlisted reduction catalogue. (PhaseGate)'
+        })
+        if ($egressRules.Count -gt 0 -or $planEgressRules.Count -gt 0) {
+            $suppliedKeys = @($egressRules | ForEach-Object { Get-EgressFirewallRuleKey -Rule $_ } | Sort-Object)
+            $planKeys = @($planEgressRules | ForEach-Object { Get-EgressFirewallRuleKey -Rule $_ } | Sort-Object)
+            if ($suppliedKeys.Count -gt 0 -and ($suppliedKeys.Count -ne $planKeys.Count -or [string]::Join("`n", $suppliedKeys) -cne [string]::Join("`n", $planKeys))) {
+                throw 'Offline WS2 Apply refused: -EgressBlockListPath does not match the reviewed Plan EgressBlockRules. Re-run Plan with the intended list. (PhaseGate)'
             }
-            # Egress rules come from the hash-verified plan. A list supplied at Apply
-            # time must match the reviewed plan exactly; an absent list inherits the
-            # plan's rules, and a plan without rules refuses a late list.
-            $planEgress = @()
-            if ($reviewedPlan.PSObject.Properties['EgressBlockRules'] -and $null -ne $reviewedPlan.EgressBlockRules) {
-                $planEgress = @($reviewedPlan.EgressBlockRules)
-            }
-            $planEgressRules = @($planEgress | ForEach-Object {
-                [ordered]@{
-                    id = [string]$_.id
-                    remote_addresses = @($_.remote_addresses | ForEach-Object { [string]$_ })
-                    evidence = [string]$_.evidence
-                    description = [string]$_.description
-                }
+        }
+    }
+
+    $resolvedOutput = $null
+    if (-not [string]::IsNullOrWhiteSpace($OutputDirectory)) {
+        if (-not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) { New-Item -ItemType Directory -Path $OutputDirectory -Force -ErrorAction Stop | Out-Null }
+        $resolvedOutput = (Resolve-Path -LiteralPath $OutputDirectory).ProviderPath
+    }
+
+    if ($Phase -eq 'Inventory' -or $Phase -eq 'Plan') {
+        Write-Host ("WS2 offline Inventory: enumerated $(@($inventory.Keys).Count) surfaces; image shape=$($imageShape.Shape) (signals=$($imageShape.SignalCount)); inventory SHA-256=$invHash. Read-only; no artifact was changed.")
+        foreach ($surface in $inventory.Keys) { Write-Host ("  $surface : $(@($inventory[$surface]).Count) record(s) (metadata only)") }
+        if ($resolvedOutput) {
+            $invPath = Join-Path $resolvedOutput 'ws2-offline-inventory.json'
+            if (Test-Path -LiteralPath $invPath) { throw "Refusing to overwrite existing evidence file: '$invPath'. Choose a fresh -OutputDirectory. (InventoryFailed)" }
+            & $writeUtf8New $invPath $invJson
+            Write-Host "Inventory written: $invPath (hash $invHash)"
+        }
+    }
+    $offlinePolicies = @()
+    foreach ($row in $reductionRows) {
+        $relPath = [string]$row.Path
+        if ($relPath.StartsWith('HKLM:\SOFTWARE\', [System.StringComparison]::OrdinalIgnoreCase)) { $relPath = $relPath.Substring('HKLM:\SOFTWARE\'.Length) }
+        elseif ($relPath.StartsWith('HKLM:\', [System.StringComparison]::OrdinalIgnoreCase)) { $relPath = $relPath.Substring('HKLM:\'.Length) }
+        $offlinePolicies += @{ Hive = 'SOFTWARE'; Path = $relPath; Name = [string]$row.Name; Type = 'REG_DWORD'; Data = $row.Data; Category = 'AntiMDM'; OriginalLine = 0; CatalogueId = ('WS2-OFFLINE-' + [string]$row.Claim); Claims = @([string]$row.Claim) }
+    }
+    if ($Phase -eq 'Plan') {
+        # Spec sections 8/13: bind the registry + coverage hashes into the plan
+        # itself; a missing file refuses the Plan phase (PlanFailed) rather than
+        # writing an unbound plan. (Slice CLASS-REGISTRY-PLANBIND-002.)
+        $registryBinding = Get-WS2PlanRegistryBinding
+        $plan = [pscustomobject]@{
+            RunId = $script:RunId
+            Phase = 'Plan'
+            Target = 'mounted-image'
+            SourceImageSha256 = [string]$Transaction['SourceImageIdentity']['Sha256']
+            ImageIndex = [int]$Transaction['IndexIdentity']['Index']
+            InventoryHash = if ($invHash) { $invHash } else { $null }
+            ClassRegistryPath = $registryBinding.ClassRegistryPath
+            ClassRegistrySha256 = $registryBinding.ClassRegistrySha256
+            CoveragePath = $registryBinding.CoveragePath
+            CoverageSha256 = $registryBinding.CoverageSha256
+            FirmwareCataloguePath = $registryBinding.FirmwareCataloguePath
+            FirmwareCatalogueSha256 = $registryBinding.FirmwareCatalogueSha256
+            ApplicableReEnrollmentReduction = @($reductionRows | ForEach-Object { [pscustomobject]$_ })
+            EgressBlockRules = @($egressRules | ForEach-Object { [pscustomobject]$_ })
+            TaskActions = @([pscustomobject]@{
+                relative_path = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+                action = 'Disable'
+                claim = 'C-0019'
             })
-            if ($egressRules.Count -gt 0 -or $planEgressRules.Count -gt 0) {
-                $suppliedKeys = @($egressRules | ForEach-Object { Get-EgressFirewallRuleKey -Rule $_ } | Sort-Object)
-                $planKeys = @($planEgressRules | ForEach-Object { Get-EgressFirewallRuleKey -Rule $_ } | Sort-Object)
-                if ($suppliedKeys.Count -gt 0 -and ($suppliedKeys.Count -ne $planKeys.Count -or [string]::Join("`n", $suppliedKeys) -cne [string]::Join("`n", $planKeys))) {
-                    throw 'Offline WS2 Apply refused: -EgressBlockListPath does not match the reviewed Plan EgressBlockRules. Re-run Plan with the intended list. (PhaseGate)'
+            Note = 'Image-applicable config plan only; no live incident enrollment is selected or linked offline. Apply writes these sourced policy values; prohibited artifact deletion remains Blocked.'
+        }
+        $planJson = $plan | ConvertTo-Json -Depth 8
+        $planHash = Get-Sha256StringHex -Text $planJson
+        Write-Host ("WS2 offline Plan: $($reductionRows.Count) sourced re-enrollment-reduction policy value(s) applicable to the mounted image; plan SHA-256=$planHash")
+        if ($resolvedOutput) {
+            $planPathOut = Join-Path $resolvedOutput 'ws2-offline-plan.json'
+            if (Test-Path -LiteralPath $planPathOut) { throw "Refusing to overwrite existing evidence file: '$planPathOut'. Choose a fresh -OutputDirectory. (PlanFailed)" }
+            & $writeUtf8New $planPathOut $planJson
+            Write-Host "Plan written: $planPathOut (hash $planHash)"
+        }
+    }
+
+    if ($Phase -eq 'Apply') {
+        $results = @()
+        $wroteCount = 0
+        foreach ($policy in $offlinePolicies) {
+            $before = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
+            $wrote = $false
+            if ($PSCmdlet.ShouldProcess(($ImageRoot + '\Windows\System32\config\SOFTWARE'), ('Set {0}\{1} = {2}' -f $policy.Path, $policy.Name, $policy.Data))) {
+                Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy -Confirm:$false
+                $wrote = $true
+                $wroteCount++
+            }
+            $after = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
+            $results += [pscustomobject]@{ Path = ('HKLM:\' + $policy.Path); Name = $policy.Name; Data = $policy.Data; Wrote = $wrote; Before = $before.Actual; BeforeKind = [string]$before.ActualKind; After = $after.Actual; AfterKind = [string]$after.ActualKind; Passed = $after.Passed; Claim = $policy.Claims[0] }
+        }
+        Write-Host ("WS2 offline Apply: wrote $wroteCount of $($results.Count) sourced re-enrollment-reduction policy value(s) to the mounted SOFTWARE hive. No artifact was deleted.")
+        foreach ($r in $results) { Write-Host ("  $($r.Path)\$($r.Name) = $($r.Data) (wrote=$($r.Wrote), passed=$($r.Passed))") }
+
+        # Egress block rules from the hash-verified plan: snapshot the whole
+        # FirewallRules key first, write each run-tagged v2.30 outbound block
+        # value, then reread it. Byte presence only; enforcement stays R7.
+        $egressApplyEntries = @()
+        $egressPrestate = @()
+        if ($planEgressRules.Count -gt 0) {
+            $egressPrestate = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
+            foreach ($planRule in $planEgressRules) {
+                $planValueName = Get-EgressFirewallValueName -Rule $planRule
+                $planData = ConvertTo-EgressFirewallRuleString -Rule $planRule -RunId $script:RunId
+                $planWrote = Add-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -Rule $planRule -RunId $script:RunId -Confirm:$false
+                $planCheck = Test-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -ValueName $planValueName -ExpectedData $planData
+                $egressApplyEntries += [pscustomobject]@{
+                    id = [string]$planRule.id
+                    value_name = $planValueName
+                    addresses = @($planRule.remote_addresses)
+                    wrote = [bool]$planWrote
+                    passed = [bool]$planCheck.Passed
+                    expected_string = $planData
                 }
             }
+            $egressApplyFailed = @($egressApplyEntries | Where-Object { -not $_.passed }).Count
+            Write-Host ("WS2 offline Apply: " + $egressApplyEntries.Count + " egress block rule(s) written and reread ($egressApplyFailed failed); pre-write snapshot of " + @($egressPrestate).Count + " existing value(s) captured.")
         }
 
-        $resolvedOutput = $null
-        if (-not [string]::IsNullOrWhiteSpace($OutputDirectory)) {
-            if (-not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) { New-Item -ItemType Directory -Path $OutputDirectory -Force -ErrorAction Stop | Out-Null }
-            $resolvedOutput = (Resolve-Path -LiteralPath $OutputDirectory).ProviderPath
+        # Automatic-Device-Join task disable from the reviewed plan (Tier A file
+        # action; backup lands beside the plan/apply evidence).
+        $taskApplyResult = $null
+        if ($reviewedPlan.PSObject.Properties['TaskActions'] -and @($reviewedPlan.TaskActions).Count -gt 0) {
+            $taskActionPlan = @($reviewedPlan.TaskActions)[0]
+            $taskEvidenceDir = $resolvedOutput
+            if ([string]::IsNullOrWhiteSpace($taskEvidenceDir)) { $taskEvidenceDir = Split-Path -Parent $PlanPath }
+            $taskApplyResult = Disable-OfflineDeviceJoinTask -ImageRoot $ImageRoot -RunId $script:RunId -EvidenceDirectory $taskEvidenceDir -TaskRelativePath ([string]$taskActionPlan.relative_path) -Confirm:$false
+            Write-Host ("WS2 offline Apply: Automatic-Device-Join task -> " + [string]$taskApplyResult.result + " (" + [string]$taskApplyResult.reason + ")")
         }
 
-        if ($Phase -eq 'Inventory' -or $Phase -eq 'Plan') {
-            Write-Host ("WS2 offline Inventory: enumerated $(@($inventory.Keys).Count) surfaces; image shape=$($imageShape.Shape) (signals=$($imageShape.SignalCount)); inventory SHA-256=$invHash. Read-only; no artifact was changed.")
-            foreach ($surface in $inventory.Keys) { Write-Host ("  $surface : $(@($inventory[$surface]).Count) record(s) (metadata only)") }
-            if ($resolvedOutput) {
-                $invPath = Join-Path $resolvedOutput 'ws2-offline-inventory.json'
-                if (Test-Path -LiteralPath $invPath) { throw "Refusing to overwrite existing evidence file: '$invPath'. Choose a fresh -OutputDirectory. (InventoryFailed)" }
-                & $writeUtf8New $invPath $invJson
-                Write-Host "Inventory written: $invPath (hash $invHash)"
+        # A failed readback or a refused task action means nothing is committed.
+        $failedWrites = @($results | Where-Object { -not $_.Passed }).Count
+        $failedEgress = @($egressApplyEntries | Where-Object { -not $_.passed }).Count
+        $taskBlocked = $null -ne $taskApplyResult -and [string]$taskApplyResult.result -eq 'Blocked'
+        if ($failedWrites -gt 0 -or $failedEgress -gt 0 -or $taskBlocked) { $phaseExitCode = $ExitCode.ApplyFailed }
+
+        if ($resolvedOutput) {
+            $applyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
+            if (Test-Path -LiteralPath $applyPath) { throw "Refusing to overwrite existing evidence file: '$applyPath'. Choose a fresh -OutputDirectory. (ApplyFailed)" }
+            $applyPayload = [pscustomobject]@{
+                policies = @($results)
+                egress_block = @($egressApplyEntries)
+                egress_prestate = @($egressPrestate)
+                device_join_task = $taskApplyResult
             }
+            & $writeUtf8New $applyPath ($applyPayload | ConvertTo-Json -Depth 8)
+            Write-Host "Apply results written: $applyPath"
         }
-        $offlinePolicies = @()
-        foreach ($row in $reductionRows) {
-            $relPath = [string]$row.Path
-            if ($relPath.StartsWith('HKLM:\SOFTWARE\', [System.StringComparison]::OrdinalIgnoreCase)) { $relPath = $relPath.Substring('HKLM:\SOFTWARE\'.Length) }
-            elseif ($relPath.StartsWith('HKLM:\', [System.StringComparison]::OrdinalIgnoreCase)) { $relPath = $relPath.Substring('HKLM:\'.Length) }
-            $offlinePolicies += @{ Hive = 'SOFTWARE'; Path = $relPath; Name = [string]$row.Name; Type = 'REG_DWORD'; Data = $row.Data; Category = 'AntiMDM'; OriginalLine = 0; CatalogueId = ('WS2-OFFLINE-' + [string]$row.Claim); Claims = @([string]$row.Claim) }
+    }
+
+    if ($Phase -eq 'Verify') {
+        $verify = @()
+        foreach ($policy in $offlinePolicies) {
+            $after = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
+            $verify += [pscustomobject]@{ Path = ('HKLM:\' + $policy.Path); Name = $policy.Name; Expected = $policy.Data; Actual = $after.Actual; Passed = $after.Passed; Claim = $policy.Claims[0] }
         }
-        if ($Phase -eq 'Plan') {
-            # Spec sections 8/13: bind the registry + coverage hashes into the plan
-            # itself; a missing file refuses the Plan phase (PlanFailed) rather than
-            # writing an unbound plan. (Slice CLASS-REGISTRY-PLANBIND-002.)
-            $registryBinding = Get-WS2PlanRegistryBinding
-            $plan = [pscustomobject]@{
-                RunId = $script:RunId
-                Phase = 'Plan'
-                Target = 'mounted-image'
-                ImageRoot = $currentImageRoot
-                InventoryHash = if ($invHash) { $invHash } else { $null }
-                ClassRegistryPath = $registryBinding.ClassRegistryPath
-                ClassRegistrySha256 = $registryBinding.ClassRegistrySha256
-                CoveragePath = $registryBinding.CoveragePath
-                CoverageSha256 = $registryBinding.CoverageSha256
-                FirmwareCataloguePath = $registryBinding.FirmwareCataloguePath
-                FirmwareCatalogueSha256 = $registryBinding.FirmwareCatalogueSha256
-                ApplicableReEnrollmentReduction = @($reductionRows | ForEach-Object { [pscustomobject]$_ })
-                EgressBlockRules = @($egressRules | ForEach-Object { [pscustomobject]$_ })
-                TaskActions = @([pscustomobject]@{
-                    relative_path = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
-                    action = 'Disable'
-                    claim = 'C-0019'
-                })
-                Note = 'Image-applicable config plan only; no live incident enrollment is selected or linked offline. Apply writes these sourced policy values; prohibited artifact deletion remains Blocked.'
-            }
-            $planJson = $plan | ConvertTo-Json -Depth 8
-            $planHash = Get-Sha256StringHex -Text $planJson
-            Write-Host ("WS2 offline Plan: $($reductionRows.Count) sourced re-enrollment-reduction policy value(s) applicable to the mounted image; plan SHA-256=$planHash")
-            if ($resolvedOutput) {
-                $planPathOut = Join-Path $resolvedOutput 'ws2-offline-plan.json'
-                if (Test-Path -LiteralPath $planPathOut) { throw "Refusing to overwrite existing evidence file: '$planPathOut'. Choose a fresh -OutputDirectory. (PlanFailed)" }
-                & $writeUtf8New $planPathOut $planJson
-                Write-Host "Plan written: $planPathOut (hash $planHash)"
-            }
+        $failed = @($verify | Where-Object { -not $_.Passed }).Count
+        Write-Host ("WS2 offline Verify: $($verify.Count) value(s) reread from mounted image; $failed failed.")
+        foreach ($v in $verify) { Write-Host ("  $($v.Path)\$($v.Name) expected=$($v.Expected) actual=$($v.Actual) passed=$($v.Passed)") }
+
+        # Egress and task verification against the evidence Apply wrote into this
+        # -OutputDirectory; run tags are normalized across separate invocations.
+        $auxFailed = 0
+        if ([string]::IsNullOrWhiteSpace($resolvedOutput)) {
+            Write-Host 'WS2 offline Verify: egress/task verification not run (no -OutputDirectory supplied).'
         }
-
-        if ($Phase -eq 'Apply') {
-            $results = @()
-            $wroteCount = 0
-            foreach ($policy in $offlinePolicies) {
-                $before = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
-                $wrote = $false
-                if ($PSCmdlet.ShouldProcess(($ImageRoot + '\Windows\System32\config\SOFTWARE'), ('Set {0}\{1} = {2}' -f $policy.Path, $policy.Name, $policy.Data))) {
-                    Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy -Confirm:$false
-                    $wrote = $true
-                    $wroteCount++
-                }
-                $after = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
-                $results += [pscustomobject]@{ Path = ('HKLM:\' + $policy.Path); Name = $policy.Name; Data = $policy.Data; Wrote = $wrote; Before = $before.Actual; BeforeKind = [string]$before.ActualKind; After = $after.Actual; AfterKind = [string]$after.ActualKind; Passed = $after.Passed; Claim = $policy.Claims[0] }
-            }
-            Write-Host ("WS2 offline Apply: wrote $wroteCount of $($results.Count) sourced re-enrollment-reduction policy value(s) to the mounted SOFTWARE hive. No artifact was deleted.")
-            foreach ($r in $results) { Write-Host ("  $($r.Path)\$($r.Name) = $($r.Data) (wrote=$($r.Wrote), passed=$($r.Passed))") }
-
-            # Egress block rules from the hash-verified plan: snapshot the whole
-            # FirewallRules key first, write each run-tagged v2.30 outbound block
-            # value, then reread it. Byte presence only; enforcement stays R7.
-            $egressApplyEntries = @()
-            $egressPrestate = @()
-            if ($planEgressRules.Count -gt 0) {
-                $egressPrestate = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -KeyReader $keyReader)
-                foreach ($planRule in $planEgressRules) {
-                    $planValueName = Get-EgressFirewallValueName -Rule $planRule
-                    $planData = ConvertTo-EgressFirewallRuleString -Rule $planRule -RunId $script:RunId
-                    $planWrote = Add-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -Rule $planRule -RunId $script:RunId -Confirm:$false
-                    $planCheck = Test-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -ValueName $planValueName -ExpectedData $planData
-                    $egressApplyEntries += [pscustomobject]@{
-                        id = [string]$planRule.id
-                        value_name = $planValueName
-                        addresses = @($planRule.remote_addresses)
-                        wrote = [bool]$planWrote
-                        passed = [bool]$planCheck.Passed
-                        expected_string = $planData
-                    }
-                }
-                $egressApplyFailed = @($egressApplyEntries | Where-Object { -not $_.passed }).Count
-                Write-Host ("WS2 offline Apply: " + $egressApplyEntries.Count + " egress block rule(s) written and reread ($egressApplyFailed failed); pre-write snapshot of " + @($egressPrestate).Count + " existing value(s) captured.")
-            }
-
-            # Automatic-Device-Join task disable from the reviewed plan (Tier A file
-            # action; backup lands beside the plan/apply evidence).
-            $taskApplyResult = $null
-            if ($reviewedPlan.PSObject.Properties['TaskActions'] -and @($reviewedPlan.TaskActions).Count -gt 0) {
-                $taskActionPlan = @($reviewedPlan.TaskActions)[0]
-                $taskEvidenceDir = $resolvedOutput
-                if ([string]::IsNullOrWhiteSpace($taskEvidenceDir)) { $taskEvidenceDir = Split-Path -Parent $PlanPath }
-                $taskApplyResult = Disable-OfflineDeviceJoinTask -ImageRoot $ImageRoot -RunId $script:RunId -EvidenceDirectory $taskEvidenceDir -TaskRelativePath ([string]$taskActionPlan.relative_path) -Confirm:$false
-                Write-Host ("WS2 offline Apply: Automatic-Device-Join task -> " + [string]$taskApplyResult.result + " (" + [string]$taskApplyResult.reason + ")")
-            }
-
-            if ($resolvedOutput) {
-                $applyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
-                if (Test-Path -LiteralPath $applyPath) { throw "Refusing to overwrite existing evidence file: '$applyPath'. Choose a fresh -OutputDirectory. (ApplyFailed)" }
-                $applyPayload = [pscustomobject]@{
-                    policies = @($results)
-                    egress_block = @($egressApplyEntries)
-                    egress_prestate = @($egressPrestate)
-                    device_join_task = $taskApplyResult
-                }
-                & $writeUtf8New $applyPath ($applyPayload | ConvertTo-Json -Depth 8)
-                Write-Host "Apply results written: $applyPath"
-            }
-        }
-
-        if ($Phase -eq 'Verify') {
-            $verify = @()
-            foreach ($policy in $offlinePolicies) {
-                $after = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
-                $verify += [pscustomobject]@{ Path = ('HKLM:\' + $policy.Path); Name = $policy.Name; Expected = $policy.Data; Actual = $after.Actual; Passed = $after.Passed; Claim = $policy.Claims[0] }
-            }
-            $failed = @($verify | Where-Object { -not $_.Passed }).Count
-            Write-Host ("WS2 offline Verify: $($verify.Count) value(s) reread from mounted image; $failed failed.")
-            foreach ($v in $verify) { Write-Host ("  $($v.Path)\$($v.Name) expected=$($v.Expected) actual=$($v.Actual) passed=$($v.Passed)") }
-
-            # Egress and task verification against the evidence Apply wrote into this
-            # -OutputDirectory; run tags are normalized across separate invocations.
-            $auxFailed = 0
-            if ([string]::IsNullOrWhiteSpace($resolvedOutput)) {
-                Write-Host 'WS2 offline Verify: egress/task verification not run (no -OutputDirectory supplied).'
-            }
-            else {
-                $auxApplyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
-                if (Test-Path -LiteralPath $auxApplyPath -PathType Leaf) {
-                    $auxPayload = $null
-                    try { $auxPayload = Get-Content -LiteralPath $auxApplyPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
-                    catch { $auxPayload = $null }
-                    if ($null -eq $auxPayload) {
-                        Write-Host 'WS2 offline Verify: egress/task verification not run (ws2-offline-apply.json could not be parsed).'
-                    }
-                    else {
-                        $storedEgress = @()
-                        if ($auxPayload.PSObject.Properties['egress_block']) { $storedEgress = @($auxPayload.egress_block) }
-                        foreach ($storedRule in $storedEgress) {
-                            $auxCheck = Test-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -ValueName ([string]$storedRule.value_name) -ExpectedData ([string]$storedRule.expected_string) -NormalizeRunTag
-                            if (-not $auxCheck.Passed) { $auxFailed++ }
-                            Write-Host ("  egress " + [string]$storedRule.id + " (" + [string]$storedRule.value_name + ") passed=" + [bool]$auxCheck.Passed)
-                        }
-                        if ($storedEgress.Count -gt 0) {
-                            Write-Host ("WS2 offline Verify: " + $storedEgress.Count + " egress block rule(s) reread with run tags normalized across invocations.")
-                        }
-                        if ($auxPayload.PSObject.Properties['device_join_task'] -and $null -ne $auxPayload.device_join_task) {
-                            $storedTaskResult = [string]$auxPayload.device_join_task.result
-                            $taskFileV = Join-Path $ImageRoot 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
-                            $taskStateV = Get-OfflineTaskEnabledState -TaskFile $taskFileV
-                            if ($storedTaskResult -eq 'AppliedOffline') {
-                                if ($taskStateV -eq 'false') {
-                                    Write-Host '  task Automatic-Device-Join: disabled state confirmed in the image.'
-                                }
-                                else {
-                                    $auxFailed++
-                                    Write-Host ("  task Automatic-Device-Join: apply recorded AppliedOffline but state=" + $taskStateV)
-                                }
-                            }
-                            elseif ($storedTaskResult -eq 'Blocked') {
-                                $auxFailed++
-                                Write-Host ("  task Automatic-Device-Join: apply recorded Blocked (" + [string]$auxPayload.device_join_task.reason + ")")
-                            }
-                            else {
-                                Write-Host ("  task Automatic-Device-Join: apply result " + $storedTaskResult + "; state=" + $taskStateV)
-                            }
-                        }
-                    }
+        else {
+            $auxApplyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
+            if (Test-Path -LiteralPath $auxApplyPath -PathType Leaf) {
+                $auxPayload = $null
+                try { $auxPayload = Get-Content -LiteralPath $auxApplyPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+                catch { $auxPayload = $null }
+                if ($null -eq $auxPayload) {
+                    Write-Host 'WS2 offline Verify: egress/task verification not run (ws2-offline-apply.json could not be parsed).'
                 }
                 else {
-                    Write-Host 'WS2 offline Verify: egress/task verification not run (no ws2-offline-apply.json in this -OutputDirectory; Verify must reuse the Apply OutputDirectory).'
+                    $storedEgress = @()
+                    if ($auxPayload.PSObject.Properties['egress_block']) { $storedEgress = @($auxPayload.egress_block) }
+                    foreach ($storedRule in $storedEgress) {
+                        $auxCheck = Test-OfflineEgressBlockRule -HiveName $script:SystemHiveName -ControlSet $controlSet -ValueName ([string]$storedRule.value_name) -ExpectedData ([string]$storedRule.expected_string) -NormalizeRunTag
+                        if (-not $auxCheck.Passed) { $auxFailed++ }
+                        Write-Host ("  egress " + [string]$storedRule.id + " (" + [string]$storedRule.value_name + ") passed=" + [bool]$auxCheck.Passed)
+                    }
+                    if ($storedEgress.Count -gt 0) {
+                        Write-Host ("WS2 offline Verify: " + $storedEgress.Count + " egress block rule(s) reread with run tags normalized across invocations.")
+                    }
+                    if ($auxPayload.PSObject.Properties['device_join_task'] -and $null -ne $auxPayload.device_join_task) {
+                        $storedTaskResult = [string]$auxPayload.device_join_task.result
+                        $taskFileV = Join-Path $ImageRoot 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+                        $taskStateV = Get-OfflineTaskEnabledState -TaskFile $taskFileV
+                        if ($storedTaskResult -eq 'AppliedOffline') {
+                            if ($taskStateV -eq 'false') {
+                                Write-Host '  task Automatic-Device-Join: disabled state confirmed in the image.'
+                            }
+                            else {
+                                $auxFailed++
+                                Write-Host ("  task Automatic-Device-Join: apply recorded AppliedOffline but state=" + $taskStateV)
+                            }
+                        }
+                        elseif ($storedTaskResult -eq 'Blocked') {
+                            $auxFailed++
+                            Write-Host ("  task Automatic-Device-Join: apply recorded Blocked (" + [string]$auxPayload.device_join_task.reason + ")")
+                        }
+                        else {
+                            Write-Host ("  task Automatic-Device-Join: apply result " + $storedTaskResult + "; state=" + $taskStateV)
+                        }
+                    }
                 }
             }
-            $failed = $failed + $auxFailed
-            if ($failed -gt 0) { $phaseExitCode = $ExitCode.VerifyUnresolved }
+            else {
+                Write-Host 'WS2 offline Verify: egress/task verification not run (no ws2-offline-apply.json in this -OutputDirectory; Verify must reuse the Apply OutputDirectory).'
+            }
         }
+        $failed = $failed + $auxFailed
+        if ($failed -gt 0) { $phaseExitCode = $ExitCode.VerifyUnresolved }
+    }
 
-        if ($Phase -eq 'Rollback') {
-            Write-Host 'WS2 offline Rollback: offline policy writes live only in the mounted image (prior values recorded in ws2-offline-apply.json Before/BeforeKind). Rollback = discard the mount (do not commit) or restore the verified working copy. No live endpoint artifact is rolled back; server-side enrollment cannot be recreated locally. Egress block values roll back by deleting the value names recorded under egress_block in ws2-offline-apply.json (pre-write state under egress_prestate); the Automatic-Device-Join task rolls back from its Automatic-Device-Join.xml.bak-<hash> copy beside the plan evidence.'
+    return $phaseExitCode
+}
+
+# ---------------------------------------------------------------------------
+# WS2 image transaction (spec 3.4): this run owns the working copy, the mount,
+# hive load/unload and commit or discard. Phases receive a handle.
+# ---------------------------------------------------------------------------
+function ConvertTo-WS2PortableJson {
+    # Evidence records the image and hive roles, not this run's temporary mount
+    # path and hive aliases, so the same image gives the same bytes and hash.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Json,
+        [Parameter(Mandatory = $true)][string] $MountPath,
+        [Parameter(Mandatory = $true)][string] $SystemHiveName,
+        [Parameter(Mandatory = $true)][string] $SoftwareHiveName
+    )
+    $paths = @($MountPath.TrimEnd('\'))
+    if (Test-Path -LiteralPath $MountPath) { $paths += (Get-Item -LiteralPath $MountPath -Force).FullName.TrimEnd('\') }
+    $portable = $Json
+    foreach ($path in @($paths | Select-Object -Unique)) {
+        $encoded = ConvertTo-Json -InputObject ([string]$path) -Compress
+        $portable = [regex]::Replace($portable, [regex]::Escape($encoded.Substring(1, $encoded.Length - 2)), '<image>', 'IgnoreCase')
+    }
+    return $portable.Replace($SystemHiveName, '<SYSTEM>').Replace($SoftwareHiveName, '<SOFTWARE>')
+}
+
+function Resolve-WS2WorkingCopyPath {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][string] $SourcePath
+    )
+    $full = [System.IO.Path]::GetFullPath((Get-FileSystemProviderPath -Path $Path))
+    if ([System.IO.Path]::GetExtension($full) -ine '.wim') { throw 'WorkingCopyPath must name a .wim output file. (ParamError)' }
+    if ([string]::Equals($full, $SourcePath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'WorkingCopyPath must differ from the source ImageFile. (ParamError)' }
+    if (Test-Path -LiteralPath $full) { throw "WorkingCopyPath already exists: '$full'. The script never overwrites an existing destination. (ParamError)" }
+    $parent = Split-Path -Parent $full
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) { throw "WorkingCopyPath parent directory does not exist: '$parent'. (ParamError)" }
+    Assert-NoReparsePointPath -Path $parent -Label 'WorkingCopyPath'
+    return $full
+}
+
+function Read-WS2ReviewedPlan {
+    # Pre-mount gate for Apply: refused before anything is copied or mounted.
+    [CmdletBinding()]
+    param(
+        [AllowEmptyString()][string] $PlanPath,
+        [AllowEmptyString()][string] $PlanHash,
+        [Parameter(Mandatory = $true)][string] $SourceSha256,
+        [Parameter(Mandatory = $true)][int] $Index
+    )
+    if ([string]::IsNullOrWhiteSpace($PlanPath) -or [string]::IsNullOrWhiteSpace($PlanHash)) {
+        throw 'Offline WS2 Apply requires both -PlanPath and -PlanHash from a reviewed Plan phase. (PhaseGate)'
+    }
+    if (-not (Test-Path -LiteralPath $PlanPath -PathType Leaf)) {
+        throw "Offline WS2 Apply plan file not found: '$PlanPath'. (PhaseGate)"
+    }
+    $actualPlanHash = Get-Sha256FileHex -Path $PlanPath
+    if ($actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant()) {
+        throw "Offline WS2 Plan hash mismatch (expected $PlanHash, got $actualPlanHash). Refusing Apply. (PlanHashMismatch)"
+    }
+    try { $reviewedPlan = Get-Content -LiteralPath $PlanPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw "Offline WS2 Apply could not parse the hash-verified plan: $($_.Exception.Message) (PhaseGate)" }
+    if ($reviewedPlan.Phase -ne 'Plan' -or $reviewedPlan.Target -ne 'mounted-image') {
+        throw 'Offline WS2 Apply refused a plan with a wrong phase or target. (PhaseGate)'
+    }
+    $planSource = $reviewedPlan.PSObject.Properties['SourceImageSha256']
+    $planIndex = $reviewedPlan.PSObject.Properties['ImageIndex']
+    if ($null -eq $planSource -or $null -eq $planIndex -or [string]$planSource.Value -ne $SourceSha256 -or [string]$planIndex.Value -ne [string]$Index) {
+        throw 'Offline WS2 Apply refused: the reviewed Plan was made from a different source image or index. (PhaseGate)'
+    }
+    # Spec section 8: refuse a plan whose component-class registry or coverage
+    # binding is absent or stale. (Slice CLASS-REGISTRY-PLANBIND-002.)
+    Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan
+    return $reviewedPlan
+}
+
+function Read-WS2TransactionRecord {
+    # Verify and Rollback are bound to what a recorded Apply actually did.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $EvidenceDirectory)
+    $recordPath = Join-Path $EvidenceDirectory 'ws2-offline-transaction.json'
+    if (-not (Test-Path -LiteralPath $recordPath -PathType Leaf)) {
+        throw "Offline WS2 requires ws2-offline-transaction.json from an Apply run in -OutputDirectory '$EvidenceDirectory'. (PhaseGate)"
+    }
+    try { $applied = Get-Content -LiteralPath $recordPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw "Offline WS2 transaction record is unreadable: $($_.Exception.Message) (PhaseGate)" }
+    foreach ($name in @('disposition', 'source_image_sha256', 'committed_image_sha256', 'image_index')) {
+        if ($null -eq $applied.PSObject.Properties[$name]) { throw "Offline WS2 transaction record lacks '$name'. (PhaseGate)" }
+    }
+    return $applied
+}
+
+function Assert-WS2TransactionHandle {
+    # ARCH-03: mandatory handle fields for the current stage.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Transaction,
+        [Parameter(Mandatory = $true)][string] $Phase
+    )
+    $required = @('TransactionId', 'OwningRunId', 'MountIdentity', 'MountPath', 'SourceImageIdentity', 'WorkingImageIdentity', 'IndexIdentity', 'HiveRecords', 'TransactionState', 'LifecycleStage')
+    if ($Phase -in @('Apply', 'Verify')) { $required += 'EvidenceDirectory' }
+    if ($Phase -eq 'Apply') { $required += @('PlanIdentity', 'ReviewedPlan', 'AuthorizationReference') }
+    $missing = @($required | Where-Object { -not $Transaction.Contains($_) -or [string]::IsNullOrWhiteSpace([string]$Transaction[$_]) })
+    if ($missing.Count -gt 0) { throw "Offline WS2 $Phase refused: the transaction handle lacks $($missing -join ', '). (PhaseGate)" }
+    if ([string]$Transaction['TransactionState'] -ne 'HivesLoaded' -or [string]$Transaction['LifecycleStage'] -ne $Phase) {
+        throw "Offline WS2 $Phase refused: the transaction is not ready for this phase. (PhaseGate)"
+    }
+    foreach ($hiveId in @('SYSTEM', 'SOFTWARE')) {
+        if (@($Transaction['HiveRecords'] | Where-Object { $_.HiveId -eq $hiveId -and $_.LoadStatus -eq 'Loaded' }).Count -ne 1) {
+            throw "Offline WS2 $Phase refused: the handle has no loaded $hiveId hive. (PhaseGate)"
         }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path ([string]$Transaction['MountPath']) 'Windows\System32\config\SYSTEM') -PathType Leaf)) {
+        throw "Offline WS2 $Phase refused: the handle's mount path holds no Windows image. (PhaseGate)"
+    }
+}
+
+function Assert-WS2MountDirectory {
+    # DISM needs an empty, ordinary directory; a filesystem root is never one.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Path)
+    if ([string]::Equals($Path, [System.IO.Path]::GetPathRoot($Path).TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'A filesystem root cannot be used as MountDir. (ParamError)' }
+    Assert-NoReparsePointPath -Path $Path -Label 'MountDir'
+    if (Test-Path -LiteralPath $Path) {
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        if (-not $item.PSIsContainer -or ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { throw 'MountDir must be a normal directory, not a file or reparse point. (ParamError)' }
+        if (@(Get-ChildItem -LiteralPath $Path -Force -ErrorAction Stop).Count -gt 0) { throw "MountDir '$Path' is not empty (DISM requires an empty mount directory). (ParamError)" }
+    }
+}
+
+function Invoke-WS2ImageTransaction {
+    # Returns the documented WS2 exit code. Native tool output goes to the host so
+    # it never becomes part of the return value.
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param([Parameter(Mandatory = $true)][System.Collections.IDictionary] $BoundParameters)
+
+    $request = @{ ImageFile = ''; Index = 0; WorkingCopyPath = ''; MountDir = ''; ReferenceSha256 = ''; Discard = $false }
+    $phaseParameters = @{}
+    foreach ($key in @($BoundParameters.Keys)) {
+        if ($request.ContainsKey($key)) { $request[$key] = $BoundParameters[$key] }
+        else { $phaseParameters[$key] = $BoundParameters[$key] }
+    }
+    $phase = [string]$phaseParameters['Phase']
+    $evidenceDirectory = [string]$phaseParameters['OutputDirectory']
+
+    try { Assert-Administrator }
+    catch { throw 'Offline WS2 requires an elevated PowerShell session (Run as administrator). (NotElevated)' }
+    Assert-WindowsHost
+    if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1 -or -not [Environment]::Is64BitProcess) {
+        throw 'Run in 64-bit Windows PowerShell 5.1 Desktop.'
+    }
+    Assert-NotWs1Parameters -BoundParameters $phaseParameters
+    foreach ($outputKey in @('OutputDirectory', 'PlanPath', 'LogPath')) {
+        if ($phaseParameters.ContainsKey($outputKey)) { Assert-NotMountedImagePath -Path ([string]$phaseParameters[$outputKey]) }
+    }
+    $source = [System.IO.Path]::GetFullPath((Resolve-Path -LiteralPath (Get-FileSystemProviderPath -Path ([string]$request['ImageFile'])) -ErrorAction Stop).ProviderPath)
+    if ([System.IO.Path]::GetExtension($source) -ine '.wim') { throw 'Offline WS2 services .wim files only; export ESD or split images first. (ParamError)' }
+    $index = [int]$request['Index']
+    if ($index -lt 1) { throw 'Offline WS2 requires -Index 1 or higher. (ParamError)' }
+    $egressRules = @()
+    if (-not [string]::IsNullOrWhiteSpace([string]$phaseParameters['EgressBlockListPath'])) {
+        $egressRules = @(Get-EgressBlockRulesFromList -ListPath ([string]$phaseParameters['EgressBlockListPath']))
+    }
+    $working = ''
+    if (-not [string]::IsNullOrWhiteSpace([string]$request['WorkingCopyPath'])) {
+        $working = Resolve-WS2WorkingCopyPath -Path ([string]$request['WorkingCopyPath']) -SourcePath $source
+    }
+    $commits = $phase -eq 'Apply' -and -not [bool]$request['Discard']
+    $disposition = if ($commits) { 'commit' } else { 'discard' }
+    $suppliedMount = [string]$request['MountDir']
+    # GetFullPath expands 8.3 segments (common in %TEMP%): DISM lists long paths.
+    $mountPath = if ($suppliedMount) { [System.IO.Path]::GetFullPath((Get-FileSystemProviderPath -Path $suppliedMount)).TrimEnd('\') } else { [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))) }
+    if ($suppliedMount) { Assert-WS2MountDirectory -Path $mountPath }
+
+    if ($WhatIfPreference) {
+        Show-IrWarning
+        Write-Host "WS2 offline preview: phase=$phase; source='$source' index=$index; would copy it to a new -WorkingCopyPath, mount the copy, load its hives under temporary aliases, run the $phase phase and $disposition. No hives loaded, no writes performed."
+        if ($egressRules.Count -gt 0) {
+            Write-Host ("WS2 offline preview: " + $egressRules.Count + " egress block rule(s) parsed from the supplied list; Apply would write them as outbound FirewallRules values after the reviewed plan binds them.")
+        }
+        else {
+            Write-Host 'WS2 offline preview: no egress block list supplied; zero firewall rules would be written.'
+        }
+        return 0
+    }
+
+    $sourceSha = Get-ServicerFileHash -Path $source
+    if (-not [string]::IsNullOrEmpty([string]$request['ReferenceSha256']) -and $sourceSha -ine [string]$request['ReferenceSha256']) {
+        throw "Source SHA-256 ($sourceSha) does not match -ReferenceSha256. (ParamError)"
+    }
+    if ($phase -in @('Apply', 'Verify', 'Rollback') -and [string]::IsNullOrWhiteSpace($evidenceDirectory)) {
+        throw "Offline WS2 $phase requires -OutputDirectory (the Apply evidence directory). (PhaseGate)"
+    }
+    if ($phase -in @('Verify', 'Rollback')) {
+        $applied = Read-WS2TransactionRecord -EvidenceDirectory $evidenceDirectory
+        if ($phase -eq 'Verify' -and ([string]$applied.disposition -ne 'Committed' -or [string]$applied.committed_image_sha256 -ne $sourceSha -or [string]$applied.image_index -ne [string]$index)) {
+            throw 'Offline WS2 Verify refused: -ImageFile/-Index is not the image the recorded Apply committed. (PhaseGate)'
+        }
+        if ($phase -eq 'Rollback' -and ([string]$applied.source_image_sha256 -ne $sourceSha -or [string]$applied.image_index -ne [string]$index)) {
+            throw 'Offline WS2 Rollback refused: -ImageFile/-Index is not the source of the recorded Apply, or it has changed. (PhaseGate)'
+        }
+    }
+    if ($phase -eq 'Rollback') {
+        Show-IrWarning
+        Write-Host "WS2 offline Rollback: offline policy writes live only in the mounted image of a committed working copy. The recorded source image is unchanged (SHA-256 $sourceSha). Rollback = use that source, or restore the verified working copy you made from it, and discard the serviced copy. No live endpoint artifact is rolled back, and server-side enrollment cannot be recreated locally. Nothing is mounted or modified."
+        Write-Host 'Undoing single changes inside the committed copy is a manual step. Egress block values roll back by deleting the value names recorded under egress_block in ws2-offline-apply.json (pre-write state under egress_prestate); the Automatic-Device-Join task rolls back from the Automatic-Device-Join.xml.bak-<hash> copy beside the Apply evidence.'
+        return 0
+    }
+
+    if ([string]::IsNullOrEmpty($working)) {
+        throw 'Offline WS2 requires -WorkingCopyPath: a new .wim that the run copies, mounts and services; the source is never mounted. (ParamError)'
+    }
+    $reviewedPlan = $null
+    if ($phase -eq 'Apply') {
+        if (-not $phaseParameters['AuthorizeOfflineApply'] -or -not $phaseParameters['AuthorizeOfflinePolicyWrite']) {
+            throw 'Offline WS2 Apply refused: -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite are both required. (PhaseGate)'
+        }
+        $null = Get-WS2OfflineRiskGateSummary -OfflineRecoverySourceAvailable:([bool]$phaseParameters['OfflineRecoverySourceAvailable']) `
+            -RiskGateOverride:([bool]$phaseParameters['RiskGateOverride']) -RiskGateOverrideReason ([string]$phaseParameters['RiskGateOverrideReason']) -Enforce
+        $reviewedPlan = Read-WS2ReviewedPlan -PlanPath ([string]$phaseParameters['PlanPath']) -PlanHash ([string]$phaseParameters['PlanHash']) -SourceSha256 $sourceSha -Index $index
+    }
+    # Refuse an evidence collision before anything is copied or committed.
+    if (-not [string]::IsNullOrWhiteSpace($evidenceDirectory)) {
+        $evidenceNames = @{ Inventory = @('ws2-offline-inventory.json'); Plan = @('ws2-offline-inventory.json', 'ws2-offline-plan.json'); Apply = @('ws2-offline-apply.json', 'ws2-offline-transaction.json'); Verify = @() }
+        $marker = @{ Inventory = 'InventoryFailed'; Plan = 'PlanFailed'; Apply = 'ApplyFailed'; Verify = 'PhaseGate' }[$phase]
+        foreach ($name in $evidenceNames[$phase]) {
+            $existing = Join-Path $evidenceDirectory $name
+            if (Test-Path -LiteralPath $existing) { throw "Refusing to overwrite existing evidence file: '$existing'. Choose a fresh -OutputDirectory. ($marker)" }
+        }
+    }
+
+    Assert-WS2MountDirectory -Path $mountPath
+    if ((Get-DismMountedImageInfoText).IndexOf($mountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        throw "MountDir '$mountPath' is already listed by DISM as mounted. Inspect and recover that mount first. (ParamError)"
+    }
+    $volume = New-Object -TypeName System.IO.DriveInfo -ArgumentList ([System.IO.Path]::GetPathRoot($working))
+    $sourceBytes = (Get-Item -LiteralPath $source -Force -ErrorAction Stop).Length
+    if (-not $volume.IsReady -or $volume.AvailableFreeSpace -lt $sourceBytes) { throw "Not enough free space for the working copy: need $sourceBytes bytes. (ParamError)" }
+    $null = Resolve-ImageIndex -WimPath $source -RequestedIndex $index
+
+    if (-not $PSCmdlet.ShouldProcess("source '$source' (index $index) -> working copy '$working'", "WS2 $phase on a mounted copy, then $disposition")) {
+        Write-Host 'Operation declined; nothing was written.'
+        return 0
+    }
+    # One approval covers the transaction; cleanup must never prompt.
+    $ConfirmPreference = 'None'
+    if (-not [string]::IsNullOrWhiteSpace([string]$phaseParameters['LogPath'])) {
+        $logFull = Get-FileSystemProviderPath -Path ([string]$phaseParameters['LogPath'])
+        if (Test-Path -LiteralPath $logFull) { throw "LogPath already exists: '$logFull'. Choose a new log file. (ParamError)" }
+        if (-not (Test-Path -LiteralPath (Split-Path -Parent $logFull) -PathType Container)) { throw "Log directory does not exist for '$logFull'. (ParamError)" }
+        [System.IO.File]::Open($logFull, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read).Dispose()
+        $script:LogPathResolved = $logFull
+        Write-StatusLog 'Log started.'
+    }
+
+    $runId = New-HardeningRunId
+    $script:ServicingJournal = New-ServicingJournal -Path ($working + '.TRANSACTIONS.jsonl') -TransactionId ('TX-' + $runId) -SourcePath $source -SourceSha256 $sourceSha -WorkingCopyPath $working -Index $index -Confirm:$false
+    $mountAttempted = $false
+    $mounted = $false
+    $mountCreated = $false
+    $unmountAttempted = $false
+    $mountResidue = $false
+    $committed = $false
+    $phaseExit = 1
+    try {
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CopyWorkingImage' -RecordType 'IntentRecorded' -Intended 'WorkingCopyVerified' -Resources @($working) -Required
+        [System.IO.File]::Copy($source, $working, $false)
+        $workingSha = Get-ServicerFileHash -Path $working
+        if ($workingSha -cne $sourceSha) { throw "Working-copy SHA-256 mismatch for '$working'. Do not mount or use this copy." }
+        $script:ServicingJournal['WorkingCopy']['sha256'] = $workingSha
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CopyWorkingImage' -RecordType 'PostconditionVerified' -Observed 'WorkingCopyVerified'
+
+        if (-not (Test-Path -LiteralPath $mountPath)) {
+            [System.IO.Directory]::CreateDirectory($mountPath) | Out-Null
+            $mountCreated = $true
+        }
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'IntentRecorded' -Intended 'Mounted' -Resources @($mountPath) -Required
+        $mountAttempted = $true
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'ExecutionStarted' -Resources @($mountPath)
+        Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Mount-Image', "/ImageFile:`"$working`"", "/Index:$index", "/MountDir:`"$mountPath`"", '/Optimize', '/CheckIntegrity') -Description 'DISM /Mount-Image' | Out-Host
+        $mounted = $true
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'OutcomeObserved' -Observed 'Mounted' -Resources @($mountPath)
+
+        $systemHiveFile = Join-Path $mountPath 'Windows\System32\config\SYSTEM'
+        $softwareHiveFile = Join-Path $mountPath 'Windows\System32\config\SOFTWARE'
+        if (-not (Test-Path -LiteralPath $systemHiveFile -PathType Leaf) -or -not (Test-Path -LiteralPath $softwareHiveFile -PathType Leaf)) {
+            throw "The mounted image has no SYSTEM and SOFTWARE hives. The index is not a Windows OS image. (ParamError)"
+        }
+        Mount-OfflineHive -HiveName $script:SystemHiveName -HiveFile $systemHiveFile -Confirm:$false | Out-Host
+        Mount-OfflineHive -HiveName $script:SoftwareHiveName -HiveFile $softwareHiveFile -Confirm:$false | Out-Host
+
+        $registryHash = $null
+        $firmwareHash = $null
+        try {
+            $binding = Get-WS2PlanRegistryBinding
+            $registryHash = $binding.ClassRegistrySha256
+            $firmwareHash = $binding.FirmwareCatalogueSha256
+        }
+        catch { Write-StatusLog "Registry binding unavailable for the handle: $($_.Exception.Message)" -Level Warning }
+        $handle = [ordered]@{
+            TransactionId          = 'TX-' + $runId
+            OwningRunId            = $runId
+            MountIdentity          = "$mountPath#$index"
+            MountPath              = $mountPath
+            SourceImageIdentity    = @{ Path = $source; Sha256 = $sourceSha }
+            WorkingImageIdentity   = @{ Path = $working; Sha256 = $workingSha }
+            IndexIdentity          = @{ Index = $index }
+            ImageMetadata          = $null
+            HiveRecords            = @(
+                @{ HiveId = 'SYSTEM'; OriginalPath = $systemHiveFile; TemporaryName = $script:SystemHiveName; LoadStatus = 'Loaded' }
+                @{ HiveId = 'SOFTWARE'; OriginalPath = $softwareHiveFile; TemporaryName = $script:SoftwareHiveName; LoadStatus = 'Loaded' }
+            )
+            EvidenceDirectory      = $evidenceDirectory
+            RegistryHash           = $registryHash
+            CatalogueHash          = $null
+            FirmwareCatalogueHash  = $firmwareHash
+            AuthorizationReference = if ($phase -eq 'Apply') { 'operator switches -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite' } else { $null }
+            TransactionState       = 'HivesLoaded'
+            LifecycleStage         = $phase
+            PlanIdentity           = [string]$phaseParameters['PlanHash']
+            ReviewedPlan           = $reviewedPlan
+        }
+        $phaseOutput = @(Invoke-WS2OfflineRemediation -BoundParameters $phaseParameters -Transaction $handle @phaseParameters)
+        if ($phaseOutput.Count -gt 1) { $phaseOutput[0..($phaseOutput.Count - 2)] | Out-Host }
+        $phaseExit = [int]$phaseOutput[-1]
+
+        Dismount-OfflineHive -HiveName $script:SoftwareHiveName -Confirm:$false | Out-Host
+        Dismount-OfflineHive -HiveName $script:SystemHiveName -Confirm:$false | Out-Host
+
+        if ($commits -and $phaseExit -eq 0) {
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CommitImage' -RecordType 'IntentRecorded' -Intended 'Committed' -Resources @($working) -Required
+            $unmountAttempted = $true
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CommitImage' -RecordType 'ExecutionStarted' -Resources @($working)
+            Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$mountPath`"", '/Commit', '/CheckIntegrity') -Description 'DISM /Unmount-Image /Commit' | Out-Host
+            $mounted = $false
+            $committed = $true
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CommitImage' -RecordType 'OutcomeObserved' -Observed 'Committed' -Resources @($working)
+        }
+        else {
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage' -RecordType 'IntentRecorded' -Intended 'Discarded' -Resources @($mountPath)
+            $unmountAttempted = $true
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage' -RecordType 'ExecutionStarted' -Resources @($mountPath)
+            Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$mountPath`"", '/Discard') -Description 'DISM /Unmount-Image /Discard' | Out-Host
+            $mounted = $false
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage' -RecordType 'OutcomeObserved' -Observed 'Discarded'
+        }
+        if ((Get-DismMountedImageInfoText).IndexOf($mountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            $mountResidue = $true
+            throw "DISM still lists '$mountPath' after unmount; preserving it for manual recovery."
+        }
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'UnmountImage' -RecordType 'PostconditionVerified' -Observed 'MountReleased' -Resources @($mountPath)
+
+        $finalSha = Get-ServicerFileHash -Path $working
+        $finalState = if ($committed) { 'Committed' } else { 'Discarded' }
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'Transaction' -RecordType 'OutcomeCommitted' -Observed $finalState -Resources @($finalSha)
+        if ($phase -eq 'Apply') {
+            $applyRecord = [ordered]@{
+                schema                 = 'ws2-offline-transaction/1'
+                transaction_id         = 'TX-' + $runId
+                disposition            = $finalState
+                source_image_sha256    = $sourceSha
+                image_index            = $index
+                plan_sha256            = [string]$phaseParameters['PlanHash']
+                committed_image_path   = if ($committed) { $working } else { $null }
+                committed_image_sha256 = if ($committed) { $finalSha } else { $null }
+                journal_path           = $script:ServicingJournal['Path']
+            }
+            $recordPath = Join-Path $evidenceDirectory 'ws2-offline-transaction.json'
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'PublishTransactionRecord' -RecordType 'IntentRecorded' -Intended 'Published' -Resources @($recordPath)
+            try { $null = Write-NewReportFile -Path $recordPath -Json ($applyRecord | ConvertTo-Json -Depth 4) }
+            catch {
+                Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'PublishTransactionRecord' -RecordType 'OutcomeObserved' -Observed 'PublicationFailed' -Resources @($recordPath)
+                $reason = $_.Exception.Message -replace '\s*\(ParamError\)', ''
+                throw "Offline WS2 Apply: the working copy '$working' was $($finalState.ToUpperInvariant()) (SHA-256 $finalSha), but its transaction record was not written: $reason Keep the journal '$($script:ServicingJournal['Path'])'; Verify and Rollback cannot be bound to this run. (ApplyFailed)"
+            }
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'PublishTransactionRecord' -RecordType 'PostconditionVerified' -Observed 'Published' -Resources @($recordPath)
+        }
+        Write-Host "WS2 offline ${phase}: $finalState working copy '$working' (SHA-256 $finalSha). Journal: $($script:ServicingJournal['Path'])"
     }
     finally {
-        $offlineSysHive = $script:SystemHiveName
-        $offlineSwHive = $script:SoftwareHiveName
-        try { Dismount-OfflineHive -HiveName $offlineSysHive -Confirm:$false -AllowMissing } catch { Write-StatusLog "Cleanup warning (offline SYSTEM hive): $($_.Exception.Message)" -Level Warning }
-        try { Dismount-OfflineHive -HiveName $offlineSwHive -Confirm:$false -AllowMissing } catch { Write-StatusLog "Cleanup warning (offline SOFTWARE hive): $($_.Exception.Message)" -Level Warning }
-        [System.GC]::Collect()
-        [System.GC]::WaitForPendingFinalizers()
+        if ($script:SystemHiveLoaded) {
+            try { Dismount-OfflineHive -HiveName $script:SystemHiveName -AllowMissing -Confirm:$false | Out-Host }
+            catch { Write-StatusLog "Cleanup warning (offline SYSTEM hive): $($_.Exception.Message)" -Level Warning }
+        }
+        if ($script:SoftwareHiveLoaded) {
+            try { Dismount-OfflineHive -HiveName $script:SoftwareHiveName -AllowMissing -Confirm:$false | Out-Host }
+            catch { Write-StatusLog "Cleanup warning (offline SOFTWARE hive): $($_.Exception.Message)" -Level Warning }
+        }
+        if ($mountAttempted -and -not $mounted -and -not $unmountAttempted) {
+            # A failed or interrupted DISM call may still leave the image mounted.
+            try { $mounted = (Get-DismMountedImageInfoText).IndexOf($mountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 }
+            catch { Write-StatusLog "Cleanup warning: mount state unknown: $($_.Exception.Message)" -Level Warning }
+        }
+        if ($mounted) {
+            if ($script:SystemHiveLoaded -or $script:SoftwareHiveLoaded) {
+                Write-StatusLog "Cleanup: a hive is still loaded; leaving '$mountPath' mounted for manual recovery." -Level Warning
+            }
+            elseif ($unmountAttempted) {
+                Write-StatusLog "Cleanup: DISM commit or discard did not complete; the image state is uncertain. Inspect DISM /Get-MountedImageInfo for '$mountPath'; do not use the working copy until it is recovered." -Level Warning
+            }
+            else {
+                try {
+                    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage (cleanup)' -RecordType 'IntentRecorded' -Intended 'Discarded' -Resources @($mountPath)
+                    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage (cleanup)' -RecordType 'ExecutionStarted' -Resources @($mountPath)
+                    Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$mountPath`"", '/Discard') -Description 'DISM /Unmount-Image /Discard (cleanup)' | Out-Host
+                    $mounted = $false
+                    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage (cleanup)' -RecordType 'OutcomeObserved' -Observed 'Discarded'
+                }
+                catch { Write-StatusLog "Cleanup warning: discard failed; inspect DISM /Get-MountedImageInfo for '$mountPath': $($_.Exception.Message)" -Level Warning }
+            }
+        }
+        if ($mountCreated -and -not $mounted -and -not $mountResidue -and (Test-Path -LiteralPath $mountPath)) {
+            try { [System.IO.Directory]::Delete($mountPath, $false) }
+            catch { Write-StatusLog "Cleanup warning: could not remove mount dir '$mountPath': $($_.Exception.Message)" -Level Warning }
+        }
+        $script:ServicingJournal = $null
     }
-    return $phaseExitCode
+    return $phaseExit
 }
 
 # OOBE unattend answers (opt-in -SetOobeUnattendAnswers; 21st increment). Evidence:
@@ -9153,7 +9550,7 @@ if ($MyInvocation.InvocationName -ne '.') {
         # (review P1-2). Unmarked failures stay exit 1 with the message on stderr.
         $ws2Exit = 0
         try {
-            $ws2Exit = Invoke-WS2OfflineRemediation -BoundParameters $offlineParameters @offlineParameters
+            $ws2Exit = Invoke-WS2ImageTransaction -BoundParameters $offlineParameters
             if ($null -eq $ws2Exit) { $ws2Exit = 0 }
         }
         catch {
@@ -9173,7 +9570,7 @@ if ($MyInvocation.InvocationName -ne '.') {
         exit ([int]$ws2Exit)
     }
     if ([string]::IsNullOrEmpty($ImageFile)) {
-        Write-Host 'No operation requested. Use -ImageRoot <mounted-WIM-root> -Phase Inventory -WhatIf for offline WS2 preview, or -ImageFile <path> -Index 1 -WhatIf for WS1 preview; no endpoint or image was accessed.'
+        Write-Host 'No operation requested. Use -ImageFile <path> -Index 1 -Phase Inventory -WhatIf for offline WS2 preview, or -ImageFile <path> -Index 1 -WhatIf for WS1 preview; no endpoint or image was accessed.'
         return
     }
 try {
@@ -9531,10 +9928,11 @@ try {
     # Choose a unique mount path in memory and refuse a stale DISM mount before
     # creating any log, manifest, working copy, backup, or directory.
     if (-not [string]::IsNullOrEmpty($MountDir)) {
-        $script:MountDirPath = (Get-FileSystemProviderPath -Path $MountDir).TrimEnd('\')
+        $script:MountDirPath = [System.IO.Path]::GetFullPath((Get-FileSystemProviderPath -Path $MountDir)).TrimEnd('\')
     }
     else {
-        $tempRoot = [System.IO.Path]::GetTempPath()
+        # GetFullPath expands 8.3 segments (common in %TEMP%): DISM lists long paths.
+        $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
         $script:MountDirPath = Join-Path $tempRoot ([System.Guid]::NewGuid().ToString())
     }
     Assert-NoReparsePointPath -Path $script:MountDirPath -Label 'MountDir'
@@ -9597,12 +9995,16 @@ try {
     # Copy only after output/log/manifest paths have been validated and reserved.
     # CreateNew semantics are provided by File.Copy(..., false); never overwrite.
     if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) {
+        $script:ServicingJournal = New-ServicingJournal -Path ($script:WorkingCopyPathResolved + '.TRANSACTIONS.jsonl') -TransactionId ('TX-' + $runId) -SourcePath $script:SourceImageFile -SourceSha256 $script:SourceSha256 -WorkingCopyPath $script:WorkingCopyPathResolved -Index $resolvedIndex -Confirm:$false
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CopyWorkingImage' -RecordType 'IntentRecorded' -Intended 'WorkingCopyVerified' -Resources @($script:WorkingCopyPathResolved) -Required
         [System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)
         $workingCopyHash = (Get-ServicerFileHash -Path $script:WorkingCopyPathResolved)
         if ($script:SourceSha256 -cne $workingCopyHash) {
             throw "Working-copy SHA-256 mismatch for '$($script:WorkingCopyPathResolved)'. Do not mount or use this copy; preserve it for investigation."
         }
         $script:WorkingCopyHashVerified = $true
+        if ($script:ServicingJournal) { $script:ServicingJournal['WorkingCopy']['sha256'] = $workingCopyHash }
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CopyWorkingImage' -RecordType 'PostconditionVerified' -Observed 'WorkingCopyVerified'
         $ImageFile = $script:WorkingCopyPathResolved
         Write-StatusLog "Working copy created and hash-verified against source: '$ImageFile'."
     }
@@ -9612,10 +10014,12 @@ try {
         $backupPath = "$ImageFile.bak"
         # File.Copy without overwrite fails if the destination exists, including
         # if it appears between a pre-check and the copy. Never truncate it.
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CreateBackup' -RecordType 'IntentRecorded' -Intended 'BackupVerified' -Resources @($backupPath) -Required
         [System.IO.File]::Copy($ImageFile, $backupPath, $false)
         # Compare against the source SHA-256 computed at validation time (Part 11 step 1).
         $backupHash = (Get-ServicerFileHash -Path $backupPath)
         if ($script:SourceSha256 -cne $backupHash) { throw "Backup hash mismatch: '$backupPath'. Do not use it; investigate before retrying." }
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CreateBackup' -RecordType 'PostconditionVerified' -Observed 'BackupVerified' -Resources @($backupPath)
         Write-StatusLog "Backup created and SHA-256 matched source: '$backupPath'." -Level Success
     }
 
@@ -9702,10 +10106,13 @@ try {
     if (-not [string]::IsNullOrEmpty($script:ScratchDirPath)) {
         $mountArgs += "/ScratchDir:`"$($script:ScratchDirPath)`""
     }
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'IntentRecorded' -Intended 'Mounted' -Resources @($script:MountDirPath) -Required
     $script:MountAttempted = $true
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'ExecutionStarted' -Resources @($script:MountDirPath)
     Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList $mountArgs -Description 'DISM /Mount-Image'
     $script:Mounted = $true
     $script:MountAttempted = $false
+    Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'MountImage' -RecordType 'OutcomeObserved' -Observed 'Mounted' -Resources @($script:MountDirPath)
     Write-StatusLog 'Image mounted successfully.' -Level Success
 
     if ($script:Mounted) {
@@ -12693,21 +13100,27 @@ try {
     if ($script:Mounted) {
         $doCommit = (-not $Discard) -and (-not $WhatIfPreference)
         if ($doCommit) {
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CommitImage' -RecordType 'IntentRecorded' -Intended 'Committed' -Resources @($ImageFile) -Required
             $script:CommitAttempted = $true
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CommitImage' -RecordType 'ExecutionStarted' -Resources @($ImageFile)
             Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Commit', '/CheckIntegrity') -Description 'DISM /Unmount-Image /Commit'
             $script:Committed = $true
             $script:CommitAttempted = $false
             $script:Mounted = $false
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CommitImage' -RecordType 'OutcomeObserved' -Observed 'Committed' -Resources @($ImageFile)
             Write-StatusLog 'Changes committed to WIM.' -Level Success
         }
         else {
             $reason = if ($WhatIfPreference) { 'WhatIf' } else { '-Discard' }
             Write-StatusLog "Unmount reason: $reason (no commit in this path)." -Level Verbose
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage' -RecordType 'IntentRecorded' -Intended 'Discarded' -Resources @($script:MountDirPath)
             $script:DiscardAttempted = $true
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage' -RecordType 'ExecutionStarted' -Resources @($script:MountDirPath)
             Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Discard') -Description 'DISM /Unmount-Image /Discard'
             $script:Mounted = $false
             $script:DiscardAttempted = $false
             $script:DiscardCompleted = $true
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage' -RecordType 'OutcomeObserved' -Observed 'Discarded'
             Write-StatusLog 'DISM reported successful discard; verify the WIM before use.' -Level Success
         }
     }
@@ -12738,6 +13151,7 @@ try {
             $script:MountResidueDetected = $true
             throw "DISM still lists mount path '$($script:MountDirPath)' after unmount. Preserving it for manual recovery."
         }
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'UnmountImage' -RecordType 'PostconditionVerified' -Observed 'MountReleased' -Resources @($script:MountDirPath)
         Write-StatusLog 'DISM /Get-MountedImageInfo confirms the servicing mount is no longer listed.' -Level Success
     }
 
@@ -12757,6 +13171,11 @@ try {
         catch {
             Write-StatusLog "Could not compute final image SHA-256: $($_.Exception.Message)" -Level Warning
         }
+    }
+
+    if ($script:Committed -or $script:DiscardCompleted) {
+        $disposition = if ($script:Committed) { 'Committed' } else { 'Discarded' }
+        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'Transaction' -RecordType 'OutcomeCommitted' -Observed $disposition -Resources @([string]$script:FinalImageSha256)
     }
 
     # --- Opt-in compressed export (spec section 3 step 12): after a successful
@@ -12820,11 +13239,14 @@ finally {
         if ($script:Mounted -and -not $script:MountResidueDetected -and -not $script:CommitAttempted -and -not $script:DiscardAttempted -and -not ($script:SystemHiveLoaded -or $script:SoftwareHiveLoaded) -and -not $script:DefaultUserHiveLoaded) {
             Write-StatusLog 'Cleanup: image still mounted after failure — attempting DISCARD unmount (never commit partial work) ...' -Level Warning
             try {
+                Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage (cleanup)' -RecordType 'IntentRecorded' -Intended 'Discarded' -Resources @($script:MountDirPath)
                 $script:DiscardAttempted = $true
+                Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage (cleanup)' -RecordType 'ExecutionStarted' -Resources @($script:MountDirPath)
                 Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', "/MountDir:`"$($script:MountDirPath)`"", '/Discard') -Description 'DISM /Unmount-Image /Discard (cleanup)'
                 $script:Mounted = $false
                 $script:DiscardAttempted = $false
                 $script:DiscardCompleted = $true
+                Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage (cleanup)' -RecordType 'OutcomeObserved' -Observed 'Discarded'
                 Write-StatusLog 'Cleanup discard succeeded.' -Level Success
             }
             catch {
@@ -12962,6 +13384,7 @@ finally {
                     image_file                = $ImageFile
                     image_index               = $resolvedIndex
                     source_sha256             = $script:SourceSha256
+                    transaction_journal       = if ($script:ServicingJournal) { $script:ServicingJournal['Path'] } else { $null }
                     reference_sha256          = $refSha
                     reference_hash_status     = if ($null -eq $refSha) { 'no reference hash' } else { 'operator-supplied-reference' }
                     source_authenticity_claim = if ($null -eq $refSha) { 'none (no reference hash supplied)' } elseif ($script:SourceSha256 -and ($script:SourceSha256.ToUpperInvariant() -eq $refSha)) { 'matches operator-supplied reference only (not vendor-authenticated unless sourced from vendor)' } else { 'mismatch or unverified against reference' }

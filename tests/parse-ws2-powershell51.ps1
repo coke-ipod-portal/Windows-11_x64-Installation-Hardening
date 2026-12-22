@@ -57,7 +57,9 @@ $canonicalMarkers = @(
     'function Invoke-WS2OfflineRemediation'
     'Get-OfflineEnrollmentInventory'
     'Offline WS2 Apply requires both -PlanPath and -PlanHash'
-    'Dismount-OfflineHive -HiveName $offlineSysHive'
+    'function Invoke-WS2ImageTransaction'
+    'Dismount-OfflineHive -HiveName $script:SystemHiveName -AllowMissing'
+    'Dismount-OfflineHive -HiveName $script:SoftwareHiveName -AllowMissing'
     'New-WimServicerFirstBootPayload'
 )
 

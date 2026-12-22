@@ -1,24 +1,23 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    WS2 CLI end-to-end smoke (review P4-13): real script CLI per phase with -WhatIf
-    and every WS2 parameter, asserting the documented exit codes.
+    WS2 CLI exit-code smoke (review P4-13): the real script CLI as a child
+    process, asserting the documented exit codes.
 
 .DESCRIPTION
-    Runs WIM-Servicer-2.0.0.ps1 as a CHILD POWERSHELL PROCESS for each WS2 phase
-    against a synthetic mounted-image fixture (dummy SYSTEM/SOFTWARE files), so the
-    process exit code - not a PowerShell return value - is what gets asserted:
+    Runs WIM-Servicer-2.0.0.ps1 against placeholder files that are not real
+    images, so nothing can be mounted:
 
-      * Inventory/Plan/Apply/Verify/Rollback previews with the full WS2 parameter
-        set        -> 0
-      * missing ImageRoot, drive-root ImageRoot, live C:\Windows ImageRoot,
-        fixture without hives, malformed egress list                -> 10 / nonzero
-      * WS1-only parameters on the WS2 invocation -> nonzero (parameter binding
-        rejects them before the script body; they can never trigger a code path)
+      * -WhatIf previews of all five phases with the full WS2 parameter set -> 0
+      * missing or removed parameters and WS1-only parameters (refused by
+        parameter binding)                                                  -> 1
+      * bad source, index, working copy, mount dir or egress list           -> 10
+      * real runs refused by a phase gate or plan hash before anything is
+        copied                                                              -> 12, 13
+      * Rollback against a crafted transaction record                       -> 0 / 12
 
-    No hive is ever loaded (all successful cases are -WhatIf; refusal cases stop
-    before hive loading). Elevated context required (CI runner is admin).
-    Exit 0 = all assertions passed; exit 1 = failures listed on stderr.
+    The servicing path itself runs in tests/ws2-transaction-e2e.ps1.
+    Elevated context required (CI runner is admin). Throws on any mismatch.
 #>
 $ErrorActionPreference = 'Continue'
 
@@ -37,7 +36,7 @@ function Invoke-SmokeCase {
         [Parameter(Mandatory = $true)][string[]] $Argv,
         [Parameter(Mandatory = $true)][int[]] $Expected
     )
-    $captured = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @Argv 2>&1 | Out-String)
+    $captured = (& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $scriptPath @Argv 2>&1 | Out-String)
     $code = $LASTEXITCODE
     if ($Expected -notcontains [int]$code) {
         # Include the child's tail so the CI annotation shows the real refusal
@@ -52,82 +51,101 @@ function Invoke-SmokeCase {
     }
 }
 
-# --- fixture: a fake mounted Windows root with dummy hive files ---
-$fxRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('ws2smoke-' + [guid]::NewGuid().ToString('N'))
-$configDir = Join-Path $fxRoot 'Windows\System32\config'
-New-Item -ItemType Directory -Path $configDir -Force | Out-Null
-Set-Content -LiteralPath (Join-Path $configDir 'SYSTEM') -Value 'smoke-dummy-system-hive' -Encoding ASCII
-Set-Content -LiteralPath (Join-Path $configDir 'SOFTWARE') -Value 'smoke-dummy-software-hive' -Encoding ASCII
-$noHiveRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('ws2smoke-empty-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path (Join-Path $noHiveRoot 'Windows') -Force | Out-Null
+function Get-Sha256 {
+    param([string] $Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { return ([System.BitConverter]::ToString($sha.ComputeHash([System.IO.File]::ReadAllBytes($Path))) -replace '-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
 
-# Evidence/plan/log paths must live OUTSIDE the fixture root: WS2 correctly
-# refuses output paths whose ancestors contain Windows\System32 (they would be
-# writes into the mounted image), and that refusal is unmarked -> exit 1.
-$workRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('ws2smoke-work-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
-$outDir = Join-Path $workRoot 'out'
-$planPath = Join-Path $workRoot 'plan.json'
-$logPath = Join-Path $workRoot 'ws2.log'
-$invPath = Join-Path $workRoot 'inventory.json'
-$egressPath = Join-Path $workRoot 'egress.json'
-Set-Content -LiteralPath $egressPath -Encoding ASCII -Value '[{"id":"smoke1","remote_addresses":["198.51.100.1"],"evidence":"ws2 cli smoke fixture"}]'
-$badEgressPath = Join-Path $workRoot 'egress-bad.json'
-Set-Content -LiteralPath $badEgressPath -Encoding ASCII -Value 'this is not json'
-$planHash = ('ab' * 32)
+# --- fixtures: placeholder files, never a mountable image ---
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ('ws2smoke-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $work | Out-Null
+$source = Join-Path $work 'source.wim'
+Set-Content -LiteralPath $source -Value 'smoke placeholder, not an image' -Encoding ASCII
+$sourceSha = Get-Sha256 $source
+$esd = Join-Path $work 'source.esd'
+Set-Content -LiteralPath $esd -Value 'smoke placeholder' -Encoding ASCII
+$existing = Join-Path $work 'existing.wim'
+Set-Content -LiteralPath $existing -Value 'already there' -Encoding ASCII
+$fullMount = Join-Path $work 'full-mount'
+New-Item -ItemType Directory -Path $fullMount | Out-Null
+Set-Content -LiteralPath (Join-Path $fullMount 'file.txt') -Value 'not empty' -Encoding ASCII
+$egress = Join-Path $work 'egress.json'
+Set-Content -LiteralPath $egress -Encoding ASCII -Value '[{"id":"smoke1","remote_addresses":["198.51.100.1"],"evidence":"ws2 cli smoke fixture"}]'
+$badEgress = Join-Path $work 'egress-bad.json'
+Set-Content -LiteralPath $badEgress -Encoding ASCII -Value 'this is not json'
+$plan = Join-Path $work 'plan.json'
+Set-Content -LiteralPath $plan -Encoding ASCII -Value '{}'
+$zeroHash = ('0' * 64)
+$working = Join-Path $work 'serviced.wim'
+$evidence = Join-Path $work 'evidence'
 
-$common = @(
-    '-SystemHiveName', 'SMOKESYS',
-    '-SoftwareHiveName', 'SMOKESOFT',
-    '-OutputDirectory', $outDir,
-    '-PlanPath', $planPath,
-    '-PlanHash', $planHash,
-    '-LogPath', $logPath,
+$image = @('-ImageFile', $source, '-Index', '1')
+$preview = $image + @(
+    '-WorkingCopyPath', $working,
+    '-MountDir', (Join-Path $work 'mount'),
+    '-ReferenceSha256', $sourceSha,
+    '-OutputDirectory', $evidence,
+    '-PlanPath', $plan,
+    '-PlanHash', $zeroHash,
+    '-LogPath', (Join-Path $work 'ws2.log'),
+    '-InventoryPath', (Join-Path $work 'inventory.json'),
     '-SkipCertificateInventory',
     '-OfflineRecoverySourceAvailable',
     '-RiskGateOverride', '-RiskGateOverrideReason', 'DisposableLab',
-    '-EgressBlockListPath', $egressPath,
-    '-InventoryPath', $invPath,
+    '-EgressBlockListPath', $egress,
+    '-Discard',
     '-Confirm'
 )
 
 # 1) every phase preview with the full WS2 parameter set -> 0
 foreach ($phase in @('Inventory', 'Plan', 'Apply', 'Verify', 'Rollback')) {
-    Invoke-SmokeCase -Name "phase-$phase-full-params-whatif" -Expected @(0) -Argv (@('-ImageRoot', $fxRoot, '-Phase', $phase, '-WhatIf') + $common)
+    Invoke-SmokeCase -Name "phase-$phase-full-params-whatif" -Expected @(0) -Argv (@('-Phase', $phase, '-WhatIf') + $preview)
 }
 
-# 2) parameter refusals -> documented codes.
-#    missing -ImageRoot is refused by PowerShell parameter binding itself
-#    (Mandatory = $true on the OfflineRemediation set) before any script code
-#    runs, so -File exits with the generic 1 - the same class as the WS1-only
-#    binding rejections below, not a script-thrown ParamError (10).
-Invoke-SmokeCase -Name 'missing-ImageRoot' -Expected @(1) -Argv (@('-Phase', 'Inventory', '-WhatIf'))
-Invoke-SmokeCase -Name 'drive-root-ImageRoot' -Expected @(10) -Argv (@('-ImageRoot', 'C:\', '-Phase', 'Inventory', '-WhatIf'))
-Invoke-SmokeCase -Name 'live-Windows-ImageRoot' -Expected @(10) -Argv (@('-ImageRoot', $env:SystemRoot, '-Phase', 'Inventory', '-WhatIf'))
-Invoke-SmokeCase -Name 'fixture-without-hives' -Expected @(10) -Argv (@('-ImageRoot', $noHiveRoot, '-Phase', 'Inventory', '-WhatIf'))
-
-# 3) malformed egress list is refused before any preview return (nonzero).
-#    Built without the common -EgressBlockListPath so the refusal comes from
-#    list validation, not a duplicate-parameter binding error.
-$commonNoEgress = @($common)
-for ($i = 0; $i -lt $commonNoEgress.Count; $i++) {
-    if ($commonNoEgress[$i] -eq '-EgressBlockListPath') {
-        $commonNoEgress = @($commonNoEgress[0..$i]) + @($commonNoEgress[($i + 2)..($commonNoEgress.Count - 1)])
-        break
-    }
+# 2) parameter binding refusals (before any script code) -> 1
+Invoke-SmokeCase -Name 'missing-ImageFile' -Expected @(1) -Argv @('-Phase', 'Inventory', '-Index', '1', '-WhatIf')
+Invoke-SmokeCase -Name 'missing-Index' -Expected @(1) -Argv @('-Phase', 'Inventory', '-ImageFile', $source, '-WhatIf')
+Invoke-SmokeCase -Name 'nonexistent-ImageFile' -Expected @(1) -Argv @('-Phase', 'Inventory', '-ImageFile', (Join-Path $work 'none.wim'), '-Index', '1', '-WhatIf')
+Invoke-SmokeCase -Name 'removed-ImageRoot' -Expected @(1) -Argv (@('-Phase', 'Inventory', '-ImageRoot', $work, '-WhatIf') + $image)
+foreach ($ws1Only in @('-KitchenSink', '-Force', '-SkipEdge', '-Backup')) {
+    Invoke-SmokeCase -Name "WS1-only-$ws1Only" -Expected @(1) -Argv (@('-Phase', 'Inventory', $ws1Only, '-WhatIf') + $image)
 }
-Invoke-SmokeCase -Name 'malformed-egress-list' -Expected @(1, 10) -Argv (@('-ImageRoot', $fxRoot, '-Phase', 'Inventory', '-WhatIf', '-EgressBlockListPath', $badEgressPath) + $commonNoEgress)
 
-# 4) WS1-only parameters on a WS2 invocation: parameter binding refuses them
-#    (nonzero, script body never runs). Exact code is a binding error, not a
-#    documented WS2 code - assert only that it can never be a silent success.
-Invoke-SmokeCase -Name 'WS1-KitchenSink-on-WS2' -Expected @(1) -Argv (@('-ImageRoot', $fxRoot, '-Phase', 'Inventory', '-KitchenSink', '-WhatIf'))
-Invoke-SmokeCase -Name 'WS1-Force-on-WS2' -Expected @(1) -Argv (@('-ImageRoot', $fxRoot, '-Phase', 'Inventory', '-Force', '-WhatIf'))
+# 3) script refusals on a preview -> 10
+Invoke-SmokeCase -Name 'source-not-wim' -Expected @(10) -Argv @('-Phase', 'Inventory', '-ImageFile', $esd, '-Index', '1', '-WhatIf')
+Invoke-SmokeCase -Name 'index-zero' -Expected @(10) -Argv @('-Phase', 'Inventory', '-ImageFile', $source, '-Index', '0', '-WhatIf')
+Invoke-SmokeCase -Name 'working-copy-is-source' -Expected @(10) -Argv (@('-Phase', 'Inventory', '-WorkingCopyPath', $source, '-WhatIf') + $image)
+Invoke-SmokeCase -Name 'working-copy-exists' -Expected @(10) -Argv (@('-Phase', 'Inventory', '-WorkingCopyPath', $existing, '-WhatIf') + $image)
+Invoke-SmokeCase -Name 'working-copy-not-wim' -Expected @(10) -Argv (@('-Phase', 'Inventory', '-WorkingCopyPath', (Join-Path $work 'serviced.esd'), '-WhatIf') + $image)
+Invoke-SmokeCase -Name 'mount-dir-not-empty' -Expected @(10) -Argv (@('-Phase', 'Inventory', '-MountDir', $fullMount, '-WhatIf') + $image)
+Invoke-SmokeCase -Name 'malformed-egress-list' -Expected @(1, 10) -Argv (@('-Phase', 'Inventory', '-EgressBlockListPath', $badEgress, '-WhatIf') + $image)
+
+# 4) real runs refused before anything is copied or mounted
+$apply = @('-Phase', 'Apply', '-WorkingCopyPath', $working, '-OutputDirectory', $evidence) + $image
+$gates = @('-OfflineRecoverySourceAvailable', '-AuthorizeOfflineApply', '-AuthorizeOfflinePolicyWrite')
+Invoke-SmokeCase -Name 'apply-without-authorization' -Expected @(12) -Argv $apply
+Invoke-SmokeCase -Name 'apply-without-plan' -Expected @(12) -Argv ($apply + $gates)
+Invoke-SmokeCase -Name 'apply-wrong-plan-hash' -Expected @(13) -Argv ($apply + $gates + @('-PlanPath', $plan, '-PlanHash', $zeroHash))
+Invoke-SmokeCase -Name 'reference-hash-mismatch' -Expected @(10) -Argv ($apply + @('-ReferenceSha256', $zeroHash))
+Invoke-SmokeCase -Name 'verify-without-record' -Expected @(12) -Argv (@('-Phase', 'Verify', '-WorkingCopyPath', $working, '-OutputDirectory', $evidence) + $image)
+Invoke-SmokeCase -Name 'inventory-without-working-copy' -Expected @(10) -Argv (@('-Phase', 'Inventory') + $image)
+
+# 5) Rollback reads the Apply record and mounts nothing
+$recorded = Join-Path $work 'recorded'
+New-Item -ItemType Directory -Path $recorded | Out-Null
+Set-Content -LiteralPath (Join-Path $recorded 'ws2-offline-transaction.json') -Encoding ASCII -Value (@{
+        disposition = 'Committed'; source_image_sha256 = $sourceSha; committed_image_sha256 = $zeroHash; image_index = 1
+    } | ConvertTo-Json)
+Invoke-SmokeCase -Name 'rollback-to-recorded-source' -Expected @(0) -Argv (@('-Phase', 'Rollback', '-OutputDirectory', $recorded) + $image)
+Invoke-SmokeCase -Name 'rollback-other-image' -Expected @(12) -Argv @('-Phase', 'Rollback', '-ImageFile', $existing, '-Index', '1', '-OutputDirectory', $recorded)
+
+$leftovers = @(Get-ChildItem -LiteralPath $work -Recurse -Force | Where-Object { $_.Name -like 'serviced.wim*' -or $_.Name -eq 'evidence' })
+if ($leftovers.Count -gt 0) { $failures.Add('refused runs created: ' + (($leftovers | ForEach-Object { $_.FullName }) -join ', ')) }
 
 # --- cleanup ---
-try { Remove-Item -LiteralPath $fxRoot -Recurse -Force -ErrorAction SilentlyContinue } catch { }
-try { Remove-Item -LiteralPath $noHiveRoot -Recurse -Force -ErrorAction SilentlyContinue } catch { }
-try { Remove-Item -LiteralPath $workRoot -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue } catch { }
 
 if ($failures.Count -gt 0) {
     # Throw (not exit): this script runs in-process inside the CI step, where a
@@ -136,4 +154,4 @@ if ($failures.Count -gt 0) {
     # even when every assertion passed.
     throw ('WS2 CLI smoke FAILED: ' + ($failures -join ' | '))
 }
-Write-Host 'WS2 CLI smoke passed: all phase previews and refusal codes matched the README table.'
+Write-Host 'WS2 CLI smoke passed: all previews and refusal codes matched.'

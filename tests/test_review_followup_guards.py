@@ -59,18 +59,19 @@ class FollowupSafetyTests(unittest.TestCase):
         script = script_text()
         adapter = offline_adapter(script)
         required = (
+            "$invJson = ConvertTo-WS2PortableJson",
             "$invHash = Get-Sha256StringHex -Text $invJson",
             "InventoryHash = if ($invHash) { $invHash } else { $null }",
             "$actualPlanHash = Get-Sha256FileHex -Path $PlanPath",
             "$reviewedPlan.Target -ne 'mounted-image'",
-            "$reviewedPlan.ImageRoot -ne $currentImageRoot",
+            "[string]$planSource.Value -ne $SourceSha256",
             "[string]$reviewedPlan.InventoryHash -ne [string]$invHash",
             "$plannedRows.Count -ne $expectedRows.Count",
         )
         self.assertTrue(all(marker in adapter for marker in required))
         self.assertLess(adapter.index("$reviewedPlan.InventoryHash"), adapter.index("Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName"))
-        # Negative control: remove the digest comparison and make the contract fail.
-        damaged = adapter.replace(required[4], "$false", 1)
+        # Negative control: remove the source-image binding and make the contract fail.
+        damaged = adapter.replace(required[5], "$false", 1)
         self.assertFalse(all(marker in damaged for marker in required))
 
     def test_missing_inventory_binding_negative_control(self):

@@ -1,7 +1,7 @@
 # Research-and-coverage matrix (G1-G9 + mounted-image WS2)
 
-**Scope:** Windows 11 x64 offline image servicing (WS1) and nested WS2 against the Windows image
-already mounted by WS1. The user clarified that remediation must target a mounted WIM, not a live
+**Scope:** Windows 11 x64 offline image servicing (WS1) and WS2 against a copy of the image
+WS1 produced, mounted by the run itself. The user clarified that remediation must target a mounted WIM, not a live
 endpoint. The `LiveRemediation` parameter set, dispatcher, orchestrator, live inventory/apply helpers,
 and live-compatible forwarding route were removed. This document does not claim live endpoint
 remediation capability. All technical claims retain the evidence labels recorded in `state/CLAIMS.csv`.
@@ -92,7 +92,7 @@ appear in this goal matrix):
 WS2 is now an **offline mounted-image configuration/inventory adapter**, not a live response workflow.
 The canonical file has distinct `OfflineImage` (WS1) and `OfflineRemediation` (mounted-image WS2)
 parameter sets. The legacy `Invoke-EnrollmentRemediation.ps1` compatibility shim was retired on
-2026-12-15; the `-Phase` / `-ImageRoot` parameter set on `WIM-Servicer-2.0.0.ps1` is the only WS2
+2026-12-15; the `-Phase` / `-ImageFile` parameter set on `WIM-Servicer-2.0.0.ps1` is the only WS2
 entry point. Generic artifact removal remains `Blocked`; an image cannot
 establish incident-enrollment linkage or live state.
 

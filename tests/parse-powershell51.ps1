@@ -523,6 +523,8 @@ Write-Host 'Static startup-folder source-contract checks and negative control pa
 
 # Source-contract only: offline hives must be unloaded before DISM /Commit and
 # a failed unload must reject commit. Does not execute the script.
+# Scoped to the WS1 main flow; the WS2 owner is checked by parse-ws2-powershell51.ps1.
+$mainText = $productText.Substring($productText.IndexOf('# Main', [System.StringComparison]::Ordinal))
 $softwareDismountMarker = 'Dismount-OfflineHive -HiveName $script:SoftwareHiveName'
 $systemDismountMarker = 'Dismount-OfflineHive -HiveName $script:SystemHiveName'
 $commitMarker = "'/Commit', '/CheckIntegrity'"
@@ -537,13 +539,13 @@ foreach ($contract in $unloadContractMarkers) {
         throw "Static source-contract check failed: expected unload-before-commit token not found: $contract"
     }
 }
-$systemDismountIndex = $productText.IndexOf($systemDismountMarker, [System.StringComparison]::Ordinal)
-$softwareDismountIndex = $productText.IndexOf($softwareDismountMarker, [System.StringComparison]::Ordinal)
-$commitIndex = $productText.IndexOf($commitMarker, [System.StringComparison]::Ordinal)
+$systemDismountIndex = $mainText.IndexOf($systemDismountMarker, [System.StringComparison]::Ordinal)
+$softwareDismountIndex = $mainText.IndexOf($softwareDismountMarker, [System.StringComparison]::Ordinal)
+$commitIndex = $mainText.IndexOf($commitMarker, [System.StringComparison]::Ordinal)
 if ($systemDismountIndex -lt 0 -or $softwareDismountIndex -lt 0 -or $commitIndex -lt 0 -or $systemDismountIndex -ge $commitIndex -or $softwareDismountIndex -ge $commitIndex) {
     throw 'Static source-contract ordering check failed: SYSTEM and SOFTWARE hives must be unloaded before DISM commit.'
 }
-$mutatedUnloadText = $productText.Remove($softwareDismountIndex, $softwareDismountMarker.Length)
+$mutatedUnloadText = $mainText.Remove($softwareDismountIndex, $softwareDismountMarker.Length)
 $mutatedSystemDismountIndex = $mutatedUnloadText.IndexOf($systemDismountMarker, [System.StringComparison]::Ordinal)
 $mutatedSoftwareDismountIndex = $mutatedUnloadText.IndexOf($softwareDismountMarker, [System.StringComparison]::Ordinal)
 $mutatedCommitIndex = $mutatedUnloadText.IndexOf($commitMarker, [System.StringComparison]::Ordinal)
@@ -592,14 +594,14 @@ foreach ($contract in $doCommitContractMarkers) {
         throw "Static source-contract check failed: expected doCommit-gate token not found: $contract"
     }
 }
-$doCommitGateIndex = $productText.IndexOf($doCommitGateMarker, [System.StringComparison]::Ordinal)
-$doCommitIfIndex = $productText.IndexOf('if ($doCommit) {', [System.StringComparison]::Ordinal)
-$commitIndexGate = $productText.IndexOf("'/Commit', '/CheckIntegrity'", [System.StringComparison]::Ordinal)
-$discardIndexGate = $productText.IndexOf("DISM /Unmount-Image /Discard'", [System.StringComparison]::Ordinal)
+$doCommitGateIndex = $mainText.IndexOf($doCommitGateMarker, [System.StringComparison]::Ordinal)
+$doCommitIfIndex = $mainText.IndexOf('if ($doCommit) {', [System.StringComparison]::Ordinal)
+$commitIndexGate = $mainText.IndexOf("'/Commit', '/CheckIntegrity'", [System.StringComparison]::Ordinal)
+$discardIndexGate = $mainText.IndexOf("DISM /Unmount-Image /Discard'", [System.StringComparison]::Ordinal)
 if ($doCommitGateIndex -lt 0 -or $doCommitIfIndex -lt 0 -or $commitIndexGate -lt 0 -or $discardIndexGate -lt 0 -or -not ($doCommitGateIndex -lt $doCommitIfIndex -and $doCommitIfIndex -lt $commitIndexGate -and $commitIndexGate -lt $discardIndexGate)) {
     throw 'Static source-contract ordering check failed: doCommit gate must guard commit before discard path.'
 }
-$mutatedDoCommitText = $productText.Replace($doCommitGateMarker, '')
+$mutatedDoCommitText = $mainText.Replace($doCommitGateMarker, '')
 $mutatedDoCommitGateIndex = $mutatedDoCommitText.IndexOf($doCommitGateMarker, [System.StringComparison]::Ordinal)
 $mutatedDoCommitIfIndex = $mutatedDoCommitText.IndexOf('if ($doCommit) {', [System.StringComparison]::Ordinal)
 $mutatedCommitIndexGate = $mutatedDoCommitText.IndexOf("'/Commit', '/CheckIntegrity'", [System.StringComparison]::Ordinal)
