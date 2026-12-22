@@ -139,5 +139,21 @@
       "Evidence exhausted across two source classes. Class 1 (security research: Synacktiv/Troopers, lsa-whisperer, armadin) documents the machine PRT cache at systemprofile\\...\\CloudAPCache\\AzureAD\\<hash>\\Cache\\CacheData but prescribes no deletion. Class 2 (Microsoft Learn PRT concept page = CloudAP caches the PRT; MS Q&A 5975528 = runtime rename of the per-user CloudAPCache\\MicrosoftAccount folder forces regeneration on next sign-in; 5560812 = cached-cred invalidation background) provides no offline AzureAD deletion procedure. 28th increment (2026-12-18): -RemoveTokenCache covers the four per-user surfaces only (claims C-0067..C-0070); CloudAPCache remains inventory-only with a contract-test detector refusing any target-context reference.",
       "Recheck only if a new authoritative class-2 source (Microsoft-documented offline CloudAPCache procedure) appears; do not re-run exhausted searches or ship an unsourced machine-PRT deletion."
     ]
+  },
+  {
+    "id": "MERGED901-XWALK-001",
+    "title": "Complete the exhaustive atomic requirement crosswalk across all ten source prompt revisions",
+    "goal": "G9",
+    "dependencies": [],
+    "status": "blocked",
+    "done_when": [
+      "Every material requirement in the ten supplied source revisions has a traceable disposition in state/REQUIREMENTS.json (MERGED-PARTIII-XWALK moves off Blocked)",
+      "Source texts are preserved as operator-supplied evidence or explicitly recorded as unavailable; no equivalence claim without the crosswalk"
+    ],
+    "evidence": [
+      "merged Part III leaves this item unchecked: 'Not completed. The companion source archive preserves evidence for further audit; no unsupported claim of exhaustive equivalence.'",
+      "Turn 45 registered the thematic section-34 contract (MERGED-R01..R25) and recorded the prompt's own limitation instead of claiming atomic equivalence (CONSERVE-02)."
+    ],
+    "blocked_reason": "blocked(evidence-exhausted-in-session): the ten source revisions exist only as session uploads (not committed), and an atomic crosswalk of ~44k source lines exceeds this increment; preserved as an explicit limitation, not silently dropped."
   }
 ]

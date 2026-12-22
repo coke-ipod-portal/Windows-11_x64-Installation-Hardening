@@ -729,5 +729,27 @@
             Verifier = 'tools/validate_v8_invariants.py'
             CoverageStatus = 'enumerated'
         }
+        @{
+            Id = 'S67'
+            Glob = 'tools/import_v9_requirements.py'
+            Kind = 'tool'
+            Consumes = @('schema', 'test', 'guard')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_v9_contract.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S68'
+            Glob = 'tests/test_merged901_contract.py'
+            Kind = 'test'
+            Consumes = @('schema', 'test', 'guard')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_merged901_contract.py'
+            CoverageStatus = 'enumerated'
+        }
     )
 }
