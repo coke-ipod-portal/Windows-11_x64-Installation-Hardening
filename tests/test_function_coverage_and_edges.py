@@ -174,6 +174,7 @@ class TestHiveAndPolicyContracts(unittest.TestCase):
         self.assertIn("Unexpected hive name", body)
         self.assertIn("$script:SystemHiveName", body)
         self.assertIn("$script:SoftwareHiveName", body)
+        self.assertIn("$script:DefaultUserHiveName", body)
         # Enumerate the parent instead of OpenSubKey (null-vs-absent hazard).
         self.assertIn("GetSubKeyNames()", body)
         # The comment discusses OpenSubKey; the call form must be absent.

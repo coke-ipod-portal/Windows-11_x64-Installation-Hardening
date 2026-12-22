@@ -1033,6 +1033,10 @@ function Write-EvidenceManifest {
 
     if ($WhatIfPreference) { return }
     if (-not $PSCmdlet.ShouldProcess($ManifestPath, 'Write the reserved offline evidence manifest')) { return }
+    # Records reach this serializer in several shapes (a NotApplicable record has
+    # no before/after hashes, a catalogue row no BlockedReason). Under strict mode
+    # one missing field lost the whole manifest, so here it serializes as null.
+    Set-StrictMode -Off
     # JSON-lines evidence manifest (Part 11 step 9): one JSON object per line.
     # Line 1 is the run envelope; subsequent lines are per-setting before/after
     # records. UTF-8 without BOM, LF line endings, to match the repository
@@ -1064,7 +1068,7 @@ function Write-EvidenceManifest {
             runtime_validation = $row.RuntimeValidation
             still_needs_runtime_validation = $true
             applicability = $row.Applicability
-            blocked_reason = if ($row.ContainsKey('BlockedReason')) { $row.BlockedReason } else { '' }
+            blocked_reason = [string]$row.BlockedReason
             provenance_role = if ($row.ContainsKey('ProvenanceRole')) { $row.ProvenanceRole } else { 'STATIC-CATALOGUE' }
         }
         $null = $lines.Add(($record | ConvertTo-Json -Compress -Depth 4))
@@ -4255,7 +4259,7 @@ function Test-OfflineHiveNamePresent {
     # Enumerate the parent instead; a failure must stop cleanup rather than
     # permit unmounting with a potentially loaded hive. This is not atomic
     # against other processes changing HKLM and does not prove hive identity.
-    if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName) {
+    if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName -and $HiveName -ne $script:DefaultUserHiveName) {
         throw 'Unexpected hive name.'
     }
     return @([Microsoft.Win32.Registry]::LocalMachine.GetSubKeyNames()) -contains $HiveName

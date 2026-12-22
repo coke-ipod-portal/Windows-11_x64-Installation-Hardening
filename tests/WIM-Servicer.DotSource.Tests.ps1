@@ -188,6 +188,16 @@ Describe 'In-file call signatures' {
     }
 }
 
+Describe 'offline hive aliases' {
+    It 'accepts the SYSTEM, SOFTWARE and Default-User aliases and refuses any other key' {
+        . (Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1')
+        foreach ($name in @($script:SystemHiveName, $script:SoftwareHiveName, $script:DefaultUserHiveName)) {
+            Test-OfflineHiveNamePresent -HiveName $name | Should -BeFalse
+        }
+        { Test-OfflineHiveNamePresent -HiveName 'SOFTWARE' } | Should -Throw '*Unexpected hive name*'
+    }
+}
+
 Describe 'WS1 offline risk manifest and phase outcomes' {
     It 'writes reserved manifests from ordered and ordinary run dictionaries' {
         $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
@@ -219,6 +229,12 @@ $rowPath = Join-Path '__OUT__' 'rows.jsonl'
 Write-EvidenceManifest -ManifestPath $rowPath -Run @{ run_id = 'rows-fixture' } -Confirm:$false
 $rowRecords = @(Get-Content -LiteralPath $rowPath -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json })
 if ($rowRecords.Count -ne 2 -or $rowRecords[1].kind -ne 'setting' -or $rowRecords[1].blocked_reason -ne '') { throw 'Setting row was not serialized.' }
+# A NotApplicable enrollment record carries no before/after hashes.
+$script:EnrollmentTaskResults = @([pscustomobject]@{ task = 'Microsoft\Windows\EnterpriseMgmt'; claim = 'C-0030'; result = 'NotApplicable'; reason = 'none'; passed = $true })
+$enrollPath = Join-Path '__OUT__' 'enroll.jsonl'
+Write-EvidenceManifest -ManifestPath $enrollPath -Run @{ run_id = 'enroll-fixture' } -Confirm:$false
+$enrollRecords = @(Get-Content -LiteralPath $enrollPath -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json })
+if ($enrollRecords.Count -ne 3 -or $enrollRecords[2].result -ne 'NotApplicable' -or $null -ne $enrollRecords[2].before) { throw 'NotApplicable enrollment record was not serialized.' }
 [Console]::WriteLine('MANIFEST_DICTIONARY_OK')
 '@
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
