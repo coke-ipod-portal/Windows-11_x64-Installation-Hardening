@@ -797,7 +797,7 @@ C:\Windows\Setup\Scripts\WimServicer\Verify-AfterSetup.cmd
 - WS1 refuses to write the live `HKLM`/`HKCU`. Writes go only under uniquely named
   offline mount points. Offline provisioning-package inventory is bounded,
   read-only and metadata-only at the conventional `Windows\Provisioning\Packages`
-  root. Immediate `.ppkg` names are redacted, reparse points are skipped, package
+  root. Immediate `.ppkg` names are redacted, links are skipped, package
   contents are never opened; the inventory itself never deletes — the only
   deletion path is the explicit `-RemoveProvisioningPackages` opt-in (27th
   increment, `*.ppkg` under `Recovery\Customizations` and
@@ -812,6 +812,15 @@ C:\Windows\Setup\Scripts\WimServicer\Verify-AfterSetup.cmd
   unload under a unique alias (`default_user_profile`, wired into
   `Dismount-OfflineHive` and `finally -HivesUnloaded`). Real Windows image execution
   remains `gate:human`.
+
+### Links inside a mounted image
+
+A mounted WIM presents its files, and folders not yet listed, as reparse points
+belonging to the WIM filter. Those and WOF-compressed files are image content.
+Junctions, symbolic links and every other reparse point are links: inventories
+skip them, and nothing is loaded, written or deleted through one. Folders you
+supply (`-MountDir`, `-ScratchDir`, the working copy's folder) may not contain
+any reparse point.
 
 ### WS2 image gates
 
@@ -1283,7 +1292,8 @@ Run on Windows PowerShell 5.1 (R1/R6):
 ```powershell
 .\tests\parse-powershell51.ps1
 .\tests\parse-ws2-powershell51.ps1
-Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource.Tests.ps1 -CI   # Windows CI; UNEXECUTED locally (no pwsh)
+Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource.Tests.ps1,tests/FirstBootPayload.Tests.ps1,tests/VerificationKit.Tests.ps1,tests/SnapshotComparison.Tests.ps1,tests/ImageLinkGuards.Tests.ps1 -CI
+.\tests\ws2-transaction-e2e.ps1                           # elevated: real DISM and reg.exe on a synthetic WIM
 .\tests\ps-analyzer-check.ps1                             # R2, see rung table below
 ```
 
@@ -1291,6 +1301,11 @@ Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource
 controls, encoding and compatibility checks, required-deliverable checks. The
 individual commands above remain available for narrower reruns. `verify.py` does not
 replace R1/R2/R4 or the human Windows gates.
+
+`ws2-transaction-e2e.ps1` builds a small WIM with real registry hives and task files,
+then runs every WS2 phase, the discard paths and a WS1 commit against it with real
+DISM. It proves the mount, commit and cleanup mechanics. The image is not Windows, so
+it proves nothing about booting it or about policy taking effect.
 
 | Rung | What it is | Status this session |
 |------|------------|---------------------|
