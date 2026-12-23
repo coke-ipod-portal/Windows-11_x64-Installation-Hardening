@@ -108,6 +108,32 @@
         "Windows Server runner and a synthetic WIM; no Windows 11 media, boot or firmware."
       ],
       "FrozenAtUtc": "2026-12-23T04:54:45Z",
+      "Isolation": "IndependentCI",
+      "SupersededBy": "EVAL-CI-WIN51-3"
+    },
+    {
+      "EvaluatorId": "EVAL-CI-WIN51-3",
+      "Version": "3",
+      "Supersedes": "EVAL-CI-WIN51-2",
+      "ChangeClass": [
+        "ImplementationOnly"
+      ],
+      "Purpose": "Windows PowerShell 5.1 checks in CI",
+      "RequirementIds": [
+        "MERGED-R20"
+      ],
+      "Path": ".github/workflows/windows-powershell51-parse.yml",
+      "Sha256": "62DBA8F7BC466390201BD03838DEF8337F24CDB9814A96E9EB685A1D7A20A6D4",
+      "ImplementationIdentity": "62DBA8F7BC466390201BD03838DEF8337F24CDB9814A96E9EB685A1D7A20A6D4",
+      "FixtureIdentity": "tests/",
+      "PopulationIdentity": "synthetic fixtures",
+      "Scope": "R1/R2/R4/R5/R5b on windows-latest + ubuntu-latest",
+      "ExpectedBehavior": "All five jobs succeed",
+      "AcceptanceThreshold": "no failure",
+      "KnownLimitations": [
+        "Windows Server runner and a synthetic WIM; no Windows 11 media, boot or firmware."
+      ],
+      "FrozenAtUtc": "2026-12-23T05:54:53Z",
       "Isolation": "IndependentCI"
     }
   ]

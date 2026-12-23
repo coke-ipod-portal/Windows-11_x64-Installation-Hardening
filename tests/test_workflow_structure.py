@@ -306,7 +306,7 @@ class TestActionPinning(unittest.TestCase):
     def test_every_action_use_is_sha_pinned(self) -> None:
         """Supply-chain guard: floating action tags (e.g. @v4) are forbidden.
 
-        The checkout pin (verified v4.4.0 = 11d5960a...) is load-bearing: a
+        The checkout pin (verified v7.0.1 = 3d3c42e5...) is load-bearing: a
         revert to a mutable tag would pass every other CI check silently.
         Every `uses:` in every workflow must reference a full 40-hex commit SHA.
         """
