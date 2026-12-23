@@ -294,7 +294,7 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing applied-policy tattoo records from the mounted SOFTWARE hive: delete the SOFTWARE\Microsoft\PolicyManager\current\device subtree (claims C-0064 SOURCED-THIRD-PARTY: current\device holds the merged values the OS is currently applying, per provider under providers\<EnrollmentGUID>; C-0065 SOURCED-THIRD-PARTY: community workaround deletes exactly this key to clear tattoos that survived unassignment). Scope-guarded: only the current\device subtree is targeted - the current parent, PolicyManager\providers and PolicyManager\AdmxInstalled remain -RemoveEnrollmentResidue scope, PolicyManager\AdmxDefault is untouched (defaults, attribution unclear), and SOFTWARE\Policies tenant-pushed keys are never auto-deleted (attribution overlaps the hardening catalogue; operator review). Bounded snapshot (policy-tattoo-prestate-<runid>.json) before any write; reg.exe DELETE /f of the device subtree; readback refuses survivors; zero targets stays NotApplicable. Bytes-only claim: whether the OS re-derives values from remaining sources is an R7 observation. Default off: records of previously applied policy are removed. Included by -KitchenSink; an explicit -RemovePolicyTattoo:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemovePolicyTattoo,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing enrollment scheduled-task registry cache entries from the mounted SOFTWARE hive: delete the TaskCache\Tree\Microsoft\Windows\EnterpriseMgmt and TaskCache\Tree\Microsoft\Windows\EnterpriseMgmtNonCritical subtrees plus every Id-linked canonical-GUID entry under TaskCache\Tasks (claim TASKCACHE-STRUCT-001 SOURCED-THIRD-PARTY: Tree\<task path> holds Id/Index/SD and Tasks\{GUID} holds the task record; the pairing is documented by the Microsoft Tarrask analysis). Ids are collected from the Tree walk before any delete (canonical [8,4,4,4,12] shape only); bounded snapshot (enrollment-task-cache-prestate-<runid>.json) before any write; reg.exe DELETE /f per Tree root subtree and per Tasks\{GUID}; readback refuses survivors; zero targets stays NotApplicable. Task XML files are NOT written here - execution disable remains -DisableEnrollmentTasks scope (XML Settings/Enabled=false); whether a cacheless task file is invisible or unloadable at runtime is an R7 observation (tarrask shows SD removal hides a task while it keeps running, so execution stop never relies on this switch). Default off: enrollment-task registry residue is removed. Included by -KitchenSink; an explicit -RemoveEnrollmentTaskCache:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing enrollment scheduled-task registry cache entries from the mounted SOFTWARE hive: delete the TaskCache\Tree\Microsoft\Windows\EnterpriseMgmt and TaskCache\Tree\Microsoft\Windows\EnterpriseMgmtNonCritical subtrees plus every Id-linked canonical-GUID entry under TaskCache\Tasks (claim TASKCACHE-STRUCT-001 SOURCED-THIRD-PARTY: Tree\<task path> holds Id/Index/SD and Tasks\{GUID} holds the task record; the pairing is documented by the Microsoft Tarrask analysis). Ids are collected from the Tree walk before any delete (canonical [8,4,4,4,12] shape only); bounded snapshot (enrollment-task-cache-prestate-<runid>.json) before any write; each Tree root subtree and Tasks\{GUID} key is deleted with DELETE and read rights only (reg.exe is refused on these keys; no ownership or ACL change); readback refuses survivors; zero targets stays NotApplicable. Task XML files are NOT written here - execution disable remains -DisableEnrollmentTasks scope (XML Settings/Enabled=false); whether a cacheless task file is invisible or unloadable at runtime is an R7 observation (tarrask shows SD removal hides a task while it keeps running, so execution stop never relies on this switch). Default off: enrollment-task registry residue is removed. Included by -KitchenSink; an explicit -RemoveEnrollmentTaskCache:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemoveEnrollmentTaskCache,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing WAM/token-broker cache residue from the mounted image: delete per-profile AppData\Local\Microsoft\TokenBroker\Cache *.tbres files, the AppData\Local\Microsoft\OneAuth and AppData\Local\Microsoft\IdentityCache folders, and the bounded AppData\Local\Packages\Microsoft.AAD.BrokerPlugin_*\AC\TokenBroker subtrees when present (claims C-0067 SOURCED: Microsoft FSLogix documentation names the TokenBroker and Microsoft.AAD.BrokerPlugin package directories as Microsoft Entra ID broker directories; C-0068 SOURCED-THIRD-PARTY: Microsoft staff Q&A directs clearing the TokenBroker\Cache .tbres store; C-0069 SOURCED-THIRD-PARTY: Microsoft Q&A documents OneAuth/IdentityCache removal with recreation in the background; C-0070 SOURCED-THIRD-PARTY: Microsoft Q&A locates the broker accounts cache at the AC\TokenBroker subtree). Component reparse-point guards; bounded metadata snapshot (token-cache-prestate-<runid>.json: redacted profile ID, surface, kind, length, last-write only) before any write; token file contents are never opened, read, hashed or copied; Remove-Item per target; readback refuses survivors; zero targets stays NotApplicable. Never targeted: the machine systemprofile CloudAPCache (no sourced safe-removal procedure - inventory only), the Microsoft.AAD.BrokerPlugin package root (only the AC\TokenBroker subtree), CloudExperienceHost, Credential Manager, and any token contents. Functionality limit: cached sign-in state is discarded - users re-authenticate after first boot; removal is not restorable (caches regenerate; restore = working copy). Default off: per-user WAM/token-broker cache residue is removed. Included by -KitchenSink; an explicit -RemoveTokenCache:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
@@ -6382,7 +6382,7 @@ function Get-WS2ReEnrollmentPolicyRows {
 }
 
 # Read-only, deterministic image-shape classifier (Sections 1 & 7 step 6).
-# Decides 'golden' vs 'captured' strictly from inspected offline indicators;
+# Decides 'golden', 'captured' or 'indeterminate' from inspected offline indicators;
 # never emits tenant/device/UPN values, subkey names, or raw secrets.
 function Get-OfflineImageShapeClassification {
     [CmdletBinding()]
@@ -6506,7 +6506,7 @@ function Get-OfflineImageShapeClassification {
     }
 
     $evidenceArray = @($evidence.ToArray())
-    $shape = if ($evidenceArray.Count -gt 0) { 'captured' } else { 'golden' }
+    $shape = if ($evidenceArray.Count -gt 0) { 'captured' } elseif ($readWarnings -gt 0) { 'indeterminate' } else { 'golden' }
     $confidence = if ($shape -eq 'captured') {
         'indicator-present'
     }
@@ -6520,7 +6520,7 @@ function Get-OfflineImageShapeClassification {
         'Per-device or enrollment-shaped indicators detected across inspected offline surfaces; treat as captured and verify linkage before any Tier A mutation. No tenant/device/UPN value was read or emitted.'
     }
     elseif ($readWarnings -gt 0) {
-        'No indicators found, but one or more inspected surfaces raised read warnings; absence is not proven on unreadable surfaces.'
+        'No indicators found, but one or more inspected surfaces raised read warnings, so the image is not classified golden. Treat it like a captured image.'
     }
     else {
         'No per-device or enrollment-shaped indicators observed across the finite inspected offline surfaces; valid evidenced golden-image result (not absolute proof of absence on uninspected surfaces).'
@@ -6785,7 +6785,10 @@ function Assert-WS2PlanRegistryBinding {
     }
     $planFirmware = $null
     if ($ReviewedPlan.PSObject.Properties['FirmwareCatalogueSha256']) { $planFirmware = [string]$ReviewedPlan.FirmwareCatalogueSha256 }
-    if (-not [string]::IsNullOrWhiteSpace($planFirmware) -and $planFirmware -ine $current.FirmwareCatalogueSha256) {
+    if ([string]::IsNullOrWhiteSpace($planFirmware)) {
+        throw 'Offline WS2 Apply refused: reviewed Plan carries no FirmwareCatalogueSha256 binding (re-run Plan with this build). (PhaseGate)'
+    }
+    if ($planFirmware -ine $current.FirmwareCatalogueSha256) {
         throw "Offline WS2 Apply refused: firmware catalogue hash differs from the reviewed Plan (plan $planFirmware, current $($current.FirmwareCatalogueSha256)). Re-run Plan. (PhaseGate)"
     }
 }
@@ -7224,6 +7227,14 @@ function Get-SweepKeyValueMap {
     return $map
 }
 
+function Get-SweepReasonCode {
+    # Residuals go into the plan hash and the report, so they are fixed codes,
+    # never exception text.
+    param([string] $Message)
+    if ($Message -like '*goes through a link*') { return 'link' }
+    if (@('unreadable', 'truncated', 'dism-failed', 'needs-provisioned-inventory', 'unknown-probe') -ccontains $Message) { return $Message }
+    return 'probe-error'
+}
 function Get-SweepChildMap {
     # One key below a listed one: a key this run cannot read is a residual, and
     # the rest of the probe still runs.
@@ -7234,7 +7245,7 @@ function Get-SweepChildMap {
         [Parameter(Mandatory = $true)][string] $KeyPath
     )
     try { return [pscustomobject]@{ Map = (Get-SweepKeyValueMap -KeyReader $KeyReader -HiveName $HiveName -KeyPath $KeyPath); Problem = '' } }
-    catch { return [pscustomobject]@{ Map = $null; Problem = [string]$_.Exception.Message } }
+    catch { return [pscustomobject]@{ Map = $null; Problem = Get-SweepReasonCode -Message $_.Exception.Message } }
 }
 
 function Get-SweepSubKeyName {
@@ -7419,7 +7430,7 @@ function Invoke-SweepRegistryProbe {
                 $records.Add((Get-SweepRecord -Type 'RegistryValue' -Raw "$($node.Raw)!$name" -Shown "$($node.Shown)!$shownName" -Metadata ([ordered]@{ Kind = [string]$values[$name].Kind }) -Identifier @(Get-SweepIdentifier $node.Raw, $name)))
             }
             try { $children = Get-SweepSubKeyName -SubKeyReader $Context.SubKeyReader -HiveName $hive -KeyPath $node.Path }
-            catch { $reason = [string]$_.Exception.Message; continue }
+            catch { $reason = Get-SweepReasonCode -Message $_.Exception.Message; continue }
             if ($null -eq $children) { continue }
             if ($children.Truncated) { $reason = 'truncated' }
             if ($node.Level -ge $depth) {
@@ -7487,7 +7498,7 @@ function Invoke-SweepRegistryProbe {
         try { $children = Get-SweepSubKeyName -SubKeyReader $Context.SubKeyReader -HiveName $hive -KeyPath $node.Path }
         catch {
             if ($node.Level -eq 1) { throw }
-            $reason = [string]$_.Exception.Message; continue
+            $reason = Get-SweepReasonCode -Message $_.Exception.Message; continue
         }
         if ($null -eq $children) { continue }
         if ($children.Truncated) { $reason = 'truncated' }
@@ -7567,7 +7578,7 @@ function Invoke-SweepRegistryProbe {
                     $deeper = Get-SweepSubKeyName -SubKeyReader $Context.SubKeyReader -HiveName $hive -KeyPath $childPath
                     if ($null -ne $deeper -and $deeper.Names.Count -gt 0) { $reason = 'depth-limit' }
                 }
-                catch { $reason = [string]$_.Exception.Message }
+                catch { $reason = Get-SweepReasonCode -Message $_.Exception.Message }
             }
         }
     }
@@ -7895,12 +7906,8 @@ function Invoke-OfflineClassSweep {
                 $ran++
                 try { $result = Invoke-SweepProbe -Probe $probe -Context $context }
                 catch {
-                    $code = [string]$_.Exception.Message
-                    if ($code -like '*goes through a link*') { $code = 'link' }
-                    elseif (@('unreadable', 'truncated', 'dism-failed', 'needs-provisioned-inventory', 'unknown-probe') -notcontains $code) {
-                        Write-Warning "Class sweep $classId '$locator': $code"
-                        $code = 'probe-error'
-                    }
+                    $code = Get-SweepReasonCode -Message $_.Exception.Message
+                    if ($code -eq 'probe-error') { Write-Warning "Class sweep $classId '$locator': $($_.Exception.Message)" }
                     $result = [pscustomobject]@{ Records = @(); Reason = $code }
                 }
                 foreach ($record in @($result.Records)) {
@@ -9833,21 +9840,66 @@ function Invoke-OfflineSnapshotComparison {
         $compat = 'IncompatibleTarget'
     }
     elseif ($bDoc.firmware_target.FirmwareRevision -ne $cDoc.firmware_target.FirmwareRevision) { $compat = 'RevisionChanged' }
+    $bTime = $bDoc.firmware_target.PSObject.Properties['ObservationTimeUtc']; $cTime = $cDoc.firmware_target.PSObject.Properties['ObservationTimeUtc']
+    $bAt = [System.DateTimeOffset]::MinValue; $cAt = [System.DateTimeOffset]::MinValue
+    if ($compat -eq 'Compatible' -and $bTime -and $cTime -and [System.DateTimeOffset]::TryParse([string]$bTime.Value, [ref]$bAt) -and
+        [System.DateTimeOffset]::TryParse([string]$cTime.Value, [ref]$cAt) -and $cAt -lt $bAt) { $compat = 'StaleObservation' }
     # BEGIN nvram-snapshot-diff (identical in the host servicer and this payload)
     # UEFI variable names are case-sensitive, so identity is compared ordinally.
     $bMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     $cMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     foreach ($o in @($bDoc.observations)) { $bMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
     foreach ($o in @($cDoc.observations)) { $cMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    # A variable a snapshot could not query is unreadable there, not gone.
+    $bBlind = @(); $cBlind = @()
+    if ($bDoc.PSObject.Properties['coverage_dimensions'] -and $bDoc.coverage_dimensions.PSObject.Properties['InaccessibleScope']) { $bBlind = @($bDoc.coverage_dimensions.InaccessibleScope) }
+    if ($cDoc.PSObject.Properties['coverage_dimensions'] -and $cDoc.coverage_dimensions.PSObject.Properties['InaccessibleScope']) { $cBlind = @($cDoc.coverage_dimensions.InaccessibleScope) }
+    $field = {
+        param($o, [string] $name)
+        if ($name -eq 'Attributes') {
+            $a = $o.PSObject.Properties['ObservedAttributes']
+            if ($a -and $null -ne $a.Value -and $a.Value.PSObject.Properties['raw']) { return [string]$a.Value.raw }
+            return ''
+        }
+        $property = $o.PSObject.Properties[$name]
+        if ($property) { return [string]$property.Value }
+        return ''
+    }
     $diffs = @()
     foreach ($k in @(@($bMap.Keys) + @($cMap.Keys) | Sort-Object -Unique -CaseSensitive)) {
         $parts = $k -split '\|', 2; $b = $bMap[$k]; $c = $cMap[$k]
-        if ($null -eq $b) { $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation }
-        elseif ($null -eq $c) { $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot' }
+        $scopeKey = $parts[0] + ':' + $parts[1]
+        $reason = $compat
+        if ($null -eq $b) {
+            $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation
+            if ($bBlind -ccontains $scopeKey) { $cls = 'AccessChanged'; $bs = 'Inaccessible' }
+        }
+        elseif ($null -eq $c) {
+            $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot'
+            if ($cBlind -ccontains $scopeKey) { $cls = 'AccessChanged'; $cs = 'Inaccessible' }
+        }
         elseif ($b.AccessResult -ne $c.AccessResult) { $cls = 'AccessChanged'; $bs = [string]$b.AccessResult; $cs = [string]$c.AccessResult }
-        elseif ($b.PresenceObservation -eq $c.PresenceObservation) { $cls = 'Unchanged'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
-        else { $cls = 'UnexpectedChange'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
-        $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $compat }
+        else {
+            $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation
+            if ($bs -ne $cs) {
+                $cls = 'UnexpectedChange'
+                # The firmware deletes BootNext once it has used it (UEFI 2.10 section 3.1).
+                if ($parts[1] -ceq 'BootNext' -and $parts[0] -eq '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}' -and $bs -eq 'Present' -and $cs -eq 'NotObservedInProviderScope') {
+                    $cls = 'ExpectedChange'; $reason = "$compat; BootNext is consumed at boot"
+                }
+            }
+            else {
+                $changed = @()
+                foreach ($name in @('PermittedObservedValue', 'ObservedDataLength', 'Attributes')) {
+                    $before = & $field $b $name; $after = & $field $c $name
+                    if ($before -cne $after) { $changed += ('{0} {1} -> {2}' -f $name, $before, $after) }
+                }
+                if ($changed.Count -gt 0) { $cls = 'UnexpectedChange'; $reason = "$compat; changed: $($changed -join ', ')" }
+                elseif ((& $field $b 'Classification') -cne (& $field $c 'Classification')) { $cls = 'Incomparable'; $reason = "$compat; the snapshots classify this variable differently" }
+                else { $cls = 'Unchanged' }
+            }
+        }
+        $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $reason }
     }
     # END nvram-snapshot-diff
     return [ordered]@{
@@ -9858,7 +9910,7 @@ function Invoke-OfflineSnapshotComparison {
         current_firmware_target_id = [string]$cDoc.firmware_target.FirmwareTargetId
         baseline_epoch = [string]$bDoc.firmware_target.ObservationEpoch; current_epoch = [string]$cDoc.firmware_target.ObservationEpoch
         compatibility_status = $compat; variable_diffs = $diffs; lifecycle_verifications = @()
-        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @(); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
+        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @($diffs | Where-Object { $_.Classification -eq 'UnexpectedChange' } | ForEach-Object { $_.NamespaceId + ':' + $_.ExactVariableName }); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
         residuals = @('Comparison is strictly read-only.')
     }
 }
@@ -10104,7 +10156,7 @@ function Write-PayloadEvidence {
     param([string] $Level, [string] $Message, [object] $Data = $null)
     # v8.0.0 section 14.4: -Audit writes nothing to disk; emit bounded lines to stdout only.
     if ($script:AuditMode) {
-        try { Write-Output ('[AUDIT] ' + $Level.ToUpperInvariant() + ' ' + $Message) } catch { }
+        try { [Console]::Out.WriteLine('[AUDIT] ' + $Level.ToUpperInvariant() + ' ' + $Message) } catch { }
         return
     }
     # Evidence writes never abort the run: a log failure must not block OOBE or the steps.
@@ -10155,8 +10207,57 @@ function Read-StateMarker {
     catch { return $null }
 }
 
+function Get-PayloadTextHash {
+    param([string] $Text)
+    $algo = [System.Security.Cryptography.SHA256]::Create()
+    try { return ([System.BitConverter]::ToString($algo.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text))) -replace '-', '').ToLowerInvariant() }
+    finally { $algo.Dispose() }
+}
+
+function Get-PayloadIdentity {
+    # A completion marker counts only for the same script, configuration, mode and machine.
+    $configSha = ''
+    try { $configSha = (Get-FileHash -LiteralPath $Config -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant() } catch { }
+    $machineSha = ''
+    try { $machineSha = Get-PayloadTextHash -Text ([string](Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid -ErrorAction Stop).MachineGuid) } catch { }
+    return [ordered]@{
+        self_hash      = [string]$script:SelfHash
+        config_sha256  = $configSha
+        nvram_mode     = [string]$script:NvramModeEffective
+        network_verify = [string][bool]$AllowNetworkVerify
+        machine_sha256 = $machineSha
+    }
+}
+
+function Test-StateMarkerCurrent {
+    # Stale, foreign, unfinished or unidentifiable markers never suppress a run.
+    param([object] $Marker, [System.Collections.IDictionary] $Identity)
+    if ($null -eq $Marker) { return @{ Current = $false; Reason = 'no-marker' } }
+    $status = ''
+    if ($Marker.PSObject.Properties['status']) { $status = [string]$Marker.status }
+    if ($status -ne 'completed') { return @{ Current = $false; Reason = ('status-' + $status) } }
+    foreach ($key in @($Identity.Keys)) {
+        $expected = [string]$Identity[$key]
+        $property = $Marker.PSObject.Properties[$key]
+        if ([string]::IsNullOrEmpty($expected)) { return @{ Current = $false; Reason = ($key + '-unavailable') } }
+        if ($null -eq $property -or [string]$property.Value -cne $expected) { return @{ Current = $false; Reason = ($key + '-differs') } }
+    }
+    return @{ Current = $true; Reason = 'completed-and-identity-matches' }
+}
+
+function Enter-PayloadRunLock {
+    # One run per machine: two runs would share the report, step files and marker.
+    param([string] $Name = 'Global\WimServicerAssessment')
+    try { $mutex = New-Object System.Threading.Mutex($false, $Name) }
+    catch { return $null }
+    try { if ($mutex.WaitOne(0)) { return $mutex } }
+    catch [System.Threading.AbandonedMutexException] { return $mutex }
+    $mutex.Dispose()
+    return $null
+}
+
 function Write-StateMarker {
-    param([string] $Status, [object] $Summary)
+    param([string] $Status, [object] $Summary, [System.Collections.IDictionary] $Identity = @{})
     $marker = [ordered]@{
         schema           = 'wimservicer-state/1'
         run_id           = $script:RunId
@@ -10167,6 +10268,7 @@ function Write-StateMarker {
         updated_utc      = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
         summary          = $Summary
     }
+    foreach ($key in @($Identity.Keys)) { $marker[$key] = [string]$Identity[$key] }
     Ensure-PayloadDirectory -Path $script:ProgramDataDir
     Write-JsonFileAtomic -Path $script:StatePath -Json ($marker | ConvertTo-Json -Depth 8)
 }
@@ -10353,6 +10455,20 @@ function Get-NvramClassification {
     }
     return [ordered]@{ class = 'unknown-vendor'; protection = 'retain-default'; sensitivity = 'UnknownSensitivity'; policy = 'MetadataOnly'; removal = 'Unknown'; recovery = 'RecoveryNotEstablished' }
 }
+function ConvertTo-NvramPermittedValue {
+    # Values of non-sensitive boot variables whose catalogue policy is PermittedValue
+    # (UEFI 2.10 section 3.3 encodings). Anything that does not decode stays $null.
+    param([string] $Name, [byte[]] $Bytes)
+    if ($Name -ceq 'PlatformLang') {
+        if ($Bytes.Length -lt 2 -or $Bytes.Length -gt 64 -or $Bytes[$Bytes.Length - 1] -ne 0) { return $null }
+        $text = [System.Text.Encoding]::ASCII.GetString($Bytes, 0, $Bytes.Length - 1)
+        if ($text -cnotmatch '^[A-Za-z0-9-]+$') { return $null }
+        return $text
+    }
+    if (@('BootNext', 'BootCurrent', 'Timeout') -ccontains $Name -and $Bytes.Length -eq 2) { return [int][System.BitConverter]::ToUInt16($Bytes, 0) }
+    if ($Name -ceq 'BootOptionSupport' -and $Bytes.Length -eq 4) { return [long][System.BitConverter]::ToUInt32($Bytes, 0) }
+    return $null
+}
 
 function Get-FirmwareTargetIdentity {
     param([string] $Epoch = 'InitialObservation')
@@ -10371,7 +10487,8 @@ function Get-FirmwareTargetIdentity {
         if ($null -ne $cs) {
             if ($cs.Manufacturer) { $mfg = [string]$cs.Manufacturer }
             if ($cs.Model) { $model = [string]$cs.Model }
-            if ($cs.Model -match 'Virtual|VMware|KVM|QEMU|Xen|Hyper-V') { $virt = 'VirtualMachine' } else { $virt = 'PhysicalOrUnknown' }
+            if (($mfg + ' ' + $model) -match 'Virtual|VMware|KVM|QEMU|Xen|Hyper-V|innotek|Parallels|Bochs') { $virt = 'VirtualMachine' }
+            elseif ($cs.Manufacturer -and $cs.Model) { $virt = 'PhysicalOrUnknown' }
         }
     }
     catch { }
@@ -10386,14 +10503,14 @@ function Get-FirmwareTargetIdentity {
     $targetId = ('{0}|{1}|{2}|{3}|{4}' -f $mfg, $model, $vendor, $rev, $env:PROCESSOR_ARCHITECTURE)
     return [ordered]@{
         FirmwareTargetId = $targetId; AssociatedTargetId = $null
-        EnvironmentType = $(if ($virt -eq 'VirtualMachine') { 'VirtualFirmware' } else { 'PhysicalHardware' })
+        EnvironmentType = $(if ($virt -eq 'VirtualMachine') { 'VirtualFirmware' } elseif ($virt -eq 'PhysicalOrUnknown') { 'PhysicalHardware' } else { 'Unknown' })
         FirmwareType = 'UEFI-or-Legacy(see-provider-results)'; FirmwareVendor = $vendor; FirmwareRevision = $rev
         PlatformManufacturer = $mfg; PlatformModel = $model; Architecture = [string]$env:PROCESSOR_ARCHITECTURE
         BootMode = 'UnknownUntilProviderResolves'; OperatingSystemBuild = $osBuild; OperatingSystemUBR = $osUbr
         VirtualizationType = $virt; ProviderIdentity = 'WimServicer-FirstBoot-ReadOnly'
         ProviderVersion = $script:PayloadVersion; ObservationContext = 'OperatorInvoked'
         ObservationEpoch = $Epoch; ObservationTimeUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-        KnownAccessLimitations = @('No supported Windows API enumerates all vendor UEFI variables (FW-11).', 'Get-SecureBootUEFI omits dbr.')
+        KnownAccessLimitations = @('No supported Windows API enumerates all vendor UEFI variables (FW-11).', 'Get-SecureBootUEFI omits dbr.', 'EnvironmentType comes from SMBIOS manufacturer and model strings; it does not prove physical hardware.')
         EvidenceReferences = @('V8-FW-SAFE03-MIGRATION-001')
     }
 }
@@ -10524,6 +10641,11 @@ function Invoke-NvramInventoryStep {
             else {
                 $pOk++; $queriedOk += ($cand.Guid + ':' + $cand.Name); $presence = 'Present'; $access = 'Success'; $valStatus = 'MetadataOnly'
             }
+            $permitted = $null
+            if ($read -gt 0 -and $cls.policy -eq 'PermittedValue') {
+                $permitted = ConvertTo-NvramPermittedValue -Name $cand.Name -Bytes ([byte[]]$buf[0..([int]$read - 1)])
+                $valStatus = if ($null -ne $permitted) { 'Observed' } else { 'Malformed' }
+            }
             $observations += [ordered]@{
                 ObservationId = ('OBS-' + $cand.Name); FirmwareTargetId = $target.FirmwareTargetId; ObservationEpoch = $target.ObservationEpoch
                 FirmwareEntryId = ('FW-CAND-' + $cand.Name.ToUpperInvariant())
@@ -10532,7 +10654,7 @@ function Invoke-NvramInventoryStep {
                 PresenceObservation = $presence; AccessResult = $access; NativeError = $errInfo
                 ObservedAttributes = [ordered]@{ raw = $attrs; decoded = (Get-UefiAttributeNames -Attributes $attrs) }
                 ObservedDataLength = $(if ($read -gt 0) { [int]$read } else { $null })
-                ValueObservationStatus = $valStatus; PermittedObservedValue = $null
+                ValueObservationStatus = $valStatus; PermittedObservedValue = $permitted
                 SensitivityClass = $cls.sensitivity; CollectionPolicy = $cls.policy
                 OwnershipAssessment = 'RequiresExternalEvidence'; ProtectionClass = $cls.protection
                 Supportability = 'ReadOnlyCandidateProbe'; RecoveryAuthority = $cls.recovery; RemovalSupportStatus = $cls.removal
@@ -10636,21 +10758,66 @@ function Invoke-NvramCompareStep {
         $compat = 'IncompatibleTarget'
     }
     elseif ($bDoc.firmware_target.FirmwareRevision -ne $cDoc.firmware_target.FirmwareRevision) { $compat = 'RevisionChanged' }
+    $bTime = $bDoc.firmware_target.PSObject.Properties['ObservationTimeUtc']; $cTime = $cDoc.firmware_target.PSObject.Properties['ObservationTimeUtc']
+    $bAt = [System.DateTimeOffset]::MinValue; $cAt = [System.DateTimeOffset]::MinValue
+    if ($compat -eq 'Compatible' -and $bTime -and $cTime -and [System.DateTimeOffset]::TryParse([string]$bTime.Value, [ref]$bAt) -and
+        [System.DateTimeOffset]::TryParse([string]$cTime.Value, [ref]$cAt) -and $cAt -lt $bAt) { $compat = 'StaleObservation' }
     # BEGIN nvram-snapshot-diff (identical in the host servicer and this payload)
     # UEFI variable names are case-sensitive, so identity is compared ordinally.
     $bMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     $cMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     foreach ($o in @($bDoc.observations)) { $bMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
     foreach ($o in @($cDoc.observations)) { $cMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    # A variable a snapshot could not query is unreadable there, not gone.
+    $bBlind = @(); $cBlind = @()
+    if ($bDoc.PSObject.Properties['coverage_dimensions'] -and $bDoc.coverage_dimensions.PSObject.Properties['InaccessibleScope']) { $bBlind = @($bDoc.coverage_dimensions.InaccessibleScope) }
+    if ($cDoc.PSObject.Properties['coverage_dimensions'] -and $cDoc.coverage_dimensions.PSObject.Properties['InaccessibleScope']) { $cBlind = @($cDoc.coverage_dimensions.InaccessibleScope) }
+    $field = {
+        param($o, [string] $name)
+        if ($name -eq 'Attributes') {
+            $a = $o.PSObject.Properties['ObservedAttributes']
+            if ($a -and $null -ne $a.Value -and $a.Value.PSObject.Properties['raw']) { return [string]$a.Value.raw }
+            return ''
+        }
+        $property = $o.PSObject.Properties[$name]
+        if ($property) { return [string]$property.Value }
+        return ''
+    }
     $diffs = @()
     foreach ($k in @(@($bMap.Keys) + @($cMap.Keys) | Sort-Object -Unique -CaseSensitive)) {
         $parts = $k -split '\|', 2; $b = $bMap[$k]; $c = $cMap[$k]
-        if ($null -eq $b) { $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation }
-        elseif ($null -eq $c) { $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot' }
+        $scopeKey = $parts[0] + ':' + $parts[1]
+        $reason = $compat
+        if ($null -eq $b) {
+            $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation
+            if ($bBlind -ccontains $scopeKey) { $cls = 'AccessChanged'; $bs = 'Inaccessible' }
+        }
+        elseif ($null -eq $c) {
+            $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot'
+            if ($cBlind -ccontains $scopeKey) { $cls = 'AccessChanged'; $cs = 'Inaccessible' }
+        }
         elseif ($b.AccessResult -ne $c.AccessResult) { $cls = 'AccessChanged'; $bs = [string]$b.AccessResult; $cs = [string]$c.AccessResult }
-        elseif ($b.PresenceObservation -eq $c.PresenceObservation) { $cls = 'Unchanged'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
-        else { $cls = 'UnexpectedChange'; $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation }
-        $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $compat }
+        else {
+            $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation
+            if ($bs -ne $cs) {
+                $cls = 'UnexpectedChange'
+                # The firmware deletes BootNext once it has used it (UEFI 2.10 section 3.1).
+                if ($parts[1] -ceq 'BootNext' -and $parts[0] -eq '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}' -and $bs -eq 'Present' -and $cs -eq 'NotObservedInProviderScope') {
+                    $cls = 'ExpectedChange'; $reason = "$compat; BootNext is consumed at boot"
+                }
+            }
+            else {
+                $changed = @()
+                foreach ($name in @('PermittedObservedValue', 'ObservedDataLength', 'Attributes')) {
+                    $before = & $field $b $name; $after = & $field $c $name
+                    if ($before -cne $after) { $changed += ('{0} {1} -> {2}' -f $name, $before, $after) }
+                }
+                if ($changed.Count -gt 0) { $cls = 'UnexpectedChange'; $reason = "$compat; changed: $($changed -join ', ')" }
+                elseif ((& $field $b 'Classification') -cne (& $field $c 'Classification')) { $cls = 'Incomparable'; $reason = "$compat; the snapshots classify this variable differently" }
+                else { $cls = 'Unchanged' }
+            }
+        }
+        $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $reason }
     }
     # END nvram-snapshot-diff
     $cmp = [ordered]@{
@@ -10661,7 +10828,7 @@ function Invoke-NvramCompareStep {
         current_firmware_target_id = [string]$cDoc.firmware_target.FirmwareTargetId
         baseline_epoch = [string]$bDoc.firmware_target.ObservationEpoch; current_epoch = [string]$cDoc.firmware_target.ObservationEpoch
         compatibility_status = $compat; variable_diffs = $diffs; lifecycle_verifications = @()
-        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @(); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
+        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @($diffs | Where-Object { $_.Classification -eq 'UnexpectedChange' } | ForEach-Object { $_.NamespaceId + ':' + $_.ExactVariableName }); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
         residuals = @('Comparison is strictly read-only.')
     }
     if (-not $script:AuditMode) {
@@ -10683,12 +10850,16 @@ function Invoke-NvramLifecycleVerifyStep {
     $outcome = 'RemovalOutcomeInconclusive'
     $preVal = $null; $postVal = $null; $doneVal = $null
     if ($ev.PSObject.Properties['pre_presence'] -and $ev.PSObject.Properties['post_presence'] -and $ev.PSObject.Properties['authorized_operation_completed']) {
-        $pre = [string]$ev.pre_presence; $post = [string]$ev.post_presence; $done = [bool]$ev.authorized_operation_completed
-        $preVal = $pre; $postVal = $post; $doneVal = $done
-        if (-not $done) { $outcome = 'RemovalVerificationPending' }
-        elseif ($pre -eq 'Present' -and $post -eq 'NotObservedInProviderScope') { $outcome = 'RemovalVerifiedWithinScope' }
-        elseif ($pre -eq 'Present' -and $post -eq 'Present') { $outcome = 'ResidualStateObserved' }
-        elseif ($pre -eq 'NotObservedInProviderScope' -and $post -eq 'Present') { $outcome = 'StateReappeared' }
+        $pre = [string]$ev.pre_presence; $post = [string]$ev.post_presence
+        $preVal = $pre; $postVal = $post
+        # Only a JSON boolean counts: the string "false" would cast to $true.
+        if ($ev.authorized_operation_completed -is [bool]) {
+            $doneVal = [bool]$ev.authorized_operation_completed
+            if (-not $doneVal) { $outcome = 'RemovalVerificationPending' }
+            elseif ($pre -eq 'Present' -and $post -eq 'NotObservedInProviderScope') { $outcome = 'RemovalVerifiedWithinScope' }
+            elseif ($pre -eq 'Present' -and $post -eq 'Present') { $outcome = 'ResidualStateObserved' }
+            elseif ($pre -eq 'NotObservedInProviderScope' -and $post -eq 'Present') { $outcome = 'StateReappeared' }
+        }
     }
     $record = [ordered]@{
         schema = 'wimservicer-firmware-lifecycle-verification/1'
@@ -10714,23 +10885,28 @@ function Invoke-BcdEditEnumStep {
     # Read-only firmware boot entry listing; evidence only, never parsed into deletions.
     $exe = Join-Path $env:SystemRoot 'System32\bcdedit.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return [ordered]@{ status = 'blocked'; detail = 'bcdedit-not-present' } }
-    $outFile = Join-Path $env:TEMP ('wimservicer-bcdedit-' + [Guid]::NewGuid().ToString('N') + '.txt')
-    $errFile = Join-Path $env:TEMP ('wimservicer-bcdedit-' + [Guid]::NewGuid().ToString('N') + '.err')
+    $outFile = ''
+    $errFile = ''
     try {
         $argList = [string[]]@('/enum', 'firmware')
-        $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
-        $text = ''
-        if (Test-Path -LiteralPath $outFile -PathType Leaf) {
-            $raw = [System.IO.File]::ReadAllText($outFile)
-            if ($raw.Length -gt 65536) { $raw = $raw.Substring(0, 65536) }
-            $text = $raw
+        $raw = ''
+        $errRaw = ''
+        if ($script:AuditMode) {
+            # Audit captures in memory: no temporary files.
+            $run = Invoke-CapturedProcess -FilePath $exe -Arguments ($argList -join ' ') -TimeoutMs 60000
+            $exitCode = $(if ($run.Finished) { $run.ExitCode } else { 'timeout' })
+            $raw = $run.StdOut; $errRaw = $run.StdErr
         }
-        $errText = ''
-        if (Test-Path -LiteralPath $errFile -PathType Leaf) {
-            $errRaw = [System.IO.File]::ReadAllText($errFile)
-            if ($errRaw.Length -gt 4096) { $errRaw = $errRaw.Substring(0, 4096) }
-            $errText = $errRaw.Trim()
+        else {
+            $base = Join-Path $env:TEMP ('wimservicer-bcdedit-' + [Guid]::NewGuid().ToString('N'))
+            $outFile = $base + '.txt'; $errFile = $base + '.err'
+            $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
+            $exitCode = $proc.ExitCode
+            if (Test-Path -LiteralPath $outFile -PathType Leaf) { $raw = [System.IO.File]::ReadAllText($outFile) }
+            if (Test-Path -LiteralPath $errFile -PathType Leaf) { $errRaw = [System.IO.File]::ReadAllText($errFile) }
         }
+        $text = [string]$raw; if ($text.Length -gt 65536) { $text = $text.Substring(0, 65536) }
+        $errText = ([string]$errRaw).Trim(); if ($errText.Length -gt 4096) { $errText = $errText.Substring(0, 4096) }
         $target = $null
         if (-not $script:AuditMode) {
             $target = Join-Path $script:LogDir ('bcdedit-' + $script:RunId + '.txt')
@@ -10740,17 +10916,18 @@ function Invoke-BcdEditEnumStep {
             [System.IO.File]::WriteAllText($mirror, $text, (New-Object System.Text.UTF8Encoding($false)))
         }
         $status = 'ok'
-        $detail = 'bcdedit /enum firmware exit=' + $proc.ExitCode
-        if ($proc.ExitCode -ne 0) {
+        $detail = 'bcdedit /enum firmware exit=' + $exitCode
+        if ($exitCode -ne 0) {
             $status = 'failed'
             if ($errText) { $detail = $detail + '; stderr=' + $errText }
         }
-        return [ordered]@{ status = $status; detail = $detail; data = @{ output_path = $target; output_sha256 = (Get-Sha256StringHex -Text $text); stderr = $errText } }
+        return [ordered]@{ status = $status; detail = $detail; data = @{ output_path = $target; output_sha256 = $(if ($text) { Get-Sha256StringHex -Text $text }); stderr = $errText } }
     }
     catch { return [ordered]@{ status = 'failed'; detail = ('bcdedit failed: ' + $_.Exception.Message) } }
     finally {
-        try { if (Test-Path -LiteralPath $outFile) { Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue } } catch { }
-        try { if (Test-Path -LiteralPath $errFile) { Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue } } catch { }
+        foreach ($temporary in @($outFile, $errFile)) {
+            try { if ($temporary -and (Test-Path -LiteralPath $temporary)) { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue } } catch { }
+        }
     }
 }
 
@@ -10892,13 +11069,40 @@ function Invoke-ChildStep {
     exit 0
 }
 
+function Invoke-CapturedProcess {
+    # Audit mode: the child's output stays in memory, so nothing is written to disk.
+    param([string] $FilePath, [string] $Arguments, [int] $TimeoutMs)
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $FilePath
+    $info.Arguments = $Arguments
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($info)
+    try {
+        $out = $process.StandardOutput.ReadToEndAsync()
+        $err = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit($TimeoutMs)) {
+            try { $process.Kill() } catch { }
+            return @{ Finished = $false; ExitCode = $null; StdOut = ''; StdErr = '' }
+        }
+        return @{ Finished = $true; ExitCode = $process.ExitCode; StdOut = [string]$out.Result; StdErr = [string]$err.Result }
+    }
+    finally { $process.Dispose() }
+}
+
 function Invoke-StepChildProcess {
     param([string] $StepId)
     $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $workDir = Join-Path $script:ProgramDataDir ('steps\' + $script:RunId)
-    Ensure-PayloadDirectory -Path $workDir
-    $outPath = Join-Path $workDir ($StepId + '.out.json')
-    $errPath = Join-Path $workDir ($StepId + '.err.log')
+    $outPath = ''
+    $errPath = ''
+    if (-not $script:AuditMode) {
+        $workDir = Join-Path $script:ProgramDataDir ('steps\' + $script:RunId)
+        Ensure-PayloadDirectory -Path $workDir
+        $outPath = Join-Path $workDir ($StepId + '.out.json')
+        $errPath = Join-Path $workDir ($StepId + '.err.log')
+    }
     $argList = @(
         '-NoLogo', '-NoProfile', '-NonInteractive',
         '-File', ('"{0}"' -f $PSCommandPath),
@@ -10915,19 +11119,29 @@ function Invoke-StepChildProcess {
     while ($attempt -lt 2) {
         $attempt = $attempt + 1
         try {
-            $proc = Start-Process -FilePath $exe -ArgumentList ([string[]]$argList) -RedirectStandardOutput $outPath -RedirectStandardError $errPath -PassThru -WindowStyle Hidden -ErrorAction Stop
-            $finished = $proc.WaitForExit($timeoutMs)
+            $raw = ''
+            $exitCode = $null
+            if ($script:AuditMode) {
+                $run = Invoke-CapturedProcess -FilePath $exe -Arguments ($argList -join ' ') -TimeoutMs $timeoutMs
+                $finished = $run.Finished
+                $exitCode = $run.ExitCode
+                $raw = $run.StdOut
+            }
+            else {
+                $proc = Start-Process -FilePath $exe -ArgumentList ([string[]]$argList) -RedirectStandardOutput $outPath -RedirectStandardError $errPath -PassThru -WindowStyle Hidden -ErrorAction Stop
+                $null = $proc.Handle   # Windows PowerShell can otherwise report an empty ExitCode.
+                $finished = $proc.WaitForExit($timeoutMs)
+                if (-not $finished) { try { $proc.Kill() } catch { } }
+                else { $exitCode = $proc.ExitCode }
+            }
             if (-not $finished) {
-                try { $proc.Kill() } catch { }
                 $lastOutcome = @{ status = 'timeout'; detail = ('step exceeded ' + $script:StepTimeoutSeconds + 's'); attempt = $attempt }
             }
             else {
                 $status = 'failed'
                 $detail = 'no-step-output'
-                $exitCode = $proc.ExitCode
                 try {
-                    $raw = ''
-                    if (Test-Path -LiteralPath $outPath -PathType Leaf) { $raw = [System.IO.File]::ReadAllText($outPath) }
+                    if (-not $script:AuditMode -and (Test-Path -LiteralPath $outPath -PathType Leaf)) { $raw = [System.IO.File]::ReadAllText($outPath) }
                     $lastLine = ''
                     foreach ($line in ($raw -split "`r?`n")) { if (-not [string]::IsNullOrWhiteSpace($line)) { $lastLine = $line } }
                     if (-not [string]::IsNullOrWhiteSpace($lastLine)) {
@@ -10963,13 +11177,29 @@ function Invoke-PayloadMain {
         step_timeout      = $script:StepTimeoutSeconds
         window            = 'OperatorInvoked'
     }
-    $marker = Read-StateMarker
-    if ($null -ne $marker -and $marker.PSObject.Properties['status'] -and [string]$marker.status -eq 'completed') {
+    $identity = Get-PayloadIdentity
+    $lock = $null
+    if (-not $script:AuditMode) {
+        # Audit writes nothing, so it neither takes the lock nor honours the marker.
+        $lock = Enter-PayloadRunLock
+        if ($null -eq $lock) {
+            Write-PayloadEvidence -Level 'warn' -Message 'refused: another run is in progress on this machine' -Data @{ reason = 'run-lock-held' }
+            exit 1
+        }
+        $marker = Read-StateMarker
+        $check = Test-StateMarkerCurrent -Marker $marker -Identity $identity
         $priorRun = ''
-        if ($marker.PSObject.Properties['run_id']) { $priorRun = [string]$marker.run_id }
-        Write-PayloadEvidence -Level 'info' -Message ('short-circuit: completed marker from run ' + $priorRun) -Data @{ reason = 'completed-marker-present' }
-        Write-PayloadEventLogSummary -Message ('WimServicer first-boot payload short-circuited (completed marker, prior run ' + $priorRun + ')')
-        exit 0
+        if ($null -ne $marker -and $marker.PSObject.Properties['run_id']) { $priorRun = [string]$marker.run_id }
+        if ($check.Current) {
+            Write-PayloadEvidence -Level 'info' -Message ('short-circuit: completed marker from run ' + $priorRun) -Data @{ reason = 'completed-marker-present' }
+            Write-PayloadEventLogSummary -Message ('WimServicer first-boot payload short-circuited (completed marker, prior run ' + $priorRun + ')')
+            $lock.ReleaseMutex()
+            exit 0
+        }
+        if ($null -ne $marker) { Write-PayloadEvidence -Level 'info' -Message ('earlier marker from run ' + $priorRun + ' does not count: ' + $check.Reason) -Data @{ reason = $check.Reason } }
+        # An interrupted run leaves this marker; the next run repeats every step.
+        try { Write-StateMarker -Status 'in_progress' -Summary @{} -Identity $identity }
+        catch { Write-PayloadEvidence -Level 'error' -Message ('state marker write failed: ' + $_.Exception.Message) -Data $null }
     }
     $steps = @()
     if ($cfg.PSObject.Properties['steps']) { $steps = @($cfg.steps) }
@@ -10977,6 +11207,7 @@ function Invoke-PayloadMain {
     $deferred = 0
     $failedCount = 0
     $timeoutCount = 0
+    $blockedCount = 0
     foreach ($stepDef in $steps) {
         if (Test-PayloadBudgetExceeded) {
             $deferred = $deferred + 1
@@ -11002,11 +11233,13 @@ function Invoke-PayloadMain {
         $outcomes += $rec
         if ($outcome.status -eq 'failed') { $failedCount = $failedCount + 1 }
         if ($outcome.status -eq 'timeout') { $timeoutCount = $timeoutCount + 1 }
+        if ($outcome.status -eq 'blocked') { $blockedCount = $blockedCount + 1 }
         Write-PayloadEvidence -Level 'info' -Message ('step ' + $stepId + ': ' + [string]$outcome.status) -Data $rec
     }
     $overall = 'completed'
     if ($failedCount -gt 0 -or $timeoutCount -gt 0) { $overall = 'completed_with_failures' }
     if ($deferred -gt 0 -and $overall -eq 'completed') { $overall = 'completed_with_deferrals' }
+    if ($blockedCount -gt 0 -and $overall -eq 'completed') { $overall = 'completed_with_blocked' }
     if ($script:AuditMode) { $overall = 'audit' }
     $report = [ordered]@{
         schema               = 'wimservicer-firstboot-report/1'
@@ -11040,11 +11273,12 @@ function Invoke-PayloadMain {
             Write-JsonFileAtomic -Path (Join-Path $script:ProgramDataDir ('report-' + $script:RunId + '.json')) -Json $reportJson
         }
         catch { Write-PayloadEvidence -Level 'error' -Message ('report write failed: ' + $_.Exception.Message) -Data $null }
-        try { Write-StateMarker -Status $overall -Summary @{ steps = $outcomes.Count; failed = $failedCount; timeouts = $timeoutCount; deferred = $deferred } }
+        try { Write-StateMarker -Status $overall -Summary @{ steps = $outcomes.Count; failed = $failedCount; timeouts = $timeoutCount; deferred = $deferred; blocked = $blockedCount } -Identity $identity }
         catch { Write-PayloadEvidence -Level 'error' -Message ('state marker write failed: ' + $_.Exception.Message) -Data $null }
         Write-PayloadEventLogSummary -Message ('WimServicer first-boot payload finished: overall=' + $overall + '; steps=' + $outcomes.Count + '; failed=' + $failedCount + '; audit=' + $script:AuditMode)
     }
     Write-PayloadEvidence -Level 'info' -Message ('first-boot payload finished: ' + $overall) -Data @{ failed = $failedCount; timeouts = $timeoutCount; deferred = $deferred }
+    if ($null -ne $lock) { $lock.ReleaseMutex() }
     exit 0
 }
 
@@ -14541,7 +14775,7 @@ try {
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($tcTarget in $tcTargets) {
-                    Remove-OfflineRegistrySubtree -HiveName ([string]$tcTarget.Hive) -KeyPath ([string]$tcTarget.Key) -Description 'reg.exe DELETE enrollment TaskCache target' -Confirm:$false
+                    Remove-OfflineRegistrySubtree -HiveName ([string]$tcTarget.Hive) -KeyPath ([string]$tcTarget.Key) -Description 'Delete enrollment TaskCache target' -Confirm:$false
                 }
                 $tcSurvivors = @()
                 foreach ($tcTarget in $tcTargets) {
@@ -14925,7 +15159,7 @@ try {
             }
             else {
                 try {
-                    Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Export-Image', "/ImageFile:`"$ImageFile`"", "/SourceIndex:$resolvedIndex", "/DestinationImageFile:`"$exportPath`"", '/Compress:Max', '/CheckIntegrity') -Description 'DISM /Export-Image /Compress:Max /CheckIntegrity (opt-in compressed copy)'
+                    Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Export-Image', "/SourceImageFile:`"$ImageFile`"", "/SourceIndex:$resolvedIndex", "/DestinationImageFile:`"$exportPath`"", '/Compress:Max', '/CheckIntegrity') -Description 'DISM /Export-Image /Compress:Max /CheckIntegrity (opt-in compressed copy)'
                     $exportSha = Get-ServicerFileHash -Path $exportPath
                     $exportSize = (Get-Item -LiteralPath $exportPath).Length
                     Write-StatusLog "Compressed copy exported: '$exportPath' ($exportSize bytes); SHA-256: $exportSha" -Level Success

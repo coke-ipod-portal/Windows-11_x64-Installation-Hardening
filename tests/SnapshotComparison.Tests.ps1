@@ -19,12 +19,14 @@ Describe 'offline snapshot comparison' {
         . $global:ScScript
 
         function New-ScSnapshot {
-            param([string] $Name, [string] $Target, [object[]] $Observations)
+            param([string] $Name, [string] $Target, [object[]] $Observations, [string] $TimeUtc = '', [string[]] $Inaccessible = @())
             $document = [ordered]@{
                 schema_version = 'firmware-observation/1.0'
                 firmware_target = [ordered]@{ FirmwareTargetId = $Target; FirmwareRevision = 'r1'; ObservationEpoch = 'InitialObservation' }
                 observations = @($Observations)
             }
+            if ($TimeUtc) { $document.firmware_target['ObservationTimeUtc'] = $TimeUtc }
+            if ($Inaccessible.Count -gt 0) { $document['coverage_dimensions'] = [ordered]@{ InaccessibleScope = $Inaccessible } }
             $path = Join-Path $TestDrive $Name
             [System.IO.File]::WriteAllText($path, ($document | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
             return [pscustomobject]@{ Path = $path; Sha256 = (Get-ServicerFileHash -Path $path) }
@@ -58,6 +60,46 @@ Describe 'offline snapshot comparison' {
         $byName['Flips'] | Should -Be 'UnexpectedChange'
         $byName['case'] | Should -Be 'NoLongerObserved'
         $byName['Case'] | Should -Be 'NewlyObserved'
+    }
+
+    It 'reports changed data, attributes and access, and a consumed BootNext' {
+        $guid = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'
+        function New-ScVariable {
+            param([string] $VariableName, [string] $Presence = 'Present', [string] $Value = 'a', [int] $Length = 4, [int] $Attributes = 7)
+            return [ordered]@{
+                VariableIdentity = [ordered]@{ NamespaceId = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'; ExactVariableName = $VariableName }
+                PresenceObservation = $Presence; AccessResult = 'Success'; PermittedObservedValue = $Value
+                ObservedDataLength = $Length; ObservedAttributes = [ordered]@{ raw = $Attributes }; Classification = 'boot-critical'
+            }
+        }
+        $baseline = New-ScSnapshot -Name 'deep-base.json' -Target 'T1' -TimeUtc '2026-12-01T00:00:00Z' -Observations @(
+            (New-ScVariable 'Same'), (New-ScVariable 'DataChanged'), (New-ScVariable 'SizeChanged'),
+            (New-ScVariable 'FlagsChanged'), (New-ScVariable 'Unreadable'), (New-ScVariable 'BootNext'))
+        $current = New-ScSnapshot -Name 'deep-curr.json' -Target 'T1' -TimeUtc '2026-12-02T00:00:00Z' -Inaccessible @("${guid}:Unreadable") -Observations @(
+            (New-ScVariable 'Same'), (New-ScVariable 'DataChanged' -Value 'b'), (New-ScVariable 'SizeChanged' -Length 8),
+            (New-ScVariable 'FlagsChanged' -Attributes 6), (New-ScVariable 'BootNext' -Presence 'NotObservedInProviderScope'))
+
+        $result = Invoke-OfflineSnapshotComparison -BaselinePath $baseline.Path -BaselineSha256 $baseline.Sha256 `
+            -CurrentPath $current.Path -CurrentSha256 $current.Sha256
+        $result.compatibility_status | Should -Be 'Compatible'
+        $byName = @{}
+        foreach ($diff in $result.variable_diffs) { $byName[$diff.ExactVariableName] = $diff.Classification }
+        $byName['Same'] | Should -Be 'Unchanged'
+        $byName['DataChanged'] | Should -Be 'UnexpectedChange'
+        $byName['SizeChanged'] | Should -Be 'UnexpectedChange'
+        $byName['FlagsChanged'] | Should -Be 'UnexpectedChange'
+        $byName['Unreadable'] | Should -Be 'AccessChanged'
+        $byName['BootNext'] | Should -Be 'ExpectedChange'
+        @($result.boot_integrity_assessment.UnexpectedChanges).Count | Should -Be 3
+    }
+
+    It 'marks a current snapshot older than its baseline as stale (negative control)' {
+        $older = New-ScSnapshot -Name 'older.json' -Target 'T1' -TimeUtc '2026-12-01T00:00:00Z' -Observations @()
+        $newer = New-ScSnapshot -Name 'newer.json' -Target 'T1' -TimeUtc '2026-12-02T00:00:00Z' -Observations @()
+        (Invoke-OfflineSnapshotComparison -BaselinePath $newer.Path -BaselineSha256 $newer.Sha256 `
+                -CurrentPath $older.Path -CurrentSha256 $older.Sha256).compatibility_status | Should -Be 'StaleObservation'
+        (Invoke-OfflineSnapshotComparison -BaselinePath $older.Path -BaselineSha256 $older.Sha256 `
+                -CurrentPath $newer.Path -CurrentSha256 $newer.Sha256).compatibility_status | Should -Be 'Compatible'
     }
 
     It 'refuses a snapshot that does not match its SHA-256' {

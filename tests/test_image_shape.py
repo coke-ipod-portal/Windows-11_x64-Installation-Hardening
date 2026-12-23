@@ -55,6 +55,7 @@ class TestImageShapeClassification(unittest.TestCase):
         for tok in (
             "'golden'",
             "'captured'",
+            "'indeterminate'",
             "SignalCount",
             "Evidence",
             "Confidence",

@@ -314,7 +314,7 @@ class EnrollmentTaskCacheBlockContract(unittest.TestCase):
         idwalk = block.find('$tcIdQueue')
         idcheck = block.find('$tcTaskKey = (')
         snap = block.find('WriteAllText($tcSnapshotPath')
-        dele = block.find("reg.exe DELETE enrollment TaskCache target")
+        dele = block.find("Delete enrollment TaskCache target")
         self.assertTrue(0 <= idwalk < idcheck < snap < dele, (idwalk, idcheck, snap, dele))
 
     def test_xml_files_never_written_here(self):

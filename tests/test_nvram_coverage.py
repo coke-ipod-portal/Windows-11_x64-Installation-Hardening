@@ -119,6 +119,8 @@ class TestV8ReadOnlyNvramContract(unittest.TestCase):
         self.assertIn("RemovalVerifiedWithinScope", lc_fn)
         self.assertIn("ResidualStateObserved", lc_fn)
         self.assertIn("StateReappeared", lc_fn)
+        # A string "false" casts to $true, so only a JSON boolean may count.
+        self.assertIn("$ev.authorized_operation_completed -is [bool]", lc_fn)
 
 
 if __name__ == "__main__":

@@ -222,6 +222,12 @@ Describe 'Offline class sweep' {
         @($failed.Coverage | Where-Object { $_.ClassId -eq 'C25' })[0].EnumerationStatus | Should -Be 'not-enumerable'
     }
 
+    It 'reduces reader errors to fixed residual codes, never exception text' {
+        Get-SweepReasonCode -Message 'unreadable' | Should -Be 'unreadable'
+        Get-SweepReasonCode -Message 'UNREADABLE C:\Users\someone' | Should -Be 'probe-error'
+        Get-SweepReasonCode -Message "'Windows\Tasks' goes through a link; it was not followed." | Should -Be 'link'
+    }
+
     It 'skips certificate stores only on request, as a residual' {
         $skipped = & $script:invoke -SkipCertificates
         (@($skipped.Coverage | Where-Object { $_.ClassId -eq 'C23' })[0].Residuals -join ';') | Should -Match 'SkipCertificateInventory'

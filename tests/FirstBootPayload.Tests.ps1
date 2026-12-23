@@ -146,7 +146,7 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
     BeforeAll {
         . $global:FirstBootProductScript
         $src = [System.IO.File]::ReadAllText($global:FirstBootProductScript)
-        foreach ($fn in @('Get-Sha256StringHex', 'Get-UefiAttributeNames', 'Get-Win32ErrorInfo', 'Get-NvramClassification', 'Invoke-NvramCompareStep', 'Invoke-NvramLifecycleVerifyStep')) {
+        foreach ($fn in @('Get-Sha256StringHex', 'Get-UefiAttributeNames', 'Get-Win32ErrorInfo', 'Get-NvramClassification', 'ConvertTo-NvramPermittedValue', 'Invoke-NvramCompareStep', 'Invoke-NvramLifecycleVerifyStep')) {
             $m = [regex]::Match($src, ('(?s)function ' + $fn + ' \{.*?\r?\n\}'))
             if (-not $m.Success) { throw ("payload function not found for extraction: {0}" -f $fn) }
             Invoke-Expression $m.Value
@@ -209,6 +209,16 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
         $dfciId.policy | Should -Be 'DoNotCollect'
     }
 
+    It 'decodes only the permitted boot variable encodings (negative controls)' {
+        ConvertTo-NvramPermittedValue -Name 'BootNext' -Bytes ([byte[]](0x02, 0x01)) | Should -Be 258
+        ConvertTo-NvramPermittedValue -Name 'Timeout' -Bytes ([byte[]](0x05, 0x00)) | Should -Be 5
+        ConvertTo-NvramPermittedValue -Name 'BootOptionSupport' -Bytes ([byte[]](0x01, 0x00, 0x00, 0x80)) | Should -Be 2147483649
+        ConvertTo-NvramPermittedValue -Name 'PlatformLang' -Bytes ([byte[]](0x65, 0x6E, 0x2D, 0x55, 0x53, 0x00)) | Should -Be 'en-US'
+        ConvertTo-NvramPermittedValue -Name 'BootNext' -Bytes ([byte[]](0x02)) | Should -BeNullOrEmpty
+        ConvertTo-NvramPermittedValue -Name 'PlatformLang' -Bytes ([byte[]](0x65, 0x6E)) | Should -BeNullOrEmpty
+        ConvertTo-NvramPermittedValue -Name 'BootOrder' -Bytes ([byte[]](0x00, 0x00)) | Should -BeNullOrEmpty
+    }
+
     It 'VerifyLifecycle never claims RemovalVerifiedWithinScope from initial absence or inaccessible' {
         $global:FwEvidence.Clear()
         $evPath = Join-Path $TestDrive 'lc-inconclusive.json'
@@ -223,6 +233,18 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
         $AdminLifecycleEvidence = $evOk
         Invoke-NvramLifecycleVerifyStep | Should -Be 0
         ($global:FwEvidence -join ' ') | Should -Match 'RemovalVerifiedWithinScope'
+    }
+
+    It 'VerifyLifecycle counts only a JSON boolean completion flag (negative control)' {
+        foreach ($flag in @('"false"', '"true"', '1')) {
+            $global:FwEvidence.Clear()
+            $evPath = Join-Path $TestDrive 'lc-flag.json'
+            [System.IO.File]::WriteAllText($evPath, ('{"pre_presence":"Present","post_presence":"NotObservedInProviderScope","authorized_operation_completed":' + $flag + '}'), (New-Object System.Text.UTF8Encoding($false)))
+            $AdminLifecycleEvidence = $evPath
+            Invoke-NvramLifecycleVerifyStep | Should -Be 0
+            ($global:FwEvidence -join ' ') | Should -Match 'RemovalOutcomeInconclusive' -Because $flag
+            ($global:FwEvidence -join ' ') | Should -Not -Match 'RemovalVerifiedWithinScope' -Because $flag
+        }
     }
 
     It 'Compare refuses mismatched target and hash mismatch' {
@@ -240,5 +262,174 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
         $CrossPlatformComparison = $false
         Invoke-NvramCompareStep | Should -Be 1
         ($global:FwEvidence -join ' ') | Should -Match 'IncompatibleTarget'
+    }
+}
+
+Describe 'first-boot payload run state, lock and audit capture' {
+    BeforeAll {
+        . $global:FirstBootProductScript
+        $root = New-FirstBootFakeImageRoot -Parent $TestDrive
+        $emitted = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
+        $global:FbPayload = [string]$emitted.PayloadPath
+        $global:FbConfig = [string]$emitted.ConfigPath
+
+        # Loads every payload function, stubs only the ACL, event log and step
+        # launch, then runs the real Invoke-PayloadMain in its own process.
+        $global:FbHarness = Join-Path $TestDrive 'harness.ps1'
+        $harness = @'
+param([string] $Payload, [string] $Root, [string] $ConfigPath, [string] $StepStatus = 'ok', [switch] $Audit)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($Payload, [ref]$null, [ref]$null)
+foreach ($definition in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) { Invoke-Expression $definition.Extent.Text }
+function Ensure-PayloadDirectory { param($Path) $null = New-Item -ItemType Directory -Path $Path -Force }
+function Write-PayloadEventLogSummary { param($Message) }
+function Invoke-StepChildProcess {
+    param([string] $StepId)
+    [System.IO.File]::AppendAllText((Join-Path $Root 'steps.log'), $StepId + [char]10)
+    return @{ status = $StepStatus; detail = 'stub'; attempt = 1 }
+}
+$Config = $ConfigPath
+$NvramMode = 'Off'
+$AllowNetworkVerify = $false
+$script:PayloadVersion = '2.0.0'
+$script:ServicerSha256 = ('ab' * 32)
+$script:RunId = 'RUN-' + [guid]::NewGuid().ToString('N')
+$script:SelfHash = (Get-FileHash -LiteralPath $Payload -Algorithm SHA256).Hash.ToLowerInvariant()
+$script:AuditMode = [bool]$Audit
+$script:ProgramDataDir = Join-Path $Root 'programdata'
+$script:LogDir = Join-Path $Root 'logs'
+$script:StatePath = Join-Path $script:ProgramDataDir 'state.json'
+$script:NvramDir = Join-Path $script:ProgramDataDir 'Nvram'
+$script:StartTimeUtc = [DateTime]::UtcNow
+$script:BudgetSeconds = 900
+$script:StepTimeoutSeconds = 120
+$script:ConfigObject = $null
+$script:NvramModeParamBound = $false
+$script:NvramModeEffective = 'Off'
+Invoke-PayloadMain
+'@
+        [System.IO.File]::WriteAllText($global:FbHarness, $harness, (New-Object System.Text.UTF8Encoding($false)))
+
+        function Invoke-FbRun {
+            param([string] $Root, [string] $ConfigPath = $global:FbConfig, [string] $StepStatus = 'ok', [switch] $Audit)
+            $null = New-Item -ItemType Directory -Path $Root -Force
+            $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Payload "{1}" -Root "{2}" -ConfigPath "{3}" -StepStatus {4}' -f `
+                $global:FbHarness, $global:FbPayload, $Root, $ConfigPath, $StepStatus
+            if ($Audit) { $arguments += ' -Audit' }
+            $out = Join-Path $Root 'stdout.txt'
+            $err = Join-Path $Root 'stderr.txt'
+            $run = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+            $stepLog = Join-Path $Root 'steps.log'
+            $statePath = Join-Path $Root 'programdata\state.json'
+            return [pscustomobject]@{
+                ExitCode = $run.ExitCode
+                StepCount = if (Test-Path -LiteralPath $stepLog) { @(Get-Content -LiteralPath $stepLog).Count } else { 0 }
+                State = if (Test-Path -LiteralPath $statePath) { [System.IO.File]::ReadAllText($statePath) } else { '' }
+                Output = [System.IO.File]::ReadAllText($out) + [System.IO.File]::ReadAllText($err)
+            }
+        }
+        $global:FbStepTotal = @((Get-Content -LiteralPath $global:FbConfig -Raw | ConvertFrom-Json).steps).Count
+    }
+
+    It 'honours only a completed marker with the same script, configuration, mode and machine' {
+        $root = Join-Path $TestDrive 'identity'
+        $first = Invoke-FbRun -Root $root
+        $first.ExitCode | Should -Be 0 -Because $first.Output
+        $first.StepCount | Should -Be $global:FbStepTotal
+        $marker = $first.State | ConvertFrom-Json
+        $marker.status | Should -Be 'completed'
+        foreach ($key in @('self_hash', 'config_sha256', 'nvram_mode', 'network_verify', 'machine_sha256')) {
+            [string]$marker.$key | Should -Not -BeNullOrEmpty -Because $key
+        }
+
+        (Invoke-FbRun -Root $root).StepCount | Should -Be $global:FbStepTotal -Because 'the marker is current'
+
+        $changed = Join-Path $TestDrive 'changed-config.json'
+        [System.IO.File]::WriteAllText($changed, ([System.IO.File]::ReadAllText($global:FbConfig) + "`n"))
+        (Invoke-FbRun -Root $root -ConfigPath $changed).StepCount | Should -Be (2 * $global:FbStepTotal) -Because 'the configuration changed'
+    }
+
+    It 'repeats every step after an interrupted, corrupt, blocked or foreign marker (negative controls)' {
+        $root = Join-Path $TestDrive 'stale'
+        $null = Invoke-FbRun -Root $root
+        $statePath = Join-Path $root 'programdata\state.json'
+        $expected = $global:FbStepTotal
+        foreach ($damage in @('in_progress', 'corrupt', 'foreign')) {
+            $marker = [System.IO.File]::ReadAllText($statePath) | ConvertFrom-Json
+            if ($damage -eq 'in_progress') { $marker.status = 'in_progress'; $text = $marker | ConvertTo-Json -Depth 8 }
+            elseif ($damage -eq 'corrupt') { $text = 'not json {' }
+            else { $marker.machine_sha256 = '0' * 64; $text = $marker | ConvertTo-Json -Depth 8 }
+            [System.IO.File]::WriteAllText($statePath, $text)
+            $expected += $global:FbStepTotal
+            (Invoke-FbRun -Root $root).StepCount | Should -Be $expected -Because $damage
+        }
+
+        $blockedRoot = Join-Path $TestDrive 'blocked'
+        $blocked = Invoke-FbRun -Root $blockedRoot -StepStatus 'blocked'
+        ($blocked.State | ConvertFrom-Json).status | Should -Be 'completed_with_blocked'
+        (Invoke-FbRun -Root $blockedRoot).StepCount | Should -Be (2 * $global:FbStepTotal)
+    }
+
+    It 'refuses to start while another run holds the machine lock' {
+        $root = Join-Path $TestDrive 'locked'
+        $held = New-Object System.Threading.Mutex($false, 'Global\WimServicerAssessment')
+        $held.WaitOne(0) | Should -BeTrue
+        try {
+            $run = Invoke-FbRun -Root $root
+            $run.ExitCode | Should -Be 1 -Because $run.Output
+            $run.StepCount | Should -Be 0
+            $run.State | Should -BeNullOrEmpty
+        }
+        finally { $held.ReleaseMutex(); $held.Dispose() }
+        (Invoke-FbRun -Root $root).StepCount | Should -Be $global:FbStepTotal
+    }
+
+    It 'writes no file in audit mode' {
+        $root = Join-Path $TestDrive 'audit'
+        $run = Invoke-FbRun -Root $root -Audit
+        $run.ExitCode | Should -Be 0 -Because $run.Output
+        $run.StepCount | Should -Be $global:FbStepTotal
+        Test-Path -LiteralPath (Join-Path $root 'programdata') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $root 'logs') | Should -BeFalse
+    }
+
+    It 'runs the emitted payload end to end in audit mode without step files' {
+        $programData = Join-Path $TestDrive 'audit-programdata'
+        $null = New-Item -ItemType Directory -Path $programData -Force
+        $logDir = Join-Path $env:SystemRoot 'Logs\WimServicer'
+        $logDirExisted = Test-Path -LiteralPath $logDir
+        $out = Join-Path $TestDrive 'audit-stdout.txt'
+        $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Audit -Config "{1}"' -f $global:FbPayload, $global:FbConfig
+        $previous = $env:ProgramData
+        try {
+            $env:ProgramData = $programData
+            $run = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+        }
+        finally { $env:ProgramData = $previous }
+        $text = [System.IO.File]::ReadAllText($out)
+        $run.ExitCode | Should -Be 0 -Because $text
+        # The report is the only JSON object written over several lines.
+        $report = [regex]::Match($text, '(?ms)^\{\r?$.*^\}\r?$').Value | ConvertFrom-Json
+        $report.overall | Should -Be 'audit'
+        @($report.steps).Count | Should -Be $global:FbStepTotal
+        foreach ($step in @($report.steps)) {
+            $step.detail | Should -Not -Match 'no-step-output|unparseable|launch-failed|child-dispatch' -Because $step.id
+        }
+        @(Get-ChildItem -LiteralPath $programData -Recurse -Force).Count | Should -Be 0
+        Test-Path -LiteralPath $logDir | Should -Be $logDirExisted
+    }
+
+    It 'captures a child process without files and kills one that overruns' {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($global:FbPayload, [ref]$null, [ref]$null)
+        $definition = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-CapturedProcess' }, $false)
+        Invoke-Expression $definition.Extent.Text
+        $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $done = Invoke-CapturedProcess -FilePath $powershell -Arguments '-NoProfile -Command "Write-Output captured; exit 3"' -TimeoutMs 60000
+        $done.Finished | Should -BeTrue
+        $done.ExitCode | Should -Be 3
+        $done.StdOut | Should -Match 'captured'
+        $slow = Invoke-CapturedProcess -FilePath $powershell -Arguments '-NoProfile -Command "Start-Sleep -Seconds 60"' -TimeoutMs 2000
+        $slow.Finished | Should -BeFalse
     }
 }

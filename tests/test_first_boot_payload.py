@@ -232,6 +232,29 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         # Negative control: poisoned payload snippet triggers detector.
         self.assertTrue(ws2_contract.find_banned(extracted + "\n$z = $a ?? $b\n"))
 
+    def test_completion_marker_is_bound_to_identity_and_one_run(self):
+        # Behaviour is exercised by tests/FirstBootPayload.Tests.ps1.
+        for marker in ("Get-PayloadIdentity", "Get-PayloadTextHash", "Test-StateMarkerCurrent",
+                       "Enter-PayloadRunLock", "self_hash      =", "config_sha256  =", "nvram_mode     =",
+                       "network_verify =", "machine_sha256 =", "Global\\WimServicerAssessment",
+                       "Write-StateMarker -Status 'in_progress'", "completed_with_blocked"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.template)
+        main = self.template[self.template.index("function Invoke-PayloadMain"):]
+        lock = main.index("$lock = Enter-PayloadRunLock")
+        self.assertLess(lock, main.index("$marker = Read-StateMarker"))
+        self.assertLess(main.index("$marker = Read-StateMarker"), main.index("-Status 'in_progress'"))
+        self.assertLess(main.index("-Status 'in_progress'"), main.index("foreach ($stepDef in $steps)"))
+
+    def test_audit_mode_captures_child_output_in_memory(self):
+        child = self.template[self.template.index("function Invoke-StepChildProcess"):self.template.index("function Invoke-PayloadMain")]
+        self.assertIn("Invoke-CapturedProcess", child)
+        self.assertIn("if (-not $script:AuditMode) {\n        $workDir", child)
+        evidence = self.template[self.template.index("function Write-PayloadEvidence"):]
+        evidence = evidence[:evidence.index("\n    }\n", evidence.index("if ($script:AuditMode)"))]
+        self.assertIn("[Console]::Out.WriteLine", evidence)
+        self.assertNotIn("Write-Output", evidence)
+
     def test_bcdedit_argument_array_and_no_bcdboot_repair(self):
         full_src = PRODUCT.read_text(encoding="utf-8-sig")
         bcdedit_start = full_src.find("function Invoke-BcdEditEnumStep")

@@ -242,6 +242,8 @@ class ExportCompressedCopyContract(unittest.TestCase):
         block = _slice("# --- Opt-in compressed export",
                        "$elapsed = (Get-Date) - $script:StartTime")
         self.assertIn("/Compress:Max", block)
+        # DISM /Export-Image takes /SourceImageFile; /ImageFile fails.
+        self.assertIn("'/Export-Image', \"/SourceImageFile:", block)
         self.assertIn("/CheckIntegrity", block)
         self.assertIn("never overwriting an existing file", block)
         self.assertIn("the committed image is unaffected", block)

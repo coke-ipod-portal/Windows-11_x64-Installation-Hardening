@@ -76,6 +76,11 @@ class SweepSourceContract(unittest.TestCase):
         observed = runner.index("$observed = [System.DateTime]::UtcNow")
         self.assertGreater(observed, hash_at)
 
+    def test_residual_reasons_are_codes_not_exception_text(self):
+        # Residual reasons are hashed into the plan and shown in the report.
+        self.assertNotRegex(sweep_block(), r"\$(reason|code) = \[string\]\$_\.Exception\.Message")
+        self.assertIn("Problem = Get-SweepReasonCode -Message $_.Exception.Message", function_text("Get-SweepChildMap"))
+
     def test_only_positive_evidence_is_attributed(self):
         sweep = function_text("Invoke-OfflineClassSweep")
         self.assertNotIn("'unrelated'", sweep)

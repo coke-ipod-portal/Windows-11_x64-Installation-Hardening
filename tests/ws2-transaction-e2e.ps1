@@ -501,7 +501,13 @@ try {
     $ws1Manifest = Join-Path $ws1Evidence 'manifest.json'
     $before = $failures.Count
     Write-Stage 'WS1 servicing commit'
-    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-RemoveTokenCache', '-RemoveEnrollmentResidue', '-RemoveMdmEnrollmentCertificates', '-RemoveLegacyMdmResidue', '-RemoveDeviceJoinIdentity', '-RemoveAutopilotProfileResidue', '-RemoveIntuneManagementExtension', '-RemoveNetworkResidue', '-RemoveProvisioningPackages', '-RemovePolicyTattoo', '-RemoveEnrollmentTaskCache', '-DisableMdmPlatformServices', '-DisableEnrollmentUriHandler', '-MountDir', (Join-Path $work 'ws1 mount'), '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
+    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-RemoveTokenCache', '-RemoveEnrollmentResidue', '-RemoveMdmEnrollmentCertificates', '-RemoveLegacyMdmResidue', '-RemoveDeviceJoinIdentity', '-RemoveAutopilotProfileResidue', '-RemoveIntuneManagementExtension', '-RemoveNetworkResidue', '-RemoveProvisioningPackages', '-RemovePolicyTattoo', '-RemoveEnrollmentTaskCache', '-DisableMdmPlatformServices', '-DisableEnrollmentUriHandler', '-ExportCompressedCopy', '-MountDir', (Join-Path $work 'ws1 mount'), '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
+    $compressed = Join-Path $work 'ws1-compressed.wim'
+    Assert-True 'WS1 exported a compressed copy' (Test-Path -LiteralPath $compressed -PathType Leaf)
+    if (Test-Path -LiteralPath $compressed -PathType Leaf) {
+        $exported = Invoke-Tool $dism @('/English', '/Get-ImageInfo', "/ImageFile:$compressed", '/Index:1')
+        Assert-True 'Compressed copy holds the serviced image' ($exported -match 'ws2-e2e') $exported
+    }
     if ($failures.Count -gt $before -and (Test-Path -LiteralPath $ws1Log)) {
         $errors = @(Get-Content -LiteralPath $ws1Log | Where-Object { $_ -match '\[(Error|Warning)\]' } | Select-Object -First 40)
         Write-Host ('::error title=WS1 log errors and warnings::' + ($errors -join '%0A'))

@@ -567,6 +567,7 @@ Describe 'WS2 plan registry and coverage binding (spec sections 8/13)' {
         $plan = [pscustomobject]@{
             ClassRegistrySha256 = $binding.ClassRegistrySha256
             CoverageSha256 = $binding.CoverageSha256
+            FirmwareCatalogueSha256 = $binding.FirmwareCatalogueSha256
         }
         { Assert-WS2PlanRegistryBinding -ReviewedPlan $plan } | Should -Not -Throw
     }
@@ -578,6 +579,10 @@ Describe 'WS2 plan registry and coverage binding (spec sections 8/13)' {
         $planRegistryOnly = [pscustomobject]@{ ClassRegistrySha256 = ('0' * 64) }
         { Assert-WS2PlanRegistryBinding -ReviewedPlan $planRegistryOnly } |
             Should -Throw '*carries no CoverageSha256 binding*'
+        $binding = Get-WS2PlanRegistryBinding
+        $noFirmware = [pscustomobject]@{ ClassRegistrySha256 = $binding.ClassRegistrySha256; CoverageSha256 = $binding.CoverageSha256 }
+        { Assert-WS2PlanRegistryBinding -ReviewedPlan $noFirmware } |
+            Should -Throw '*carries no FirmwareCatalogueSha256 binding*'
     }
 
     It 'Assert-WS2PlanRegistryBinding refuses a tampered registry hash (negative control)' {

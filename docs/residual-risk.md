@@ -84,9 +84,10 @@ the runbook, and the research matrix. It does not certify production readiness.
   channel, or firmware mechanism. Offline WS1 inventories only immediate `.ppkg` metadata
   at the conventional `Windows\Provisioning\Packages` root (INFERRED from the prior
   convention); names are redacted, reparse points are skipped, and package contents are
-  never opened or deleted. Image-shape classification (`golden` vs `captured`) reflects
-  only indicators visible across the finite inspected offline surfaces; absence is not
-  proven where read warnings occur or surfaces are uninspected.
+  never opened or deleted. Image-shape classification (`golden`, `captured` or
+  `indeterminate`) reflects only indicators visible across the finite inspected offline
+  surfaces. No indicator plus a read warning is `indeterminate`, not `golden`;
+  uninspected surfaces prove nothing.
 
 ## Tier B first-boot payload and UEFI NVRAM limits
 
