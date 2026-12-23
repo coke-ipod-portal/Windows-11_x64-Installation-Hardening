@@ -382,7 +382,7 @@
    "RequirementId": "MERGED-R05",
    "Origin": "merged-9.0.1 \u00a734.5",
    "OriginalMeaning": "WS2 phase contracts",
-   "CurrentMeaning": "Seven-phase mounted-image adapter under validated WS1 handling with PlanCore hash binding and PhaseGate refusals; real mounted-image validation remains gate:human (section 34.5).",
+   "CurrentMeaning": "Seven-phase mounted-image adapter under validated WS1 handling: Plan emits a deterministic PlanCore and its digest; Apply recomputes it from the mounted image, records a risk decision, authorization and approval envelope, and refuses mismatched, expired or replayed approvals with PhaseGate; real mounted-image validation remains gate:human (section 34.5).",
    "Classification": "CONTRACT",
    "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
    "CapabilityIds": [
@@ -394,7 +394,10 @@
    ],
    "VerificationReferences": [
     "tests/test_v9_contract.py",
-    "tests/test_ws2_source_contract.py"
+    "tests/test_ws2_source_contract.py",
+    "tests/test_ws2_approval_contract.py",
+    "tests/WS2.Approval.Tests.ps1",
+    "tests/ws2-transaction-e2e.ps1"
    ],
    "EvidenceReferences": [
     "state/REQUIREMENTS.json:conservation.merged_901",
@@ -494,7 +497,7 @@
    "RequirementId": "MERGED-R08",
    "Origin": "merged-9.0.1 \u00a734.8",
    "OriginalMeaning": "Safety, authority, non-goals, and privacy",
-   "CurrentMeaning": "Authority-domain separation and privacy rules enforced in product switches and PhaseGate; the AUTH-01 AuthorizationId/Domain/Action evidence-record schema is NOT yet implemented in the product (next increment V9-AUTH-RECORD-001, tracked in state/HANDOFF.md) (section 34.8).",
+   "CurrentMeaning": "Authority-domain separation and privacy rules enforced in product switches and PhaseGate. The AUTH-01 record is issued for one domain, OfflineWorkingCopy: Apply derives it from -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite, binds it to the PlanCore digest, configuration digest and plan file, limits it to 12 hours and one commit attempt, and records it in ws2-offline-approval.json. The record is unsigned and the replay marker beside the plan is not tamper-proof. No other domain is issued (section 34.8).",
    "Classification": "CONTRACT",
    "ApplicableScope": "Repository-wide (WS1/WS2/firmware/state/docs/CI)",
    "CapabilityIds": [
@@ -507,13 +510,16 @@
     "WIM-Servicer-2.0.0.ps1"
    ],
    "VerificationReferences": [
-    "tests/test_v9_contract.py"
+    "tests/test_v9_contract.py",
+    "tests/test_ws2_approval_contract.py",
+    "tests/WS2.Approval.Tests.ps1",
+    "tests/ws2-transaction-e2e.ps1"
    ],
    "EvidenceReferences": [
     "state/REQUIREMENTS.json:conservation.merged_901",
     "VERIFIED-LOCAL executed diff/sha256 of supplied merged prompt files (2026-12-22)"
    ],
-   "CurrentDisposition": "Pending",
+   "CurrentDisposition": "Implemented",
    "Supersession": null,
    "GoalIds": [
     "G2"
@@ -4230,12 +4236,12 @@
     "ids": "MERGED-R01..MERGED-R25",
     "sections": "section 34.1-34.25",
     "dispositions": {
-     "Implemented": 22,
+     "Implemented": 23,
      "Verified": 2,
-     "Pending": 1,
+     "Pending": 0,
      "Blocked": 0
     },
-    "pending_reason": "MERGED-R08 Pending solely for the AUTH-01 authorization-record schema gap (next increment V9-AUTH-RECORD-001)"
+    "pending_reason": "none; MERGED-R08 moved to Implemented 2026-12-22 when V9-AUTH-RECORD-001 landed for the OfflineWorkingCopy domain"
    },
    "part_iii": {
     "checked": 11,

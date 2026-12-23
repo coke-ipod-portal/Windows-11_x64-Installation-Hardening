@@ -127,7 +127,7 @@ PSScriptInfo
 .PARAMETER OutputDirectory
     WS2 evidence directory (inventory, plan, apply and transaction records); required for Apply, Verify and Rollback. A mounted image path is refused.
 .PARAMETER PlanPath
-    WS2 plan JSON from the Plan phase; required with -PlanHash for Apply.
+    WS2 plan JSON from the Plan phase; required with -PlanHash for Apply. It carries the PlanCore (identities, hashes, claim revisions and each action with its expected state before and after) and expires after 30 days. Apply refuses it if the image, configuration or scope no longer gives the same PlanCore. One authorization is derived per plan and allows one commit attempt; -Discard runs before it do not use it up. The plan's .consumed.json sibling records that use; it stops accidental reuse but is not tamper-proof.
 .PARAMETER PlanHash
     Expected SHA-256 of the plan file; a mismatch refuses Apply (exit 13).
 .PARAMETER OfflineRecoverySourceAvailable
@@ -141,7 +141,7 @@ PSScriptInfo
 .PARAMETER SkipCertificateInventory
     Mounted-image WS2: omit the offline certificate-store sweep from the Inventory phase.
 .PARAMETER AuthorizeOfflineApply
-    Required with -AuthorizeOfflinePolicyWrite for a non-preview WS2 Apply phase: explicit authorization for the offline apply actions.
+    Required with -AuthorizeOfflinePolicyWrite for a non-preview WS2 Apply phase: explicit authorization for the offline apply actions. Apply records it in ws2-offline-approval.json as an ExecutionAuthorization for the OfflineWorkingCopy domain, bound to the reviewed PlanCore and valid for at most 12 hours; -Confirm is only confirmation.
 .PARAMETER AuthorizeOfflinePolicyWrite
     Required with -AuthorizeOfflineApply for a non-preview WS2 Apply phase: explicit authorization for policy-value writes.
 .EXAMPLE
@@ -482,6 +482,10 @@ $script:ExitCode = 0
 # manifest script_version and the emitted payload banner must agree or the run
 # aborts at preflight (Assert-VersionDeclarationAgreement).
 $Script:Version = '2.0.0'
+# WS2 approval policy: how long a reviewed Plan stays usable, and how long the
+# authority one Apply run derives from it stays valid before the commit.
+$script:WS2PlanLifetimeDays = 30
+$script:WS2AuthorizationLifetimeHours = 12
 $script:SourceSha256 = $null
 $script:SourceImageFile = $null
 $script:SourceRecoveryVerified = $null
@@ -5010,10 +5014,10 @@ function Get-PolicyCatalog {
         if (-not $labelRecognised) {
             throw "Offline-policy catalogue row '$rowId' carries evidence label '$rowLabel'; expected one of $($documentedLabels -join ', ')."
         }
-        # Every row must carry at least one claim anchor. The script cannot read
-        # state/CLAIMS.csv at an operator site (the state directory is repository
-        # documentation, not a shipped artifact), so it validates the SHAPE here; the
-        # repository test suite proves each id actually resolves to a provenance row.
+        # Every row must carry at least one claim anchor. WS1 does not require the
+        # state directory, so it validates the SHAPE here; the repository test suite
+        # proves each id actually resolves to a provenance row. WS2 Plan and Apply,
+        # which already require state\COVERAGE.json, also check claim expiry.
         $rowClaims = @($setting.claims)
         if ($rowClaims.Count -lt 1) {
             throw "Offline-policy catalogue row '$rowId' carries no claim anchor; every row must name at least one state/CLAIMS.csv id."
@@ -6725,6 +6729,7 @@ function Get-WS2PlanRegistryBinding {
     $classRegistryFile = Join-Path $PSScriptRoot 'catalog\classes.json'
     $coverageFile = Join-Path $PSScriptRoot 'state\COVERAGE.json'
     $firmwareCatalogFile = Join-Path $PSScriptRoot 'catalog\firmware.json'
+    $catalogueFile = Join-Path $PSScriptRoot 'WIM-Servicer-Catalogue.json'
     if (-not (Test-Path -LiteralPath $classRegistryFile -PathType Leaf)) {
         throw "Offline WS2 Plan: component-class registry not found: '$classRegistryFile'. (PlanFailed)"
     }
@@ -6734,7 +6739,12 @@ function Get-WS2PlanRegistryBinding {
     if (-not (Test-Path -LiteralPath $firmwareCatalogFile -PathType Leaf)) {
         throw "Offline WS2 Plan: firmware catalogue not found: '$firmwareCatalogFile'. (PlanFailed)"
     }
+    if (-not (Test-Path -LiteralPath $catalogueFile -PathType Leaf)) {
+        throw "Offline WS2 Plan: settings catalogue not found: '$catalogueFile'. (PlanFailed)"
+    }
     return [pscustomobject]@{
+        CataloguePath = $catalogueFile
+        CatalogueSha256 = (Get-Sha256FileHex -Path $catalogueFile)
         ClassRegistryPath = $classRegistryFile
         ClassRegistrySha256 = (Get-Sha256FileHex -Path $classRegistryFile)
         CoveragePath = $coverageFile
@@ -6778,6 +6788,360 @@ function Assert-WS2PlanRegistryBinding {
     if (-not [string]::IsNullOrWhiteSpace($planFirmware) -and $planFirmware -ine $current.FirmwareCatalogueSha256) {
         throw "Offline WS2 Apply refused: firmware catalogue hash differs from the reviewed Plan (plan $planFirmware, current $($current.FirmwareCatalogueSha256)). Re-run Plan. (PhaseGate)"
     }
+}
+
+# ---------------------------------------------------------------------------
+# Approval chain (spec 2.2, 14.4-14.6): PlanCore -> PlanCoreDigest ->
+# RiskDecision -> ExecutionAuthorization -> ApprovedPlanEnvelope. The operator
+# authorizes with -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite;
+# -Confirm is only confirmation. Only the OfflineWorkingCopy domain is issued.
+# ---------------------------------------------------------------------------
+function Get-WS2RecordDigest {
+    # Digest of the parsed JSON form, so a record read back from a file and a
+    # freshly built one serialize identically.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][psobject] $Record)
+    $parsed = (ConvertTo-Json -InputObject $Record -Depth 12 -Compress) | ConvertFrom-Json
+    return Get-Sha256StringHex -Text (ConvertTo-Json -InputObject $parsed -Depth 12 -Compress)
+}
+
+function ConvertFrom-WS2UtcText {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Text)
+    return [datetime]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)
+}
+
+function Get-WS2ConfigurationDigest {
+    # Everything besides the plan that decides what Apply does; a change
+    # invalidates the authority already issued.
+    [CmdletBinding()]
+    param()
+    $binding = Get-WS2PlanRegistryBinding
+    $probes = Join-Path $PSScriptRoot 'catalog\probes.json'
+    return Get-WS2RecordDigest -Record ([ordered]@{
+            Script = Get-Sha256FileHex -Path $PSCommandPath
+            Catalogue = $binding.CatalogueSha256
+            ClassRegistry = $binding.ClassRegistrySha256
+            Probes = Get-Sha256FileHex -Path $probes
+            FirmwareCatalogue = $binding.FirmwareCatalogueSha256
+            Coverage = $binding.CoverageSha256
+        })
+}
+
+function Get-WS2ClaimRevisions {
+    # PlanCore.ApplicableClaimRevisions; an expired claim authorizes nothing.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string[]] $ClaimId,
+        [Parameter(Mandatory = $true)][datetime] $AsOfUtc,
+        [string] $Path
+    )
+    if (-not $Path) { $Path = Join-Path $PSScriptRoot 'state\CLAIMS.csv' }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "claims record not found: '$Path'." }
+    $rows = @{}
+    foreach ($row in @(Import-Csv -LiteralPath $Path -Encoding UTF8)) { $rows[[string]$row.id] = $row }
+    foreach ($id in @($ClaimId | Sort-Object -Unique)) {
+        $row = $rows[$id]
+        if ($null -eq $row) { throw "claim $id is not recorded in '$Path'." }
+        $recheck = [string]$row.recheck_by
+        if ($recheck) {
+            $due = [datetime]::ParseExact($recheck, 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
+            if ($due -lt $AsOfUtc.Date) { throw "claim $id expired on $recheck; recheck it before it can authorize a change." }
+        }
+        [ordered]@{ ClaimId = $id; Revision = [string]$row.date; Label = [string]$row.label; RecheckBy = $recheck }
+    }
+}
+
+function Get-WS2PlanObservedBefore {
+    # What each planned action would change, read from the mounted image.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][object[]] $Policies,
+        [AllowEmptyCollection()][object[]] $EgressRules = @(),
+        [Parameter(Mandatory = $true)][object[]] $TaskActions,
+        [Parameter(Mandatory = $true)][string] $ImageRoot,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader
+    )
+    $before = @{}
+    foreach ($policy in $Policies) {
+        $current = Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName -Policy $policy
+        $before["policy:$($policy.Path)\$($policy.Name)"] = if ([string]$current.ActualKind -eq '<missing>') { 'absent' } else { "$($current.ActualKind) $($current.Actual)" }
+    }
+    if (@($EgressRules).Count -gt 0) {
+        $rows = @(Get-OfflineFirewallRuleInventory -HiveName $script:SystemHiveName -ControlSet $ControlSet -KeyReader $KeyReader)
+        $unreadable = @($rows | Where-Object { @('ReadError', 'NoSnapshot', 'LimitReached') -contains $_.Status }).Count -gt 0
+        foreach ($rule in $EgressRules) {
+            $name = Get-EgressFirewallValueName -Rule $rule
+            $existing = @($rows | Where-Object { [string]$_.ValueName -eq $name })
+            $before["egress:$name"] = if ($existing.Count -gt 0) { [string]$existing[0].Data } elseif ($unreadable) { 'unreadable' } else { 'absent' }
+        }
+    }
+    foreach ($task in $TaskActions) {
+        $relative = [string]$task.relative_path
+        try {
+            Assert-NoImageLinkPath -ImageRoot $ImageRoot -RelativePath $relative
+            $state = Get-OfflineTaskEnabledState -TaskFile (Join-Path $ImageRoot $relative)
+        }
+        catch { $state = 'link' }
+        $before["task:$relative"] = $state
+    }
+    return $before
+}
+
+function New-WS2PlanActionSet {
+    # One record per change Apply may make (spec 14.4). WS2 removes nothing, so
+    # no action depends on removal linkage.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][object[]] $Policies,
+        [AllowEmptyCollection()][object[]] $EgressRules = @(),
+        [Parameter(Mandatory = $true)][object[]] $TaskActions,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Before
+    )
+    $record = {
+        param($Id, $ClassId, $SettingId, $Claims, $Evidence, $Risks, $ExpectedBefore, $ExpectedAfter, $Impact, $Verification)
+        [ordered]@{
+            ActionId = $Id; MemberId = 'not-applicable'; ClassId = $ClassId; SettingId = $SettingId
+            Tier = 'A'; Window = 'W1'
+            EvidenceIds = @($Evidence); ClaimIds = @($Claims); RiskRefs = @($Risks)
+            Prerequisites = @('reviewed PlanCore', 'OfflineWorkingCopy authorization', 'recovery source acknowledged', 'bit-identical working copy')
+            Dependencies = @(); ApprovalRequirement = 'ExecutionAuthorization'
+            ExpectedBefore = [string]$ExpectedBefore; ExpectedAfter = [string]$ExpectedAfter; Impact = $Impact
+            Backup = 'the source image is never written; Apply records the prior value'
+            Recovery = 'discard the working copy, or rebuild it from the source image'
+            Verification = $Verification
+        }
+    }
+    foreach ($policy in $Policies) {
+        & $record "ACT-05:$($policy.CatalogueId):$($policy.Name)" 'C02' ([string]$policy.CatalogueId) $policy.Claims $policy.Claims @('SignInContinuity', 'ReRegistrationUncertainty', 'ImageRecoverySource') $Before["policy:$($policy.Path)\$($policy.Name)"] "DWord $($policy.Data)" 'the booted image refuses this enrollment or registration path' 'type and data reread before commit and by -Phase Verify'
+    }
+    foreach ($rule in $EgressRules) {
+        $name = Get-EgressFirewallValueName -Rule $rule
+        $addresses = @($rule.remote_addresses | ForEach-Object { [string]$_ } | Sort-Object -CaseSensitive) -join ','
+        & $record "ACT-05:egress:$($rule.id)" 'C22' "FirewallRules\$name" 'C-0022' ([string]$rule.evidence) @('NetworkAvailability', 'UpdateAvailability', 'ImageRecoverySource') $Before["egress:$name"] "outbound block of $addresses" 'the booted image cannot reach these addresses' 'value reread before commit and by -Phase Verify'
+    }
+    foreach ($task in $TaskActions) {
+        $relative = [string]$task.relative_path
+        $state = [string]$Before["task:$relative"]
+        $after = if ($state -eq 'missing') { 'not-applicable' } else { 'Enabled false' }
+        & $record ('ACT-05:task:' + @($relative -split '\\')[-1]) 'C07' $relative ([string]$task.claim) ([string]$task.claim) @('ReRegistrationUncertainty', 'ImageRecoverySource') $state $after 'the booted image does not run this registration task' 'task XML reread before commit and by -Phase Verify'
+    }
+}
+
+function New-WS2PlanCore {
+    # Deterministic: no run id, path or timestamp.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $SourceSha256,
+        [Parameter(Mandatory = $true)][int] $Index,
+        [Parameter(Mandatory = $true)][string] $InventoryHash,
+        [Parameter(Mandatory = $true)][string] $CoverageHash,
+        [Parameter(Mandatory = $true)][psobject] $Binding,
+        [Parameter(Mandatory = $true)][string] $ProbeCatalogSha256,
+        [Parameter(Mandatory = $true)][object[]] $ClaimRevisions,
+        [Parameter(Mandatory = $true)][object[]] $Actions
+    )
+    return [pscustomobject][ordered]@{
+        schema = 'ws2-plan-core/1'
+        SourceIdentity = "sha256:$SourceSha256"
+        WorkingCopyBaselineIdentity = "sha256:$SourceSha256"
+        TargetIdentity = "offline-image:sha256:$SourceSha256/index:$Index"
+        IndexIdentity = $Index
+        InventoryHash = $InventoryHash
+        CoverageHash = $CoverageHash
+        RegistryHash = $Binding.ClassRegistrySha256
+        CatalogueHash = $Binding.CatalogueSha256
+        ProbeCatalogHash = $ProbeCatalogSha256
+        FirmwareCatalogueHash = $Binding.FirmwareCatalogueSha256
+        CoverageRecordHash = $Binding.CoverageSha256
+        PolicyVersion = "WIM-Servicer/$($Script:Version) ws2-policy/1"
+        ApplicableClaimRevisions = @($ClaimRevisions)
+        RequestedScope = [ordered]@{ Phase = 'Apply'; Target = 'mounted-image'; ActionIds = @($Actions | ForEach-Object { $_.ActionId }) }
+        Actions = @($Actions)
+    }
+}
+
+function New-WS2RiskDecision {
+    # Spec 14.5: what the offline gate establishes and what only the booted
+    # image can show. No recovery secret is collected.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $PlanCore,
+        [Parameter(Mandatory = $true)][string] $PlanCoreDigest,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Gate,
+        [switch] $Discard,
+        [Parameter(Mandatory = $true)][datetime] $DecidedAtUtc
+    )
+    $egress = @($PlanCore.Actions | Where-Object { [string]$_.ActionId -like 'ACT-05:egress:*' }).Count -gt 0
+    $network = if ($egress) { 'deferred-runtime' } else { 'not-applicable' }
+    $recovery = switch ([string]$Gate['state']) {
+        'recovery-source-acknowledged' { 'acknowledged' }
+        'operator-override' { 'overridden' }
+        default { 'blocked' }
+    }
+    $rows = @(
+        @('SourceAndWorkingCopyIntegrity', 'enforced', 'source SHA-256 bound; the working copy must be bit-identical'),
+        @('MountOwnership', 'enforced', 'run-owned mount recorded in the transaction journal'),
+        @('HiveCleanup', 'enforced', 'no commit unless both hives unload'),
+        @('CommitDiscardConsequences', 'met', $(if ($Discard) { 'discard: nothing persists' } else { 'commit changes only the working copy' })),
+        @('Bootability', 'not-applicable', 'no boot configuration, driver or service change'),
+        @('SignInContinuity', 'deferred-runtime', 'enrollment and registration blocks act at first boot'),
+        @('BreakGlassAdministrativeAccess', 'deferred-runtime', 'not observable in an offline image'),
+        @('BitLockerRecoveryAvailability', 'not-applicable', 'no encrypted volume is touched'),
+        @('CertificateAndTlsImpact', 'not-applicable', 'no certificate change'),
+        @('PackageDependencies', 'not-applicable', 'no package change'),
+        @('ServiceDependencies', 'not-applicable', 'no service change'),
+        @('WmiHealth', 'deferred-runtime', 'not observable offline'),
+        @('NetworkAvailability', $network, 'outbound block rules, if planned, act at first boot'),
+        @('UpdateAvailability', $network, 'blocked addresses could include update endpoints'),
+        @('EndpointSecurityCoverage', 'not-applicable', 'no security product change'),
+        @('AdministrativeOwnership', 'acknowledged', 'operator authorization switches'),
+        @('FirmwareVisibility', 'not-applicable', 'no firmware operation'),
+        @('FirmwareRecoveryFeasibility', 'not-applicable', 'no firmware operation'),
+        @('ReRegistrationUncertainty', 'deferred-runtime', 'server-side records are outside the image'),
+        @('RuntimeWindowAvailability', 'not-applicable', 'offline window only'),
+        @('ImageRecoverySource', $recovery, [string]$Gate['state'])
+    )
+    return [ordered]@{
+        schema = 'ws2-risk-decision/1'
+        RiskDecisionId = 'RISK-' + (Get-Sha256StringHex -Text "$PlanCoreDigest|$($Gate['state'])|$($Gate['override_reason_category'])|$($DecidedAtUtc.ToString('o'))").Substring(0, 16)
+        PlanCoreDigest = $PlanCoreDigest
+        Decision = if ($recovery -eq 'blocked') { 'Blocked' } else { 'Approved' }
+        Checks = @(foreach ($row in $rows) { [ordered]@{ Name = $row[0]; Status = $row[1]; Basis = $row[2] } })
+        Gate = $Gate
+        DecidedAtUtc = $DecidedAtUtc.ToString('o')
+    }
+}
+
+function New-WS2ExecutionAuthorization {
+    # The AUTH-01 record. The authorization id is derived from the reviewed
+    # plan, so every run from one plan presents the same authorization, which
+    # allows one commit attempt.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $PlanCore,
+        [Parameter(Mandatory = $true)][string] $PlanCoreDigest,
+        [Parameter(Mandatory = $true)][string] $PlanSha256,
+        [Parameter(Mandatory = $true)][string] $ConfigurationDigest,
+        [Parameter(Mandatory = $true)][psobject] $RiskDecision,
+        [switch] $Discard,
+        [Parameter(Mandatory = $true)][datetime] $IssuedAtUtc,
+        [Parameter(Mandatory = $true)][datetime] $PlanExpiresAtUtc
+    )
+    $expires = $IssuedAtUtc.AddHours($script:WS2AuthorizationLifetimeHours)
+    if ($expires -gt $PlanExpiresAtUtc) { $expires = $PlanExpiresAtUtc }
+    $actionIds = @($PlanCore.Actions | ForEach-Object { [string]$_.ActionId })
+    $finish = if ($Discard) { 'the working copy is discarded' } else { 'the working copy is committed' }
+    return [ordered]@{
+        AuthorizationId = 'AUTH-' + (Get-Sha256StringHex -Text "$PlanCoreDigest|$PlanSha256|OfflineWorkingCopy|ApplyOfflineRemediation").Substring(0, 32)
+        Domain = 'OfflineWorkingCopy'
+        Action = 'ApplyOfflineRemediation'
+        TargetIdentity = [string]$PlanCore.TargetIdentity
+        SourceIdentity = [string]$PlanCore.SourceIdentity
+        WorkingCopyIdentity = [string]$PlanCore.WorkingCopyBaselineIdentity
+        IndexIdentity = [int]$PlanCore.IndexIdentity
+        PlanCoreDigest = $PlanCoreDigest
+        ConfigurationDigest = $ConfigurationDigest
+        Scope = $actionIds
+        PermittedEnvironment = 'elevated 64-bit Windows PowerShell 5.1 servicing host; offline mounted image only'
+        IssuedAtUtc = $IssuedAtUtc.ToString('o')
+        ExpiresAtUtc = $expires.ToString('o')
+        Validity = 'one commit attempt before ExpiresAtUtc while every bound identity is unchanged'
+        Constraints = @('no artifact is deleted', 'no firmware, tenant or live-host operation', 'the source image is never written')
+        Consequences = @("changes: $($actionIds -join ', ')", $finish)
+        RecoveryRequirement = [string]$RiskDecision.Gate['state']
+        EvidenceReference = "plan sha256:$PlanSha256; risk decision $($RiskDecision.RiskDecisionId)"
+        ReplayPolicy = 'SingleCommit'
+    }
+}
+
+function New-WS2ApprovedPlanEnvelope {
+    # Wraps the reviewed PlanCore with the decision and authorization; nothing in
+    # the envelope goes back into PlanCore.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $ReviewedPlan,
+        [Parameter(Mandatory = $true)][string] $PlanSha256,
+        [Parameter(Mandatory = $true)][string] $ConfigurationDigest,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Gate,
+        [switch] $Discard,
+        [Parameter(Mandatory = $true)][datetime] $IssuedAtUtc
+    )
+    $core = $ReviewedPlan.PlanCore
+    $digest = Get-WS2RecordDigest -Record $core
+    $risk = New-WS2RiskDecision -PlanCore $core -PlanCoreDigest $digest -Gate $Gate -Discard:$Discard -DecidedAtUtc $IssuedAtUtc
+    $authorization = New-WS2ExecutionAuthorization -PlanCore $core -PlanCoreDigest $digest -PlanSha256 $PlanSha256 -ConfigurationDigest $ConfigurationDigest `
+        -RiskDecision $risk -Discard:$Discard -IssuedAtUtc $IssuedAtUtc -PlanExpiresAtUtc (ConvertFrom-WS2UtcText -Text ([string]$ReviewedPlan.ExpiresAtUtc))
+    return [ordered]@{
+        schema = 'ws2-approved-plan/1'
+        PlanCoreDigest = $digest
+        PlanSha256 = $PlanSha256
+        RiskDecisionReference = $risk.RiskDecisionId
+        RiskDecisionDigest = Get-WS2RecordDigest -Record $risk
+        AuthorizationReferences = @($authorization.AuthorizationId)
+        ApplicableConstraints = @($authorization.Constraints)
+        PlanCore = $core
+        RiskDecision = $risk
+        Authorizations = @($authorization)
+    }
+}
+
+function Assert-WS2ApprovedPlanEnvelope {
+    # Spec 14.4/14.6: refuse a stale, invalid, mismatched, unauthorized, expired
+    # or replayed approval. Runs before the copy and again before the commit.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $Envelope,
+        [Parameter(Mandatory = $true)][string] $PlanSha256,
+        [Parameter(Mandatory = $true)][string] $ConfigurationDigest,
+        [Parameter(Mandatory = $true)][datetime] $NowUtc,
+        [Parameter(Mandatory = $true)][string] $ConsumptionPath
+    )
+    $refuse = { param($Reason) throw "Offline WS2 Apply refused: $Reason. (PhaseGate)" }
+    $core = $Envelope.PlanCore
+    $digest = Get-WS2RecordDigest -Record $core
+    if ([string]$Envelope.PlanCoreDigest -cne $digest) { & $refuse 'the approved PlanCore does not match its digest' }
+    if ([string]$Envelope.PlanSha256 -cne $PlanSha256) { & $refuse 'the reviewed plan file changed after approval' }
+    $risk = $Envelope.RiskDecision
+    if ((Get-WS2RecordDigest -Record $risk) -cne [string]$Envelope.RiskDecisionDigest -or [string]$risk.PlanCoreDigest -cne $digest) { & $refuse 'the risk decision does not belong to this PlanCore' }
+    if ([string]$risk.Decision -cne 'Approved') { & $refuse 'the risk decision is not Approved' }
+    $matching = @($Envelope.Authorizations | Where-Object { [string]$_.Domain -ceq 'OfflineWorkingCopy' -and [string]$_.Action -ceq 'ApplyOfflineRemediation' })
+    if ($matching.Count -ne 1) { & $refuse 'no authorization for OfflineWorkingCopy ApplyOfflineRemediation' }
+    $authorization = $matching[0]
+    $expected = [ordered]@{
+        PlanCoreDigest = $digest; ConfigurationDigest = $ConfigurationDigest
+        TargetIdentity = $core.TargetIdentity; SourceIdentity = $core.SourceIdentity
+        WorkingCopyIdentity = $core.WorkingCopyBaselineIdentity; IndexIdentity = $core.IndexIdentity
+    }
+    foreach ($field in @($expected.Keys)) {
+        if ([string]$authorization.$field -cne [string]$expected[$field]) { & $refuse "the authorization's $field does not match" }
+    }
+    $outside = @($core.Actions | Where-Object { @($authorization.Scope) -cnotcontains [string]$_.ActionId })
+    if ($outside.Count -gt 0) { & $refuse 'a planned action is outside the authorized scope' }
+    if ($NowUtc -lt (ConvertFrom-WS2UtcText -Text ([string]$authorization.IssuedAtUtc)) -or $NowUtc -ge (ConvertFrom-WS2UtcText -Text ([string]$authorization.ExpiresAtUtc))) {
+        & $refuse "authorization $($authorization.AuthorizationId) is not valid at $($NowUtc.ToString('o'))"
+    }
+    if (Test-Path -LiteralPath $ConsumptionPath) {
+        & $refuse "authorization $($authorization.AuthorizationId) was already used to commit (record '$ConsumptionPath'); run Plan again"
+    }
+    return $authorization
+}
+
+function Write-WS2AuthorizationConsumption {
+    # One commit per authorization: create-new fails if it was already used.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Record
+    )
+    $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo-Json -InputObject $Record -Depth 4))
+    try {
+        $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
+        finally { $stream.Dispose() }
+    }
+    catch { throw "Offline WS2 Apply refused: the authorization could not be recorded as used in '$Path' (already used, or the folder is not writable), so nothing was committed: $($_.Exception.Message) (PhaseGate)" }
 }
 
 # ---------------------------------------------------------------------------
@@ -7882,6 +8246,11 @@ function Invoke-WS2OfflineRemediation {
     }
 
     $reductionRows = @(Get-WS2ReEnrollmentPolicyRows)
+    $TaskActions = @([pscustomobject]@{
+        relative_path = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
+        action = 'Disable'
+        claim = 'C-0019'
+    })
     # Apply: the owner verified this plan (hash, source image, index and registry
     # binding) before it created the working copy.
     $reviewedPlan = $Transaction['ReviewedPlan']
@@ -7979,6 +8348,11 @@ function Invoke-WS2OfflineRemediation {
         if ($plannedRows.Count -ne $expectedRows.Count -or [string]::Join("`n", $plannedRows) -cne [string]::Join("`n", $expectedRows)) {
             throw 'Offline WS2 Apply refused: reviewed policy rows do not match the current allowlisted reduction catalogue. (PhaseGate)'
         }
+        $expectedTasks = @($TaskActions | ForEach-Object { '{0}|{1}' -f $_.relative_path, $_.action })
+        $plannedTasks = @($reviewedPlan.TaskActions | ForEach-Object { '{0}|{1}' -f $_.relative_path, $_.action })
+        if ([string]::Join("`n", $plannedTasks) -cne [string]::Join("`n", $expectedTasks)) {
+            throw 'Offline WS2 Apply refused: reviewed task actions do not match the current allowlisted actions. (PhaseGate)'
+        }
         # Egress rules come from the hash-verified plan. A list supplied at Apply
         # time must match the reviewed plan exactly; an absent list inherits the
         # plan's rules, and a plan without rules refuses a late list.
@@ -8048,11 +8422,29 @@ function Invoke-WS2OfflineRemediation {
         elseif ($relPath.StartsWith('HKLM:\', [System.StringComparison]::OrdinalIgnoreCase)) { $relPath = $relPath.Substring('HKLM:\'.Length) }
         $offlinePolicies += @{ Hive = 'SOFTWARE'; Path = $relPath; Name = [string]$row.Name; Type = 'REG_DWORD'; Data = $row.Data; Category = 'AntiMDM'; OriginalLine = 0; CatalogueId = ('WS2-OFFLINE-' + [string]$row.Claim); Claims = @([string]$row.Claim) }
     }
+    $planCore = $null
+    if ($Phase -in @('Plan', 'Apply')) {
+        # PlanCore (spec 14.4): the same image, inventory, configuration and
+        # scope always give the same digest.
+        $refusalClass = if ($Phase -eq 'Plan') { 'PlanFailed' } else { 'PhaseGate' }
+        $registryBinding = Get-WS2PlanRegistryBinding
+        $rules = @(if ($Phase -eq 'Plan') { $egressRules } else { $planEgressRules })
+        $planBefore = Get-WS2PlanObservedBefore -Policies $offlinePolicies -EgressRules $rules -TaskActions $TaskActions -ImageRoot $ImageRoot -ControlSet $controlSet -KeyReader $keyReader
+        $actions = @(New-WS2PlanActionSet -Policies $offlinePolicies -EgressRules $rules -TaskActions $TaskActions -Before $planBefore)
+        try { $claimRevisions = @(Get-WS2ClaimRevisions -ClaimId @($actions | ForEach-Object { $_.ClaimIds }) -AsOfUtc ([System.DateTime]::UtcNow)) }
+        catch { throw "Offline WS2 $Phase refused: $($_.Exception.Message) ($refusalClass)" }
+        $coverageHash = Get-Sha256StringHex -Text (ConvertTo-WS2PortableJson -Json (ConvertTo-Json -InputObject @($sweep.Coverage) -Depth 8) -MountPath $ImageRoot -SystemHiveName $script:SystemHiveName -SoftwareHiveName $script:SoftwareHiveName)
+        $planCore = New-WS2PlanCore -SourceSha256 ([string]$Transaction['SourceImageIdentity']['Sha256']) -Index ([int]$Transaction['IndexIdentity']['Index']) `
+            -InventoryHash $invHash -CoverageHash $coverageHash -Binding $registryBinding -ProbeCatalogSha256 $classProbes.Sha256 -ClaimRevisions $claimRevisions -Actions $actions
+        if ($Phase -eq 'Apply' -and (Get-WS2RecordDigest -Record $planCore) -cne [string]$reviewedPlan.PlanCoreDigest) {
+            throw 'Offline WS2 Apply refused: the image, configuration or scope no longer matches the reviewed PlanCore. Run Plan again. (PhaseGate)'
+        }
+    }
     if ($Phase -eq 'Plan') {
         # Spec sections 8/13: bind the registry + coverage hashes into the plan
         # itself; a missing file refuses the Plan phase (PlanFailed) rather than
         # writing an unbound plan. (Slice CLASS-REGISTRY-PLANBIND-002.)
-        $registryBinding = Get-WS2PlanRegistryBinding
+        $issuedAt = [System.DateTime]::UtcNow
         $plan = [pscustomobject]@{
             RunId = $script:RunId
             Phase = 'Plan'
@@ -8070,16 +8462,17 @@ function Invoke-WS2OfflineRemediation {
             ClassCoverageSha256 = Get-Sha256StringHex -Text (ConvertTo-Json -InputObject @($sweep.Coverage) -Depth 8)
             ApplicableReEnrollmentReduction = @($reductionRows | ForEach-Object { [pscustomobject]$_ })
             EgressBlockRules = @($egressRules | ForEach-Object { [pscustomobject]$_ })
-            TaskActions = @([pscustomobject]@{
-                relative_path = 'Windows\System32\Tasks\Microsoft\Windows\Workplace Join\Automatic-Device-Join'
-                action = 'Disable'
-                claim = 'C-0019'
-            })
+            TaskActions = $TaskActions
             Note = 'Image-applicable config plan only; no live incident enrollment is selected or linked offline. Apply writes these sourced policy values; prohibited artifact deletion remains Blocked.'
+            IssuedAtUtc = $issuedAt.ToString('o')
+            ExpiresAtUtc = $issuedAt.AddDays($script:WS2PlanLifetimeDays).ToString('o')
+            PlanCoreDigest = Get-WS2RecordDigest -Record $planCore
+            PlanCore = $planCore
         }
-        $planJson = $plan | ConvertTo-Json -Depth 8
+        $planJson = $plan | ConvertTo-Json -Depth 12
         $planHash = Get-Sha256StringHex -Text $planJson
         Write-Host ("WS2 offline Plan: $($reductionRows.Count) sourced re-enrollment-reduction policy value(s) applicable to the mounted image; plan SHA-256=$planHash")
+        Write-Host ("  PlanCore digest $($plan.PlanCoreDigest); $(@($planCore.Actions).Count) action(s); usable for Apply until $($plan.ExpiresAtUtc).")
         if ($resolvedOutput) {
             $planPathOut = Join-Path $resolvedOutput 'ws2-offline-plan.json'
             if (Test-Path -LiteralPath $planPathOut) { throw "Refusing to overwrite existing evidence file: '$planPathOut'. Choose a fresh -OutputDirectory. (PlanFailed)" }
@@ -8303,6 +8696,19 @@ function Read-WS2ReviewedPlan {
     # Spec section 8: refuse a plan whose component-class registry or coverage
     # binding is absent or stale. (Slice CLASS-REGISTRY-PLANBIND-002.)
     Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan
+    # Spec 14.4: the PlanCore is what gets approved.
+    foreach ($field in @('PlanCore', 'PlanCoreDigest', 'ExpiresAtUtc')) {
+        if ($null -eq $reviewedPlan.PSObject.Properties[$field]) { throw "Offline WS2 Apply refused: the reviewed Plan lacks $field; run Plan again with this build. (PhaseGate)" }
+    }
+    if ((Get-WS2RecordDigest -Record $reviewedPlan.PlanCore) -cne [string]$reviewedPlan.PlanCoreDigest) {
+        throw 'Offline WS2 Apply refused: the reviewed PlanCore does not match its PlanCoreDigest. (PhaseGate)'
+    }
+    if ([string]$reviewedPlan.PlanCore.SourceIdentity -cne "sha256:$SourceSha256" -or [string]$reviewedPlan.PlanCore.IndexIdentity -ne [string]$Index) {
+        throw 'Offline WS2 Apply refused: the reviewed PlanCore names a different source image or index. (PhaseGate)'
+    }
+    if ([System.DateTime]::UtcNow -ge (ConvertFrom-WS2UtcText -Text ([string]$reviewedPlan.ExpiresAtUtc))) {
+        throw "Offline WS2 Apply refused: the reviewed Plan expired at $($reviewedPlan.ExpiresAtUtc); run Plan again. (PhaseGate)"
+    }
     return $reviewedPlan
 }
 
@@ -8443,17 +8849,30 @@ function Invoke-WS2ImageTransaction {
         throw 'Offline WS2 requires -WorkingCopyPath: a new .wim that the run copies, mounts and services; the source is never mounted. (ParamError)'
     }
     $reviewedPlan = $null
+    $approval = $null
+    $authorization = $null
+    $approvalPath = ''
+    $planFile = ''
+    $consumption = ''
     if ($phase -eq 'Apply') {
         if (-not $phaseParameters['AuthorizeOfflineApply'] -or -not $phaseParameters['AuthorizeOfflinePolicyWrite']) {
             throw 'Offline WS2 Apply refused: -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite are both required. (PhaseGate)'
         }
-        $null = Get-WS2OfflineRiskGateSummary -OfflineRecoverySourceAvailable:([bool]$phaseParameters['OfflineRecoverySourceAvailable']) `
+        $gate = Get-WS2OfflineRiskGateSummary -OfflineRecoverySourceAvailable:([bool]$phaseParameters['OfflineRecoverySourceAvailable']) `
             -RiskGateOverride:([bool]$phaseParameters['RiskGateOverride']) -RiskGateOverrideReason ([string]$phaseParameters['RiskGateOverrideReason']) -Enforce
         $reviewedPlan = Read-WS2ReviewedPlan -PlanPath ([string]$phaseParameters['PlanPath']) -PlanHash ([string]$phaseParameters['PlanHash']) -SourceSha256 $sourceSha -Index $index
+        # Spec 14.4-14.6: the approval is derived from the switches and checked
+        # before anything is copied; a used authorization is refused here.
+        $planFile = Get-FileSystemProviderPath -Path ([string]$phaseParameters['PlanPath'])
+        $consumption = $planFile + '.consumed.json'
+        $planSha = Get-Sha256FileHex -Path $planFile
+        $configuration = Get-WS2ConfigurationDigest
+        $approval = New-WS2ApprovedPlanEnvelope -ReviewedPlan $reviewedPlan -PlanSha256 $planSha -ConfigurationDigest $configuration -Gate $gate -Discard:([bool]$request['Discard']) -IssuedAtUtc ([System.DateTime]::UtcNow)
+        $authorization = Assert-WS2ApprovedPlanEnvelope -Envelope $approval -PlanSha256 $planSha -ConfigurationDigest $configuration -NowUtc ([System.DateTime]::UtcNow) -ConsumptionPath $consumption
     }
     # Refuse an evidence collision before anything is copied or committed.
     if (-not [string]::IsNullOrWhiteSpace($evidenceDirectory)) {
-        $evidenceNames = @{ Inventory = @('ws2-offline-inventory.json', 'ws2-class-coverage.json', 'ws2-class-report.md'); Plan = @('ws2-offline-inventory.json', 'ws2-offline-plan.json', 'ws2-class-coverage.json', 'ws2-class-report.md'); Apply = @('ws2-offline-apply.json', 'ws2-offline-transaction.json'); Verify = @() }
+        $evidenceNames = @{ Inventory = @('ws2-offline-inventory.json', 'ws2-class-coverage.json', 'ws2-class-report.md'); Plan = @('ws2-offline-inventory.json', 'ws2-offline-plan.json', 'ws2-class-coverage.json', 'ws2-class-report.md'); Apply = @('ws2-offline-approval.json', 'ws2-offline-apply.json', 'ws2-offline-transaction.json'); Verify = @() }
         $marker = @{ Inventory = 'InventoryFailed'; Plan = 'PlanFailed'; Apply = 'ApplyFailed'; Verify = 'PhaseGate' }[$phase]
         foreach ($name in $evidenceNames[$phase]) {
             $existing = Join-Path $evidenceDirectory $name
@@ -8495,6 +8914,11 @@ function Invoke-WS2ImageTransaction {
     $committed = $false
     $phaseExit = 1
     try {
+        if ($phase -eq 'Apply') {
+            if (-not (Test-Path -LiteralPath $evidenceDirectory -PathType Container)) { New-Item -ItemType Directory -Path $evidenceDirectory -Force -ErrorAction Stop | Out-Null }
+            $approvalPath = Write-NewReportFile -Path (Join-Path $evidenceDirectory 'ws2-offline-approval.json') -Json ($approval | ConvertTo-Json -Depth 12)
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'RecordApproval' -RecordType 'PostconditionVerified' -Observed 'ApprovalRecorded' -Resources @($approvalPath) -Detail @{ AuthorizationId = [string]$authorization.AuthorizationId; PlanCoreDigest = [string]$approval.PlanCoreDigest } -Required
+        }
         Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CopyWorkingImage' -RecordType 'IntentRecorded' -Intended 'WorkingCopyVerified' -Resources @($working) -Required
         [System.IO.File]::Copy($source, $working, $false)
         $workingSha = Get-ServicerFileHash -Path $working
@@ -8528,9 +8952,11 @@ function Invoke-WS2ImageTransaction {
         Mount-OfflineHive -HiveName $script:SoftwareHiveName -HiveFile $softwareHiveFile -Confirm:$false | Out-Host
 
         $registryHash = $null
+        $catalogueHash = $null
         $firmwareHash = $null
         try {
             $binding = Get-WS2PlanRegistryBinding
+            $catalogueHash = $binding.CatalogueSha256
             $registryHash = $binding.ClassRegistrySha256
             $firmwareHash = $binding.FirmwareCatalogueSha256
         }
@@ -8550,9 +8976,10 @@ function Invoke-WS2ImageTransaction {
             )
             EvidenceDirectory      = $evidenceDirectory
             RegistryHash           = $registryHash
-            CatalogueHash          = $null
+            CatalogueHash          = $catalogueHash
             FirmwareCatalogueHash  = $firmwareHash
-            AuthorizationReference = if ($phase -eq 'Apply') { 'operator switches -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite' } else { $null }
+            AuthorizationReference = if ($phase -eq 'Apply') { [string]$authorization.AuthorizationId } else { $null }
+            ApprovalPath           = $approvalPath
             TransactionState       = 'HivesLoaded'
             LifecycleStage         = $phase
             PlanIdentity           = [string]$phaseParameters['PlanHash']
@@ -8567,6 +8994,9 @@ function Invoke-WS2ImageTransaction {
         Dismount-OfflineHive -HiveName $script:SystemHiveName -Confirm:$false | Out-Host
 
         if ($commits -and $phaseExit -eq 0) {
+            # Revalidate the authority immediately before the only persistent step.
+            $null = Assert-WS2ApprovedPlanEnvelope -Envelope $approval -PlanSha256 (Get-Sha256FileHex -Path $planFile) -ConfigurationDigest (Get-WS2ConfigurationDigest) -NowUtc ([System.DateTime]::UtcNow) -ConsumptionPath $consumption
+            Write-WS2AuthorizationConsumption -Path $consumption -Record ([ordered]@{ AuthorizationId = [string]$authorization.AuthorizationId; PlanSha256 = [string]$approval.PlanSha256; TransactionId = 'TX-' + $runId; WorkingCopyPath = $working; ConsumedAtUtc = [System.DateTime]::UtcNow.ToString('o') })
             Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CommitImage' -RecordType 'IntentRecorded' -Intended 'Committed' -Resources @($working) -Required
             $unmountAttempted = $true
             Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'CommitImage' -RecordType 'ExecutionStarted' -Resources @($working)
@@ -8600,6 +9030,9 @@ function Invoke-WS2ImageTransaction {
                 source_image_sha256    = $sourceSha
                 image_index            = $index
                 plan_sha256            = [string]$phaseParameters['PlanHash']
+                plan_core_digest       = [string]$approval.PlanCoreDigest
+                authorization_id       = [string]$authorization.AuthorizationId
+                approval_path          = $approvalPath
                 committed_image_path   = if ($committed) { $working } else { $null }
                 committed_image_sha256 = if ($committed) { $finalSha } else { $null }
                 journal_path           = $script:ServicingJournal['Path']

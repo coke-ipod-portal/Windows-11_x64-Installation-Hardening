@@ -94,6 +94,7 @@ function Invoke-Phase {
     $words = @($Arguments | ForEach-Object { if ($_ -match '^-[A-Za-z]') { $_ } else { "'" + ($_ -replace "'", "''") + "'" } })
     $command = "`$ProgressPreference = 'SilentlyContinue'; try { & '" + $product + "' " + ($words -join ' ') + '; exit $LASTEXITCODE } catch { Write-Host $_; exit 97 }'
     $run = Invoke-Child -Command $command -Seconds 600
+    $script:lastOutput = $run.Output -replace '\s+', ' '
     $tail = $run.Output -replace '\s+', ' '
     if ($tail.Length -gt 1500) { $tail = $tail.Substring($tail.Length - 1500) }
     Assert-True "$Name exits $Expected" ($run.Finished -and $run.Code -eq $Expected) "(got $($run.Code)): $tail"
@@ -395,6 +396,19 @@ try {
     $planPath = Join-Path $planDirectory 'ws2-offline-plan.json'
     Assert-True 'Plan writes a plan' (Test-Path -LiteralPath $planPath)
     $planHash = Get-Sha256 $planPath
+    $planned = Get-Content -LiteralPath $planPath -Raw | ConvertFrom-Json
+    $actionIds = @($planned.PlanCore.Actions | ForEach-Object { [string]$_.ActionId }) -join ' '
+    Assert-True 'PlanCore lists every change with its digest' ($planned.PlanCoreDigest -match '^[0-9a-f]{64}$' -and @($planned.PlanCore.Actions).Count -eq 5 -and $actionIds -match 'ACT-05:egress:e2e1' -and $actionIds -match 'ACT-05:task:Automatic-Device-Join') $actionIds
+    # Plans changed after review are refused before anything is copied.
+    $expiredPlan = Join-Path $work 'expired-plan.json'
+    [System.IO.File]::WriteAllText($expiredPlan, ((Get-Content -LiteralPath $planPath -Raw) -replace '("ExpiresAtUtc":\s*")[^"]+(")', '${1}2000-01-01T00:00:00.0000000Z${2}'))
+    $editedPlan = Join-Path $work 'edited-plan.json'
+    [System.IO.File]::WriteAllText($editedPlan, ((Get-Content -LiteralPath $planPath -Raw) -replace 'DWord 1', 'DWord 0'))
+    foreach ($case in @(@('expired', $expiredPlan, 'expired at'), @('edited', $editedPlan, 'does not match its PlanCoreDigest'))) {
+        $copy = Join-Path $work ($case[0] + '.wim')
+        Invoke-Phase "Apply with an $($case[0]) plan" 12 (@('-Phase', 'Apply', '-WorkingCopyPath', $copy, '-OutputDirectory', (Join-Path $work $case[0]), '-PlanPath', $case[1], '-PlanHash', (Get-Sha256 $case[1]), '-EgressBlockListPath', $egress) + $gates + $common)
+        Assert-True "The $($case[0]) plan is refused for that reason and nothing is copied" ($script:lastOutput -match [regex]::Escape($case[2]) -and -not (Test-Path -LiteralPath $copy)) $script:lastOutput
+    }
 
     # --- refusals before anything is copied -------------------------------
     $refused = Join-Path $work 'refused.wim'
@@ -416,6 +430,10 @@ try {
     Assert-True 'Apply egress readback passes' (@($applied.egress_block).Count -eq 1 -and [bool]$applied.egress_block[0].passed)
     Assert-True 'Apply disables the join task' ($applied.device_join_task.result -eq 'AppliedOffline') ([string]$applied.device_join_task.reason)
     Assert-True 'Apply writes its log' ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 0)
+    $approval = Get-Content -LiteralPath (Join-Path $applyDirectory 'ws2-offline-approval.json') -Raw | ConvertFrom-Json
+    $authorization = @($approval.Authorizations)[0]
+    Assert-True 'Apply records the approval it used' ($approval.PlanCoreDigest -eq $planned.PlanCoreDigest -and $record.plan_core_digest -eq $planned.PlanCoreDigest -and @($approval.AuthorizationReferences)[0] -eq $record.authorization_id -and $authorization.Domain -eq 'OfflineWorkingCopy' -and $approval.RiskDecision.Decision -eq 'Approved') ($approval | ConvertTo-Json -Compress -Depth 4)
+    Assert-True 'The commit consumes the authorization' (Test-Path -LiteralPath ($planPath + '.consumed.json'))
     $operations = @(Get-JournalRecords $serviced | Where-Object { $_.RecordType -eq 'OutcomeObserved' } | ForEach-Object { $_.ObservedState })
     Assert-True 'Apply journal observes unload before commit' (($operations -join ',') -match 'HiveUnloaded,HiveUnloaded,Committed') ($operations -join ',')
     $records = @(Get-JournalRecords $serviced)
@@ -459,7 +477,15 @@ try {
 
     # --- discard paths ------------------------------------------------------
     $discardDirectory = Join-Path $work 'discard'
-    Invoke-Phase 'Apply with -Discard' 0 (@('-Phase', 'Apply', '-WorkingCopyPath', (Join-Path $work 'discarded.wim'), '-OutputDirectory', $discardDirectory, '-PlanPath', $planPath, '-PlanHash', $planHash, '-EgressBlockListPath', $egress, '-Discard') + $gates + $common)
+    $replayCopy = Join-Path $work 'replay.wim'
+    Invoke-Phase 'Apply the used plan again' 12 (@('-Phase', 'Apply', '-WorkingCopyPath', $replayCopy, '-OutputDirectory', (Join-Path $work 'replay'), '-PlanPath', $planPath, '-PlanHash', $planHash, '-EgressBlockListPath', $egress, '-Discard') + $gates + $common)
+    Assert-True 'A used authorization is refused before anything is copied' ($script:lastOutput -match 'already used to commit' -and -not (Test-Path -LiteralPath $replayCopy)) $script:lastOutput
+    # The same image planned again gives the same PlanCore under a new plan.
+    Invoke-Phase 'Plan again' 0 (@('-Phase', 'Plan', '-WorkingCopyPath', (Join-Path $work 'plan2.wim'), '-OutputDirectory', (Join-Path $work 'plan2'), '-EgressBlockListPath', $egress) + $common)
+    $secondPlan = Join-Path $work 'plan2\ws2-offline-plan.json'
+    Assert-True 'PlanCore is deterministic' ((Get-Content -LiteralPath $secondPlan -Raw | ConvertFrom-Json).PlanCoreDigest -eq $planned.PlanCoreDigest)
+    Invoke-Phase 'Apply with -Discard' 0 (@('-Phase', 'Apply', '-WorkingCopyPath', (Join-Path $work 'discarded.wim'), '-OutputDirectory', $discardDirectory, '-PlanPath', $secondPlan, '-PlanHash', (Get-Sha256 $secondPlan), '-EgressBlockListPath', $egress, '-Discard') + $gates + $common)
+    Assert-True 'A discarded Apply does not consume the authorization' (-not (Test-Path -LiteralPath ($secondPlan + '.consumed.json')))
     $record = Get-Content -LiteralPath (Join-Path $discardDirectory 'ws2-offline-transaction.json') -Raw | ConvertFrom-Json
     Assert-True 'Discarded Apply records no committed image' ($record.disposition -eq 'Discarded' -and $null -eq $record.committed_image_sha256)
     $bareCopy = Join-Path $work 'bare-copy.wim'
