@@ -2,56 +2,102 @@
 .SYNOPSIS
     Pester contracts for the A-001 firmware-delete allow-list and scope validator.
 .DESCRIPTION
-    Dot-sources the product (definitions only) and exercises Resolve-FirmwareDeleteScope.
-    No firmware, registry, image or endpoint is touched. Run on Windows CI or a
-    Windows host with Pester 5:  Invoke-Pester -Path tests/FirmwareDeleteGate.Tests.ps1 -CI
+    A child Windows PowerShell process dot-sources the product (definitions only), probes
+    Get-FirmwareDeleteAllowList and Resolve-FirmwareDeleteScope, and prints one result line
+    per case. The parent asserts on those lines. This follows the child-process pattern of
+    WIM-Servicer.DotSource.Tests.ps1, so no Pester scope is shared with the product.
+    No firmware, registry, image or endpoint is touched.
+    Run on Windows CI or a Windows host with Pester 5:
+        Invoke-Pester -Path tests/FirmwareDeleteGate.Tests.ps1 -CI
 #>
 $ErrorActionPreference = 'Stop'
 $global:FwDeleteRepoRoot = Split-Path -Parent $PSScriptRoot
 $global:FwDeleteProduct = Join-Path $global:FwDeleteRepoRoot 'WIM-Servicer-2.0.0.ps1'
-if (-not (Test-Path -LiteralPath $global:FwDeleteProduct -PathType Leaf)) { throw 'WIM product script missing.' }
 
-Describe 'A-001 firmware-delete allow-list' {
-    # Pester 5 runs It bodies in the run phase, so definitions are loaded here, not at file
-    # top level (discovery phase). Dot-sourcing is definitions-only, as in the product's own tests.
-    BeforeAll {
-        . $global:FwDeleteProduct
+function global:Invoke-FwDeleteProbe {
+    param([string] $ProductPath)
+    $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
+    $dir = Join-Path $env:TEMP ('fwgate-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $dir -ErrorAction Stop | Out-Null
+    try {
+        $escaped = $ProductPath.Replace("'", "''")
+        $wrapper = Join-Path $dir 'probe.ps1'
+        $body = @"
+`$ErrorActionPreference = 'Stop'
+. '$escaped'
+Get-FirmwareDeleteAllowList | ForEach-Object { 'ALLOW=' + `$_.Namespace + ':' + `$_.Name }
+foreach (`$case in @(
+    @{ Id = 'exact'; Names = @('DeviceLinkId') },
+    @{ Id = 'older-blob'; Names = @('DeviceLinkBlob') },
+    @{ Id = 'older-utc'; Names = @('DeviceLinkUtc') },
+    @{ Id = 'case'; Names = @('deviceLinkId') },
+    @{ Id = 'empty'; Names = @() },
+    @{ Id = 'dup'; Names = @('DeviceLinkId', 'DeviceLinkId') },
+    @{ Id = 'mixed'; Names = @('DeviceLinkId', 'SecureBoot') }
+)) {
+    try {
+        `$r = @(Resolve-FirmwareDeleteScope -Names `$case.Names)
+        'CASE=' + `$case.Id + '|OK|' + `$r.Count + '|' + `$r[0].Name
+    }
+    catch { 'CASE=' + `$case.Id + '|ERR|' + `$_.Exception.Message }
+}
+'PROBE_DONE'
+"@
+        [System.IO.File]::WriteAllText($wrapper, $body, [System.Text.Encoding]::UTF8)
+        $saved = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $output = @(& $powershell -NoLogo -NoProfile -NonInteractive -File $wrapper 2>&1 | ForEach-Object { $_.ToString() })
+            $exit = $LASTEXITCODE
+        }
+        finally { $ErrorActionPreference = $saved }
+        return [pscustomobject]@{ ExitCode = $exit; Lines = $output }
+    }
+    finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$global:FwDeleteProbe = Invoke-FwDeleteProbe -ProductPath $global:FwDeleteProduct
+
+Describe 'A-001 firmware-delete allow-list and scope validator' {
+    It 'probe runs to completion in a child Windows PowerShell' {
+        $global:FwDeleteProbe.ExitCode | Should -Be 0
+        @($global:FwDeleteProbe.Lines | Where-Object { $_ -eq 'PROBE_DONE' }).Count | Should -Be 1
     }
 
-    It 'contains exactly the five authorised variables with their namespaces' {
-        $pairs = @(Get-FirmwareDeleteAllowList | ForEach-Object { $_.Namespace + ':' + $_.Name } | Sort-Object)
-        $pairs.Count | Should -Be 5
-        $pairs | Should -Contain '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}:FORCED_NETWORK_FLAG'
-        $pairs | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkId'
-        $pairs | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkJwtCompressed'
-        $pairs | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkJwtLastWrite'
-        $pairs | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkCreationTimeUtc'
+    It 'allow-list contains exactly the five authorised variables with their namespaces' {
+        $allow = @($global:FwDeleteProbe.Lines | Where-Object { $_ -like 'ALLOW=*' } | ForEach-Object { $_.Substring(6) } | Sort-Object)
+        $allow.Count | Should -Be 5
+        $allow | Should -Contain '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}:FORCED_NETWORK_FLAG'
+        $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkId'
+        $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkJwtCompressed'
+        $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkJwtLastWrite'
+        $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkCreationTimeUtc'
     }
 
     It 'resolves an exact authorised name' {
-        $r = Resolve-FirmwareDeleteScope -Names @('DeviceLinkId')
-        @($r).Count | Should -Be 1
-        $r[0].Name | Should -Be 'DeviceLinkId'
+        $line = $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=exact|*' }
+        $line | Should -Be 'CASE=exact|OK|1|DeviceLinkId'
     }
 
     It 'refuses the unverified older names' {
-        { Resolve-FirmwareDeleteScope -Names @('DeviceLinkBlob') } | Should -Throw '*allow-list*'
-        { Resolve-FirmwareDeleteScope -Names @('DeviceLinkUtc') } | Should -Throw '*allow-list*'
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=older-blob|ERR|*allow-list*' } | Should -Not -BeNullOrEmpty
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=older-utc|ERR|*allow-list*' } | Should -Not -BeNullOrEmpty
     }
 
     It 'refuses a case variant' {
-        { Resolve-FirmwareDeleteScope -Names @('deviceLinkId') } | Should -Throw '*allow-list*'
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=case|ERR|*allow-list*' } | Should -Not -BeNullOrEmpty
     }
 
     It 'refuses an empty request' {
-        { Resolve-FirmwareDeleteScope -Names @() } | Should -Throw '*empty*'
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=empty|ERR|*empty*' } | Should -Not -BeNullOrEmpty
     }
 
     It 'refuses a duplicate name' {
-        { Resolve-FirmwareDeleteScope -Names @('DeviceLinkId', 'DeviceLinkId') } | Should -Throw '*duplicate*'
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=dup|ERR|*duplicate*' } | Should -Not -BeNullOrEmpty
     }
 
-    It 'refuses a request that mixes an authorised and an unlisted name' {
-        { Resolve-FirmwareDeleteScope -Names @('DeviceLinkId', 'SecureBoot') } | Should -Throw '*allow-list*'
+    It 'refuses a mixed request with an unlisted name' {
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=mixed|ERR|*allow-list*' } | Should -Not -BeNullOrEmpty
     }
 }
