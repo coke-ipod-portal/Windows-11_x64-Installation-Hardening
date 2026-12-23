@@ -751,5 +751,16 @@
             Verifier = 'tests/test_merged901_contract.py'
             CoverageStatus = 'enumerated'
         }
+        @{
+            Id = 'S69'
+            Glob = 'catalog/probes.json'
+            Kind = 'registry'
+            Consumes = @('class-change', 'schema')
+            Applicability = 'always'
+            Authority = 'normative'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_class_sweep_contract.py'
+            CoverageStatus = 'enumerated'
+        }
     )
 }

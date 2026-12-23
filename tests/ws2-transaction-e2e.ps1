@@ -372,6 +372,21 @@ try {
     $inventoryJson = Join-Path $work 'inventory\ws2-offline-inventory.json'
     Assert-True 'Inventory writes its evidence' (Test-Path -LiteralPath $inventoryJson)
     Assert-True 'Inventory followed no link out of the image' (-not ((Get-Content -LiteralPath $inventoryJson -Raw) -match 'secret\.xml'))
+    # The class sweep on a real mount. Apply below must reproduce its hash.
+    $swept = Get-Content -LiteralPath $inventoryJson -Raw | ConvertFrom-Json
+    $byClass = @{}
+    foreach ($entry in @($swept.ClassCoverage)) { $byClass[$entry.ClassId] = $entry }
+    $members = @($swept.ClassMembers)
+    $status = @($swept.ClassCoverage | ForEach-Object { "$($_.ClassId)=$($_.EnumerationStatus):$($_.MemberCount)" }) -join ' '
+    Write-Stage "class sweep: $($members.Count) members; $status"
+    Assert-True 'Class sweep covers all 36 classes' ($byClass.Count -eq 36)
+    Assert-True 'Firmware classes are unobserved, not zero' ($byClass['C32'].EnumerationStatus -eq 'not-enumerable' -and $null -eq $byClass['C32'].MemberCount)
+    Assert-True 'Enrollment records sharing the account identifier are linked' (@($members | Where-Object { $_.ClassId -eq 'C02' -and $_.AttributionStatus -eq 'linked' }).Count -ge 2)
+    Assert-True 'The enrollment task is linked' (@($members | Where-Object { $_.ClassId -eq 'C06' -and $_.ArtifactType -eq 'ScheduledTask' -and $_.AttributionStatus -eq 'linked' }).Count -ge 1)
+    Assert-True 'Certificates and services are listed' (@($members | Where-Object { $_.ClassId -eq 'C23' }).Count -ge 2 -and @($members | Where-Object { $_.Locator -like '*\dmwappushservice' }).Count -ge 1)
+    $memberJson = ConvertTo-Json -InputObject $members -Depth 6
+    Assert-True 'Class members carry no raw enrollment identifier or profile name' (-not ($memberJson -match $enrollGuid) -and -not ($memberJson -match 'e2e-pbk|Tester'))
+    Assert-True 'Coverage table and report are written' ((Test-Path -LiteralPath (Join-Path $work 'inventory\ws2-class-coverage.json')) -and (Test-Path -LiteralPath (Join-Path $work 'inventory\ws2-class-report.md')))
     $last = @(Get-JournalRecords $inventoryCopy) | Select-Object -Last 1
     Assert-True 'Inventory journal ends with the image discarded' ($last.RecordType -eq 'OutcomeCommitted' -and $last.ObservedState -eq 'Discarded') ($last | ConvertTo-Json -Compress)
 

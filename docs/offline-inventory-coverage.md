@@ -10,15 +10,16 @@
 
 ## Normative component-class registry (added 2026-12-19)
 
-`catalog/classes.json` (schema `classes/1`, classes C01..C35) is the normative list of
+`catalog/classes.json` (schema `classes/1`, classes C01..C36) is the normative list of
 component classes this pass is scoped against: every class fixes its locators, enumeration
 method, linkage predicate, disposition, tier/window (spec section 9) and evidence/claims
 provenance. The probes below are individual inventory functions; the registry is the class
-membership contract they serve. `state/COVERAGE.json` pins the registry SHA-256 and records
-all 35 classes as `not-enumerable` in this environment - the locators and queries are
-defined but have never executed against a real image (`gate:human`), so no member counts
-are claimed. Coverage status per class, including residual and reason strings, lives in
-that artifact rather than in this narrative.
+membership contract they serve. WS2 Inventory and Plan evaluate every declared locator
+through the read-only class sweep (`catalog/probes.json`) and write
+`ws2-class-coverage.json` and `ws2-class-report.md` for the run; CI runs it on a synthetic
+image only. `state/COVERAGE.json` pins the registry SHA-256 and records all 36 classes as
+`not-enumerable`: no real image has been enumerated (`gate:human`), so no member counts
+are claimed for one.
 
 ## What the current pass inspects
 

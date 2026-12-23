@@ -11,7 +11,7 @@
         "<controlset>\\Control\\CloudDomainJoin\\JoinInfo\\*",
         "<controlset>\\Control\\CloudDomainJoin\\TenantInfo\\*"
       ],
-      "Enumeration": "Load SYSTEM and SOFTWARE under unique temporary hive names; resolve the active control set from SYSTEM\\Select; enumerate immediate subkeys and value names under each locator with the offline key reader; record presence only (identifiers redacted to hash form). Sweep wiring pending CLASS-SWEEP-EXEC-002.",
+      "Enumeration": "Load SYSTEM and SOFTWARE under unique temporary hive names; resolve the active control set from SYSTEM\\Select; enumerate immediate subkeys and value names under each locator with the offline key reader; record presence only (identifiers redacted to hash form). Evaluated by the Inventory class sweep (catalog/probes.json).",
       "LinkagePredicate": "Subkey or value data matches a discovered tenant ID or IdP domain from the selected enrollment (positive evidence); an install/enrollment timestamp inside the enrollment window requires a corroborating second signal.",
       "HistoricalDisposition": "remove",
       "Disposition": "remove",
@@ -43,7 +43,7 @@
         "CAP-WS2-ASSESSMENT"
       ],
       "EnumerationMethods": [
-        "Load SYSTEM and SOFTWARE under unique temporary hive names; resolve the active control set from SYSTEM\\Select; enumerate immediate subkeys and value names under each locator with the offline key reader; record presence only (identifiers redacted to hash form). Sweep wiring pending CLASS-SWEEP-EXEC-002."
+        "Load SYSTEM and SOFTWARE under unique temporary hive names; resolve the active control set from SYSTEM\\Select; enumerate immediate subkeys and value names under each locator with the offline key reader; record presence only (identifiers redacted to hash form). Evaluated by the Inventory class sweep (catalog/probes.json)."
       ],
       "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
       "LinkagePredicates": [
@@ -400,10 +400,10 @@
       "Locators": [
         "Windows\\System32\\Tasks\\Microsoft\\Windows\\EnterpriseMgmt\\*",
         "Windows\\System32\\Tasks\\Microsoft\\Windows\\EnterpriseMgmtNonCritical\\*",
-        "<controlset>\\Schedule\\TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmt\\*",
-        "<controlset>\\Schedule\\TaskCache\\Tasks\\{GUID}"
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmt\\*",
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tasks\\{GUID}"
       ],
-      "Enumeration": "Bounded walk of Windows\\System32\\Tasks (reparse points skipped, XML parsed) via Get-OfflineScheduledTaskInventory; matching TaskCache Tree and Tasks entries (Id, Index, SD, Path) read from the loaded SYSTEM hive.",
+      "Enumeration": "Bounded walk of Windows\\System32\\Tasks (reparse points skipped, XML parsed) via Get-OfflineScheduledTaskInventory; matching TaskCache Tree and Tasks entries (Id, Index, SD, Path) read from the loaded SOFTWARE hive.",
       "LinkagePredicate": "Task path contains a discovered enrollment GUID, or the task author, URI or action carries enrollment-scoped provenance matching the selected enrollment.",
       "HistoricalDisposition": "remove",
       "Disposition": "remove",
@@ -435,7 +435,7 @@
         "CAP-WS2-ASSESSMENT"
       ],
       "EnumerationMethods": [
-        "Bounded walk of Windows\\System32\\Tasks (reparse points skipped, XML parsed) via Get-OfflineScheduledTaskInventory; matching TaskCache Tree and Tasks entries (Id, Index, SD, Path) read from the loaded SYSTEM hive."
+        "Bounded walk of Windows\\System32\\Tasks (reparse points skipped, XML parsed) via Get-OfflineScheduledTaskInventory; matching TaskCache Tree and Tasks entries (Id, Index, SD, Path) read from the loaded SOFTWARE hive."
       ],
       "CoverageBoundary": "Declared locators only; offline image bytes cannot prove live runtime or physical firmware state.",
       "LinkagePredicates": [
@@ -1091,9 +1091,12 @@
         "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Notify",
         "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Browser Helper Objects",
         "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ShellServiceObjectDelayLoad",
-        "SOFTWARE\\Classes\\AllFileSystemObjects\\ShellIconOverlayIdentifiers",
-        "SOFTWARE\\Classes\\Folder\\ContextMenuHandlers\\* and other named ContextMenuHandlers roots",
-        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppPaths\\*"
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ShellIconOverlayIdentifiers",
+        "SOFTWARE\\Classes\\*\\shellex\\ContextMenuHandlers\\*",
+        "SOFTWARE\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers\\*",
+        "SOFTWARE\\Classes\\Directory\\shellex\\ContextMenuHandlers\\*",
+        "SOFTWARE\\Classes\\Folder\\shellex\\ContextMenuHandlers\\*",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\*"
       ],
       "Enumeration": "Loaded SOFTWARE hive bounded reads: IFEO root and immediate children via Get-OfflineRegistryPathInventory, AppInit values via the named-value reader, plus bounded reads of the named hook subtrees (read-only, no DLL resolution or loading).",
       "LinkagePredicate": "CLSID target path or DLL path resolves under a tenant directory or publisher matching the selected enrollment.",
@@ -1169,8 +1172,8 @@
       "Name": "File associations and default apps",
       "Locators": [
         "SOFTWARE\\Classes\\Applications",
-        "SOFTWARE\\Classes\\OpenWithProgids",
-        "Default User Software\\Classes\\Explorer\\FileExts"
+        "SOFTWARE\\Classes\\.*\\OpenWithProgids",
+        "Default User Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts"
       ],
       "Enumeration": "Loaded machine SOFTWARE hive plus Default User NTUSER.DAT: enumerate Applications, OpenWithProgids and FileExts children read-only (bounded).",
       "LinkagePredicate": "Owning package or program matches a removed or linked member from C10 or C13.",
@@ -1322,7 +1325,8 @@
       "Id": "C18",
       "Name": "Network hooks",
       "Locators": [
-        "<controlset>\\Services\\Tcpip\\Parameters\\WinSock\\Catalog_Entries*",
+        "<controlset>\\Services\\WinSock2\\Parameters\\Protocol_Catalog9\\Catalog_Entries*",
+        "<controlset>\\Services\\WinSock2\\Parameters\\NameSpace_Catalog5\\Catalog_Entries*",
         "WFP callout provider registrations",
         "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient\\DnsPolicyConfig and NameServerPolicy (NRPT)",
         "Windows\\System32\\drivers\\etc\\hosts"
@@ -1943,7 +1947,11 @@
       "Locators": [
         "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\* (policy, exclusions, ASR)",
         "SOFTWARE\\Policies\\Microsoft\\Windows Defender Security Center\\*",
-        "SOFTWARE\\Policies\\Microsoft\\Windows\\LAPS\\* and Windows Hello for Business policy keys",
+        "SOFTWARE\\Microsoft\\Policies\\LAPS",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\LAPS",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\LAPS\\Config",
+        "SOFTWARE\\Policies\\Microsoft Services\\AdmPwd",
+        "SOFTWARE\\Policies\\Microsoft\\PassportForWork\\*",
         "BitLocker escrow markers (FVE metadata keys, presence only)"
       ],
       "Enumeration": "Loaded SOFTWARE hive bounded reads of the Defender policy, exclusion and ASR subtrees plus LAPS, WHfB and BitLocker escrow marker value names (presence only; no secret or recovery material read).",
@@ -2021,8 +2029,10 @@
       "Name": "WDAC and AppLocker",
       "Locators": [
         "<controlset>\\CI\\Policy",
-        "SOFTWARE\\Policies\\Microsoft\\Windows\\SRP\\Policies",
-        "SOFTWARE\\Policies\\Microsoft\\Windows\\AppLocker"
+        "SOFTWARE\\Policies\\Microsoft\\Windows\\Safer\\CodeIdentifiers",
+        "SOFTWARE\\Policies\\Microsoft\\Windows\\SrpV2",
+        "Windows\\System32\\CodeIntegrity\\CIPolicies\\Active\\*.cip",
+        "Windows\\System32\\CodeIntegrity\\SiPolicy.p7b"
       ],
       "Enumeration": "Loaded SYSTEM and SOFTWARE hives: presence/count of policy subtrees and policy ID value names (no policy binary parsing, no signature evaluation).",
       "LinkagePredicate": "Policy ID or publisher rule names match the selected enrollment's delivery; default attribution is unrelated.",
@@ -2331,6 +2341,7 @@
       "Name": "Printers and ports",
       "Locators": [
         "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Print\\Printers",
+        "<controlset>\\Control\\Print\\Printers",
         "Windows\\System32\\spool\\drivers"
       ],
       "Enumeration": "Loaded SOFTWARE hive Print\\Printers immediate subkey and value reads plus bounded spool driver directory metadata (read-only; no spooler interaction, no driver loading).",

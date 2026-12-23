@@ -35,16 +35,19 @@ The 177 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 - Adding/editing rows: edit `WIM-Servicer-Catalogue.json` or an explicitly reviewed custom file (never the inline globals). The loader re-validates the captured snapshot on every run (schema, contiguous positions, path/name non-empty, type/data consistency, unique hive+path+name, contiguous position slots 0..162) and **throws** on any violation rather than applying a partially-populated catalogue. Always re-run `python3 verify.py` (or, for a narrower rerun, `python3 tools/turn_check.py --fast`) after editing the catalogue.
 
 The component-class registry (`catalog/classes.json`, schema `classes/1`, classes
-C01..C35) is read on every offline run; WS1 accepts `-ClassRegistryPath <path>` (defaults
+C01..C36) is read on every offline run; WS1 accepts `-ClassRegistryPath <path>` (defaults
 to `catalog\classes.json` next to the script) with the same path discipline as
 `-CataloguePath`: FileSystem provider, existing normal `.json` leaf, no reparse points,
 strict UTF-8, and a schema/row-shape validation (`classes/1`, unique `Cnn` IDs, required
 fields and enum values) that refuses the run before any write. The manifest envelope
 records `class_registry_path`, `class_registry_sha256`, `class_registry_schema` and
 `class_registry_rows`, so a later plan can detect that the registry changed since this
-run was reviewed. WS2 rejects this offline-only parameter. Coverage truth for the
-registry lives in `state/COVERAGE.json` (all classes `not-enumerable` until a Windows
-enumeration run executes).
+run was reviewed. WS2 rejects this offline-only parameter; it reads the adjacent
+registry and `catalog\probes.json` (which maps each declared locator to read-only
+probes or a gap reason). WS2 Inventory and Plan write `ws2-class-coverage.json` and
+`ws2-class-report.md` for that run; `state/COVERAGE.json` records no real-image run.
+Review the report: `not-enumerable` or `enumerated-partial` classes name what was not
+observed, and only `linked`/`possibly-linked` members rest on local identity evidence.
 
 ## 3) Prerequisites (operator/human gate)
 

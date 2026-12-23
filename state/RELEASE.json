@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-2.0.0.ps1",
     "version": "2.0.0",
-    "sha256": "CEFB0E4484E4FA37A515F36C4634C00F24D77480D4F4EC77FB51C4ED59CBC2BB"
+    "sha256": "FCA9E4F06C57E8BB08D9DBB65CE89BA48AB3BD1F0295F4D024CB1BFCB938EAEA"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -12,7 +12,7 @@
   "harness_identity": "1.0.0-v8-adopted",
   "registry_identity": {
     "path": "catalog/classes.json",
-    "sha256": "166B3DFEF6E64974D267A118504BD1A9E6A36D0F49BA4A888ED2666C20031701",
+    "sha256": "8A715BE07F5D9DF800B8BB68FC598E8F2FE54F3453BD394C9B48747F7767BE4B",
     "count": 36
   },
   "catalogue_identity": {
@@ -473,7 +473,7 @@
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
       "ObservedCondition": "Schemas, transaction journal, 36-class sweep, authorization chain and fixtures are not implemented",
       "Outcome": "FAIL",
-      "ArtifactIdentity": "CEFB0E4484E4FA37A515F36C4634C00F24D77480D4F4EC77FB51C4ED59CBC2BB",
+      "ArtifactIdentity": "FCA9E4F06C57E8BB08D9DBB65CE89BA48AB3BD1F0295F4D024CB1BFCB938EAEA",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [],
       "CheckedAtUtc": "2026-12-22T19:30:00Z",
@@ -495,7 +495,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "CEFB0E4484E4FA37A515F36C4634C00F24D77480D4F4EC77FB51C4ED59CBC2BB",
+      "ArtifactIdentity": "FCA9E4F06C57E8BB08D9DBB65CE89BA48AB3BD1F0295F4D024CB1BFCB938EAEA",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"
@@ -576,7 +576,7 @@
       "InvalidationId": "INV-2026-12-22-003",
       "Reason": "Production artifact changed by plan steps 3 and later",
       "PriorArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
-      "NewArtifactIdentity": "CEFB0E4484E4FA37A515F36C4634C00F24D77480D4F4EC77FB51C4ED59CBC2BB",
+      "NewArtifactIdentity": "FCA9E4F06C57E8BB08D9DBB65CE89BA48AB3BD1F0295F4D024CB1BFCB938EAEA",
       "AffectedGateIds": [
         "GATE-R0-PORTABLE",
         "GATE-WINDOWS-CI"

@@ -1973,7 +1973,7 @@ function Get-OfflineRegistrySubKeySnapshot {
     param(
         [Parameter(Mandatory = $true)][string] $HiveName,
         [Parameter(Mandatory = $true)][string] $KeyPath,
-        [ValidateRange(1, 8192)][int] $MaximumSubKeys = 256
+        [ValidateRange(1, 65536)][int] $MaximumSubKeys = 256
     )
 
     $registryPath = "$HiveName\$KeyPath"
@@ -6780,6 +6780,1025 @@ function Assert-WS2PlanRegistryBinding {
     }
 }
 
+# ---------------------------------------------------------------------------
+# Class sweep (spec 11-12, 14.3): a read-only inventory of every declared
+# locator of the 36 component classes, with coverage per class. Nothing here
+# writes; a locator that cannot be observed is a residual, never an empty result.
+# ---------------------------------------------------------------------------
+function Read-ClassProbeCatalog {
+    # How each declared locator is evaluated (catalog\probes.json): probes, or
+    # the reason it is not observed offline. One entry per locator, in order.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $Registry,
+        [AllowEmptyString()][string] $Path
+    )
+
+    $catalogFile = if ([string]::IsNullOrEmpty($Path)) { Join-Path $PSScriptRoot 'catalog\probes.json' } else { $Path }
+    $catalogFile = [System.IO.Path]::GetFullPath((Get-FileSystemProviderPath -Path $catalogFile))
+    if (-not (Test-Path -LiteralPath $catalogFile -PathType Leaf)) { throw "Probe catalogue not found: '$catalogFile'. The default is catalog\probes.json next to WIM-Servicer-2.0.0.ps1." }
+    Assert-NoReparsePointPath -Path $catalogFile -Label 'ProbeCatalogPath'
+    $bytes = [System.IO.File]::ReadAllBytes($catalogFile)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = ([System.BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '').ToUpperInvariant() }
+    finally { $sha.Dispose() }
+    $offset = 0
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $offset = 3 }
+    $document = (New-Object System.Text.UTF8Encoding($false, $true)).GetString($bytes, $offset, $bytes.Length - $offset) | ConvertFrom-Json -ErrorAction Stop
+    if ([string]$document.schema -cne 'probes/1') { throw "Probe catalogue '$catalogFile' must declare schema 'probes/1'." }
+
+    $byClass = @{}
+    foreach ($entry in @($document.classes)) {
+        if ($byClass.ContainsKey([string]$entry.Id)) { throw "Probe catalogue '$catalogFile' repeats class $($entry.Id)." }
+        $byClass[[string]$entry.Id] = $entry
+    }
+    foreach ($row in @($Registry.Document.classes)) {
+        $id = [string]$row.Id
+        $mapped = @()
+        if ($byClass.ContainsKey($id)) { $mapped = @($byClass[$id].Locators | ForEach-Object { [string]$_.Locator }) }
+        if ([string]::Join("`n", @($row.Locators)) -cne [string]::Join("`n", $mapped)) {
+            throw "Probe catalogue '$catalogFile' does not map the declared locators of class $id one to one."
+        }
+        foreach ($locatorEntry in @($byClass[$id].Locators)) {
+            if ([bool]$locatorEntry.PSObject.Properties['Probes'] -eq [bool]$locatorEntry.PSObject.Properties['Gap']) {
+                throw "Probe catalogue '$catalogFile' class $id needs probes or a gap reason, not both, for '$($locatorEntry.Locator)'."
+            }
+        }
+    }
+    return [pscustomobject]@{ Path = $catalogFile; Sha256 = $hash; Classes = $byClass }
+}
+
+function Get-SweepSetting {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $Probe,
+        [Parameter(Mandatory = $true)][string] $Name,
+        $Default = $null
+    )
+    $property = $Probe.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $Default }
+    return $property.Value
+}
+
+function Get-SweepKeyValueMap {
+    # Values of one offline key, or $null when the key is absent. Throws when the
+    # key cannot be read completely, so a partial read is never taken as empty.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $KeyPath
+    )
+    $map = [ordered]@{}
+    foreach ($record in @(& $KeyReader -HiveName $HiveName -KeyPath $KeyPath -MaximumValues 8192)) {
+        $status = [string]$record.Status
+        if ($status -eq 'Read') { $map[[string]$record.ValueName] = $record }
+        elseif ($status -eq 'MissingOrInaccessible') { return $null }
+        elseif ($status -eq 'LimitReached') { throw 'truncated' }
+        elseif ($status -ne 'KeyEmpty') { throw 'unreadable' }
+    }
+    return $map
+}
+
+function Get-SweepChildMap {
+    # One key below a listed one: a key this run cannot read is a residual, and
+    # the rest of the probe still runs.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $KeyPath
+    )
+    try { return [pscustomobject]@{ Map = (Get-SweepKeyValueMap -KeyReader $KeyReader -HiveName $HiveName -KeyPath $KeyPath); Problem = '' } }
+    catch { return [pscustomobject]@{ Map = $null; Problem = [string]$_.Exception.Message } }
+}
+
+function Get-SweepSubKeyName {
+    # Sorted immediate subkey names, or $null when the key is absent.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $KeyPath
+    )
+    $names = New-Object 'System.Collections.Generic.List[string]'
+    $truncated = $false
+    foreach ($record in @(& $SubKeyReader -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys 65536)) {
+        $status = [string]$record.Status
+        if ($status -eq 'Read') { $names.Add([string]$record.SubKeyName) }
+        elseif ($status -eq 'MissingOrInaccessible') { return $null }
+        elseif ($status -eq 'LimitReached') { $truncated = $true }
+        elseif ($status -ne 'KeyEmpty') { throw 'unreadable' }
+    }
+    $names.Sort([System.StringComparer]::OrdinalIgnoreCase)
+    return [pscustomobject]@{ Names = $names.ToArray(); Truncated = $truncated }
+}
+
+function Get-SweepIdentifier {
+    # GUIDs in a local name or value, normalized: the basis for linkage.
+    [CmdletBinding()]
+    param([AllowNull()][AllowEmptyString()][string[]] $Text)
+    foreach ($value in $Text) {
+        if ($value) {
+            foreach ($match in [regex]::Matches($value, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')) {
+                $identifier = $match.Value.ToLowerInvariant()
+                if ($identifier -ne '00000000-0000-0000-0000-000000000000') { $identifier }
+            }
+        }
+    }
+}
+
+function Protect-SweepName {
+    # Account, tenant and device identifiers are pseudonymized; other text stays.
+    # A GUID is hashed lower-case and unbraced, so it reads the same everywhere.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Name,
+        [switch] $Always
+    )
+    if (-not $Name) { return $Name }
+    if ($Always) { return Get-RedactedIdentifierValue -Value $Name.ToLowerInvariant() -Kind 'Id' }
+    if ($Name -match '^[0-9a-fA-F]{32,}$|@|^S-1-(5-21|12-1)-') { return Get-RedactedIdentifierValue -Value $Name.ToLowerInvariant() -Kind 'Id' }
+    $pattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    return [regex]::Replace($Name, $pattern, [System.Text.RegularExpressions.MatchEvaluator] { param($m) Get-RedactedIdentifierValue -Value $m.Value.ToLowerInvariant() -Kind 'Id' })
+}
+
+function Protect-SweepText {
+    # Profile folder names inside recorded paths are personal; pseudonymize them.
+    [CmdletBinding()]
+    param([AllowNull()][AllowEmptyString()][string] $Text)
+    if (-not $Text) { return '' }
+    $pattern = '(?i)(?<=(^|\\)Users\\)(?!(Default|Public|All Users|Default User)(\\|"|;|,|$))[^\\";,]+'
+    return [regex]::Replace($Text, $pattern, [System.Text.RegularExpressions.MatchEvaluator] { param($m) Get-RedactedIdentifierValue -Value $m.Value -Kind 'Id' })
+}
+
+function Protect-SweepPrincipal {
+    # Well-known principals stay readable; accounts are pseudonymized.
+    [CmdletBinding()]
+    param([AllowNull()][AllowEmptyString()][string] $Principal)
+    if (-not $Principal) { return '' }
+    if ($Principal -match '(?i)^(S-1-5-(4|11|18|19|20|32-\d+)|((NT AUTHORITY|BUILTIN)\\)?(SYSTEM|LOCAL ?SERVICE|NETWORK ?SERVICE|LocalSystem|Users|Administrators|INTERACTIVE|Authenticated Users|Everyone)|InteractiveToken|ServiceAccount|Password|S4U|Group)$') { return $Principal }
+    return Get-RedactedIdentifierValue -Value $Principal -Kind 'Id'
+}
+
+function Get-SweepCommandLeaf {
+    # The program a command line starts, without arguments (they can hold secrets).
+    [CmdletBinding()]
+    param([AllowNull()][AllowEmptyString()][string] $CommandLine)
+    if ($CommandLine -match '^\s*"([^"]+)"' -or $CommandLine -match '^\s*(.+?\.(exe|com|cmd|bat|ps1|vbs|js|dll|sys))(?=\s|,|$)' -or $CommandLine -match '^\s*(\S+)') {
+        return ($Matches[1] -split '[\\/]')[-1]
+    }
+    return ''
+}
+
+function Get-SweepCommandPath {
+    # The program path of a command line, without arguments, profile names redacted.
+    [CmdletBinding()]
+    param([AllowNull()][AllowEmptyString()][string] $CommandLine)
+    if ($CommandLine -match '^\s*"([^"]+)"' -or $CommandLine -match '^\s*(.+?\.(exe|com|cmd|bat|ps1|vbs|js|dll|sys))(?=\s|,|$)' -or $CommandLine -match '^\s*(\S+)') {
+        return Protect-SweepText -Text $Matches[1]
+    }
+    return ''
+}
+
+function ConvertTo-SweepValueText {
+    [CmdletBinding()]
+    param([AllowNull()] $Data)
+    if ($Data -is [byte[]]) { return "<binary $($Data.Length) bytes>" }
+    if ($Data -is [array]) { return (@($Data | ForEach-Object { ([string]$_).TrimEnd([char]0) }) -join ';') }
+    return ([string]$Data).TrimEnd([char]0)
+}
+
+function Get-SweepRecord {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Type,
+        [Parameter(Mandatory = $true)][string] $Raw,
+        [Parameter(Mandatory = $true)][string] $Shown,
+        [System.Collections.IDictionary] $Metadata,
+        [string[]] $Identifier,
+        [string[]] $Ownership,
+        [string[]] $Dependency,
+        [switch] $Anchor,
+        [switch] $WeakAnchor
+    )
+    if ($null -eq $Metadata) { $Metadata = [ordered]@{} }
+    return [pscustomobject]@{
+        Type = $Type; Raw = $Raw; Shown = $Shown; Metadata = $Metadata; Anchor = [bool]$Anchor; WeakAnchor = [bool]$WeakAnchor
+        Identifiers = @($Identifier | Where-Object { $_ } | Select-Object -Unique)
+        Ownership = @($Ownership | Where-Object { $_ }); Dependencies = @($Dependency | Where-Object { $_ })
+        Evidence = ''; ClassId = ''; MemberId = ''; Attribution = 'unknown'; Linkage = @()
+    }
+}
+
+function Invoke-SweepRegistryProbe {
+    # Values, ValueTree, ClassKeys and SubKeys probes. Returns records and '' or
+    # the reason the probe is incomplete.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $Probe,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Context
+    )
+    $kind = [string]$Probe.Kind
+    $fromSystem = [string](Get-SweepSetting $Probe 'Hive' 'SOFTWARE') -eq 'SYSTEM'
+    $key = [string](Get-SweepSetting $Probe 'Key' 'Classes')
+    $hive = if ($fromSystem) { $Context.SystemHiveName } else { $Context.SoftwareHiveName }
+    $root = if ($fromSystem) { "$($Context.ControlSet)\$key" } else { $key }
+    $shownRoot = if ($fromSystem) { "SYSTEM\$root" } else { "SOFTWARE\$root" }
+    $redact = [bool](Get-SweepSetting $Probe 'Redact' $false)
+    $explicitDepth = $null -ne $Probe.PSObject.Properties['Depth']
+    $depth = [int](Get-SweepSetting $Probe 'Depth' 1)
+    $names = @(Get-SweepSetting $Probe 'Names' @() | Where-Object { $_ })
+    $records = New-Object 'System.Collections.Generic.List[object]'
+    $reason = ''
+
+    if ($kind -eq 'Values') {
+        $values = Get-SweepKeyValueMap -KeyReader $Context.KeyReader -HiveName $hive -KeyPath $root
+        if ($null -eq $values) { return [pscustomobject]@{ Records = @(); Reason = '' } }
+        $dataNames = @(Get-SweepSetting $Probe 'Data' @() | Where-Object { $_ })
+        $hidden = @(Get-SweepSetting $Probe 'RedactData' @() | Where-Object { $_ })
+        $identify = @(Get-SweepSetting $Probe 'IdentifyData' @() | Where-Object { $_ })
+        $anchorAll = [bool](Get-SweepSetting $Probe 'Anchor' $false)
+        foreach ($name in @($values.Keys)) {
+            if ($names.Count -gt 0 -and $names -notcontains $name) { continue }
+            $metadata = [ordered]@{ Kind = [string]$values[$name].Kind }
+            if ([bool](Get-SweepSetting $Probe 'FirewallRule' $false)) {
+                foreach ($field in ([string]$values[$name].Data -split '\|')) {
+                    if ($field -match '^(Action|Active|Dir)=(.*)$') { $metadata[$Matches[1]] = $Matches[2] }
+                }
+            }
+            $text = ''
+            if ($dataNames -contains '*' -or $dataNames -contains $name) {
+                $text = ConvertTo-SweepValueText -Data $values[$name].Data
+                $metadata['Data'] = if ($hidden -contains $name) { Protect-SweepName -Name $text -Always } else { Protect-SweepText -Text $text }
+            }
+            $shownName = if ($redact) { Protect-SweepName -Name $name } else { Protect-SweepText -Text $name }
+            $identifiers = @(Get-SweepIdentifier $name, $text)
+            if ($identify -contains '*' -or $identify -contains $name) { $identifiers += @(Get-SweepIdentifier (ConvertTo-SweepValueText -Data $values[$name].Data)) }
+            $records.Add((Get-SweepRecord -Type 'RegistryValue' -Raw "$shownRoot!$name" -Shown "$shownRoot!$shownName" -Metadata $metadata -Identifier $identifiers -Anchor:$anchorAll))
+        }
+        return [pscustomobject]@{ Records = $records.ToArray(); Reason = '' }
+    }
+
+    if ($kind -eq 'ValueTree') {
+        $queue = New-Object 'System.Collections.Generic.Queue[object]'
+        $queue.Enqueue([pscustomobject]@{ Path = $root; Raw = $shownRoot; Shown = $shownRoot; Level = 0 })
+        while ($queue.Count -gt 0) {
+            $node = $queue.Dequeue()
+            $read = Get-SweepChildMap -KeyReader $Context.KeyReader -HiveName $hive -KeyPath $node.Path
+            if ($read.Problem) { $reason = $read.Problem }
+            $values = $read.Map
+            if ($null -eq $values) { continue }
+            foreach ($name in @($values.Keys)) {
+                if ($records.Count -ge $Context.Maximum) { return [pscustomobject]@{ Records = $records.ToArray(); Reason = 'truncated' } }
+                $shownName = Protect-SweepText -Text $name
+                $records.Add((Get-SweepRecord -Type 'RegistryValue' -Raw "$($node.Raw)!$name" -Shown "$($node.Shown)!$shownName" -Metadata ([ordered]@{ Kind = [string]$values[$name].Kind }) -Identifier @(Get-SweepIdentifier $node.Raw, $name)))
+            }
+            try { $children = Get-SweepSubKeyName -SubKeyReader $Context.SubKeyReader -HiveName $hive -KeyPath $node.Path }
+            catch { $reason = [string]$_.Exception.Message; continue }
+            if ($null -eq $children) { continue }
+            if ($children.Truncated) { $reason = 'truncated' }
+            if ($node.Level -ge $depth) {
+                if ($children.Names.Count -gt 0) { $reason = 'depth-limit' }
+                continue
+            }
+            foreach ($child in $children.Names) {
+                $shownChild = if ($redact) { Protect-SweepName -Name $child } else { Protect-SweepText -Text $child }
+                $queue.Enqueue([pscustomobject]@{ Path = "$($node.Path)\$child"; Raw = "$($node.Raw)\$child"; Shown = "$($node.Shown)\$shownChild"; Level = $node.Level + 1 })
+            }
+        }
+        return [pscustomobject]@{ Records = $records.ToArray(); Reason = $reason }
+    }
+
+    if ($kind -eq 'ClassKeys') {
+        $children = Get-SweepSubKeyName -SubKeyReader $Context.SubKeyReader -HiveName $hive -KeyPath $root
+        if ($null -eq $children) { return [pscustomobject]@{ Records = @(); Reason = '' } }
+        if ($children.Truncated) { $reason = 'truncated' }
+        $pattern = [string](Get-SweepSetting $Probe 'NamePattern' '*')
+        $require = [string]$Probe.Require
+        foreach ($child in $children.Names) {
+            if ($child -notlike $pattern) { continue }
+            $metadata = [ordered]@{}
+            $commandKey = "$root\$child\$require"
+            if ($require -eq 'URL Protocol') {
+                $read = Get-SweepChildMap -KeyReader $Context.KeyReader -HiveName $hive -KeyPath "$root\$child"
+                if ($read.Problem) { $reason = $read.Problem }
+                if ($null -eq $read.Map -or -not $read.Map.Contains('URL Protocol')) { continue }
+                $commandKey = "$root\$child\shell\open\command"
+            }
+            $read = Get-SweepChildMap -KeyReader $Context.KeyReader -HiveName $hive -KeyPath $commandKey
+            if ($read.Problem) { $reason = $read.Problem }
+            $command = $read.Map
+            if ($require -ne 'URL Protocol' -and $null -eq $command) { continue }
+            if ($require -eq 'OpenWithProgids') {
+                $metadata['ProgIds'] = @($command.Keys | Where-Object { $_ } | Sort-Object)
+            }
+            elseif ($null -ne $command -and $command.Contains('')) {
+                $metadata['Program'] = Get-SweepCommandLeaf -CommandLine (ConvertTo-SweepValueText -Data $command[''].Data)
+            }
+            if ($records.Count -ge $Context.Maximum) { return [pscustomobject]@{ Records = $records.ToArray(); Reason = 'truncated' } }
+            $records.Add((Get-SweepRecord -Type 'RegistryKey' -Raw "$shownRoot\$child" -Shown "$shownRoot\$child" -Metadata $metadata -Identifier @(Get-SweepIdentifier $child)))
+        }
+        return [pscustomobject]@{ Records = $records.ToArray(); Reason = $reason }
+    }
+
+    # SubKeys
+    $wanted = @(Get-SweepSetting $Probe 'Values' @() | Where-Object { $_ })
+    $presence = @(Get-SweepSetting $Probe 'Present' @() | Where-Object { $_ })
+    $filterSpec = Get-SweepSetting $Probe 'Where'
+    $childSpec = Get-SweepSetting $Probe 'Child'
+    $anchorAll = [bool](Get-SweepSetting $Probe 'Anchor' $false)
+    $anchorValues = @(Get-SweepSetting $Probe 'AnchorValues' @() | Where-Object { $_ })
+    $anchorEquals = Get-SweepSetting $Probe 'AnchorEquals'
+    $weakAnchorSpec = Get-SweepSetting $Probe 'WeakAnchor'
+    $anchorName = [string](Get-SweepSetting $Probe 'AnchorName' '')
+    $identify = @(Get-SweepSetting $Probe 'IdentifyData' @() | Where-Object { $_ })
+    $listNames = [bool](Get-SweepSetting $Probe 'ValueNames' $false)
+    $protectBoot = [bool](Get-SweepSetting $Probe 'ProtectBootStart' $false)
+    $needsValues = $null -ne $filterSpec -or $wanted.Count -gt 0 -or $presence.Count -gt 0 -or $anchorValues.Count -gt 0 -or $null -ne $anchorEquals -or $null -ne $weakAnchorSpec -or $identify.Count -gt 0 -or $listNames
+    $queue = New-Object 'System.Collections.Generic.Queue[object]'
+    $queue.Enqueue([pscustomobject]@{ Path = $root; Raw = $shownRoot; Shown = $shownRoot; Level = 1 })
+    while ($queue.Count -gt 0) {
+        $node = $queue.Dequeue()
+        try { $children = Get-SweepSubKeyName -SubKeyReader $Context.SubKeyReader -HiveName $hive -KeyPath $node.Path }
+        catch {
+            if ($node.Level -eq 1) { throw }
+            $reason = [string]$_.Exception.Message; continue
+        }
+        if ($null -eq $children) { continue }
+        if ($children.Truncated) { $reason = 'truncated' }
+        foreach ($child in $children.Names) {
+            if ($node.Level -eq 1 -and $names.Count -gt 0 -and $names -notcontains $child) { continue }
+            $childPath = "$($node.Path)\$child"
+            $shownChild = if ($redact) { Protect-SweepName -Name $child } else { Protect-SweepText -Text $child }
+            $values = [ordered]@{}
+            if ($needsValues) {
+                $read = Get-SweepChildMap -KeyReader $Context.KeyReader -HiveName $hive -KeyPath $childPath
+                if ($null -eq $read.Map) { $reason = if ($read.Problem) { $read.Problem } else { 'unreadable' } } else { $values = $read.Map }
+            }
+            if ($null -ne $filterSpec) {
+                $filterName = [string]$filterSpec.Value
+                $present = $values.Contains($filterName)
+                $data = if ($present) { $values[$filterName].Data } else { $null }
+                if ($filterSpec.PSObject.Properties['In'] -and -not ($present -and @($filterSpec.In) -contains $data)) { continue }
+                if ($filterSpec.PSObject.Properties['NotIn'] -and $present -and @($filterSpec.NotIn) -contains $data) { continue }
+                if ($filterSpec.PSObject.Properties['Prefix'] -and -not ($present -and (ConvertTo-SweepValueText -Data $data).StartsWith([string]$filterSpec.Prefix, [System.StringComparison]::OrdinalIgnoreCase))) { continue }
+            }
+            $metadata = [ordered]@{}
+            $identifiers = @(Get-SweepIdentifier "$($node.Raw)\$child")
+            $ownership = @()
+            $dependencies = @()
+            $anchor = $anchorAll
+            foreach ($valueName in $wanted) {
+                if (-not $values.Contains($valueName)) { continue }
+                $data = $values[$valueName].Data
+                $text = ConvertTo-SweepValueText -Data $data
+                $identifiers += @(Get-SweepIdentifier $text)
+                if ($valueName -eq 'DependOnService') { $dependencies = @(@($data) | Where-Object { $_ }) }
+                if ($valueName -eq 'ImagePath' -or $valueName -eq 'Debugger') { $metadata[$valueName] = Get-SweepCommandPath -CommandLine $text }
+                elseif ($redact) { $metadata[$valueName] = Protect-SweepName -Name (Protect-SweepText -Text $text) }
+                else { $metadata[$valueName] = Protect-SweepText -Text $text }
+                if ($valueName -eq 'Publisher' -and $text) { $ownership = @("publisher: $text") }
+            }
+            foreach ($valueName in $presence) {
+                $metadata["Has$valueName"] = $values.Contains($valueName) -and [bool](ConvertTo-SweepValueText -Data $values[$valueName].Data)
+            }
+            foreach ($valueName in $anchorValues) {
+                if ($values.Contains($valueName) -and (ConvertTo-SweepValueText -Data $values[$valueName].Data)) { $anchor = $true }
+            }
+            if ($null -ne $anchorEquals) {
+                foreach ($property in $anchorEquals.PSObject.Properties) {
+                    if ($values.Contains($property.Name) -and (ConvertTo-SweepValueText -Data $values[$property.Name].Data) -ieq [string]$property.Value) { $anchor = $true }
+                }
+            }
+            $weak = $false
+            if ($null -ne $weakAnchorSpec) {
+                $weak = $values.Contains([string]$weakAnchorSpec.Value) -and (ConvertTo-SweepValueText -Data $values[[string]$weakAnchorSpec.Value].Data) -ieq [string]$weakAnchorSpec.Is `
+                    -and $values.Contains([string]$weakAnchorSpec.Present) -and [bool](ConvertTo-SweepValueText -Data $values[[string]$weakAnchorSpec.Present].Data)
+            }
+            if ($anchorName -and $child -notmatch $anchorName) { $anchor = $false; $weak = $false }
+            foreach ($valueName in $identify) {
+                if ($values.Contains($valueName)) { $identifiers += @(Get-SweepIdentifier (ConvertTo-SweepValueText -Data $values[$valueName].Data)) }
+            }
+            if ($listNames) { $metadata['ValueNames'] = @($values.Keys | Where-Object { $_ } | ForEach-Object { Protect-SweepName -Name (Protect-SweepText -Text $_) } | Sort-Object) }
+            if ($null -ne $childSpec) {
+                $read = Get-SweepChildMap -KeyReader $Context.KeyReader -HiveName $hive -KeyPath "$childPath\$($childSpec.Key)"
+                if ($read.Problem) { $reason = $read.Problem }
+                $childValues = $read.Map
+                $childName = [string]$childSpec.Value
+                if ($null -ne $childValues -and $childValues.Contains($childName)) {
+                    $text = ConvertTo-SweepValueText -Data $childValues[$childName].Data
+                    $identifiers += @(Get-SweepIdentifier $text)
+                    $metadata[[string]$childSpec.As] = if ([bool](Get-SweepSetting $childSpec 'Program' $false)) { Get-SweepCommandLeaf -CommandLine $text } else { Protect-SweepText -Text $text }
+                }
+            }
+            if ($protectBoot -and $values.Contains('Start') -and @(0, 1) -contains $values['Start'].Data) { $metadata['BootStart'] = $true }
+            if ($records.Count -ge $Context.Maximum) { return [pscustomobject]@{ Records = $records.ToArray(); Reason = 'truncated' } }
+            $records.Add((Get-SweepRecord -Type 'RegistryKey' -Raw "$($node.Raw)\$child" -Shown "$($node.Shown)\$shownChild" -Metadata $metadata -Identifier $identifiers -Ownership $ownership -Dependency $dependencies -Anchor:$anchor -WeakAnchor:$weak))
+            if ($node.Level -lt $depth) {
+                $queue.Enqueue([pscustomobject]@{ Path = $childPath; Raw = "$($node.Raw)\$child"; Shown = "$($node.Shown)\$shownChild"; Level = $node.Level + 1 })
+            }
+            elseif ($explicitDepth) {
+                try {
+                    $deeper = Get-SweepSubKeyName -SubKeyReader $Context.SubKeyReader -HiveName $hive -KeyPath $childPath
+                    if ($null -ne $deeper -and $deeper.Names.Count -gt 0) { $reason = 'depth-limit' }
+                }
+                catch { $reason = [string]$_.Exception.Message }
+            }
+        }
+    }
+    return [pscustomobject]@{ Records = $records.ToArray(); Reason = $reason }
+}
+
+function Invoke-SweepFileProbe {
+    # File, Files, Directories and per-profile probes. Links are recorded, never
+    # followed; file contents are never read.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $Probe,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Context
+    )
+    $kind = [string]$Probe.Kind
+    $relative = [string]$Probe.Path
+    $redact = [bool](Get-SweepSetting $Probe 'Redact' $false)
+    $filter = [string](Get-SweepSetting $Probe 'Filter' '*')
+    $names = @(Get-SweepSetting $Probe 'Names' @() | Where-Object { $_ })
+    $childPath = [string](Get-SweepSetting $Probe 'ChildPath' '')
+    $depth = [int](Get-SweepSetting $Probe 'Depth' 0)
+    $timestamp = [bool](Get-SweepSetting $Probe 'Timestamp' $false)
+    $records = New-Object 'System.Collections.Generic.List[object]'
+    $reason = ''
+
+    $roots = @([pscustomobject]@{ Raw = $relative; Shown = $relative })
+    if ($kind -like 'Profile*') {
+        $roots = @()
+        Assert-NoImageLinkPath -ImageRoot $Context.ImageRoot -RelativePath 'Users'
+        $usersRoot = Join-Path $Context.ImageRoot 'Users'
+        if (Test-Path -LiteralPath $usersRoot -PathType Container) {
+            foreach ($profileDirectory in @(Get-ChildItem -LiteralPath $usersRoot -Force -ErrorAction Stop | Sort-Object -Property Name)) {
+                if (-not $profileDirectory.PSIsContainer -or (Test-LinkReparsePoint -Item $profileDirectory)) { continue }
+                $roots += [pscustomobject]@{
+                    Raw = "Users\$($profileDirectory.Name)\$relative"
+                    Shown = Protect-SweepText -Text "Users\$($profileDirectory.Name)\$relative"
+                }
+            }
+        }
+    }
+
+    foreach ($root in $roots) {
+        try { Assert-NoImageLinkPath -ImageRoot $Context.ImageRoot -RelativePath $root.Raw }
+        catch { $reason = if ($_.Exception.Message -like '*goes through a link*') { 'link' } else { 'unreadable' }; continue }
+        $full = Join-Path $Context.ImageRoot $root.Raw
+        if ($kind -eq 'File') {
+            if (Test-Path -LiteralPath $full -PathType Leaf) {
+                $item = Get-Item -LiteralPath $full -Force -ErrorAction Stop
+                $metadata = [ordered]@{ Length = [long]$item.Length }
+                if ($timestamp) { $metadata['LastWriteUtc'] = $item.LastWriteTimeUtc.ToString('o') }
+                $records.Add((Get-SweepRecord -Type 'File' -Raw $root.Raw -Shown $root.Shown -Metadata $metadata))
+            }
+            continue
+        }
+        if (-not (Test-Path -LiteralPath $full -PathType Container)) { continue }
+        $queue = New-Object 'System.Collections.Generic.Queue[object]'
+        $queue.Enqueue([pscustomobject]@{ Full = $full; Raw = $root.Raw; Shown = $root.Shown; Level = 0 })
+        while ($queue.Count -gt 0) {
+            $node = $queue.Dequeue()
+            try { $children = @(Get-ChildItem -LiteralPath $node.Full -Force -ErrorAction Stop | Sort-Object -Property Name) }
+            catch { $reason = 'unreadable'; continue }
+            foreach ($child in $children) {
+                $isLink = Test-LinkReparsePoint -Item $child
+                if ($child.PSIsContainer -and $depth -gt 0) {
+                    if ($isLink) { $reason = 'link' }
+                    elseif ($node.Level -ge $depth) { $reason = 'depth-limit' }
+                    else {
+                        $shownFolder = if ($redact) { Protect-SweepName -Name $child.Name -Always } else { $child.Name }
+                        $queue.Enqueue([pscustomobject]@{ Full = $child.FullName; Raw = "$($node.Raw)\$($child.Name)"; Shown = "$($node.Shown)\$shownFolder"; Level = $node.Level + 1 })
+                    }
+                }
+                $wantsDirectory = $kind -eq 'Directories' -or $kind -eq 'ProfileDirectories'
+                if (-not $isLink -and [bool]$child.PSIsContainer -ne $wantsDirectory) { continue }
+                if ($child.Name -notlike $filter -or ($names.Count -gt 0 -and $names -notcontains $child.Name)) { continue }
+                $raw = "$($node.Raw)\$($child.Name)"
+                $shownName = if ($redact) { Protect-SweepName -Name $child.Name -Always } else { $child.Name }
+                $shown = "$($node.Shown)\$shownName"
+                if ($childPath) {
+                    $raw = "$raw\$childPath"; $shown = "$shown\$childPath"
+                    try { Assert-NoImageLinkPath -ImageRoot $Context.ImageRoot -RelativePath $raw }
+                    catch { $reason = 'link'; continue }
+                    if (-not (Test-Path -LiteralPath (Join-Path $Context.ImageRoot $raw) -PathType Container)) { continue }
+                }
+                if ($records.Count -ge $Context.Maximum) { return [pscustomobject]@{ Records = $records.ToArray(); Reason = 'truncated' } }
+                $type = if ($isLink) { 'Link' } elseif ($wantsDirectory) { 'Directory' } else { 'File' }
+                $metadata = [ordered]@{}
+                if ($type -eq 'File') { $metadata['Length'] = [long]$child.Length }
+                $records.Add((Get-SweepRecord -Type $type -Raw $raw -Shown $shown -Metadata $metadata -Identifier @(Get-SweepIdentifier $raw)))
+            }
+        }
+    }
+    return [pscustomobject]@{ Records = $records.ToArray(); Reason = $reason }
+}
+
+function Invoke-SweepProbe {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $Probe,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Context
+    )
+    $kind = [string]$Probe.Kind
+    if (@('SubKeys', 'Values', 'ValueTree', 'ClassKeys') -contains $kind) { return Invoke-SweepRegistryProbe -Probe $Probe -Context $Context }
+    if (@('File', 'Files', 'Directories', 'ProfileFiles', 'ProfileDirectories') -contains $kind) { return Invoke-SweepFileProbe -Probe $Probe -Context $Context }
+
+    $records = New-Object 'System.Collections.Generic.List[object]'
+    $reason = ''
+    if ($kind -eq 'Hosts') {
+        $relative = 'Windows\System32\drivers\etc\hosts'
+        Assert-NoImageLinkPath -ImageRoot $Context.ImageRoot -RelativePath $relative
+        if (Test-Path -LiteralPath (Join-Path $Context.ImageRoot $relative) -PathType Leaf) {
+            $flags = [ordered]@{}
+            $length = $null
+            foreach ($entry in @(Get-OfflineHostsFileInventory -ImageRoot $Context.ImageRoot)) {
+                if ([string]$entry.Status -ne 'Read') { $reason = 'unreadable'; continue }
+                $flags[[string]$entry.WatchedHost] = [int]$entry.Flagged
+                $length = $entry.Length
+                if ($entry.TruncatedRead) { $reason = 'truncated' }
+            }
+            $records.Add((Get-SweepRecord -Type 'File' -Raw $relative -Shown $relative -Metadata ([ordered]@{ Length = $length; WatchedHostFlags = $flags })))
+        }
+    }
+    elseif ($kind -eq 'Tasks') {
+        $taskRoot = Join-Path $Context.ImageRoot 'Windows\System32\Tasks'
+        if ($null -eq $Context.Tasks) {
+            $tasks = @()
+            Assert-NoImageLinkPath -ImageRoot $Context.ImageRoot -RelativePath 'Windows\System32\Tasks'
+            if (Test-Path -LiteralPath $taskRoot -PathType Container) {
+                $marker = '\Windows\System32\Tasks\'
+                $tasks = @(foreach ($task in @(Get-OfflineScheduledTaskInventory -TaskRoot $taskRoot | Sort-Object -Property TaskFile)) {
+                        # The marker, not the root text: short and long path forms differ.
+                        $path = [string]$task.TaskFile
+                        $at = $path.IndexOf($marker, [System.StringComparison]::OrdinalIgnoreCase)
+                        $relative = if ($at -ge 0) { $path.Substring($at + $marker.Length) } else { Split-Path -Leaf $path }
+                        [pscustomobject]@{ Name = $relative; Task = $task }
+                    })
+            }
+            $Context.Tasks = $tasks
+        }
+        $under = [string](Get-SweepSetting $Probe 'Under' '')
+        $notUnder = [string](Get-SweepSetting $Probe 'NotUnder' '')
+        foreach ($entry in $Context.Tasks) {
+            $task = $entry.Task
+            $name = [string]$entry.Name
+            if ($under -and -not $name.StartsWith($under, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+            if ($notUnder -and $name.StartsWith($notUnder, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+            $status = [string]$task.Status
+            if ($status -eq 'EnumerationError') { $reason = 'unreadable'; continue }
+            if ($status -eq 'ParseError' -or $status -eq 'SkippedOversize') { $reason = 'unparsed' }
+            $type = if ($status -eq 'SkippedReparsePoint') { $reason = 'link'; 'Link' } else { 'ScheduledTask' }
+            $programs = @([string]$task.Commands -split ' \| ' | Where-Object { $_ } | ForEach-Object { Get-SweepCommandLeaf -CommandLine $_ })
+            $metadata = [ordered]@{
+                Status = $status; Uri = (Protect-SweepName -Name ([string]$task.TaskUri)); Principal = (Protect-SweepPrincipal -Principal ([string]$task.Principal))
+                Programs = $programs; HasArguments = [bool]([string]$task.Arguments); TriggerCount = [int]$task.TriggerCount
+            }
+            $records.Add((Get-SweepRecord -Type $type -Raw "Windows\System32\Tasks\$name" -Shown ('Windows\System32\Tasks\' + (Protect-SweepName -Name (Protect-SweepText -Text $name))) -Metadata $metadata -Identifier @(Get-SweepIdentifier $name, ([string]$task.TaskUri))))
+        }
+    }
+    elseif ($kind -eq 'Appx') {
+        $lines = @(& $Context.DismReader -Arguments @('/Get-ProvisionedAppxPackages'))
+        $Context.Appx = @(Get-DismAppxPackageName -Lines $lines | Sort-Object -Unique)
+        foreach ($name in $Context.Appx) {
+            $parts = @($name -split '_')
+            $metadata = [ordered]@{ PublisherId = $parts[$parts.Count - 1] }
+            $records.Add((Get-SweepRecord -Type 'AppxPackage' -Raw "provisioned\$name" -Shown "provisioned\$name" -Metadata $metadata))
+        }
+    }
+    elseif ($kind -eq 'AppxTypes') {
+        if ($null -eq $Context.Appx) { throw 'needs-provisioned-inventory' }
+        foreach ($name in $Context.Appx) {
+            $packageType = 'unclassified'
+            if ($name -match '_neutral_~_') { $packageType = 'bundle' }
+            elseif ($name -match '_neutral_split\.') { $packageType = 'resource' }
+            else {
+                $manifest = "Program Files\WindowsApps\$name\AppxManifest.xml"
+                try { Assert-NoImageLinkPath -ImageRoot $Context.ImageRoot -RelativePath $manifest }
+                catch { $manifest = '' }
+                $full = if ($manifest) { Join-Path $Context.ImageRoot $manifest } else { '' }
+                if ($full -and (Test-Path -LiteralPath $full -PathType Leaf) -and (Get-Item -LiteralPath $full -Force).Length -le 1MB) {
+                    $text = [System.IO.File]::ReadAllText($full)
+                    $packageType = if ($text -match '<Framework>\s*true\s*</Framework>') { 'framework' }
+                    elseif ($text -match '<ResourcePackage>\s*true\s*</ResourcePackage>') { 'resource' }
+                    elseif ($text -match '<uap3:MainPackageDependency') { 'optional' }
+                    else { 'main' }
+                }
+            }
+            if ($packageType -eq 'unclassified') { $reason = 'unclassified-packages' }
+            $records.Add((Get-SweepRecord -Type 'AppxPackage' -Raw "type\$name" -Shown "type\$name" -Metadata ([ordered]@{ PackageType = $packageType })))
+        }
+    }
+    elseif ($kind -eq 'Features') {
+        $lines = @(& $Context.DismReader -Arguments @('/Get-Features'))
+        $feature = ''
+        foreach ($line in $lines) {
+            if ([string]$line -match '^\s*Feature Name\s*:\s*(\S+)') { $feature = $Matches[1] }
+            elseif ($feature -and [string]$line -match '^\s*State\s*:\s*(.+?)\s*$') {
+                $records.Add((Get-SweepRecord -Type 'Feature' -Raw "feature\$feature" -Shown "feature\$feature" -Metadata ([ordered]@{ State = $Matches[1] })))
+                $feature = ''
+            }
+        }
+        if ($records.Count -eq 0) { $reason = 'unparsed' }
+    }
+    elseif ($kind -eq 'InstallDirectories') {
+        if ($Context.ClassFailed) { $reason = 'needs-uninstall-inventory' }
+        foreach ($entry in @($Context.ClassRecords | Where-Object { $_.Metadata.Contains('InstallLocation') })) {
+            $location = ([string]$entry.Metadata['InstallLocation']).Trim().Trim('"').TrimEnd([char]92)
+            if (-not $location) { continue }
+            $location = $location -replace '(?i)^%ProgramFiles\(x86\)%', 'C:\Program Files (x86)' -replace '(?i)^%ProgramFiles%', 'C:\Program Files' `
+                -replace '(?i)^%(SystemRoot|windir)%', 'C:\Windows' -replace '(?i)^%ProgramData%', 'C:\ProgramData'
+            if ($location -notmatch '^[A-Za-z]:\\(?!Users\\<)(.+)$') { $reason = 'unresolved-location'; continue }
+            $relative = $Matches[1]
+            try { Assert-NoImageLinkPath -ImageRoot $Context.ImageRoot -RelativePath $relative }
+            catch { $reason = 'link'; continue }
+            $exists = Test-Path -LiteralPath (Join-Path $Context.ImageRoot $relative) -PathType Container
+            $records.Add((Get-SweepRecord -Type 'Directory' -Raw $relative -Shown (Protect-SweepText -Text $relative) -Metadata ([ordered]@{ Exists = $exists })))
+        }
+    }
+    elseif ($kind -eq 'Unattend') {
+        $element = [string]$Probe.Element
+        $query = if ($element -eq 'RunSynchronous') { "//*[local-name()='RunSynchronous']/*[local-name()='RunSynchronousCommand']" }
+        else { "//*[local-name()='FirstLogonCommands']/*[local-name()='SynchronousCommand']" }
+        foreach ($relative in @($Probe.Paths)) {
+            try { Assert-NoImageLinkPath -ImageRoot $Context.ImageRoot -RelativePath $relative }
+            catch { $reason = 'link'; continue }
+            $full = Join-Path $Context.ImageRoot $relative
+            if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
+            if ((Get-Item -LiteralPath $full -Force).Length -gt 1MB) { $reason = 'unparsed'; continue }
+            $stream = $null
+            $reader = $null
+            try {
+                $settings = New-Object System.Xml.XmlReaderSettings
+                $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+                $settings.XmlResolver = $null
+                $stream = [System.IO.File]::OpenRead($full)
+                $reader = [System.Xml.XmlReader]::Create($stream, $settings)
+                $xml = New-Object System.Xml.XmlDocument
+                $xml.XmlResolver = $null
+                $xml.Load($reader)
+                $index = 0
+                foreach ($node in $xml.SelectNodes($query)) {
+                    $index++
+                    $order = $node.SelectSingleNode("*[local-name()='Order']")
+                    $command = $node.SelectSingleNode("*[local-name()='Path' or local-name()='CommandLine']")
+                    $passNode = $node.SelectSingleNode("ancestor::*[local-name()='settings']")
+                    $metadata = [ordered]@{
+                        Pass = if ($null -ne $passNode) { [string]$passNode.GetAttribute('pass') } else { '' }
+                        Order = if ($null -ne $order) { [string]$order.InnerText } else { '' }
+                        HasCommand = $null -ne $command -and [bool]([string]$command.InnerText).Trim()
+                    }
+                    $records.Add((Get-SweepRecord -Type 'UnattendCommand' -Raw "$relative!$element[$index]" -Shown "$relative!$element[$index]" -Metadata $metadata))
+                }
+            }
+            catch { $reason = 'unparsed' }
+            finally {
+                if ($null -ne $reader) { $reader.Dispose() }
+                if ($null -ne $stream) { $stream.Dispose() }
+            }
+        }
+    }
+    else { throw 'unknown-probe' }
+    return [pscustomobject]@{ Records = $records.ToArray(); Reason = $reason }
+}
+
+function Invoke-OfflineClassSweep {
+    # Read-only inventory and coverage of all registry classes (CAT-04..CAT-08).
+    # Deterministic for the same image: Apply compares it with the Plan.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $Registry,
+        [Parameter(Mandatory = $true)][psobject] $Probes,
+        [Parameter(Mandatory = $true)][string] $ImageRoot,
+        [Parameter(Mandatory = $true)][string] $SoftwareHiveName,
+        [Parameter(Mandatory = $true)][string] $SystemHiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $SubKeyReader,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader,
+        [Parameter(Mandatory = $true)][scriptblock] $DismReader,
+        [string] $TargetId = '',
+        [string] $ImageShape = '',
+        [switch] $SkipCertificates,
+        [ValidateRange(1, 65536)][int] $MaximumMembersPerProbe = 32768,
+        [ValidateRange(0, 8)][int] $MaximumDepth = 2
+    )
+
+    # A hive that is not loaded reads like an empty one; fail instead.
+    foreach ($check in @(@($SoftwareHiveName, 'Microsoft', 'SOFTWARE'), @($SystemHiveName, $ControlSet, 'SYSTEM'))) {
+        if ($null -eq (Get-SweepSubKeyName -SubKeyReader $SubKeyReader -HiveName $check[0] -KeyPath $check[1])) {
+            throw "Class sweep: the loaded $($check[2]) hive is not readable. (InventoryFailed)"
+        }
+    }
+
+    $context = @{
+        ImageRoot = $ImageRoot; SoftwareHiveName = $SoftwareHiveName; SystemHiveName = $SystemHiveName
+        ControlSet = $ControlSet; SubKeyReader = $SubKeyReader; KeyReader = $KeyReader; DismReader = $DismReader
+        Maximum = $MaximumMembersPerProbe; Tasks = $null; Appx = $null; ClassRecords = $null; ClassFailed = $false
+    }
+    $identity = [ordered]@{ classes = [string]$Registry.Sha256; probes = [string]$Probes.Sha256 }
+    $rows = @{}
+    $all = New-Object 'System.Collections.Generic.List[object]'
+    $coverage = New-Object 'System.Collections.Generic.List[object]'
+    $researched = 0
+    $implemented = 0
+    foreach ($row in @($Registry.Document.classes)) {
+        $classId = [string]$row.Id
+        $rows[$classId] = $row
+        $research = [string]$row.Evidence.locator
+        if ($research -like 'SOURCED*' -or $research -like 'VERIFIED*') { $researched++ }
+        $classEntry = $Probes.Classes[$classId]
+        $entries = @($classEntry.Locators)
+        if (@($entries | Where-Object { $_.PSObject.Properties['Probes'] }).Count -gt 0) { $implemented++ }
+        $context.ClassRecords = New-Object 'System.Collections.Generic.List[object]'
+        $context.ClassFailed = $false
+        $residuals = New-Object 'System.Collections.Generic.List[string]'
+        $executed = 0
+        $successful = 0
+        foreach ($entry in $entries) {
+            $locator = [string]$entry.Locator
+            if ($entry.PSObject.Properties['Gap']) { $residuals.Add("$locator : not observed: $($entry.Gap)"); continue }
+            $ran = 0
+            $reasons = @()
+            foreach ($probe in @($entry.Probes)) {
+                if ($SkipCertificates -and [bool](Get-SweepSetting $probe 'SkipWithCertificates' $false)) {
+                    $reasons += 'skipped by -SkipCertificateInventory'
+                    continue
+                }
+                $ran++
+                try { $result = Invoke-SweepProbe -Probe $probe -Context $context }
+                catch {
+                    $code = [string]$_.Exception.Message
+                    if ($code -like '*goes through a link*') { $code = 'link' }
+                    elseif (@('unreadable', 'truncated', 'dism-failed', 'needs-provisioned-inventory', 'unknown-probe') -notcontains $code) {
+                        Write-Warning "Class sweep $classId '$locator': $code"
+                        $code = 'probe-error'
+                    }
+                    $result = [pscustomobject]@{ Records = @(); Reason = $code }
+                }
+                foreach ($record in @($result.Records)) {
+                    $record.Evidence = $locator
+                    $record.ClassId = $classId
+                    $context.ClassRecords.Add($record)
+                }
+                if ($result.Reason) { $reasons += [string]$result.Reason }
+            }
+            if ($ran -gt 0) { $executed++ }
+            if ($reasons.Count -eq 0) { $successful++ }
+            else {
+                $context.ClassFailed = $true
+                $residuals.Add("$locator : $(@($reasons | Select-Object -Unique) -join ', ')")
+            }
+        }
+        foreach ($text in @(Get-SweepSetting $classEntry 'Residuals' @() | Where-Object { $_ })) { $residuals.Add([string]$text) }
+
+        $unique = @{}
+        foreach ($record in $context.ClassRecords) {
+            $key = "$($record.Type)|$($record.Raw)"
+            if (-not $unique.ContainsKey($key)) { $unique[$key] = $record; continue }
+            # Two probes saw one artifact: keep one member with all its evidence.
+            $kept = $unique[$key]
+            $kept.Identifiers = @(@($kept.Identifiers) + @($record.Identifiers) | Select-Object -Unique)
+            $kept.Anchor = $kept.Anchor -or $record.Anchor
+            $kept.WeakAnchor = $kept.WeakAnchor -or $record.WeakAnchor
+            foreach ($name in @($record.Metadata.Keys)) { if (-not $kept.Metadata.Contains($name)) { $kept.Metadata[$name] = $record.Metadata[$name] } }
+        }
+        [string[]]$keys = @($unique.Keys)
+        [System.Array]::Sort($keys, [System.StringComparer]::Ordinal)
+        foreach ($key in $keys) {
+            $record = $unique[$key]
+            $record.MemberId = $classId + '-' + (Get-Sha256StringHex -Text "$classId|$($key.ToUpperInvariant())").Substring(0, 16)
+            $all.Add($record)
+        }
+        $status = if ($residuals.Count -eq 0 -and $successful -eq $entries.Count) { 'enumerated' }
+        elseif ($successful -gt 0 -or $keys.Count -gt 0) { 'enumerated-partial' }
+        else { 'not-enumerable' }
+        $limitations = @($row.Limitations) + @(Get-SweepSetting $classEntry 'Notes' @() | Where-Object { $_ })
+        $coverage.Add([pscustomobject][ordered]@{
+                ClassId = $classId; Name = [string]$row.Name; TargetId = $TargetId; ImageShape = $ImageShape
+                EnumerationStatus = $status; ResearchStatus = $research; ActionEligibility = [string]$row.ActionEligibility
+                AttributionStatus = 'unknown'; ExecutionStatus = 'not-executed'; VerificationStatus = 'not-verified'
+                ResidualStatus = if ($residuals.Count -gt 0) { 'residuals' } else { 'none' }
+                DeclaredLocatorCount = $entries.Count; ExecutedLocatorCount = $executed; SuccessfulLocatorCount = $successful
+                MemberCount = if ($status -eq 'not-enumerable') { $null } else { $keys.Count }
+                AttributionCounts = [ordered]@{}; DispositionCounts = [ordered]@{}
+                EvidenceReferences = @($entries | Where-Object { $_.PSObject.Properties['Probes'] } | ForEach-Object { [string]$_.Locator })
+                Limitations = $limitations; Residuals = $residuals.ToArray(); RegistryIdentity = $identity
+            })
+    }
+
+    # Linkage (CAT-06, CAT-08): breadth-first from organizational identity records
+    # over shared local identifiers. Direct references are 'linked', one step
+    # further 'possibly-linked'; everything else stays 'unknown' and is retained.
+    $relationships = New-Object 'System.Collections.Generic.List[object]'
+    $seen = @{}
+    $frontier = @{}
+    foreach ($record in $all) {
+        if (-not $record.Anchor) { continue }
+        $record.Attribution = 'linked'
+        $record.Linkage = @('positive: local organizational identity record')
+        foreach ($identifier in $record.Identifiers) {
+            if (-not $seen.ContainsKey($identifier)) { $seen[$identifier] = $record.MemberId; $frontier[$identifier] = $record.MemberId }
+        }
+    }
+    $level = 0
+    while ($frontier.Count -gt 0 -and $level -lt $MaximumDepth) {
+        $level++
+        $next = @{}
+        foreach ($record in $all) {
+            if ($record.Attribution -ne 'unknown') { continue }
+            foreach ($identifier in $record.Identifiers) {
+                if (-not $frontier.ContainsKey($identifier)) { continue }
+                $parent = [string]$frontier[$identifier]
+                $record.Attribution = if ($level -eq 1) { 'linked' } else { 'possibly-linked' }
+                $record.Linkage = @("positive: shares a local identifier with $parent")
+                $relationships.Add([pscustomobject][ordered]@{ Parent = $parent; Child = $record.MemberId; Relationship = 'shares-identifier'; SupportingEvidence = (Get-RedactedIdentifierValue -Value $identifier -Kind 'Id'); Depth = $level })
+                foreach ($other in $record.Identifiers) {
+                    if (-not $seen.ContainsKey($other)) { $seen[$other] = $record.MemberId; $next[$other] = $record.MemberId }
+                }
+                break
+            }
+        }
+        $frontier = $next
+    }
+    $termination = if ($frontier.Count -gt 0) { 'depth-cap' } else { 'complete' }
+    # A weak anchor (an enrolled state with another provider) suggests, but does
+    # not establish, organizational origin; its direct references likewise.
+    $weakSeen = @{}
+    foreach ($record in $all) {
+        if (-not $record.WeakAnchor -or $record.Attribution -ne 'unknown') { continue }
+        $record.Attribution = 'possibly-linked'
+        $record.Linkage = @('positive: enrolled state with another management provider')
+        foreach ($identifier in $record.Identifiers) { if (-not $weakSeen.ContainsKey($identifier)) { $weakSeen[$identifier] = $record.MemberId } }
+    }
+    foreach ($record in $all) {
+        if ($record.Attribution -ne 'unknown') { continue }
+        foreach ($identifier in $record.Identifiers) {
+            if (-not $weakSeen.ContainsKey($identifier)) { continue }
+            $record.Attribution = 'possibly-linked'
+            $record.Linkage = @("positive: shares a local identifier with $($weakSeen[$identifier])")
+            $relationships.Add([pscustomobject][ordered]@{ Parent = $weakSeen[$identifier]; Child = $record.MemberId; Relationship = 'shares-identifier'; SupportingEvidence = (Get-RedactedIdentifierValue -Value $identifier -Kind 'Id'); Depth = 1 })
+            break
+        }
+    }
+
+    $members = New-Object 'System.Collections.Generic.List[object]'
+    $actions = @{}
+    $attributions = @{}
+    $lapsSources = @{}
+    foreach ($record in $all) {
+        $row = $rows[$record.ClassId]
+        $disposition = [string]$row.Disposition
+        $eligibility = [string]$row.ActionEligibility
+        $protected = if ($record.Metadata.Contains('BootStart')) { 'boot-start service or driver' }
+        elseif (@('framework', 'resource') -contains [string]$record.Metadata['PackageType']) { 'framework or resource dependency' }
+        elseif ($record.Type -eq 'Link') { 'link, never followed' }
+        elseif ([string]$row.SafetyClass -eq 'boot-critical') { 'boot-critical class' }
+        else { '' }
+        if ($protected) { $record.Metadata['Protected'] = $protected }
+        $flags = @()
+        if (@('C01', 'C02', 'C35') -contains $record.ClassId -or $record.Attribution -ne 'unknown') { $flags += 'organizational-state' }
+        if ($record.ClassId -eq 'C23' -and $record.Shown -match '(?i)^SOFTWARE\\Policies\\|EnterpriseCertificates') { $flags += 'trust-relationship' }
+        if (@('C24', 'C26', 'C27') -contains $record.ClassId) { $flags += 'security-management' }
+        if ($record.Shown -match '(?i)\\(LAPS|AdmPwd|FVE|PassportForWork)(\\|!|$)') {
+            $flags += 'recovery-escrow'
+            if ($record.Shown -match '(?i)\\(LAPS|AdmPwd)(\\|!|$)') { $lapsSources[($record.Shown -replace '(?i)^(.*?\\(LAPS|AdmPwd))(\\|!|$).*$', '$1').ToUpperInvariant()] = $true }
+        }
+        $action = if ($protected) { 'Retain' }
+        elseif ($eligibility -eq 'ExternalTierCOnly') { 'ExternalOnly' }
+        elseif ($eligibility -eq 'ReadOnlyInventoryOnly' -or $disposition -eq 'inventory-only') { 'InventoryOnly' }
+        elseif ($disposition -eq 'set') { 'SetRequiresApproval' }
+        elseif ($disposition -ne 'retain' -and ($record.Attribution -eq 'linked' -or $record.Attribution -eq 'possibly-linked')) { 'ReviewForRemoval' }
+        else { 'Retain' }
+        if (-not $actions.ContainsKey($record.ClassId)) { $actions[$record.ClassId] = @{}; $attributions[$record.ClassId] = @{} }
+        $actions[$record.ClassId][$action] = 1 + [int]$actions[$record.ClassId][$action]
+        $attributions[$record.ClassId][$record.Attribution] = 1 + [int]$attributions[$record.ClassId][$record.Attribution]
+        $members.Add([pscustomobject][ordered]@{
+                MemberId = $record.MemberId; ClassId = $record.ClassId; Locator = $record.Shown; ArtifactType = $record.Type
+                Tier = [string]$row.Tier; Window = [string]$row.Window; ObservedMetadata = $record.Metadata
+                OwnershipEvidence = $record.Ownership; LinkageEvidence = $record.Linkage; AttributionStatus = $record.Attribution
+                AbsenceProvability = 'offline-image-readback'; ProposedAction = $action; Dependencies = $record.Dependencies
+                Flags = $flags; EvidenceReferences = @($record.Evidence)
+            })
+    }
+    if ($lapsSources.Count -gt 1) {
+        foreach ($member in $members) {
+            if ($member.Locator -match '(?i)\\(LAPS|AdmPwd)(\\|!|$)') { $member.Flags += 'policy-conflict' }
+        }
+    }
+    foreach ($entry in $coverage) {
+        $entry.AttributionStatus = 'unknown'
+        if (-not $actions.ContainsKey($entry.ClassId)) { continue }
+        foreach ($level in @('possibly-linked', 'linked')) { if ($attributions[$entry.ClassId].ContainsKey($level)) { $entry.AttributionStatus = $level } }
+        foreach ($name in @($actions[$entry.ClassId].Keys | Sort-Object)) { $entry.DispositionCounts[$name] = $actions[$entry.ClassId][$name] }
+        foreach ($name in @($attributions[$entry.ClassId].Keys | Sort-Object)) { $entry.AttributionCounts[$name] = $attributions[$entry.ClassId][$name] }
+    }
+    $summary = [pscustomobject][ordered]@{
+        RegisteredClasses = $coverage.Count; ResearchedClasses = $researched; ImplementedEnumerators = $implemented
+        ExecutedEnumerators = @($coverage | Where-Object { $_.ExecutedLocatorCount -gt 0 }).Count
+        FullyEnumeratedClasses = @($coverage | Where-Object { $_.EnumerationStatus -eq 'enumerated' }).Count
+        PartiallyEnumeratedClasses = @($coverage | Where-Object { $_.EnumerationStatus -eq 'enumerated-partial' }).Count
+        NotEnumerableClasses = @($coverage | Where-Object { $_.EnumerationStatus -eq 'not-enumerable' }).Count
+        NotApplicableClasses = 0; IndependentlyValidatedClasses = 0
+    }
+    return [pscustomobject]@{
+        Members = $members.ToArray(); Relationships = $relationships.ToArray()
+        Coverage = $coverage.ToArray(); Summary = $summary; Termination = $termination
+    }
+}
+
+function ConvertTo-ClassSweepReport {
+    # The readable form of the inventory and coverage table (spec 14.3).
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][psobject] $Sweep,
+        [Parameter(Mandatory = $true)][string] $InventorySha256,
+        [Parameter(Mandatory = $true)][string] $ObservationTimeUtc,
+        [string] $TargetId = '',
+        [string] $ImageShape = ''
+    )
+    $escape = { param([string] $Text) $Text.Replace('|', '\|').Replace("`r", ' ').Replace("`n", ' ') }
+    $lines = New-Object 'System.Collections.Generic.List[string]'
+    $lines.Add('# Offline class inventory')
+    $lines.Add('')
+    $lines.Add("- Target: $TargetId")
+    $lines.Add("- Image shape: $ImageShape")
+    $lines.Add("- Observed (UTC): $ObservationTimeUtc")
+    $lines.Add("- Inventory SHA-256: $InventorySha256")
+    $lines.Add('- Read-only. Offline bytes show configuration, not running state or firmware.')
+    $lines.Add('')
+    $lines.Add('## Coverage counts')
+    $lines.Add('')
+    foreach ($property in $Sweep.Summary.PSObject.Properties) { $lines.Add("- $($property.Name): $($property.Value)") }
+    $lines.Add('')
+    $lines.Add('## Coverage table')
+    $lines.Add('')
+    $lines.Add('| Class | Name | Status | Members | Linked | Locators read |')
+    $lines.Add('|---|---|---|---|---|---|')
+    foreach ($entry in $Sweep.Coverage) {
+        $count = if ($null -eq $entry.MemberCount) { 'unobserved' } else { [string]$entry.MemberCount }
+        $linked = [int]$entry.AttributionCounts['linked'] + [int]$entry.AttributionCounts['possibly-linked']
+        $lines.Add("| $($entry.ClassId) | $(& $escape $entry.Name) | $($entry.EnumerationStatus) | $count | $linked | $($entry.SuccessfulLocatorCount)/$($entry.DeclaredLocatorCount) |")
+    }
+    $lines.Add('')
+    $lines.Add('## Linked or possibly linked (review before any removal)')
+    $lines.Add('')
+    $linkedCount = @($Sweep.Members | Where-Object { $_.AttributionStatus -eq 'linked' }).Count
+    $possibleCount = @($Sweep.Members | Where-Object { $_.AttributionStatus -eq 'possibly-linked' }).Count
+    $lines.Add("Review scopes (they widen review only, never authorization): Linked $linkedCount; LinkedPlusPossiblyLinked $($linkedCount + $possibleCount); AllNonInbox all $(@($Sweep.Members).Count), because inbox provenance is not established offline.")
+    $lines.Add('')
+    $linkedMembers = @($Sweep.Members | Where-Object { $_.AttributionStatus -ne 'unknown' })
+    foreach ($member in @($linkedMembers | Select-Object -First 500)) {
+        $lines.Add("- $($member.MemberId) [$($member.AttributionStatus), $($member.ProposedAction)] $(& $escape $member.Locator)")
+    }
+    if ($linkedMembers.Count -gt 500) { $lines.Add("- ... $($linkedMembers.Count - 500) more in ws2-offline-inventory.json") }
+    if ($linkedMembers.Count -eq 0) { $lines.Add('- none') }
+    $lines.Add('')
+    $lines.Add('## Attention')
+    $lines.Add('')
+    foreach ($flag in @(
+            @('organizational-state', 'Organizational state (join, MDM, account records and linked members)'),
+            @('trust-relationship', 'Trust certificates distributed by policy or enterprise stores'),
+            @('security-management', 'Security management (agents, Defender, application control)'),
+            @('recovery-escrow', 'Recovery and escrow dependencies (LAPS, BitLocker, Windows Hello policy)'),
+            @('policy-conflict', 'LAPS configured from more than one policy source'))) {
+        $lines.Add("- $($flag[1]): $(@($Sweep.Members | Where-Object { $_.Flags -contains $flag[0] }).Count) member(s).")
+    }
+    $lines.Add('- Other policy conflicts and effective policy: not evaluated offline.')
+    $lines.Add('- Runtime only (running services and tasks, sign-in state): not observable offline.')
+    $lines.Add('- Firmware only (C32, C33): not observable offline; see -NvramMode Inventory on a running endpoint.')
+    $lines.Add('')
+    $lines.Add('## Residuals')
+    $lines.Add('')
+    foreach ($entry in $Sweep.Coverage) {
+        foreach ($residual in $entry.Residuals) { $lines.Add("- $($entry.ClassId): $(& $escape $residual)") }
+    }
+    return ($lines.ToArray() -join "`n") + "`n"
+}
+
+function Get-WS2ImageDismQuery {
+    # Read-only DISM listings for the class sweep, run by the transaction owner
+    # before it loads the hives (DISM loads them itself). A failed listing is
+    # recorded and reported by the classes that need it, never taken as empty.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $MountPath)
+    $results = @{}
+    foreach ($query in @('/Get-ProvisionedAppxPackages', '/Get-Features')) {
+        try {
+            $lines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:`"$MountPath`"", '/English', $query) -Description "DISM $query (read-only class inventory)")
+            $results[$query] = [pscustomobject]@{ Succeeded = $true; Lines = @($lines | ForEach-Object { [string]$_ }) }
+        }
+        catch {
+            Write-StatusLog "DISM $query failed; the classes that need it record it as unobserved: $($_.Exception.Message)" -Level Warning
+            $results[$query] = [pscustomobject]@{ Succeeded = $false; Lines = @() }
+        }
+    }
+    return $results
+}
+
 function Invoke-WS2OfflineRemediation {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
@@ -6925,6 +7944,25 @@ function Invoke-WS2OfflineRemediation {
             -ControlSet $controlSet `
             -SubKeyReader $subKeyReader
         $invObj | Add-Member -NotePropertyName 'ImageShape' -NotePropertyValue $imageShape -Force
+        # Class sweep: every declared locator of the registry's classes, read-only.
+        # It is part of the inventory, so the Plan/Apply hash covers it.
+        $classRegistry = Read-ClassRegistrySnapshot
+        $classProbes = Read-ClassProbeCatalog -Registry $classRegistry
+        $sweepDism = $Transaction['DismQueries']
+        $dismReader = {
+            param([string[]] $Arguments)
+            $listing = if ($sweepDism) { $sweepDism[$Arguments[0]] }
+            if ($null -eq $listing -or -not $listing.Succeeded) { throw 'dism-failed' }
+            $listing.Lines
+        }
+        $sweep = Invoke-OfflineClassSweep -Registry $classRegistry -Probes $classProbes -ImageRoot $ImageRoot `
+            -SoftwareHiveName $script:SoftwareHiveName -SystemHiveName $script:SystemHiveName -ControlSet $controlSet `
+            -SubKeyReader $subKeyReader -KeyReader $keyReader -DismReader $dismReader `
+            -TargetId ('sha256:' + [string]$Transaction['SourceImageIdentity']['Sha256'] + '/index:' + [string]$Transaction['IndexIdentity']['Index']) `
+            -ImageShape ([string]$imageShape.Shape) -SkipCertificates:$SkipCertificateInventory
+        foreach ($part in @('Members', 'Relationships', 'Coverage', 'Summary', 'Termination')) {
+            $invObj | Add-Member -NotePropertyName "Class$part" -NotePropertyValue $sweep.$part
+        }
         # Mount paths and hive aliases change every run; record placeholders so
         # the Plan's inventory hash still matches at Apply.
         $invJson = ConvertTo-WS2PortableJson -Json ($invObj | ConvertTo-Json -Depth 8) -MountPath $ImageRoot -SystemHiveName $script:SystemHiveName -SoftwareHiveName $script:SoftwareHiveName
@@ -6972,13 +8010,35 @@ function Invoke-WS2OfflineRemediation {
     }
 
     if ($Phase -eq 'Inventory' -or $Phase -eq 'Plan') {
+        $counts = $sweep.Summary
+        Write-Host "Class sweep: $($counts.RegisteredClasses) classes, $($counts.FullyEnumeratedClasses) enumerated, $($counts.PartiallyEnumeratedClasses) partial, $($counts.NotEnumerableClasses) not enumerable; $(@($sweep.Members).Count) member(s), $(@($sweep.Members | Where-Object { $_.AttributionStatus -ne 'unknown' }).Count) linked or possibly linked."
         Write-Host ("WS2 offline Inventory: enumerated $(@($inventory.Keys).Count) surfaces; image shape=$($imageShape.Shape) (signals=$($imageShape.SignalCount)); inventory SHA-256=$invHash. Read-only; no artifact was changed.")
         foreach ($surface in $inventory.Keys) { Write-Host ("  $surface : $(@($inventory[$surface]).Count) record(s) (metadata only)") }
         if ($resolvedOutput) {
             $invPath = Join-Path $resolvedOutput 'ws2-offline-inventory.json'
-            if (Test-Path -LiteralPath $invPath) { throw "Refusing to overwrite existing evidence file: '$invPath'. Choose a fresh -OutputDirectory. (InventoryFailed)" }
+            $coveragePath = Join-Path $resolvedOutput 'ws2-class-coverage.json'
+            $reportPath = Join-Path $resolvedOutput 'ws2-class-report.md'
+            foreach ($path in @($invPath, $coveragePath, $reportPath)) {
+                if (Test-Path -LiteralPath $path) { throw "Refusing to overwrite existing evidence file: '$path'. Choose a fresh -OutputDirectory. (InventoryFailed)" }
+            }
             & $writeUtf8New $invPath $invJson
             Write-Host "Inventory written: $invPath (hash $invHash)"
+            # The coverage table and readable report carry the observation time,
+            # so they stay outside the hashed inventory.
+            $observed = [System.DateTime]::UtcNow.ToString('o')
+            $coverageRecords = @(foreach ($record in $sweep.Coverage) {
+                    $copy = [ordered]@{}
+                    foreach ($property in $record.PSObject.Properties) { $copy[$property.Name] = $property.Value }
+                    $copy['ObservationTimeUtc'] = $observed
+                    [pscustomobject]$copy
+                })
+            $coverageDocument = [ordered]@{
+                schema = 'class-coverage/1'; ObservationTimeUtc = $observed; InventorySha256 = $invHash
+                Termination = $sweep.Termination; Summary = $sweep.Summary; Records = $coverageRecords
+            }
+            & $writeUtf8New $coveragePath ((ConvertTo-Json -InputObject $coverageDocument -Depth 8) + "`n")
+            & $writeUtf8New $reportPath (ConvertTo-ClassSweepReport -Sweep $sweep -InventorySha256 $invHash -ObservationTimeUtc $observed -TargetId $sweep.Coverage[0].TargetId -ImageShape ([string]$imageShape.Shape))
+            Write-Host "Class coverage and report written: $coveragePath, $reportPath"
         }
     }
     $offlinePolicies = @()
@@ -7006,6 +8066,8 @@ function Invoke-WS2OfflineRemediation {
             CoverageSha256 = $registryBinding.CoverageSha256
             FirmwareCataloguePath = $registryBinding.FirmwareCataloguePath
             FirmwareCatalogueSha256 = $registryBinding.FirmwareCatalogueSha256
+            ProbeCatalogSha256 = $classProbes.Sha256
+            ClassCoverageSha256 = Get-Sha256StringHex -Text (ConvertTo-Json -InputObject @($sweep.Coverage) -Depth 8)
             ApplicableReEnrollmentReduction = @($reductionRows | ForEach-Object { [pscustomobject]$_ })
             EgressBlockRules = @($egressRules | ForEach-Object { [pscustomobject]$_ })
             TaskActions = @([pscustomobject]@{
@@ -7391,7 +8453,7 @@ function Invoke-WS2ImageTransaction {
     }
     # Refuse an evidence collision before anything is copied or committed.
     if (-not [string]::IsNullOrWhiteSpace($evidenceDirectory)) {
-        $evidenceNames = @{ Inventory = @('ws2-offline-inventory.json'); Plan = @('ws2-offline-inventory.json', 'ws2-offline-plan.json'); Apply = @('ws2-offline-apply.json', 'ws2-offline-transaction.json'); Verify = @() }
+        $evidenceNames = @{ Inventory = @('ws2-offline-inventory.json', 'ws2-class-coverage.json', 'ws2-class-report.md'); Plan = @('ws2-offline-inventory.json', 'ws2-offline-plan.json', 'ws2-class-coverage.json', 'ws2-class-report.md'); Apply = @('ws2-offline-apply.json', 'ws2-offline-transaction.json'); Verify = @() }
         $marker = @{ Inventory = 'InventoryFailed'; Plan = 'PlanFailed'; Apply = 'ApplyFailed'; Verify = 'PhaseGate' }[$phase]
         foreach ($name in $evidenceNames[$phase]) {
             $existing = Join-Path $evidenceDirectory $name
@@ -7453,6 +8515,10 @@ function Invoke-WS2ImageTransaction {
 
         Assert-NoImageLinkPath -ImageRoot $mountPath -RelativePath 'Windows\System32\config\SYSTEM'
         Assert-NoImageLinkPath -ImageRoot $mountPath -RelativePath 'Windows\System32\config\SOFTWARE'
+        # DISM listings for the class sweep come before the hive loads: DISM loads
+        # the image hives itself.
+        $dismQueries = @{}
+        if ($phase -in @('Inventory', 'Plan', 'Apply')) { $dismQueries = Get-WS2ImageDismQuery -MountPath $mountPath }
         $systemHiveFile = Join-Path $mountPath 'Windows\System32\config\SYSTEM'
         $softwareHiveFile = Join-Path $mountPath 'Windows\System32\config\SOFTWARE'
         if (-not (Test-Path -LiteralPath $systemHiveFile -PathType Leaf) -or -not (Test-Path -LiteralPath $softwareHiveFile -PathType Leaf)) {
@@ -7491,6 +8557,7 @@ function Invoke-WS2ImageTransaction {
             LifecycleStage         = $phase
             PlanIdentity           = [string]$phaseParameters['PlanHash']
             ReviewedPlan           = $reviewedPlan
+            DismQueries            = $dismQueries
         }
         $phaseOutput = @(Invoke-WS2OfflineRemediation -BoundParameters $phaseParameters -Transaction $handle @phaseParameters)
         if ($phaseOutput.Count -gt 1) { $phaseOutput[0..($phaseOutput.Count - 2)] | Out-Host }

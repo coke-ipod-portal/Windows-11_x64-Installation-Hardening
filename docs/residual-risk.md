@@ -100,7 +100,11 @@ the runbook, and the research matrix. It does not certify production readiness.
   export while others succeed is counted as a failure. Some target policies block
   `reg.exe`; the verdict is then `Incomplete`, never a pass.
 - **Images staged by 1.0.0 keep their auto-run entries** until removed or re-serviced
-  from a clean source; re-staging reports them in `legacy_auto_run`.
+  from a clean source; re-staging reports them in `legacy_auto_run`. Their limits still
+  apply: the chained `SetupComplete.cmd` runs as SYSTEM and is disabled on OEM-keyed
+  editions other than Enterprise/Server (`SETUPCOMPLETE-RUNTIME-004`), and the opt-in
+  first-logon task XML was never registered in TaskCache
+  (`OFFLINE-TASK-REGISTRATION-UNVERIFIED`).
 
 - **NVRAM enumeration uses an undocumented API (`NVRAM-ENUM-NT-001`, SOURCED-THIRD-PARTY).**
   `NtEnumerateSystemEnvironmentValuesEx` (plural `ValuesEx`; prompt text references
@@ -388,10 +392,10 @@ the runbook, and the research matrix. It does not certify production readiness.
 
 ## Component-class registry coverage (added 2026-12-19)
 
-`state/COVERAGE.json` records the coverage truth for `catalog/classes.json`: **all 35
-classes (C01..C35) are `not-enumerable`** in this repository's environment. No Windows
-host, DISM or mounted image exists in the sandbox (capability probe:
-`state/PLATFORM.md`), so no enumeration query for any class has executed and every
+`state/COVERAGE.json` records the coverage truth for `catalog/classes.json`: **all 36
+classes (C01..C36) are `not-enumerable`** for any real image. The WS2 class sweep
+evaluates them per run and CI exercises it on a synthetic image, but no real image has
+been enumerated (capability probe: `state/PLATFORM.md`), so every repository
 `member_count` is null with empty `disposition_counts`. Consequences an operator must
 not blur: (a) absence of a class's residue in any report here would be unproven, not
 proven clean; (b) `Disposition` values in the registry are reviewed defaults with

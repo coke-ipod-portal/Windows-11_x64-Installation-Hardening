@@ -2,7 +2,7 @@
   "schema": "coverage/1",
   "registry": {
     "path": "catalog/classes.json",
-    "sha256": "166B3DFEF6E64974D267A118504BD1A9E6A36D0F49BA4A888ED2666C20031701",
+    "sha256": "8A715BE07F5D9DF800B8BB68FC598E8F2FE54F3453BD394C9B48747F7767BE4B",
     "schema": "classes/1",
     "rows": 36
   },

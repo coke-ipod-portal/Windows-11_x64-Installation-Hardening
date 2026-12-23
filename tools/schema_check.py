@@ -23,6 +23,7 @@ DOCUMENTS = {
     "schemas/actions.schema.json": "catalog/actions.json",
     "schemas/release.schema.json": "state/RELEASE.json",
     "schemas/firmware.schema.json": "catalog/firmware.json",
+    "schemas/probes.schema.json": "catalog/probes.json",
 }
 
 ANNOTATIONS = {"$schema", "$id", "title", "description", "$comment"}
