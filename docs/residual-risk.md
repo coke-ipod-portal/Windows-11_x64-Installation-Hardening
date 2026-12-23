@@ -113,7 +113,8 @@ the runbook, and the research matrix. It does not certify production readiness.
   catalogued names with `GetFirmwareEnvironmentVariableExW`, reads the Secure Boot subset with
   `Get-SecureBootUEFI` and boot entries with `bcdedit /enum firmware`. Anything outside those
   lists is never observed, and absence is reported only for a queried name.
-- **The zero-length delete mechanism is documented but unused (`NVRAM-DELETE-DOC-008`).**
+- **The zero-length delete mechanism is documented but unused (`NVRAM-DELETE-DOC-008`, upgrading
+  `NVRAM-DELETE-ZERO-005`).**
   Vendor and phnt documentation describe deleting a variable by writing it with zero length.
   Since 1.0.0 (v8.0.0 `SAFE-03`) automated firmware writes, deletes, flashing and boot repair are
   retired (see [`docs/firmware-v5-migration-and-lifecycle.md`](firmware-v5-migration-and-lifecycle.md));

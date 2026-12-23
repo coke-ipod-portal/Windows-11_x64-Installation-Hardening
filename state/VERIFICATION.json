@@ -1,9 +1,9 @@
 {
  "schema": "verification/1",
  "generated": "2026-12-23",
- "evaluated_commit_ci": "542a875c6f2558ced1859eed4c4403123a12ee4a",
- "ci_run_id": 51250482414,
- "ci_url": "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51250482414",
+ "evaluated_commit_ci": "b646482399302be02210f55a8a36a2c761e5f2d3",
+ "ci_run_id": 51261590345,
+ "ci_url": "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345",
  "PlannedChecks": [
   "R0-portable",
   "R1-win51-parse",
@@ -26,19 +26,19 @@
   "R6-ci"
  ],
  "PassedChecks": [
-  "R0-portable(1007-pass-5-skipped-local)",
+  "R0-portable(1015-run-5-skipped-local)",
   "R0-verify-py(20-pass-1-skip-local)",
   "R0-turn-check-mutate(4/4-pass-local)",
   "R0-v8-invariants-deep(pass-local)",
   "R0-v9-contracts(40-tests-pass-local)",
   "R0-merged901-contracts(14-tests-pass-local)",
-  "R1-win51-parse(542a875)",
-  "R2-psscriptanalyzer(542a875)",
+  "R1-win51-parse(b646482)",
+  "R2-psscriptanalyzer(b646482)",
   "R3-catalogue",
-  "R4-pester(542a875:130-pass)",
-  "R5-preview-smoke-e2e(542a875)",
-  "R5b-regipy(542a875)",
-  "R6-ci(542a875)"
+  "R4-pester(b646482:142-pass)",
+  "R5-preview-smoke-e2e(b646482)",
+  "R5b-regipy(b646482)",
+  "R6-ci(b646482)"
  ],
  "FailedChecks": [],
  "BlockedChecks": [

@@ -8,8 +8,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 127530,
-      "sha256": "0485edaf4bc5f640b9b181a1173baaf3e9eda195a847d212fb427ea988a9adb6"
+      "bytes": 127634,
+      "sha256": "04d8c8c998bc3d57aa0752e5753d49e5250223650b1f4cc2cb94bf3766e7b5cc"
     },
     {
       "path": "WIM-Servicer-2.0.0.ps1",
@@ -68,8 +68,8 @@
     },
     {
       "path": "docs/residual-risk.md",
-      "bytes": 29600,
-      "sha256": "40910cdf7465198d40c8489f7e0e4d3aca2fc4d9291ecd18f186564f559b823a"
+      "bytes": 29637,
+      "sha256": "ff65847860c1fd6e6a785132b7afd897b1071ea03c11db569103b50acf78646f"
     },
     {
       "path": "docs/ws2-artifact-matrix.md",

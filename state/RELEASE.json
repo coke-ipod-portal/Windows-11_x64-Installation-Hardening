@@ -28,10 +28,10 @@
   "verifier_identity": {
     "verify_py": "912886ACFA86E07200A19EFD4A90B2AFE41853A1EA254000D76D66C1BE124621",
     "validate_v8_invariants_py": "0FD19186CE1284E8CF2DF492B4D3160C4C4C3B1750C4C9DCECCA07FD742D9C1A",
-    "ci_542a875": "run-51250482414-5/5-success"
+    "ci_b646482": "run-51261590345-5/5-success"
   },
   "fixture_population_identity": "tests/discover+tests/test_v8_firmware_contract.py",
-  "status": "IMPLEMENTED_UNEXECUTED",
+  "status": "PARTIALLY_VERIFIED",
   "goals": [
     "G1",
     "G2",
@@ -108,14 +108,14 @@
       "R6"
     ],
     "passed": [
-      "R0(542a875)",
-      "R1(542a875)",
-      "R2(542a875)",
-      "R3(542a875)",
-      "R4(542a875)",
-      "R5(542a875)",
-      "R5b(542a875)",
-      "R6(542a875)"
+      "R0(b646482)",
+      "R1(b646482)",
+      "R2(b646482)",
+      "R3(b646482)",
+      "R4(b646482)",
+      "R5(b646482)",
+      "R5b(b646482)",
+      "R6(b646482)"
     ],
     "failed": [],
     "blocked": [
@@ -381,7 +381,7 @@
       "id": "TX-SYNTHETIC-CI-PREVIEW",
       "scope": "SyntheticFixture",
       "outcome": "Discarded",
-      "evidence": "GitHub Actions run 50601683934 job parse (Verify preview leaves synthetic fixture unchanged)",
+      "evidence": "GitHub Actions run 51261590345 job parse (Verify preview leaves synthetic fixture unchanged)",
       "status": "VERIFIED_SYNTHETIC"
     },
     {
@@ -425,16 +425,16 @@
       "Applicability": "True",
       "Mandatory": true,
       "ExpectedCondition": "All portable validators pass",
-      "ObservedCondition": "CI jobs state and portable-tests passed on commit 542a875",
-      "Outcome": "STALE",
-      "ArtifactIdentity": "14AE6BA809EA14504D76B97DC39B99DCA3FEB908FF777D44003C00E7387D5CA9",
+      "ObservedCondition": "CI jobs state and portable-tests passed on commit b646482",
+      "Outcome": "PASS",
+      "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
-        "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51250482414"
+        "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345"
       ],
-      "CheckedAtUtc": "2026-12-23T04:54:45Z",
-      "Freshness": "stale",
-      "Blocker": "Re-execution on the current artifact pending"
+      "CheckedAtUtc": "2026-12-23T06:08:10Z",
+      "Freshness": "current",
+      "Blocker": ""
     },
     {
       "GateId": "GATE-WINDOWS-CI",
@@ -452,16 +452,16 @@
       "Applicability": "True",
       "Mandatory": true,
       "ExpectedCondition": "Windows PowerShell 5.1 parse, PSScriptAnalyzer, Pester, preview and hive checks pass on synthetic fixtures",
-      "ObservedCondition": "CI jobs parse, analyzer-pwsh and r5b passed on commit 542a875: parser checks, PSScriptAnalyzer, Pester 130/130, preview, WS2 CLI smoke, synthetic-WIM end-to-end and the regipy hive check; no real image or boot",
-      "Outcome": "STALE",
-      "ArtifactIdentity": "14AE6BA809EA14504D76B97DC39B99DCA3FEB908FF777D44003C00E7387D5CA9",
+      "ObservedCondition": "CI jobs parse, analyzer-pwsh and r5b passed on commit b646482: parser checks, PSScriptAnalyzer, Pester 142/142, preview, WS2 CLI smoke, synthetic-WIM end-to-end and the regipy hive check; no real image or boot",
+      "Outcome": "PASS",
+      "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
-        "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51250482414"
+        "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345"
       ],
-      "CheckedAtUtc": "2026-12-23T04:54:45Z",
-      "Freshness": "stale",
-      "Blocker": "Re-execution on the current artifact pending"
+      "CheckedAtUtc": "2026-12-23T06:08:10Z",
+      "Freshness": "current",
+      "Blocker": ""
     },
     {
       "GateId": "GATE-ENGINEERING-SCOPE",
@@ -475,14 +475,15 @@
       "Applicability": "True",
       "Mandatory": true,
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
-      "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep, WS2 approval chain (offline working copy only), snapshot comparison. Not complete: 22 of 93 fixture families have no test and 14 only a partial one; recovery assessment is static; the snapshot comparison never reports Reappeared or CoverageChanged; DELIVER-01 per-deliverable records are not produced; two optimizer evolve checks fail",
+      "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep with conflicting-evidence records, WS2 approval chain (offline working copy only; one commit per reviewed plan), snapshot comparison with reappearance and coverage changes, per-variable recovery records, offline image metadata, delivery records. Not complete: 21 of 93 fixture families have no test and 13 only a partial one; 11 of 20 DELIVER-01 records are partial; two optimizer evolve checks fail",
       "Outcome": "FAIL",
       "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
       "VerifierIdentity": "engineering-agent-review",
       "EvidenceReferences": [
-        "tests/FIXTURES.md"
+        "tests/FIXTURES.md",
+        "state/DELIVERABLES.json"
       ],
-      "CheckedAtUtc": "2026-12-23T04:58:29Z",
+      "CheckedAtUtc": "2026-12-23T06:08:10Z",
       "Freshness": "current",
       "Blocker": "Remaining automatable items are listed in ObservedCondition"
     },
@@ -515,7 +516,7 @@
     "Automatable engineering incomplete (GATE-ENGINEERING-SCOPE)",
     "R7 human validation unexecuted (real WIM, VM boot/OOBE, physical UEFI firmware, lab-tenant lifecycle release)"
   ],
-  "evaluation_isolation": "VisibleReleaseRegression + IndependentCI(51250482414)",
+  "evaluation_isolation": "VisibleReleaseRegression + IndependentCI(51261590345)",
   "evaluation_limitations": [
     "No physical UEFI hardware, real Windows image, or live tenant evaluated."
   ],
@@ -527,7 +528,7 @@
     "state/SURFACES.json",
     "state/MARKERS.json",
     "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/50600683568",
-    "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51250482414"
+    "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345"
   ],
   "derived_counts": {
     "classes": 36,

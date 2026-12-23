@@ -762,5 +762,38 @@
             Verifier = 'tests/test_class_sweep_contract.py'
             CoverageStatus = 'enumerated'
         }
+        @{
+            Id = 'S70'
+            Glob = 'state/DELIVERABLES.json'
+            Kind = 'state'
+            Consumes = @('version-bump', 'test', 'doc-new', 'evidence-label')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_deliverables.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S71'
+            Glob = 'state/DISTRIBUTION.json'
+            Kind = 'state'
+            Consumes = @('version-bump', 'doc-new', 'test')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'regenerate'
+            Verifier = 'tests/test_deliverables.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S72'
+            Glob = 'tools/deliverables.py'
+            Kind = 'tool'
+            Consumes = @('schema', 'test')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_deliverables.py'
+            CoverageStatus = 'enumerated'
+        }
     )
 }

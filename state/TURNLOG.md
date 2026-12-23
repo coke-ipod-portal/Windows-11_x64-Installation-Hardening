@@ -517,3 +517,12 @@ PROBLEMS P1-P13 read in full at SELECT before any state mutation (P8 has 5 attem
 - battery: **1007 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; `git diff --check` clean.
 - not run: PowerShell locally (no runtime in this Linux sandbox — CI only); real Windows 11 media, boot, firmware, lab tenant.
 - PR: **#38 OPEN** `arena/379b926c-windows-11-x64-installation-ha` -> `main` (operator merge only).
+
+## Turn 47 — 47th increment (2026-12-22/23): 2.0.0, second round
+- intake: PR #38 open with no review comments; plan posted and approved with "go".
+- fixed: a copy of a used plan could commit again; documents still credited retired firmware writes; a variable reported not found was classed `AccessChanged`; a claim ID dropped by the docs fix (caught by the `evolve` suite, which CI does not run).
+- added: conflicting-attribution evidence; prior-snapshot `Reappeared` and `CoverageChanged`; per-variable recovery records; offline image metadata in handle, inventory hash, plan and report; WS2 refusal tests; delivery records with checked identities; `actions/checkout` v7.0.1.
+- CI: head `b646482` push `51261590345` + pull_request `51261600796` green 5/5; Pester 142/142.
+- battery: **1015 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; `git diff --check` clean.
+- not run: PowerShell locally (no runtime in this Linux sandbox — CI only); real Windows 11 media, boot, firmware, lab tenant.
+- not done: ntdll label note (a repository test forbids the name); `FBR-01.1-9` text not supplied.
