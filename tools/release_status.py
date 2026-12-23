@@ -8,7 +8,7 @@ request narrower than the whole prompt.
 
 Usage: python3 tools/release_status.py [--repin]
   Prints the derived and recorded status; --repin re-identifies the record after
-  a product change.
+  a product change and refreshes the delivery records' content identities.
 """
 from __future__ import annotations
 
@@ -116,9 +116,13 @@ def main(argv: list[str]) -> int:
     path = ROOT / "state" / "RELEASE.json"
     record = json.loads(path.read_text(encoding="utf-8"))
     artifact = artifact_identity()
-    if argv[1:] == ["--repin"] and repin(record, artifact):
-        path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-        print(f"repinned to {artifact[:12]}")
+    if argv[1:] == ["--repin"]:
+        if repin(record, artifact):
+            path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+            print(f"repinned to {artifact[:12]}")
+        sys.path.insert(0, str(ROOT / "tools"))
+        import deliverables
+        deliverables.refresh(ROOT)
     errors = check(record, artifact)
     print(f"derived={derive(record, artifact)} recorded={record.get('status')}")
     for error in errors:

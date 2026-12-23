@@ -612,5 +612,86 @@
       "Authority": "Operator approved the plan on 2026-12-22"
     }
   ],
-  "delivery_results": []
+  "delivery_results": [
+    {
+      "DeliverableId": "DEL-01",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-02",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-03",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-04",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-05",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-06",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-07",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-08",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-09",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-10",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-11",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-12",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-13",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-14",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-15",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-16",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-17",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-18",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-19",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-20",
+      "Status": "Delivered"
+    }
+  ]
 }

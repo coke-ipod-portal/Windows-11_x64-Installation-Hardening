@@ -1,0 +1,120 @@
+{
+  "schema": "distribution/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 35149,
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "path": "README.md",
+      "bytes": 127530,
+      "sha256": "0485edaf4bc5f640b9b181a1173baaf3e9eda195a847d212fb427ea988a9adb6"
+    },
+    {
+      "path": "WIM-Servicer-2.0.0.ps1",
+      "bytes": 1011318,
+      "sha256": "95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6"
+    },
+    {
+      "path": "WIM-Servicer-Catalogue.json",
+      "bytes": 300613,
+      "sha256": "2a7489b2f3f41c2fdc82e21167f6cf18423d14cea9e618f7abdc26043ce6e972"
+    },
+    {
+      "path": "catalog/actions.json",
+      "bytes": 23232,
+      "sha256": "3c37f8a79282731c0b27626ea3954dd5bb128b8ec931b4da7a2f71decc1ded1f"
+    },
+    {
+      "path": "catalog/classes.json",
+      "bytes": 134301,
+      "sha256": "8a715be07f5d9df800b8bb68fc598e8f2fe54f3453bd394c9b48747f7767be4b"
+    },
+    {
+      "path": "catalog/firmware.json",
+      "bytes": 96353,
+      "sha256": "33af208a5df4be23df01f0889dd44a13b1a4cbacd57a2bb8256114ae7bda3f35"
+    },
+    {
+      "path": "catalog/probes.json",
+      "bytes": 31568,
+      "sha256": "802a53f3998985e42364993fe706754dfd4af23bca5c307febd288460b4c1e08"
+    },
+    {
+      "path": "docs/CHECKLIST.md",
+      "bytes": 36766,
+      "sha256": "bc13673b9941de0ea70bfb8b7bc2efa345eebafb541c5fd003442faf4930899e"
+    },
+    {
+      "path": "docs/firmware-v5-migration-and-lifecycle.md",
+      "bytes": 15372,
+      "sha256": "2a76aa9d2909352758cc590f41977841dfdad13f645082e510efab3d4f7ef2a5"
+    },
+    {
+      "path": "docs/human-validation-checklist.md",
+      "bytes": 50185,
+      "sha256": "381b17533d3389244c604c5ac91274ee161fabf1cbdab9729eb6924dababca84"
+    },
+    {
+      "path": "docs/operator-runbook.md",
+      "bytes": 31689,
+      "sha256": "e836dcb214dfa3a90532251e443d46e69065f4c0ebcdc7e61bc5eb740f67965b"
+    },
+    {
+      "path": "docs/research-and-coverage-matrix.md",
+      "bytes": 69117,
+      "sha256": "df72340ac8bbf785a67fe478fbf2db0baa32dc7ce7d1f26908553813e5c123e0"
+    },
+    {
+      "path": "docs/residual-risk.md",
+      "bytes": 29600,
+      "sha256": "40910cdf7465198d40c8489f7e0e4d3aca2fc4d9291ecd18f186564f559b823a"
+    },
+    {
+      "path": "docs/ws2-artifact-matrix.md",
+      "bytes": 45018,
+      "sha256": "11de6eb47cfac73d60ed85f5407f6b750ae2aedb82086be634a09c827cad4111"
+    },
+    {
+      "path": "schemas/actions.schema.json",
+      "bytes": 4410,
+      "sha256": "98f200d33a0b674e8be8c672c293b0d74ef8dc073779827d4693bdbda47e80b6"
+    },
+    {
+      "path": "schemas/classes.schema.json",
+      "bytes": 7413,
+      "sha256": "ac64b1367064f493df3b1a6d365188714d34ab009b11f74150af7fecbd318f38"
+    },
+    {
+      "path": "schemas/firmware-comparison.schema.json",
+      "bytes": 4614,
+      "sha256": "dc9d6469a497e023b66a6a43ad706dab5d0f124fb6434b537ee524b73913f65e"
+    },
+    {
+      "path": "schemas/firmware-observation.schema.json",
+      "bytes": 7521,
+      "sha256": "939041e2ce22544ad588af8336e28244c31cc6d7e642382af21c6fec178149e0"
+    },
+    {
+      "path": "schemas/firmware.schema.json",
+      "bytes": 10168,
+      "sha256": "7f5216998e355e6ab5270addcde7fff5292e37430d17971dd187db7b865b9031"
+    },
+    {
+      "path": "schemas/probes.schema.json",
+      "bytes": 11312,
+      "sha256": "0fc89f889d899429421e60f329035a48b737d04d52e5528ee6ac7cb1be180eb4"
+    },
+    {
+      "path": "schemas/release.schema.json",
+      "bytes": 6405,
+      "sha256": "e70f8b30881fb36a761ecc696b6579e27660116a7aa2fef4458fecfce33591cd"
+    },
+    {
+      "path": "schemas/settings.schema.json",
+      "bytes": 6959,
+      "sha256": "3298294063f1705391cd45f8f81fa21da9d785499c57916e298e4351a0de10bd"
+    }
+  ]
+}
