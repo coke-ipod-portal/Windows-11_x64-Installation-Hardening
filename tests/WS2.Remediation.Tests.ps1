@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Pester tests for the WS2 shared helper functions in WIM-Servicer-2.0.0.ps1.
 
@@ -283,7 +283,7 @@ Describe 'WS2 shared helper functions' {
         ($shape.Evidence -join ',') | Should -Not -Match 'secret-tenant-guid'
     }
 
-    It 'downgrades golden confidence when a surface raises a read warning' {
+    It 'classifies an image as indeterminate when a surface raises a read warning' {
         $errReader = {
             param($HiveName, $KeyPath, $MaximumSubKeys)
             return @([pscustomobject]@{ HiveName = $HiveName; KeyPath = $KeyPath; Status = 'ReadError' })
@@ -292,7 +292,7 @@ Describe 'WS2 shared helper functions' {
             -EnrollmentInventory @([pscustomobject]@{ Status = 'ReadError'; EntryCount = $null }) `
             -SoftwareHiveName 'WS2_TEST_SW' `
             -SubKeyReader $errReader
-        $shape.Shape | Should -Be 'golden'
+        $shape.Shape | Should -Be 'indeterminate'
         $shape.Confidence | Should -Be 'low-read-warnings'
         $shape.ReadWarningCount | Should -BeGreaterThan 0
     }
