@@ -61,7 +61,7 @@ $global:FwDeleteProbe = Invoke-FwDeleteProbe -ProductPath $global:FwDeleteProduc
 
 Describe 'A-001 firmware-delete allow-list and scope validator' {
     It 'probe runs to completion in a child Windows PowerShell' {
-        $global:FwDeleteProbe.ExitCode | Should -Be 0
+        $global:FwDeleteProbe.ExitCode | Should -Be 0 -Because ('child output: ' + (($global:FwDeleteProbe.Lines | Select-Object -Last 25) -join ' || '))
         @($global:FwDeleteProbe.Lines | Where-Object { $_ -eq 'PROBE_DONE' }).Count | Should -Be 1
     }
 
