@@ -169,6 +169,32 @@ Describe 'Offline class sweep' {
         $script:byClass['C06'].AttributionStatus | Should -Be 'linked'
     }
 
+    It 'reads the image edition, architecture and build, and says when it is outside the target' {
+        $current = 'SOFT\Microsoft\Windows NT\CurrentVersion'
+        $environment = 'SYS\ControlSet001\Control\Session Manager\Environment'
+        $reader = @{ SoftwareHiveName = 'SOFT'; SystemHiveName = 'SYS'; ControlSet = 'ControlSet001'; KeyReader = $script:keyReader }
+        try {
+            $global:SweepRegistry[$current] = [ordered]@{ ProductName = 'Windows 10 IoT Enterprise LTSC 2024'; EditionID = 'IoTEnterpriseS'; InstallationType = 'Client'; CurrentBuild = '26100'; UBR = 1742 }
+            $global:SweepRegistry[$environment] = [ordered]@{ PROCESSOR_ARCHITECTURE = 'AMD64' }
+            $metadata = Get-WS2ImageMetadata @reader
+            $metadata.Edition | Should -Be 'IoTEnterpriseS'
+            $metadata.Architecture | Should -Be 'x64'
+            $metadata.Ubr | Should -Be '1742'
+            $metadata.DisplayVersion | Should -Be 'unknown'
+            $metadata.WithinSupportedTarget | Should -BeTrue
+
+            $global:SweepRegistry[$environment] = [ordered]@{ PROCESSOR_ARCHITECTURE = 'ARM64' }
+            (Get-WS2ImageMetadata @reader).WithinSupportedTarget | Should -BeFalse
+            $global:SweepRegistry[$environment] = [ordered]@{ PROCESSOR_ARCHITECTURE = 'AMD64' }
+            $global:SweepRegistry[$current]['InstallationType'] = 'Server'
+            (Get-WS2ImageMetadata @reader).WithinSupportedTarget | Should -BeFalse
+        }
+        finally {
+            $global:SweepRegistry.Remove($current)
+            $global:SweepRegistry.Remove($environment)
+        }
+    }
+
     It 'reads tenant identifiers only from tenant-named values' {
         @(Get-SweepTenant -ValueName 'AADTenantID' -Data $script:tenant.ToUpperInvariant()) | Should -Be $script:tenant
         @(Get-SweepTenant -ValueName 'CloudAssignedTenantId' -Data $script:tenant) | Should -Be $script:tenant

@@ -178,6 +178,10 @@ function New-Hives {
         $null = Invoke-Tool $reg @('add', "$key\SYSTEM\ControlSet001\Control\Session Manager", '/f')
         $null = Invoke-Tool $reg @('add', "$key\SYSTEM\ControlSet001\Services", '/f')
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion", '/v', 'ProductName', '/t', 'REG_SZ', '/d', 'WIM-Servicer synthetic', '/f')
+        foreach ($identity in @(@('EditionID', 'IoTEnterpriseS'), @('InstallationType', 'Client'), @('CurrentBuild', '26100'))) {
+            $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion", '/v', $identity[0], '/t', 'REG_SZ', '/d', $identity[1], '/f')
+        }
+        $null = Invoke-Tool $reg @('add', "$key\SYSTEM\ControlSet001\Control\Session Manager\Environment", '/v', 'PROCESSOR_ARCHITECTURE', '/t', 'REG_SZ', '/d', 'AMD64', '/f')
         foreach ($relative in $script:residueKeys) { $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\$relative", '/f') }
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Provisioning\OMADM\Logger", '/v', 'CurrentEnrollmentId', '/t', 'REG_SZ', '/d', $script:enrollGuid, '/f')
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Enrollments", '/v', 'MmpcEnrollmentFlag', '/t', 'REG_DWORD', '/d', '1', '/f')
@@ -381,6 +385,7 @@ try {
     $status = @($swept.ClassCoverage | ForEach-Object { "$($_.ClassId)=$($_.EnumerationStatus):$($_.MemberCount)" }) -join ' '
     Write-Stage "class sweep: $($members.Count) members; $status"
     Assert-True 'Class sweep covers all 36 classes' ($byClass.Count -eq 36)
+    Assert-True 'Inventory records the image edition, architecture and build' ($swept.ImageMetadata.Edition -eq 'IoTEnterpriseS' -and $swept.ImageMetadata.Architecture -eq 'x64' -and $swept.ImageMetadata.Build -eq '26100' -and $swept.ImageMetadata.WithinSupportedTarget -eq $true)
     Assert-True 'Firmware classes are unobserved, not zero' ($byClass['C32'].EnumerationStatus -eq 'not-enumerable' -and $null -eq $byClass['C32'].MemberCount)
     Assert-True 'Enrollment records sharing the account identifier are linked' (@($members | Where-Object { $_.ClassId -eq 'C02' -and $_.AttributionStatus -eq 'linked' }).Count -ge 2)
     Assert-True 'The enrollment task is linked' (@($members | Where-Object { $_.ClassId -eq 'C06' -and $_.ArtifactType -eq 'ScheduledTask' -and $_.AttributionStatus -eq 'linked' }).Count -ge 1)

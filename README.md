@@ -208,6 +208,10 @@ source markers, and the contract tests — not dangling references.
 | Windows 11 x64, any build | No build gate: the script does not parse or enforce the target build. Per-row ADMX `supportedOn` is recorded, not enforced. |
 | Windows 10, Windows Server, ARM64, x86 | Out of scope. Not validated; do not assume. |
 
+WS2 reads the edition, architecture and build from the image's hives, records them in its
+inventory, plan and class report, and warns when the image is not a Windows 11 x64 client.
+It does not refuse.
+
 The script prints the DISM index details and warns that it does not validate OS
 version, architecture, edition, intended role or policy applicability; it does not
 read the image's edition back through DISM at run time, so this table is a

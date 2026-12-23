@@ -8180,7 +8180,8 @@ function ConvertTo-ClassSweepReport {
         [Parameter(Mandatory = $true)][string] $InventorySha256,
         [Parameter(Mandatory = $true)][string] $ObservationTimeUtc,
         [string] $TargetId = '',
-        [string] $ImageShape = ''
+        [string] $ImageShape = '',
+        [string] $ImageSummary = ''
     )
     $escape = { param([string] $Text) $Text.Replace('|', '\|').Replace("`r", ' ').Replace("`n", ' ') }
     $lines = New-Object 'System.Collections.Generic.List[string]'
@@ -8188,6 +8189,7 @@ function ConvertTo-ClassSweepReport {
     $lines.Add('')
     $lines.Add("- Target: $TargetId")
     $lines.Add("- Image shape: $ImageShape")
+    if ($ImageSummary) { $lines.Add("- Image: $(& $escape $ImageSummary)") }
     $lines.Add("- Observed (UTC): $ObservationTimeUtc")
     $lines.Add("- Inventory SHA-256: $InventorySha256")
     $lines.Add('- Read-only. Offline bytes show configuration, not running state or firmware.')
@@ -8241,6 +8243,34 @@ function ConvertTo-ClassSweepReport {
         foreach ($residual in $entry.Residuals) { $lines.Add("- $($entry.ClassId): $(& $escape $residual)") }
     }
     return ($lines.ToArray() -join "`n") + "`n"
+}
+
+function Get-WS2ImageMetadata {
+    # Edition, architecture and build of the mounted image, read from its hives.
+    # Recorded for the reviewer; nothing is refused on these values.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $SoftwareHiveName,
+        [Parameter(Mandatory = $true)][string] $SystemHiveName,
+        [Parameter(Mandatory = $true)][string] $ControlSet,
+        [Parameter(Mandatory = $true)][scriptblock] $KeyReader
+    )
+    $values = @{}
+    foreach ($key in @(@($SoftwareHiveName, 'Microsoft\Windows NT\CurrentVersion'), @($SystemHiveName, "$ControlSet\Control\Session Manager\Environment"))) {
+        foreach ($record in @(& $KeyReader $key[0] $key[1])) {
+            if ([string]$record.Status -eq 'Read') { $values[[string]$record.ValueName] = [string]$record.Data }
+        }
+    }
+    $value = { param([string] $Name) if ($values.ContainsKey($Name) -and $values[$Name]) { $values[$Name] } else { 'unknown' } }
+    $architecture = switch (& $value 'PROCESSOR_ARCHITECTURE') { 'AMD64' { 'x64' } 'ARM64' { 'arm64' } default { $_ } }
+    $installation = & $value 'InstallationType'
+    $build = & $value 'CurrentBuild'
+    $number = 0
+    return [ordered]@{
+        Edition = & $value 'EditionID'; ProductName = & $value 'ProductName'; DisplayVersion = & $value 'DisplayVersion'
+        InstallationType = $installation; Architecture = $architecture; Build = $build; Ubr = & $value 'UBR'
+        WithinSupportedTarget = ($architecture -eq 'x64' -and $installation -eq 'Client' -and [int]::TryParse($build, [ref]$number) -and $number -ge 22000)
+    }
 }
 
 function Get-WS2ImageDismQuery {
@@ -8413,6 +8443,14 @@ function Invoke-WS2OfflineRemediation {
             -ControlSet $controlSet `
             -SubKeyReader $subKeyReader
         $invObj | Add-Member -NotePropertyName 'ImageShape' -NotePropertyValue $imageShape -Force
+        $imageSummary = ''
+        $metadata = $Transaction['ImageMetadata']
+        if ($null -ne $metadata) {
+            $invObj | Add-Member -NotePropertyName 'ImageMetadata' -NotePropertyValue $metadata
+            $imageSummary = '{0} ({1}), {2}, build {3}.{4}' -f $metadata.Edition, $metadata.InstallationType, $metadata.Architecture, $metadata.Build, $metadata.Ubr
+            Write-Host "Image: $imageSummary"
+            if (-not $metadata.WithinSupportedTarget) { Write-StatusLog "WS2: the image ($imageSummary) is not a Windows 11 x64 client, the only target this tool is written for." -Level Warning }
+        }
         # Class sweep: every declared locator of the registry's classes, read-only.
         # It is part of the inventory, so the Plan/Apply hash covers it.
         $classRegistry = Read-ClassRegistrySnapshot
@@ -8511,7 +8549,7 @@ function Invoke-WS2OfflineRemediation {
                 Termination = $sweep.Termination; Summary = $sweep.Summary; Records = $coverageRecords
             }
             & $writeUtf8New $coveragePath ((ConvertTo-Json -InputObject $coverageDocument -Depth 8) + "`n")
-            & $writeUtf8New $reportPath (ConvertTo-ClassSweepReport -Sweep $sweep -InventorySha256 $invHash -ObservationTimeUtc $observed -TargetId $sweep.Coverage[0].TargetId -ImageShape ([string]$imageShape.Shape))
+            & $writeUtf8New $reportPath (ConvertTo-ClassSweepReport -Sweep $sweep -InventorySha256 $invHash -ObservationTimeUtc $observed -TargetId $sweep.Coverage[0].TargetId -ImageShape ([string]$imageShape.Shape) -ImageSummary $imageSummary)
             Write-Host "Class coverage and report written: $coveragePath, $reportPath"
         }
     }
@@ -8551,6 +8589,7 @@ function Invoke-WS2OfflineRemediation {
             Target = 'mounted-image'
             SourceImageSha256 = [string]$Transaction['SourceImageIdentity']['Sha256']
             ImageIndex = [int]$Transaction['IndexIdentity']['Index']
+            ImageMetadata = $Transaction['ImageMetadata']
             InventoryHash = if ($invHash) { $invHash } else { $null }
             ClassRegistryPath = $registryBinding.ClassRegistryPath
             ClassRegistrySha256 = $registryBinding.ClassRegistrySha256
@@ -9050,6 +9089,10 @@ function Invoke-WS2ImageTransaction {
         }
         Mount-OfflineHive -HiveName $script:SystemHiveName -HiveFile $systemHiveFile -Confirm:$false | Out-Host
         Mount-OfflineHive -HiveName $script:SoftwareHiveName -HiveFile $softwareHiveFile -Confirm:$false | Out-Host
+        $imageMetadata = Get-WS2ImageMetadata -SoftwareHiveName $script:SoftwareHiveName -SystemHiveName $script:SystemHiveName `
+            -ControlSet (Get-OfflineControlSet -HiveName $script:SystemHiveName) -KeyReader {
+            param($HiveName, $KeyPath, $MaximumValues = 8192) Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues
+        }
 
         $registryHash = $null
         $catalogueHash = $null
@@ -9069,7 +9112,7 @@ function Invoke-WS2ImageTransaction {
             SourceImageIdentity    = @{ Path = $source; Sha256 = $sourceSha }
             WorkingImageIdentity   = @{ Path = $working; Sha256 = $workingSha }
             IndexIdentity          = @{ Index = $index }
-            ImageMetadata          = $null
+            ImageMetadata          = $imageMetadata
             HiveRecords            = @(
                 @{ HiveId = 'SYSTEM'; OriginalPath = $systemHiveFile; TemporaryName = $script:SystemHiveName; LoadStatus = 'Loaded' }
                 @{ HiveId = 'SOFTWARE'; OriginalPath = $softwareHiveFile; TemporaryName = $script:SoftwareHiveName; LoadStatus = 'Loaded' }
