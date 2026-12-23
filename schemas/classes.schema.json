@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/classes.schema.json",
+  "title": "WIM-Servicer component class registry (CAT-03, classes/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "description",
+    "classes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "classes/1"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classes": {
+      "type": "array",
+      "minItems": 36,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "Id",
+          "Name",
+          "Description",
+          "Goals",
+          "CapabilityIds",
+          "Locators",
+          "Enumeration",
+          "EnumerationMethods",
+          "CoverageBoundary",
+          "LinkagePredicate",
+          "LinkagePredicates",
+          "HistoricalDisposition",
+          "Disposition",
+          "Tier",
+          "Window",
+          "OptIn",
+          "SafetyClass",
+          "ProtectedComponent",
+          "Dependencies",
+          "Evidence",
+          "ClaimsId",
+          "ClaimsIds",
+          "LocatorClaimsIds",
+          "AttributionClaimsIds",
+          "DispositionClaimsIds",
+          "VerificationClaimsIds",
+          "RecoveryClaimsIds",
+          "SkipHow",
+          "Limitations",
+          "ApplicabilityPredicate",
+          "AbsenceRequirements",
+          "ActionEligibility",
+          "VerificationMethod",
+          "RecoveryMethod"
+        ],
+        "properties": {
+          "Id": {
+            "type": "string",
+            "pattern": "^C\\d{2}$"
+          },
+          "Name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "Description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "Goals": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^G[1-9]$"
+            },
+            "minItems": 1
+          },
+          "CapabilityIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "Locators": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "Enumeration": {
+            "type": "string",
+            "minLength": 1
+          },
+          "EnumerationMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "CoverageBoundary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "LinkagePredicate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "LinkagePredicates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "HistoricalDisposition": {
+            "enum": [
+              "remove",
+              "retain",
+              "retain-unless-linked",
+              "inventory-only",
+              "Tier B/C",
+              "Tier B, opt-in",
+              "remove (files only)",
+              "remove if linked",
+              null
+            ]
+          },
+          "Disposition": {
+            "enum": [
+              "remove",
+              "set",
+              "retain",
+              "retain-unless-linked",
+              "inventory-only"
+            ]
+          },
+          "Tier": {
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ]
+          },
+          "Window": {
+            "enum": [
+              "W1",
+              "W2",
+              "W3",
+              "External",
+              "n/a"
+            ]
+          },
+          "OptIn": {
+            "type": "boolean"
+          },
+          "SafetyClass": {
+            "enum": [
+              "boot-critical",
+              "security",
+              "functional",
+              "cosmetic"
+            ]
+          },
+          "ProtectedComponent": {
+            "type": "boolean"
+          },
+          "Dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "Evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locator",
+              "disposition"
+            ],
+            "properties": {
+              "locator": {
+                "type": "string",
+                "minLength": 1
+              },
+              "disposition": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "ClaimsId": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locator",
+              "disposition"
+            ],
+            "properties": {
+              "locator": {
+                "type": "string",
+                "minLength": 1
+              },
+              "disposition": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "ClaimsIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "LocatorClaimsIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "AttributionClaimsIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "DispositionClaimsIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "VerificationClaimsIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "RecoveryClaimsIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "SkipHow": {
+            "type": "string",
+            "minLength": 1
+          },
+          "Limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "ApplicabilityPredicate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "AbsenceRequirements": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ActionEligibility": {
+            "enum": [
+              "RequiresApprovedPlanEnvelope",
+              "ReadOnlyInventoryOnly",
+              "ExternalTierCOnly"
+            ]
+          },
+          "VerificationMethod": {
+            "type": "string",
+            "minLength": 1
+          },
+          "RecoveryMethod": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -33,7 +33,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "WIM-Servicer-1.0.0.ps1"
+SCRIPT = ROOT / "WIM-Servicer-2.0.0.ps1"
 SRC = SCRIPT.read_text(encoding="utf-8-sig")
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 
@@ -214,7 +214,7 @@ class EnrollmentUriHandlerContract(unittest.TestCase):
         delete_call = ("Invoke-NativeCommand -FilePath $script:RegExe"
                        " -ArgumentList @('DELETE',")
         self.assertIn(delete_call, SRC)
-        seg = SRC[start:SRC.index(delete_call)]
+        seg = SRC[start:SRC.index(delete_call, start)]
         gc = seg.index("[System.GC]::Collect()")
         finalizers = seg.index("[System.GC]::WaitForPendingFinalizers()")
         self.assertLess(gc, finalizers)

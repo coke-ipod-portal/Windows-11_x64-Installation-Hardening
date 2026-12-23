@@ -14,7 +14,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 
 
 def read(path):
@@ -170,9 +170,9 @@ class ReviewFixGuards(unittest.TestCase):
 
     def test_ci_status_table_tracks_current_run_and_preserves_historical_correction(self):
         readme = read(ROOT / "README.md")
-        self.assertIn("Windows CI run 51086457424", readme)
-        self.assertIn("head `74904a9`", readme)
-        self.assertIn("commit `74904a9` passed branch CI 5/5", readme)
+        self.assertIn("Windows CI run 51261590345", readme)
+        self.assertIn("head `b646482`", readme)
+        self.assertIn("commit `b646482` passed branch CI 5/5", readme)
         self.assertIn("Future changes still require their own check", readme)
         # Drift control: superseded run/commit evidence must leave the rung
         # table when the current-run pointers move (history lives in state/).
@@ -206,6 +206,8 @@ class ReviewFixGuards(unittest.TestCase):
             "d355e96", "50499706236", "50499711967",
             "be7619c", "50600683568",
             "b50f574", "50601683934", "9434091", "50653909799",
+            "74904a9", "51086457424", "51086479379",
+            "542a875", "51250482414", "51250674533",
         ):
             self.assertNotIn(stale, readme, "superseded CI evidence still in README: " + stale)
         claims = read(ROOT / "state" / "CLAIMS.csv")
@@ -260,8 +262,8 @@ class ReviewFixGuards(unittest.TestCase):
     def test_active_state_references_use_the_current_branch(self):
         handoff = read(ROOT / "state" / "HANDOFF.md")
         blockers = read(ROOT / "state" / "BLOCKERS.md")
-        self.assertIn("arena/53ba76d3-windows-11-x64-installation-ha", handoff)
-        self.assertIn("arena/53ba76d3-windows-11-x64-installation-ha", blockers)
+        self.assertIn("arena/379b926c-windows-11-x64-installation-ha", handoff)
+        self.assertIn("arena/379b926c-windows-11-x64-installation-ha", blockers)
         # Negative controls: superseded branch names must leave active state.
         for stale in (
             "arena/d5451532-windows-11-x64-installation-ha",
@@ -273,6 +275,7 @@ class ReviewFixGuards(unittest.TestCase):
             "arena/5576eaa1-windows-11-x64-installation-ha",
             "arena/f46403bc-windows-11-x64-installation-ha",
             "arena/6f5ac4d1-windows-11-x64-installation-ha",
+            "arena/53ba76d3-windows-11-x64-installation-ha",
         ):
             self.assertNotIn(stale, handoff)
             self.assertNotIn(stale, blockers)

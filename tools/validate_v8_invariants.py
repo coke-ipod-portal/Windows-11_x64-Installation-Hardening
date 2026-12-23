@@ -8,7 +8,7 @@ Checks:
 - Key section 24.7-24.8 invariants I01..I60 (version agreement, single production file,
   C01-C36, zero open release markers, §14.4 zero-write -Audit, SAFE-03 read-only
   firmware surface, UEFI 2.10 namespace/attribute/error contracts, DoNotCollect exclusion,
-  RELEASE.json schema 3.0 / prompt 8.0.0, honest R7 gate);
+  RELEASE.json schema 4.0 / prompt 9.0.x, status derived from gates);
 - Active-doc sweep confirming retired V5 destructive modes are not presented as active.
 """
 from __future__ import annotations
@@ -20,6 +20,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release_status  # noqa: E402  (sibling module)
 
 SECTION_5_1_STATE_FILES = [
     "HANDOFF.md", "QUEUE.json", "INTENT.json", "PLATFORM.md", "ENVIRONMENT.json",
@@ -88,12 +91,12 @@ def validate_all(root: Path = ROOT) -> list[str]:
 
     # I01 / I15: sole production script
     prods = sorted(p.name for p in root.glob("WIM-Servicer-*.ps1"))
-    if prods != ["WIM-Servicer-1.0.0.ps1"]:
-        errors.append(f"I15: expected solely ['WIM-Servicer-1.0.0.ps1'], found {prods}")
+    if prods != ["WIM-Servicer-2.0.0.ps1"]:
+        errors.append(f"I15: expected solely ['WIM-Servicer-2.0.0.ps1'], found {prods}")
 
-    src = (root / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
-    if "$Script:Version = '1.0.0'" not in src:
-        errors.append("I01: $Script:Version != '1.0.0'")
+    src = (root / "WIM-Servicer-2.0.0.ps1").read_text(encoding="utf-8-sig")
+    if "$Script:Version = '2.0.0'" not in src:
+        errors.append("I01: $Script:Version != '2.0.0'")
     m_pl = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", src)
     if not m_pl:
         errors.append("payloadTemplate here-string missing")
@@ -137,10 +140,9 @@ def validate_all(root: Path = ROOT) -> list[str]:
         errors.append("I45: DeviceLinkJwtCompressed must be DoNotCollect")
 
     rel = json.loads((root / "state" / "RELEASE.json").read_text(encoding="utf-8"))
-    if rel.get("schema_version") != "3.0" or rel.get("prompt_version") != "8.0.0":
+    if rel.get("schema_version") != "4.0" or not str(rel.get("prompt_version", "")).startswith("9.0."):
         errors.append("I35: RELEASE.json schema/prompt version mismatch")
-    if rel.get("status") == "RELEASE_READY":
-        errors.append("I39: RELEASE_READY forbidden while R7 human gates remain unexecuted")
+    errors.extend(release_status.check(rel, release_status.artifact_identity(root)))
     fw_sha = hashlib.sha256((root / "catalog" / "firmware.json").read_bytes()).hexdigest().upper()
     if rel["firmware_catalogue_identity"]["sha256"] != fw_sha:
         errors.append("I40/I59: RELEASE.json firmware_catalogue_identity SHA-256 drifted")
@@ -155,7 +157,7 @@ def validate_all(root: Path = ROOT) -> list[str]:
             errors.append(f"FW-23: stale V5 active wording in {rel_doc}")
 
     # Section 15.19: all 8 NVRAM evidence filenames emitted (and lifecycle-verification.json gated by -Audit)
-    wim_text = (root / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+    wim_text = (root / "WIM-Servicer-2.0.0.ps1").read_text(encoding="utf-8-sig")
     pm = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", wim_text)
     if not pm:
         errors.append("§15.19: missing payloadTemplate")
@@ -252,7 +254,7 @@ def validate_all(root: Path = ROOT) -> list[str]:
     # Section 27: RELEASE.json transaction_outcomes populated & hashes match live tree
     if not rel.get("transaction_outcomes"):
         errors.append("§27: RELEASE.json transaction_outcomes must be non-empty")
-    wim_sha = hashlib.sha256((root / "WIM-Servicer-1.0.0.ps1").read_bytes()).hexdigest().upper()
+    wim_sha = hashlib.sha256((root / "WIM-Servicer-2.0.0.ps1").read_bytes()).hexdigest().upper()
     cls_sha = hashlib.sha256((root / "catalog" / "classes.json").read_bytes()).hexdigest().upper()
     if rel["implementation_identity"]["sha256"] != wim_sha:
         errors.append("I17/I40: RELEASE.json implementation_identity SHA-256 drifted")

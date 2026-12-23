@@ -65,10 +65,11 @@ the runbook, and the research matrix. It does not certify production readiness.
 ## WS2 mounted-image-only remediation
 
 - **Single-file mounted-image architecture; live-endpoint path retired.** All production
-  PowerShell logic lives in `WIM-Servicer-1.0.0.ps1`. Legacy forwarding shims
+  PowerShell logic lives in `WIM-Servicer-2.0.0.ps1`. Legacy forwarding shims
   (`Invoke-EnrollmentRemediation.ps1` and `src/*.psm1`) were deleted in Slice 2, and the
   former live-endpoint parameter set, dispatcher, and setter were removed. WS2 operates
-  only against an already-mounted image (`-ImageRoot`).
+  only on a copy of an offline image that the run mounts itself (`-ImageFile`,
+  `-WorkingCopyPath`).
 - **Apply/Verify/Rollback are not runtime-validated against a real image.** They are
   gated (`-PlanPath`, `-PlanHash`, current inventory digest, `-AuthorizeOfflineApply`,
   `-AuthorizeOfflinePolicyWrite`, `-OfflineRecoverySourceAvailable` or categorized
@@ -83,55 +84,43 @@ the runbook, and the research matrix. It does not certify production readiness.
   channel, or firmware mechanism. Offline WS1 inventories only immediate `.ppkg` metadata
   at the conventional `Windows\Provisioning\Packages` root (INFERRED from the prior
   convention); names are redacted, reparse points are skipped, and package contents are
-  never opened or deleted. Image-shape classification (`golden` vs `captured`) reflects
-  only indicators visible across the finite inspected offline surfaces; absence is not
-  proven where read warnings occur or surfaces are uninspected.
+  never opened or deleted. Image-shape classification (`golden`, `captured` or
+  `indeterminate`) reflects only indicators visible across the finite inspected offline
+  surfaces. No indicator plus a read warning is `indeterminate`, not `golden`;
+  uninspected surfaces prove nothing.
 
 ## Tier B first-boot payload and UEFI NVRAM limits
 
-- **`SetupComplete.cmd` OEM-key restriction (`SETUPCOMPLETE-RUNTIME-004`, SOURCED).**
-  `SetupComplete.cmd` runs as `SYSTEM` after Windows Setup and before first logon, does
-  not verify exit codes (chain ends unconditionally with `exit /b 0`), and is disabled on
-  OEM-keyed images except Enterprise/Server editions. Applicability to a target edition
-  must be confirmed at runtime (R7).
-- **W3 first-logon task is opt-in and unverified (`OFFLINE-TASK-REGISTRATION-UNVERIFIED`).**
-  `-StageFirstLogonTask` places a plain task XML file and standalone marker script
-  without calling `Register-ScheduledTask`; `TaskCache` registration and first-logon
-  execution remain unverified until observed on a real boot. The TaskCache *structure*
-  is researched (claim `TASKCACHE-STRUCT-001`, SOURCED-THIRD-PARTY): `Tree\<path>`
-  carries `Id`/`Index`/`SD` (the `SD` gates Task Scheduler visibility) and
-  `Tasks\{GUID}` carries `Path` plus binary `Actions`/`Triggers`/`DynamicInfo` blobs
-  whose layouts are undocumented reverse-engineered formats - offline registration
-  cannot be built without inventing them, so spec section 12 keeps `DeferredBlocked`
-  as the correct outcome rather than guessing.
-- **Specialize `RunSynchronous` staging is implemented as validated create-or-merge
-  (spec section 12 second window; claim `RUNSYNC-ADK-001`, SOURCED).**
-  `New-SpecializeRunSynchronousEntry` creates `Windows\Panther\unattend.xml` when
-  absent or merges a `Microsoft-Windows-Deployment\RunSynchronous` command into an
-  existing answer file only after parse, root/namespace, element-count,
-  pass-preservation and Path-preservation invariants all hold; any refusal records
-  `DeferredBlocked` with no write (backups as `unattend.xml.bak.<sha12>`, readback
-  hash verification on every write). What cannot be proven offline remains: the
-  specialize pass never runs in this environment (R7), so the merged file's effect
-  on a real OOBE is unobserved, and the entry's Path length/order guards (259/500)
-  follow the Learn string-type limits rather than an executed constraint test.
-- **NVRAM enumeration uses an undocumented API (`NVRAM-ENUM-NT-001`, SOURCED-THIRD-PARTY).**
-  `NtEnumerateSystemEnvironmentValuesEx` (plural `ValuesEx`; prompt text references
-  singular `NtEnumerateSystemEnvironmentValueEx`) is undocumented and gated behind a
-  curated candidate-list + `bcdedit /enum firmware` fallback. Absence claims require
-  successful enumeration or a per-name probe; otherwise absence is
-  `blocked(unfalsifiable-by-available-artifacts)`.
-- **Zero-length NVRAM deletion mechanism is `SOURCED` (`NVRAM-DELETE-DOC-008`, upgrading
-  `NVRAM-DELETE-ZERO-005`); the safety posture is unchanged.** HP's `Set-HPUEFIVariable`
-  documentation states a NULL value deletes the variable, and the phnt
-  `NtSetSystemEnvironmentValueEx` doc-comment states a zero parameter deletes it. The
-  Under **1.0.0 / v8.0.0 `SAFE-03`**, automated firmware variable writes, deletes,
-  flashing, and boot repair are retired (see
-  [`docs/firmware-v5-migration-and-lifecycle.md`](firmware-v5-migration-and-lifecycle.md));
-  the payload operates strictly read-only (`Off`/`Inventory`/`RecoveryAssessment`/
-  `Compare`/`VerifyLifecycle`) with `CandidateListOnly` coverage and
-  `EvidenceSnapshotOnly` recovery assessment. Server-side enrollment records, TPM
-  state, and tenant device objects are never changed.
+- **Nothing runs automatically at first boot (R06).** The payload is unsigned and no
+  `ExecutionPolicy` override is used, so `specialize`, `SetupComplete.cmd` and first
+  logon are all `DeferredBlocked`. Post-setup verification is an operator step
+  (`Verify-AfterSetup.cmd`, then `-VerificationEvidencePath`); if nobody runs it,
+  nothing is verified on the target.
+- **Verification proves presence, not enforcement.** The evidence folder is unsigned,
+  `HKCU` rows reflect the account that ran the collector, and a key `reg.exe` cannot
+  export while others succeed is counted as a failure. Some target policies block
+  `reg.exe`; the verdict is then `Incomplete`, never a pass.
+- **Images staged by 1.0.0 keep their auto-run entries** until removed or re-serviced
+  from a clean source; re-staging reports them in `legacy_auto_run`. Their limits still
+  apply: the chained `SetupComplete.cmd` runs as SYSTEM and is disabled on OEM-keyed
+  editions other than Enterprise/Server (`SETUPCOMPLETE-RUNTIME-004`), and the opt-in
+  first-logon task XML was never registered in TaskCache
+  (`OFFLINE-TASK-REGISTRATION-UNVERIFIED`).
+
+- **NVRAM observation is a named-candidate list, not an enumeration.** The payload does not
+  call the undocumented `ntdll!NtEnumerateSystemEnvironmentValuesEx` (the spec text writes it
+  singular, `NtEnumerateSystemEnvironmentValueEx`; claim `NVRAM-ENUM-NT-001`). It queries the
+  catalogued names with `GetFirmwareEnvironmentVariableExW`, reads the Secure Boot subset with
+  `Get-SecureBootUEFI` and boot entries with `bcdedit /enum firmware`. Anything outside those
+  lists is never observed, and absence is reported only for a queried name.
+- **The zero-length delete mechanism is documented but unused (`NVRAM-DELETE-DOC-008`, upgrading
+  `NVRAM-DELETE-ZERO-005`).**
+  Vendor and phnt documentation describe deleting a variable by writing it with zero length.
+  Since 1.0.0 (v8.0.0 `SAFE-03`) automated firmware writes, deletes, flashing and boot repair are
+  retired (see [`docs/firmware-v5-migration-and-lifecycle.md`](firmware-v5-migration-and-lifecycle.md));
+  the payload is strictly read-only (`Off`/`Inventory`/`RecoveryAssessment`/`Compare`/
+  `VerifyLifecycle`) with `EvidenceSnapshotOnly` recovery assessment. Server-side enrollment
+  records, TPM state and tenant device objects are never changed.
 - **Autopilot device preparation association outlives local cleanup (added 2026-12-15,
   `APDP-ASSOC-PERSIST-009`, SOURCED).** Device association stores tenant affinity in the
   Device Link UEFI namespace `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` (four variables),
@@ -401,10 +390,10 @@ the runbook, and the research matrix. It does not certify production readiness.
 
 ## Component-class registry coverage (added 2026-12-19)
 
-`state/COVERAGE.json` records the coverage truth for `catalog/classes.json`: **all 35
-classes (C01..C35) are `not-enumerable`** in this repository's environment. No Windows
-host, DISM or mounted image exists in the sandbox (capability probe:
-`state/PLATFORM.md`), so no enumeration query for any class has executed and every
+`state/COVERAGE.json` records the coverage truth for `catalog/classes.json`: **all 36
+classes (C01..C36) are `not-enumerable`** for any real image. The WS2 class sweep
+evaluates them per run and CI exercises it on a synthetic image, but no real image has
+been enumerated (capability probe: `state/PLATFORM.md`), so every repository
 `member_count` is null with empty `disposition_counts`. Consequences an operator must
 not blur: (a) absence of a class's residue in any report here would be unproven, not
 proven clean; (b) `Disposition` values in the registry are reviewed defaults with

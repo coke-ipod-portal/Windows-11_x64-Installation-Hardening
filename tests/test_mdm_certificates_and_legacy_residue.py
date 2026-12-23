@@ -35,7 +35,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-1.0.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-2.0.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 README = ROOT / 'README.md'
 PREVIEW_TERMINAL = "Preview only: no log, backup, directory, mount or registry writes."
@@ -150,10 +150,10 @@ class CertificateWriterContract(unittest.TestCase):
     def test_exact_four_roots_and_two_issuers(self):
         block = _cert_block()
         for root in (
-            r"Microsoft\\SystemCertificates\\My\\Certificates",
-            r"Microsoft\\SystemCertificates\\CA\\Certificates",
-            r"Policies\\Microsoft\\SystemCertificates\\My\\Certificates",
-            r"Policies\\Microsoft\\SystemCertificates\\CA\\Certificates",
+            r"Microsoft\SystemCertificates\My\Certificates",
+            r"Microsoft\SystemCertificates\CA\Certificates",
+            r"Policies\Microsoft\SystemCertificates\My\Certificates",
+            r"Policies\Microsoft\SystemCertificates\CA\Certificates",
         ):
             self.assertIn(root, block, root)
         self.assertIn(
@@ -195,12 +195,12 @@ class CertificateWriterContract(unittest.TestCase):
         deletes = re.findall(r"@\('DELETE'.*?'/f'\)", block)
         self.assertGreaterEqual(len(deletes), 1)
         for call in deletes:
-            self.assertIn(r"$($mdmCertTarget.root)\\$($mdmCertTarget.entry)", call,
+            self.assertIn(r"$($mdmCertTarget.root)\$($mdmCertTarget.entry)", call,
                           "unscoped certificate DELETE: %s" % call)
         # Negative controls: no store root and no bare root-path DELETE.
         for root in (
-            r"Microsoft\\SystemCertificates\\My\\Certificates",
-            r"Policies\\Microsoft\\SystemCertificates\\CA\\Certificates",
+            r"Microsoft\SystemCertificates\My\Certificates",
+            r"Policies\Microsoft\SystemCertificates\CA\Certificates",
         ):
             self.assertNotIn('"%s", \'/f\'' % root, block, root)
             self.assertNotIn("'%s', '/f'" % root, block, root)
@@ -228,10 +228,10 @@ class CertificateWriterContract(unittest.TestCase):
 class LegacyResidueContract(unittest.TestCase):
     def test_three_targets_present(self):
         block = _legacy_block()
-        self.assertIn(r"$legacyOnlinePath = 'Microsoft\\OnlineManagement'", block)
+        self.assertIn(r"$legacyOnlinePath = 'Microsoft\OnlineManagement'", block)
         self.assertIn(
             r"$legacyProductPath = "
-            r"'Classes\\Installer\\Products\\6985F0077D3EEB44AB6849B5D7913E95'",
+            r"'Classes\Installer\Products\6985F0077D3EEB44AB6849B5D7913E95'",
             block)
         self.assertIn("MmpcEnrollmentFlag", block)
         self.assertIn("$legacyValueTargets.Add(", block)

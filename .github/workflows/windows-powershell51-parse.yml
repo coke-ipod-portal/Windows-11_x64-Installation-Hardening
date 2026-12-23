@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned; verify tag before bumping)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (pinned; verify tag before bumping)
       - name: Validate durable state and claims CSV
         run: python3 tools/validate_state.py
       - name: Run the malformed-state negative controls
@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned; verify tag before bumping)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (pinned; verify tag before bumping)
       - name: Run portable state and source-contract tests
         run: python3 -m unittest discover -s tests -v
 
@@ -47,7 +47,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned; verify tag before bumping)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (pinned; verify tag before bumping)
       - name: Parse product script and run malformed-syntax negative control
         shell: powershell
         run: |
@@ -96,7 +96,7 @@ jobs:
             $hadActionsMarker = Test-Path env:GITHUB_ACTIONS
             if ($hadActionsMarker) { Remove-Item env:GITHUB_ACTIONS }
             try {
-              $result = Invoke-Pester -Path @('tests/WS2.Remediation.Tests.ps1', 'tests/WIM-Servicer.DotSource.Tests.ps1', 'tests/FirstBootPayload.Tests.ps1') -Output Detailed -PassThru
+              $result = Invoke-Pester -Path @('tests/WS2.Remediation.Tests.ps1', 'tests/WIM-Servicer.DotSource.Tests.ps1', 'tests/FirstBootPayload.Tests.ps1', 'tests/VerificationKit.Tests.ps1', 'tests/SnapshotComparison.Tests.ps1', 'tests/ImageLinkGuards.Tests.ps1', 'tests/WS2.ClassSweep.Tests.ps1', 'tests/WS2.Approval.Tests.ps1') -Output Detailed -PassThru
             }
             finally {
               if ($hadActionsMarker) { $env:GITHUB_ACTIONS = 'true' }
@@ -105,6 +105,8 @@ jobs:
             }
             $failed = @($result.Failed)
             Write-Host ('Pester: {0} passed, {1} failed, {2} skipped, {3} failed containers, {4} failed blocks, result={5}.' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount, $result.FailedContainersCount, $result.FailedBlocksCount, $result.Result)
+            # A notice annotation stays readable through the API when job logs are not.
+            Write-Host ('::notice title=Pester::{0} passed, {1} failed, {2} skipped, result={3}' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount, $result.Result)
             if ($result.FailedCount -gt 0 -or $failed.Count -gt 0 -or $result.FailedContainersCount -gt 0 -or $result.FailedBlocksCount -gt 0 -or $result.Result -ne 'Passed') {
               # A BeforeAll/BeforeEach failure is reported as every test failing with no
               # ErrorRecord of its own; the real cause lives on the container/block. Emit
@@ -122,7 +124,15 @@ jobs:
                   }
                 }
               }
-              $details = @($scopeDetails)
+              # A failed test keeps a reference to its block, which holds a BeforeAll
+              # error even when the loop above finds none. Put it first: annotations
+              # are truncated at 4 KB.
+              $blockErrors = @(foreach ($f in $failed) {
+                  if ($f.Block -and $f.Block.ErrorRecord -and @($f.Block.ErrorRecord).Count -gt 0) {
+                    'BLOCK {0} => {1}' -f $f.Block.Name, ((@($f.Block.ErrorRecord) | ForEach-Object { '{0} @ {1}' -f $_.Exception.Message, $_.ScriptStackTrace }) -join ' ;; ')
+                  }
+                }) | Select-Object -Unique
+              $details = @(@($blockErrors) + @($scopeDetails) | Where-Object { $_ })
               if ($details.Count -eq 0) {
                 $details = @(foreach ($f in $failed) {
                   $message = ($f.ErrorRecord | Out-String).Trim()
@@ -150,10 +160,10 @@ jobs:
       - name: WS2 CLI end-to-end exit-code smoke (review P4-13)
         shell: powershell
         run: |
-          # Runs the real script CLI per WS2 phase with -WhatIf and every WS2
-          # parameter as a child process, asserting the documented exit codes
-          # (0 for previews, 10 for parameter refusals, nonzero for WS1-only
-          # parameters on a WS2 invocation). See tests/ws2-cli-smoke.ps1.
+          # Runs the real script CLI as a child process against placeholder files
+          # and asserts the documented exit codes: previews, parameter refusals
+          # and the gates that refuse before anything is copied.
+          # See tests/ws2-cli-smoke.ps1.
           try {
             .\tests\ws2-cli-smoke.ps1
             # The smoke asserts per-case child exit codes itself and throws on
@@ -164,6 +174,21 @@ jobs:
             $diagnostic = $_ | Out-String
             $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Output "::error title=WS2 CLI smoke failure::$annotation"
+            exit 1
+          }
+      - name: WS2 servicing transaction end to end on a synthetic image
+        timeout-minutes: 20
+        shell: powershell
+        run: |
+          # Real DISM mount/commit/discard and reg.exe load/unload on a small
+          # hand-made WIM. Mechanics only: the image is not Windows.
+          try {
+            .\tests\ws2-transaction-e2e.ps1
+            $global:LASTEXITCODE = 0
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=WS2 transaction end-to-end failure::$annotation"
             exit 1
           }
       - name: Verify preview leaves synthetic fixture unchanged
@@ -229,7 +254,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned; verify tag before bumping)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (pinned; verify tag before bumping)
       - name: PSScriptAnalyzer under pwsh (PSUseCompatibleSyntax 5.1 target)
         shell: pwsh
         run: |
@@ -257,7 +282,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned; verify tag before bumping)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (pinned; verify tag before bumping)
       - name: R5b independent hive verification (regipy parses a reg.exe-exported .hiv)
         shell: powershell
         run: |

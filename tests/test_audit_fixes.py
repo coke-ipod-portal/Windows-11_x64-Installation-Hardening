@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 PARSE_WS2 = ROOT / "tests" / "parse-ws2-powershell51.ps1"
 
 
@@ -54,7 +54,7 @@ class TestAuditFixes(unittest.TestCase):
 
     def test_tier_b_params_scoped_to_offline_image_parameterset(self) -> None:
         param_block = self.src[: self.src.find("\n)\n\nSet-StrictMode -Version Latest")]
-        for name in ("StageFirstBootPayload", "NvramMode", "StageFirstLogonTask"):
+        for name in ("StageFirstBootPayload", "NvramMode"):
             with self.subTest(param=name):
                 m = re.search(
                     rf"\[Parameter\([^\]]*ParameterSetName = 'OfflineImage'[^\]]*\)\]\s*(?:\[[^\]]+\]\s*)*\${name}\b",
@@ -65,7 +65,8 @@ class TestAuditFixes(unittest.TestCase):
     def test_nested_ws2_emit_contract_and_risk_gate_wiring(self) -> None:
         fn = _extract_top_level_fn(self.src, "Invoke-Ws1NestedWs2Phases")
         self.assertNotIn("$emit.chain", fn)
-        self.assertIn("$emit.SetupCompleteAction", fn)
+        self.assertNotIn("SetupCompleteAction", fn)
+        self.assertIn("auto-run DeferredBlocked", fn)
         self.assertIn("Result -eq 'Declined'", fn)
         self.assertIn("Result -eq 'AlreadyStaged'", fn)
         self.assertIn("OfflineRecoverySourceAvailable", fn)
@@ -83,13 +84,18 @@ class TestAuditFixes(unittest.TestCase):
         self.assertNotIn("[System.IO.File]::WriteAllText(", fn)
         self.assertIn("[System.IO.FileMode]::CreateNew", fn)
         self.assertEqual(fn.count("Refusing to overwrite existing evidence file:"), 3)
-        # ImageRoot normalized consistently with TrimEnd('\').
-        self.assertIn("[System.IO.Path]::GetFullPath($ImageRoot).TrimEnd('\\')", fn)
-        # Plan validation precedes hive mounting.
-        plan_pos = fn.find("if ($actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant())")
-        mount_pos = fn.find("Mount-OfflineHive -HiveName $script:SystemHiveName")
-        self.assertGreater(plan_pos, 0)
-        self.assertGreater(mount_pos, plan_pos, "PlanPath/PlanHash checks must run before Mount-OfflineHive")
+        # The runner is handed a mounted image and a verified plan: it never
+        # mounts or loads a hive itself (spec 3.4).
+        for token in ("Mount-OfflineHive", "Dismount-OfflineHive", "/Mount-Image", "/Unmount-Image"):
+            self.assertNotIn(token, fn)
+        # Plan validation precedes the working copy, the mount and hive loading.
+        owner = _extract_top_level_fn(self.src, "Invoke-WS2ImageTransaction")
+        gate = _extract_top_level_fn(self.src, "Read-WS2ReviewedPlan")
+        self.assertIn("if ($actualPlanHash.ToLowerInvariant() -ne $PlanHash.ToLowerInvariant())", gate)
+        plan_pos = owner.find("Read-WS2ReviewedPlan -PlanPath")
+        copy_pos = owner.find("[System.IO.File]::Copy($source, $working, $false)")
+        mount_pos = owner.find("Mount-OfflineHive -HiveName $script:SystemHiveName")
+        self.assertTrue(0 < plan_pos < copy_pos < mount_pos)
         # Verify skips the 11 expensive inventories.
         self.assertIn("if ($Phase -in @('Inventory', 'Plan', 'Apply')) {", fn)
         # Apply counts only ShouldProcess-approved writes and records prior value snapshot.
@@ -99,7 +105,7 @@ class TestAuditFixes(unittest.TestCase):
         # Function returns exit code instead of calling exit directly.
         self.assertIsNone(re.search(r"(?m)^\s*exit\b", fn))
         self.assertIn("return $phaseExitCode", fn)
-        self.assertIn("$ws2Exit = Invoke-WS2OfflineRemediation -BoundParameters $offlineParameters @offlineParameters", self.src[self.main_at :])
+        self.assertIn("$ws2Exit = Invoke-WS2ImageTransaction -BoundParameters $offlineParameters", self.src[self.main_at :])
         self.assertIn("exit ([int]$ws2Exit)", self.src[self.main_at :])
 
     def test_pe_header_reader_checks_stream_bounds(self) -> None:
@@ -116,16 +122,17 @@ class TestAuditFixes(unittest.TestCase):
         self.assertIn("$script:SourceRecoveryVerified = $nestedRecoveryOk", self.src[self.main_at :])
         self.assertIn("if ($null -ne $script:SourceRecoveryVerified)", self.src[self.main_at :])
 
-    def test_nvram_readonly_v8_and_payload_self_cleanup_and_w3_report(self) -> None:
+    def test_nvram_readonly_v8_and_payload_without_self_cleanup(self) -> None:
         fn = _extract_top_level_fn(self.src, "New-WimServicerFirstBootPayload")
         self.assertIn("function Invoke-NvramInventoryStep {", fn)
         self.assertIn("CandidateListOnly", fn)
         self.assertIn("DoNotCollect", fn)
         self.assertNotIn("SetFirmwareEnvironmentVariableEx(", fn)
         self.assertNotIn("NtEnumerateSystemEnvironmentValuesEx(", fn)
-        self.assertIn("if ($failedCount -eq 0 -and $timeoutCount -eq 0)", fn)
-        self.assertIn("self-cleanup skipped: retaining payload/config for diagnostics", fn)
-        self.assertIn("$reportedW3 = [string]$cfg.windows.w3_first_logon", fn)
+        # Operator-run payload: it never deletes itself or the config the collector needs.
+        self.assertNotIn("Invoke-PayloadSelfCleanup", fn)
+        self.assertNotIn("[System.IO.File]::Delete(", fn)
+        self.assertIn("auto_run             = 'DeferredBlocked'", fn)
 
     def test_parse_ws2_negative_control_preserves_bom_and_drops_real_marker(self) -> None:
         text = _read_utf8(PARSE_WS2)

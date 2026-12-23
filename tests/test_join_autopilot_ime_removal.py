@@ -37,10 +37,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-1.0.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-2.0.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 B1 = chr(92)            # one backslash
-B2 = chr(92) * 2        # two backslashes (script literal convention)
+B2 = chr(92)            # one backslash (registry and file paths are passed as written)
 
 JOIN_START = "# --- Opt-in device join identity removal"
 AP_START = "# --- Opt-in Autopilot profile residue removal"
@@ -305,7 +305,7 @@ class NegativeControls(unittest.TestCase):
 
     def test_doctored_reparse_guard_is_detected(self):
         block = _ime_block()
-        guard = 'if (($imeChild.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {'
+        guard = 'if (Test-LinkReparsePoint -Item $imeChild) {'
         self.assertIn(guard, block)
         doctored = block.replace(guard, 'if ($false) {', 1)
         self.assertNotEqual(doctored, block)

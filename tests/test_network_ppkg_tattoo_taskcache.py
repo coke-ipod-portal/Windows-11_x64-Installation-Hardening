@@ -42,7 +42,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-1.0.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-2.0.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 B1 = chr(92)            # one backslash
 B2 = chr(92) * 2        # two backslashes (script literal convention)
@@ -180,6 +180,11 @@ class NetworkResidueBlockContract(unittest.TestCase):
         self.assertIn("Users" + B1 + "' + [string]$nrUserDir.Name + '" + B1 + "AppData", block)
         self.assertNotIn('_hiddenPbk', block)
 
+    def test_phonebook_walk_expects_folders_then_a_file(self):
+        # An earlier walk treated the first folder as missing, so no phonebook
+        # was ever removed.
+        self.assertIn("$nrPartItem.PSIsContainer -ne ($nrRemaining -gt 0)", _nr_block())
+
     def test_proxy_values_never_written(self):
         block = _nr_block()
         for token in ('WinHttpSettings', 'ProxyServer', 'ProxyOverride',
@@ -295,7 +300,13 @@ class EnrollmentTaskCacheBlockContract(unittest.TestCase):
         block = _tc_block()
         self.assertIn("'Microsoft" + B1 + "Windows NT" + B1 + "CurrentVersion" + B1 + "Schedule" + B1 + "TaskCache" + B1 + "Tree" + B1 + "Microsoft" + B1 + "Windows'", block)
         self.assertIn("$tcSubName -eq 'EnterpriseMgmt' -or $tcSubName -eq 'EnterpriseMgmtNonCritical'", block)
-        self.assertIn("'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'", block)
+        pattern = re.search(r"\$tcGuidPattern = '([^']+)'", block).group(1)
+        guid = "1D1D1D1D-0000-4000-8000-000000000002"
+        # Windows stores "{GUID}"; the Tasks key has the same name.
+        self.assertRegex("{" + guid + "}", pattern)
+        self.assertRegex(guid.lower(), pattern)
+        for bad in ("{" + guid, guid + "}", guid + "\\..\\x", ""):
+            self.assertNotRegex(bad, pattern)
         self.assertIn("Schedule" + B1 + "TaskCache" + B1 + "Tasks" + B1 + "' + $tcId", block)
 
     def test_ids_collected_before_any_delete(self):
@@ -303,7 +314,7 @@ class EnrollmentTaskCacheBlockContract(unittest.TestCase):
         idwalk = block.find('$tcIdQueue')
         idcheck = block.find('$tcTaskKey = (')
         snap = block.find('WriteAllText($tcSnapshotPath')
-        dele = block.find("reg.exe DELETE enrollment TaskCache target")
+        dele = block.find("Delete enrollment TaskCache target")
         self.assertTrue(0 <= idwalk < idcheck < snap < dele, (idwalk, idcheck, snap, dele))
 
     def test_xml_files_never_written_here(self):
@@ -324,6 +335,48 @@ class EnrollmentTaskCacheBlockContract(unittest.TestCase):
     def test_manifest_record_carries_claims_and_catalogue_id(self):
         self.assertIn("catalogue_id = 'ENROLLMENT-TASK-CACHE-REMOVE'", SRC)
         self.assertIn("claims      = @('TASKCACHE-STRUCT-001')", SRC)
+
+
+class AclProtectedDeleteContract(unittest.TestCase):
+    """Remove-OfflineRegistrySubtree: reg.exe is refused on TaskCache keys."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.helper = _slice("function Remove-OfflineRegistrySubtree {",
+                            "function Get-OfflineServiceInventory {")
+
+    def test_task_cache_targets_use_it(self):
+        self.assertIn("Remove-OfflineRegistrySubtree -HiveName ([string]$tcTarget.Hive) "
+                      "-KeyPath ([string]$tcTarget.Key)", _tc_block())
+
+    def test_only_hives_loaded_by_this_run(self):
+        self.assertIn("if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne "
+                      "$script:SoftwareHiveName) { throw", self.helper)
+        self.assertLess(self.helper.find("throw"), self.helper.find("::DeleteTree("))
+
+    def test_respects_the_dacl(self):
+        # Delete and read rights only, which Windows grants on TaskCache keys.
+        self.assertIn("DeleteAndRead = 0x10000 | 0x8 | QueryValue", self.helper)
+        for bypass in ("SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege",
+                       "SetAccessControl", "Set-Acl", "RegSetKeySecurity", "$script:RegExe"):
+            self.assertNotIn(bypass, self.helper)
+
+    def test_registry_links_are_refused_before_anything_is_deleted(self):
+        self.assertIn("RegOpenKeyExW(LocalMachine, path, 8, access, out key)", self.helper)
+        self.assertIn("is a registry link; it is never followed.", self.helper)
+        delete = self.helper[self.helper.find("private static void Delete(string path)"):]
+        self.assertLess(delete.find("Open(path, DeleteAndRead)"), delete.find("NtDeleteKey(key)"))
+
+    def test_registry_keys_with_spaces_are_quoted_for_reg_exe(self):
+        for hive_key in ("$joinTarget.Hive)\\$([string]$joinTarget.Key)",
+                         "$nrTarget.Hive)\\$([string]$nrTarget.Key)"):
+            self.assertIn('"`"HKLM\\$([string]' + hive_key + '`""', SRC)
+        self.assertNotIn('"/Image:$($script:MountDirPath)"', SRC)
+
+    def test_task_ids_tolerate_a_trailing_nul_and_block_other_shapes(self):
+        block = _tc_block()
+        self.assertIn("$tcIdData = ([string]$tcValue.Data).TrimEnd([char]0)", block)
+        self.assertIn("unrecognized Id value; its Tasks entry cannot be linked", block)
 
 
 class NegativeControls(unittest.TestCase):
@@ -352,7 +405,7 @@ class NegativeControls(unittest.TestCase):
 
     def test_doctored_reparse_guard_is_detected(self):
         block = _nr_block()
-        guard = 'if (($nrPartItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {'
+        guard = 'if (Test-LinkReparsePoint -Item $nrPartItem) {'
         self.assertGreaterEqual(block.count(guard), 1)
         doctored = block.replace(guard, 'if ($false) {')
         self.assertNotEqual(doctored, block)

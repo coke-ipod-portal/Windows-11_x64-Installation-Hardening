@@ -1,7 +1,7 @@
 """Spec section 24.7 propagation invariants 2, 3, 5 and 7 (portable, R0).
 
 Invariant 2 (exit-code reachability): the README exit-code tables and every
-executable exit path in WIM-Servicer-1.0.0.ps1 agree bidirectionally - the WS1
+executable exit path in WIM-Servicer-2.0.0.ps1 agree bidirectionally - the WS1
 table documents exactly the binary values the WS1 paths assign/exit, the WS2
 table documents exactly the ``$ExitCode`` hashtable, every numeric exit value
 anywhere in the file stays inside the two tables, every documented WS2 code is
@@ -48,7 +48,7 @@ COVERAGE = ROOT / "state" / "COVERAGE.json"
 WS2_MATRIX = ROOT / "docs" / "ws2-artifact-matrix.md"
 GOAL_MATRIX = ROOT / "docs" / "research-and-coverage-matrix.md"
 
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 README = ROOT / "README.md"
 SAFETY_HEADING = "## Safety contracts (both workstreams)"
 
@@ -152,14 +152,32 @@ def readme_exit_tables():
     ws1 = _readme_exit_region(
         "## Exit codes\n", r"(?m)^### WS2 phases\s*$")
     ws2 = _readme_exit_region(
-        "### WS2 phases\n", r"(?m)^##\s+\S")
+        "### WS2 phases\n", r"(?m)^(?:## |### Verification evaluation)")
     return ws1, ws2
+
+
+def readme_verification_exit_table():
+    return _readme_exit_region("### Verification evaluation\n", r"(?m)^(?:## |### Snapshot comparison)")
+
+
+def readme_comparison_exit_table():
+    return _readme_exit_region("### Snapshot comparison\n", r"(?m)^## ")
+
+
+def split_verification_dispatch(text):
+    """(product text without the read-only host dispatches, verification block,
+    snapshot-comparison block)."""
+    start = text.index("    if ($PSCmdlet.ParameterSetName -eq 'VerificationEvidence') {")
+    middle = text.index("    if ($PSCmdlet.ParameterSetName -eq 'SnapshotComparison') {", start)
+    end = text.index("    if ($PSCmdlet.ParameterSetName -eq 'OfflineRemediation') {", middle)
+    return text[:start] + text[end:], text[start:middle], text[middle:end]
 
 
 def product_exit_facts():
     """Every executable exit-code fact extracted from the product script."""
-    text = PRODUCT.read_text(encoding="utf-8-sig")
-    facts = {}
+    text, verification, comparison = split_verification_dispatch(PRODUCT.read_text(encoding="utf-8-sig"))
+    facts = {"verification_exits": {int(c) for c in re.findall(r"\bexit\s+(\d+)\b", verification)},
+             "comparison_exits": {int(c) for c in re.findall(r"\bexit\s+(\d+)\b", comparison)}}
     table_block = re.search(r"\$ExitCode = @\{(.*?)\}", text, re.S)
     facts["ws2_table"] = {
         key: int(value)
@@ -489,6 +507,10 @@ class Invariant2ExitCodeReachability(unittest.TestCase):
         self.assertEqual(ws1_table, {0, 1})
         self.assertEqual(ws2_table, {0, 10, 11, 12, 13, 14, 15, 16, 17, 18})
         assert_exit_code_contract(ws1_table, ws2_table, product_exit_facts())
+        self.assertEqual(readme_verification_exit_table(), {0, 1, 2, 10})
+        self.assertEqual(product_exit_facts()["verification_exits"], {0, 1, 2, 10})
+        self.assertEqual(readme_comparison_exit_table(), {0, 10})
+        self.assertEqual(product_exit_facts()["comparison_exits"], {0, 10})
 
     def test_negative_control_bogus_readme_row_is_detected(self):
         ws1_table, ws2_table = readme_exit_tables()

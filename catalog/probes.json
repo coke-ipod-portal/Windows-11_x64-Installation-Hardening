@@ -1,0 +1,202 @@
+{
+  "schema": "probes/1",
+  "description": "How the WS2 Inventory class sweep evaluates each locator declared in catalog/classes.json. Read-only. A locator without probes names why it is not observed offline.",
+  "classes": [
+    {"Id": "C01", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CDJ\\AAD\\*", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\CDJ\\AAD", "Anchor": true, "IdentifyData": ["TenantId"]}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\CDJ\\AAD", "ValueNames": true, "Redact": true, "Anchor": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin\\JoinInfo", "ValueNames": true, "IdentifyData": ["TenantId"], "Redact": true, "Anchor": true}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin\\TenantInfo", "ValueNames": true, "Redact": true, "Anchor": true}, {"Kind": "Values", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin"}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\WorkplaceJoin", "Depth": 2, "Redact": true}]},
+      {"Locator": "<controlset>\\Control\\CloudDomainJoin\\JoinInfo\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Control\\CloudDomainJoin\\JoinInfo", "ValueNames": true, "IdentifyData": ["TenantId"], "Redact": true, "Anchor": true}]},
+      {"Locator": "<controlset>\\Control\\CloudDomainJoin\\TenantInfo\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Control\\CloudDomainJoin\\TenantInfo", "ValueNames": true, "Redact": true, "Anchor": true}]}
+    ]},
+    {"Id": "C02", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\Enrollments\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Enrollments", "Values": ["EnrollmentState", "EnrollmentType"], "Present": ["ProviderID", "UPN"], "IdentifyData": ["AADTenantID"], "AnchorEquals": {"ProviderID": "MS DM Server"}, "AnchorValues": ["UPN"], "WeakAnchor": {"Value": "EnrollmentState", "Is": 1, "Present": "ProviderID"}, "AnchorName": "^\\{?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\}?$", "Redact": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Enrollments\\Status", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Enrollments\\Status", "Redact": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Enrollments\\Overridden", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Enrollments\\Overridden", "Redact": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Provisioning\\OMADM\\Accounts\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Provisioning\\OMADM\\Accounts", "Redact": true, "Anchor": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\EnterpriseResourceManager\\Tracked\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\EnterpriseResourceManager\\Tracked", "Redact": true}]}
+    ]},
+    {"Id": "C03", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\*", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Microsoft\\PolicyManager\\current\\device", "Depth": 2}]},
+      {"Locator": "SOFTWARE\\Microsoft\\PolicyManager\\providers\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\PolicyManager\\providers", "Redact": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\PolicyManager\\AdmxInstalled\\Providers\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\PolicyManager\\AdmxInstalled\\Providers", "Redact": true}]}
+    ]},
+    {"Id": "C04", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\Provisioning\\AutopilotSettings\\*", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Microsoft\\Provisioning\\AutopilotSettings", "IdentifyData": ["*"]}, {"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Microsoft\\Provisioning\\AutopilotSettings", "Depth": 2}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Provisioning\\Diagnostics\\AutoPilot", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Microsoft\\Provisioning\\Diagnostics\\AutoPilot", "IdentifyData": ["*"]}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\Autopilot\\EnrollmentStatusTracking\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\Autopilot\\EnrollmentStatusTracking", "Depth": 2, "Redact": true}]},
+      {"Locator": "Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json", "Probes": [{"Kind": "File", "Path": "Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json"}]}
+    ]},
+    {"Id": "C05", "Locators": [
+      {"Locator": "ProgramData\\Microsoft\\Provisioning\\*.ppkg", "Probes": [{"Kind": "Files", "Path": "ProgramData\\Microsoft\\Provisioning", "Filter": "*.ppkg", "Redact": true}]},
+      {"Locator": "ProgramData\\Microsoft\\Provisioning\\Packages\\*.ppkg", "Probes": [{"Kind": "Files", "Path": "ProgramData\\Microsoft\\Provisioning\\Packages", "Filter": "*.ppkg", "Redact": true}]},
+      {"Locator": "Windows\\Provisioning\\Packages\\*.ppkg", "Probes": [{"Kind": "Files", "Path": "Windows\\Provisioning\\Packages", "Filter": "*.ppkg", "Redact": true}]},
+      {"Locator": "Recovery\\Customizations\\*.ppkg", "Probes": [{"Kind": "Files", "Path": "Recovery\\Customizations", "Filter": "*.ppkg", "Redact": true}]}
+    ]},
+    {"Id": "C06", "Notes": ["TaskCache registrations are read from the SOFTWARE hive; a task file without its registration (or the reverse) is not reconciled."], "Locators": [
+      {"Locator": "Windows\\System32\\Tasks\\Microsoft\\Windows\\EnterpriseMgmt\\*", "Probes": [{"Kind": "Tasks", "Under": "Microsoft\\Windows\\EnterpriseMgmt\\"}]},
+      {"Locator": "Windows\\System32\\Tasks\\Microsoft\\Windows\\EnterpriseMgmtNonCritical\\*", "Probes": [{"Kind": "Tasks", "Under": "Microsoft\\Windows\\EnterpriseMgmtNonCritical\\"}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmt\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tree\\Microsoft\\Windows\\EnterpriseMgmt", "Depth": 3, "Values": ["Id", "Index"], "Present": ["SD"], "Redact": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tasks\\{GUID}", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tasks", "Where": {"Value": "Path", "Prefix": "\\Microsoft\\Windows\\EnterpriseMgmt"}, "Values": ["Path"], "Present": ["Actions", "Triggers"], "Redact": true}]}
+    ]},
+    {"Id": "C07", "Locators": [
+      {"Locator": "Windows\\System32\\Tasks\\* (whole tree outside Microsoft\\Windows inbox paths)", "Probes": [{"Kind": "Tasks", "NotUnder": "Microsoft\\Windows\\"}]}
+    ]},
+    {"Id": "C08", "Notes": ["The publisher of a service binary is not verified."], "Locators": [
+      {"Locator": "<controlset>\\Services\\* (ImagePath, Start, ServiceDll, DependOnService)", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Services", "Where": {"Value": "Type", "NotIn": [1, 2]}, "Values": ["Start", "Type", "ImagePath", "DependOnService"], "ProtectBootStart": true, "Child": {"Key": "Parameters", "Value": "ServiceDll", "As": "ServiceDll"}}]}
+    ]},
+    {"Id": "C09", "Notes": ["The publisher of a driver binary is not verified."], "Locators": [
+      {"Locator": "<controlset>\\Services type 1/2 driver services", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Services", "Where": {"Value": "Type", "In": [1, 2]}, "Values": ["Start", "Type", "ImagePath", "DependOnService"], "ProtectBootStart": true}]},
+      {"Locator": "Windows\\System32\\DriverStore\\FileRepository\\*", "Probes": [{"Kind": "Directories", "Path": "Windows\\System32\\DriverStore\\FileRepository"}]}
+    ]},
+    {"Id": "C10", "Notes": ["Frameworks and other dependencies are not listed as provisioned packages."], "Locators": [
+      {"Locator": "DISM /Image:<mount> /Get-ProvisionedAppxPackages", "Probes": [{"Kind": "Appx"}]},
+      {"Locator": "offline AppRepository", "Probes": [{"Kind": "Files", "Path": "ProgramData\\Microsoft\\Windows\\AppRepository", "Filter": "*.xml"}]},
+      {"Locator": "offline StateRepository", "Probes": [{"Kind": "File", "Path": "ProgramData\\Microsoft\\Windows\\AppRepository\\StateRepository-Machine.srd"}]}
+    ]},
+    {"Id": "C11", "Locators": [
+      {"Locator": "ProgramData\\Microsoft\\Windows\\AppRepository\\*", "Probes": [{"Kind": "Files", "Path": "ProgramData\\Microsoft\\Windows\\AppRepository"}, {"Kind": "Directories", "Path": "ProgramData\\Microsoft\\Windows\\AppRepository"}]},
+      {"Locator": "per-profile AppxManifest and registration state under Users\\*", "Probes": [{"Kind": "ProfileDirectories", "Path": "AppData\\Local\\Packages"}]}
+    ]},
+    {"Id": "C12", "Notes": ["Package types come from the provisioned listing and AppxManifest.xml; dependency edges are not resolved."], "Locators": [
+      {"Locator": "framework, resource, bundle, optional and main package families as classified from C10 records", "Probes": [{"Kind": "AppxTypes"}]}
+    ]},
+    {"Id": "C13", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\Uninstall", "Values": ["DisplayName", "Publisher", "DisplayVersion", "InstallDate", "InstallLocation"]}]},
+      {"Locator": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall", "Values": ["DisplayName", "Publisher", "DisplayVersion", "InstallDate", "InstallLocation"]}]},
+      {"Locator": "install directories referenced by those rows", "Probes": [{"Kind": "InstallDirectories"}]}
+    ]},
+    {"Id": "C14", "Locators": [
+      {"Locator": "SOFTWARE\\Classes\\*\\URL Protocol", "Probes": [{"Kind": "ClassKeys", "Require": "URL Protocol"}]},
+      {"Locator": "SOFTWARE\\Classes\\*\\shell\\open\\command", "Probes": [{"Kind": "ClassKeys", "Require": "shell\\open\\command"}]},
+      {"Locator": "SOFTWARE\\RegisteredApplications", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "RegisteredApplications"}]},
+      {"Locator": "Software\\Classes in the loaded Default User NTUSER.DAT (per-user mirror)", "Gap": "the Default User hive is not loaded by WS2"}
+    ]},
+    {"Id": "C15", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows (AppInit_DLLs)", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\Windows", "Names": ["AppInit_DLLs", "LoadAppInit_DLLs", "RequireSignedAppInit_DLLs"], "Data": ["AppInit_DLLs", "LoadAppInit_DLLs", "RequireSignedAppInit_DLLs"]}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options", "Values": ["Debugger", "GlobalFlag", "VerifierDlls"]}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Notify", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Notify"}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Browser Helper Objects", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\Explorer\\Browser Helper Objects"}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ShellServiceObjectDelayLoad", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\ShellServiceObjectDelayLoad", "Data": ["*"]}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ShellIconOverlayIdentifiers", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\Explorer\\ShellIconOverlayIdentifiers"}]},
+      {"Locator": "SOFTWARE\\Classes\\*\\shellex\\ContextMenuHandlers\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\*\\shellex\\ContextMenuHandlers"}]},
+      {"Locator": "SOFTWARE\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers"}]},
+      {"Locator": "SOFTWARE\\Classes\\Directory\\shellex\\ContextMenuHandlers\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\Directory\\shellex\\ContextMenuHandlers"}]},
+      {"Locator": "SOFTWARE\\Classes\\Folder\\shellex\\ContextMenuHandlers\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\Folder\\shellex\\ContextMenuHandlers"}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\App Paths"}]}
+    ]},
+    {"Id": "C16", "Locators": [
+      {"Locator": "SOFTWARE\\Classes\\Applications", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\Applications"}]},
+      {"Locator": "SOFTWARE\\Classes\\.*\\OpenWithProgids", "Probes": [{"Kind": "ClassKeys", "NamePattern": ".*", "Require": "OpenWithProgids"}]},
+      {"Locator": "Default User Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts", "Gap": "the Default User hive is not loaded by WS2"}
+    ]},
+    {"Id": "C17", "Residuals": ["Default User classes are not read (the Default User hive is not loaded by WS2)"], "Locators": [
+      {"Locator": "SOFTWARE\\Classes\\CLSID", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\CLSID", "Child": {"Key": "InprocServer32", "Value": "", "As": "InprocServer32", "Program": true}}]},
+      {"Locator": "SOFTWARE\\Classes\\Interface", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\Interface"}]},
+      {"Locator": "SOFTWARE\\Classes\\TypeLib", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\TypeLib"}]},
+      {"Locator": "SOFTWARE\\Classes\\AppID", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Classes\\AppID"}]}
+    ]},
+    {"Id": "C18", "Locators": [
+      {"Locator": "<controlset>\\Services\\WinSock2\\Parameters\\Protocol_Catalog9\\Catalog_Entries*", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Services\\WinSock2\\Parameters\\Protocol_Catalog9\\Catalog_Entries"}, {"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Services\\WinSock2\\Parameters\\Protocol_Catalog9\\Catalog_Entries64"}]},
+      {"Locator": "<controlset>\\Services\\WinSock2\\Parameters\\NameSpace_Catalog5\\Catalog_Entries*", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Services\\WinSock2\\Parameters\\NameSpace_Catalog5\\Catalog_Entries"}, {"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Services\\WinSock2\\Parameters\\NameSpace_Catalog5\\Catalog_Entries64"}]},
+      {"Locator": "WFP callout provider registrations", "Gap": "persistent WFP objects have no documented offline registry layout"},
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient\\DnsPolicyConfig and NameServerPolicy (NRPT)", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows NT\\DNSClient", "Depth": 3}]},
+      {"Locator": "Windows\\System32\\drivers\\etc\\hosts", "Probes": [{"Kind": "Hosts"}]}
+    ]},
+    {"Id": "C19", "Locators": [
+      {"Locator": "ProgramData\\Microsoft\\Network\\Connections\\Pbk\\rasphone.pbk", "Probes": [{"Kind": "File", "Path": "ProgramData\\Microsoft\\Network\\Connections\\Pbk\\rasphone.pbk"}]},
+      {"Locator": "<controlset or SOFTWARE>\\RemoteAccess\\Ras\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Services\\RemoteAccess\\Ras"}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\RemoteAccess\\Ras"}]},
+      {"Locator": "per-user %APPDATA%\\Microsoft\\Network\\Connections\\Pbk under offline profiles", "Probes": [{"Kind": "ProfileFiles", "Path": "AppData\\Roaming\\Microsoft\\Network\\Connections\\Pbk", "Filter": "*.pbk"}]}
+    ]},
+    {"Id": "C20", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Internet Settings (machine values)", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\Internet Settings", "Names": ["ProxyEnable", "ProxyServer", "ProxyOverride", "AutoConfigURL", "AutoDetect", "ProxySettingsPerUser"]}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\Connections (WinHttpSettings and mirrors)", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\Internet Settings\\Connections"}]},
+      {"Locator": "WOW6432Node mirror of Internet Settings", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", "Names": ["ProxyEnable", "ProxyServer", "ProxyOverride", "AutoConfigURL", "AutoDetect", "ProxySettingsPerUser"]}]}
+    ]},
+    {"Id": "C21", "Locators": [
+      {"Locator": "ProgramData\\Microsoft\\Wlansvc\\Profiles\\Interfaces\\*\\*.xml", "Probes": [{"Kind": "Files", "Path": "ProgramData\\Microsoft\\Wlansvc\\Profiles\\Interfaces", "Filter": "*.xml", "Depth": 1, "Redact": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles", "Redact": true}]}
+    ]},
+    {"Id": "C22", "Locators": [
+      {"Locator": "<controlset>\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules (v2.30|... strings)", "Probes": [{"Kind": "Values", "Hive": "SYSTEM", "Key": "Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules", "FirewallRule": true}]},
+      {"Locator": "<controlset>\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\StandardProfile, DomainProfile, PublicProfile", "Probes": [{"Kind": "ValueTree", "Hive": "SYSTEM", "Key": "Services\\SharedAccess\\Parameters\\FirewallPolicy\\StandardProfile", "Depth": 1}, {"Kind": "ValueTree", "Hive": "SYSTEM", "Key": "Services\\SharedAccess\\Parameters\\FirewallPolicy\\DomainProfile", "Depth": 1}, {"Kind": "ValueTree", "Hive": "SYSTEM", "Key": "Services\\SharedAccess\\Parameters\\FirewallPolicy\\PublicProfile", "Depth": 1}]}
+    ]},
+    {"Id": "C23", "Notes": ["Certificate blobs are not parsed here; key files are listed, never read."], "Locators": [
+      {"Locator": "offline machine SystemCertificates stores MY, ROOT, CA, TrustedPeople (machine and machine-policy roots)", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\SystemCertificates\\MY\\Certificates", "SkipWithCertificates": true}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\SystemCertificates\\ROOT\\Certificates", "SkipWithCertificates": true}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\SystemCertificates\\CA\\Certificates", "SkipWithCertificates": true}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\SystemCertificates\\TrustedPeople\\Certificates", "SkipWithCertificates": true}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\SystemCertificates\\MY\\Certificates", "SkipWithCertificates": true}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\SystemCertificates\\ROOT\\Certificates", "SkipWithCertificates": true}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\SystemCertificates\\CA\\Certificates", "SkipWithCertificates": true}, {"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\SystemCertificates\\TrustedPeople\\Certificates", "SkipWithCertificates": true}]},
+      {"Locator": "ProgramData\\Microsoft\\Crypto\\RSA\\MachineKeys", "Probes": [{"Kind": "Files", "Path": "ProgramData\\Microsoft\\Crypto\\RSA\\MachineKeys", "Redact": true}]},
+      {"Locator": "ProgramData\\Microsoft\\Crypto\\Keys", "Probes": [{"Kind": "Files", "Path": "ProgramData\\Microsoft\\Crypto\\Keys", "Redact": true}]}
+    ]},
+    {"Id": "C24", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\IntuneManagementExtension\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\IntuneManagementExtension", "Depth": 2, "Redact": true}]},
+      {"Locator": "C:\\Program Files (x86)\\Microsoft Intune Management Extension\\*", "Probes": [{"Kind": "Files", "Path": "Program Files (x86)\\Microsoft Intune Management Extension"}, {"Kind": "Directories", "Path": "Program Files (x86)\\Microsoft Intune Management Extension"}]},
+      {"Locator": "ProgramData\\Microsoft\\IntuneManagementExtension\\*", "Probes": [{"Kind": "Files", "Path": "ProgramData\\Microsoft\\IntuneManagementExtension"}, {"Kind": "Directories", "Path": "ProgramData\\Microsoft\\IntuneManagementExtension"}]},
+      {"Locator": "<controlset>\\Services: IntuneManagementExtension, CcmExec, OMADMClient, dcsvc, dmwappushservice, DmEnrollmentSvc", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Services", "Names": ["IntuneManagementExtension", "CcmExec", "OMADMClient", "dcsvc", "dmwappushservice", "DmEnrollmentSvc"], "Values": ["Start", "Type", "ImagePath", "DependOnService"], "ProtectBootStart": true}]}
+    ]},
+    {"Id": "C25", "Locators": [
+      {"Locator": "DISM /Image:<mount> /Get-FeatureInfo -Name <feature>", "Probes": [{"Kind": "Features"}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing feature state", "Gap": "component-store state is read through DISM only"}
+    ]},
+    {"Id": "C26", "Locators": [
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\* (policy, exclusions, ASR)", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows Defender", "Depth": 4}]},
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows Defender Security Center\\*", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows Defender Security Center", "Depth": 3}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Policies\\LAPS", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Microsoft\\Policies\\LAPS", "Depth": 2}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\LAPS", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\Policies\\LAPS", "Depth": 2}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\LAPS\\Config", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\LAPS\\Config", "Depth": 2}]},
+      {"Locator": "SOFTWARE\\Policies\\Microsoft Services\\AdmPwd", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft Services\\AdmPwd", "Depth": 2}]},
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\PassportForWork\\*", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\PassportForWork", "Depth": 3, "Redact": true}]},
+      {"Locator": "BitLocker escrow markers (FVE metadata keys, presence only)", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\FVE", "Depth": 1}]}
+    ]},
+    {"Id": "C27", "Locators": [
+      {"Locator": "<controlset>\\CI\\Policy", "Probes": [{"Kind": "Values", "Hive": "SYSTEM", "Key": "Control\\CI\\Policy"}]},
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\Safer\\CodeIdentifiers", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\Safer\\CodeIdentifiers", "Depth": 3}]},
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\SrpV2", "Probes": [{"Kind": "ValueTree", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\SrpV2", "Depth": 3}]},
+      {"Locator": "Windows\\System32\\CodeIntegrity\\CIPolicies\\Active\\*.cip", "Probes": [{"Kind": "Files", "Path": "Windows\\System32\\CodeIntegrity\\CIPolicies\\Active", "Filter": "*.cip"}]},
+      {"Locator": "Windows\\System32\\CodeIntegrity\\SiPolicy.p7b", "Probes": [{"Kind": "File", "Path": "Windows\\System32\\CodeIntegrity\\SiPolicy.p7b"}]}
+    ]},
+    {"Id": "C28", "Locators": [
+      {"Locator": "per-user %LOCALAPPDATA%\\Microsoft\\TokenBroker\\Cache\\*.tbres under offline profiles", "Probes": [{"Kind": "ProfileFiles", "Path": "AppData\\Local\\Microsoft\\TokenBroker\\Cache", "Filter": "*.tbres", "Redact": true}]},
+      {"Locator": "per-user %LOCALAPPDATA%\\Microsoft\\OneAuth and IdentityCache folders", "Probes": [{"Kind": "ProfileDirectories", "Path": "AppData\\Local\\Microsoft", "Names": ["OneAuth", "IdentityCache"]}]},
+      {"Locator": "per-user %LOCALAPPDATA%\\Packages\\Microsoft.AAD.BrokerPlugin_*\\AC\\TokenBroker subtrees", "Probes": [{"Kind": "ProfileDirectories", "Path": "AppData\\Local\\Packages", "Filter": "Microsoft.AAD.BrokerPlugin_*", "ChildPath": "AC\\TokenBroker"}]},
+      {"Locator": "machine Windows\\System32\\config\\systemprofile\\...\\CloudAPCache (presence/count only)", "Probes": [{"Kind": "Directories", "Path": "Windows\\System32\\config\\systemprofile\\AppData\\Local\\Microsoft\\Windows\\CloudAPCache", "Redact": true}]}
+    ]},
+    {"Id": "C29", "Locators": [
+      {"Locator": "offline SAM hive Users and Groups subkeys", "Gap": "the SAM hive is not loaded by this version"},
+      {"Locator": "local administrator group membership value names", "Gap": "the SAM hive is not loaded by this version"}
+    ]},
+    {"Id": "C30", "Locators": [
+      {"Locator": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-AAD%4Operational.evtx", "Probes": [{"Kind": "File", "Path": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-AAD%4Operational.evtx", "Timestamp": true}]},
+      {"Locator": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Admin.evtx and %4Operational.evtx", "Probes": [{"Kind": "File", "Path": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Admin.evtx", "Timestamp": true}, {"Kind": "File", "Path": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Operational.evtx", "Timestamp": true}]},
+      {"Locator": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-Provisioning-Diagnostics-Provider%4Admin.evtx", "Probes": [{"Kind": "File", "Path": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-Provisioning-Diagnostics-Provider%4Admin.evtx", "Timestamp": true}]},
+      {"Locator": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Autopilot.evtx", "Probes": [{"Kind": "File", "Path": "Windows\\System32\\winevt\\Logs\\Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Autopilot.evtx", "Timestamp": true}]}
+    ]},
+    {"Id": "C31", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Print\\Printers", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows NT\\CurrentVersion\\Print\\Printers"}]},
+      {"Locator": "<controlset>\\Control\\Print\\Printers", "Probes": [{"Kind": "SubKeys", "Hive": "SYSTEM", "Key": "Control\\Print\\Printers"}]},
+      {"Locator": "Windows\\System32\\spool\\drivers", "Probes": [{"Kind": "Files", "Path": "Windows\\System32\\spool\\drivers", "Depth": 6}]}
+    ]},
+    {"Id": "C32", "Locators": [
+      {"Locator": "UEFI namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}: DeviceLinkId, DeviceLinkJwtCompressed, DeviceLinkJwtLastWrite, DeviceLinkCreationTimeUtc (endpoint NVRAM only)", "Gap": "UEFI NVRAM is not part of image bytes, so offline servicing cannot observe it"}
+    ]},
+    {"Id": "C33", "Locators": [
+      {"Locator": "UEFI namespace {D41C8C24-3F5E-4EF4-8FDD-073E1866CD01} (UEFISettingsCurrent, DfciSettingsCurrent)", "Gap": "UEFI NVRAM is not part of image bytes, so offline servicing cannot observe it"},
+      {"Locator": "UEFI namespace {DE6A8726-05DF-43CE-B600-92BD5D286CFD} (DfciIdentityCurrent - SensitivePayload/DoNotCollect)", "Gap": "UEFI NVRAM is not part of image bytes, so offline servicing cannot observe it"},
+      {"Locator": "UEFI namespace {3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B} (DfciPermissionCurrent)", "Gap": "UEFI NVRAM is not part of image bytes, so offline servicing cannot observe it"},
+      {"Locator": "UEFI namespace {4123A1A9-6F50-4B58-9C3D-56FC24C6C89E} (DfciDeviceIdentifier)", "Gap": "UEFI NVRAM is not part of image bytes, so offline servicing cannot observe it"}
+    ]},
+    {"Id": "C34", "Locators": [
+      {"Locator": "Windows\\Setup\\Scripts\\* (SetupComplete.cmd and siblings)", "Probes": [{"Kind": "Files", "Path": "Windows\\Setup\\Scripts", "Depth": 1}]},
+      {"Locator": "Windows\\Panther\\unattend.xml", "Probes": [{"Kind": "File", "Path": "Windows\\Panther\\unattend.xml"}]},
+      {"Locator": "unattend RunSynchronous (specialize and oobeSystem passes)", "Probes": [{"Kind": "Unattend", "Element": "RunSynchronous", "Paths": ["Windows\\Panther\\unattend.xml", "Windows\\Panther\\Unattend\\unattend.xml", "Windows\\System32\\Sysprep\\unattend.xml"]}]},
+      {"Locator": "FirstLogonCommands", "Probes": [{"Kind": "Unattend", "Element": "FirstLogonCommands", "Paths": ["Windows\\Panther\\unattend.xml", "Windows\\Panther\\Unattend\\unattend.xml", "Windows\\System32\\Sysprep\\unattend.xml"]}]}
+    ]},
+    {"Id": "C35", "Locators": [
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AAD\\Accounts\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\AAD\\Accounts", "Depth": 2, "Redact": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\IdentityCRL\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\IdentityCRL", "Depth": 2, "Redact": true}]},
+      {"Locator": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\TokenBroker\\Accounts\\*", "Probes": [{"Kind": "SubKeys", "Hive": "SOFTWARE", "Key": "Microsoft\\Windows\\CurrentVersion\\TokenBroker\\Accounts", "Depth": 2, "Redact": true}]}
+    ]},
+    {"Id": "C36", "Locators": [
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\WindowsUpdate", "Data": ["UseWUServer", "WUServer", "WUStatusServer", "TargetReleaseVersion", "TargetReleaseVersionInfo", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays", "NoAutoUpdate", "AUOptions", "DODownloadMode"], "RedactData": ["WUServer", "WUStatusServer"]}]},
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "Data": ["UseWUServer", "WUServer", "WUStatusServer", "TargetReleaseVersion", "TargetReleaseVersionInfo", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays", "NoAutoUpdate", "AUOptions", "DODownloadMode"]}]},
+      {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\DeliveryOptimization", "Data": ["UseWUServer", "WUServer", "WUStatusServer", "TargetReleaseVersion", "TargetReleaseVersionInfo", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays", "NoAutoUpdate", "AUOptions", "DODownloadMode"]}]}
+    ]}
+  ]
+}

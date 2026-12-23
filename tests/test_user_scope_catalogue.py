@@ -17,7 +17,7 @@ from ws1_catalogue_schema import EXPECTED_STATIC_ROWS, load_catalogue
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGUE = ROOT / 'WIM-Servicer-Catalogue.json'
 README = ROOT / 'README.md'
-SCRIPT = ROOT / 'WIM-Servicer-1.0.0.ps1'
+SCRIPT = ROOT / 'WIM-Servicer-2.0.0.ps1'
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 
 
@@ -35,6 +35,14 @@ def machine_rows():
 
 
 class UserScopeCatalogue(unittest.TestCase):
+    def test_user_policy_rows_use_the_admx_software_policies_key(self):
+        # Rows are written relative to the NTUSER.DAT root (HKCU), where Windows
+        # reads user policy from Software\\Policies (vendor CloudContent.admx).
+        # A bare Policies\\ path is silently inert.
+        for row in user_rows():
+            with self.subTest(row=row['id']):
+                self.assertTrue(row['path'].startswith('Software\\Policies\\'), row['path'])
+
     def test_catalogue_counts_and_hive_split(self):
         all_rows = rows()
         self.assertEqual(len(all_rows), EXPECTED_STATIC_ROWS)

@@ -103,7 +103,7 @@ class TestWorkflowStructure(unittest.TestCase):
         bad_assign = re.compile(r"if\s*\(\$PSScriptRoot\)\s*\{\s*\$global:\w+\s*=\s*\$PSScriptRoot\s*\}")
         for pf in pester_files:
             text = pf.read_text(encoding="utf-8-sig")
-            if "$PSScriptRoot" in text and "WIM-Servicer-1.0.0.ps1" in text:
+            if "$PSScriptRoot" in text and "WIM-Servicer-2.0.0.ps1" in text:
                 with self.subTest(file=pf.name):
                     self.assertIsNone(
                         bad_assign.search(text),
@@ -306,7 +306,7 @@ class TestActionPinning(unittest.TestCase):
     def test_every_action_use_is_sha_pinned(self) -> None:
         """Supply-chain guard: floating action tags (e.g. @v4) are forbidden.
 
-        The checkout pin (verified v4.4.0 = 11d5960a...) is load-bearing: a
+        The checkout pin (verified v7.0.1 = 3d3c42e5...) is load-bearing: a
         revert to a mutable tag would pass every other CI check silently.
         Every `uses:` in every workflow must reference a full 40-hex commit SHA.
         """

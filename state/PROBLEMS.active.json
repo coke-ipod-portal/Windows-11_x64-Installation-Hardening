@@ -1,7 +1,7 @@
 {
   "SchemaVersion": "problems-active/1",
   "ProjectionVersion": "1.0",
-  "ProjectionIdentity": "5EDB81BF245B761DED5B2133C0775632F5E83C60204DD56F02009BD12B39514D",
+  "ProjectionIdentity": "7A988952887E03DEF4E480543924C1C6E27BD483AEF720C28681FD5631990A50",
   "SourceEventWatermark": 13,
   "next_id": "P14",
   "carried_from": "state/PROBLEMS.jsonl",
@@ -115,6 +115,34 @@
           "evidence_label": "VERIFIED-LOCAL",
           "enforcement": "test",
           "superseded_by": null
+        },
+        {
+          "round": 47,
+          "accepted": true,
+          "change": "Corrected the stale coverage rows and every count quoted from them.",
+          "files": [
+            "tests/FIXTURES.md",
+            "state/RELEASE.json",
+            "state/DELIVERABLES.json",
+            "state/STATE.md"
+          ],
+          "rationale": "Tests landed with a feature while the coverage map kept the old reasons.",
+          "scope": "state",
+          "predicted": [
+            "counts quoted in the gate and delivery records match the map"
+          ],
+          "observed": {
+            "fixed": [
+              "FIXTURE-MAP-STALE-47-2026-12-23"
+            ],
+            "missed": [],
+            "passed": 1,
+            "total": 1,
+            "excerpt": "state/LEDGER.jsonl row: FIXTURE-MAP-STALE-47-2026-12-23"
+          },
+          "evidence_label": "VERIFIED-LOCAL",
+          "enforcement": "none (review; no test reads the map)",
+          "superseded_by": null
         }
       ],
       "UnresolvedPredictions": [],
@@ -218,6 +246,33 @@
             "passed": 10,
             "total": 10,
             "excerpt": "state/LEDGER.jsonl rows attached: CATALOGUE-ROW-DOCUMENTATION-113, WS1-CATALOGUE-PAINT-001, WS1-CATALOGUE-001, WS1-CATALOGUE-002 ..."
+          },
+          "evidence_label": "VERIFIED-LOCAL",
+          "enforcement": "test",
+          "superseded_by": null
+        },
+        {
+          "round": 47,
+          "accepted": true,
+          "change": "A test ties documentation to the product: retired firmware interfaces only on lines saying so, and every named implementation exists.",
+          "files": [
+            "docs/ws2-artifact-matrix.md",
+            "docs/research-and-coverage-matrix.md",
+            "tests/test_active_docs_claims.py"
+          ],
+          "rationale": "Retiring behaviour left documents describing it, with nothing to fail.",
+          "scope": "runtime",
+          "predicted": [
+            "a document naming a retired firmware interface or a missing function fails the portable suite"
+          ],
+          "observed": {
+            "fixed": [
+              "DOCS-RETIRED-FIRMWARE-CLAIMS-47-2026-12-23"
+            ],
+            "missed": [],
+            "passed": 1,
+            "total": 1,
+            "excerpt": "state/LEDGER.jsonl rows: DOCS-RETIRED-FIRMWARE-CLAIMS-47-2026-12-23"
           },
           "evidence_label": "VERIFIED-LOCAL",
           "enforcement": "test",
@@ -782,6 +837,34 @@
           "evidence_label": "VERIFIED-LOCAL",
           "enforcement": "test",
           "superseded_by": null
+        },
+        {
+          "round": 47,
+          "accepted": true,
+          "change": "A second single-use record outside the plan folder; queried-and-not-found separated from access changes.",
+          "files": [
+            "WIM-Servicer-2.0.0.ps1",
+            "tests/WS2.Approval.Tests.ps1",
+            "tests/SnapshotComparison.Tests.ps1"
+          ],
+          "rationale": "A safety record tied to a file location and a status compared as a string both passed their first tests.",
+          "scope": "runtime",
+          "predicted": [
+            "a copied used plan is refused and a variable reported not found is not classed as an access change (Windows CI Pester)"
+          ],
+          "observed": {
+            "fixed": [
+              "WS2-PLAN-COPY-REPLAY-47-2026-12-23",
+              "NVRAM-ABSENCE-AS-ACCESS-47-2026-12-23"
+            ],
+            "missed": [],
+            "passed": 2,
+            "total": 2,
+            "excerpt": "state/LEDGER.jsonl rows: WS2-PLAN-COPY-REPLAY-47-2026-12-23, NVRAM-ABSENCE-AS-ACCESS-47-2026-12-23"
+          },
+          "evidence_label": "VERIFIED-LOCAL",
+          "enforcement": "test",
+          "superseded_by": null
         }
       ],
       "UnresolvedPredictions": [],
@@ -823,6 +906,31 @@
             "passed": 1,
             "total": 1,
             "excerpt": "state/LEDGER.jsonl rows attached: OPT-GUARD-WRITE-WEAKEN-2026-12-15"
+          },
+          "evidence_label": "VERIFIED-LOCAL",
+          "enforcement": "test",
+          "superseded_by": null
+        },
+        {
+          "round": 47,
+          "accepted": true,
+          "change": "Restored the dropped claim ID; rerun the optimizer suites after documentation edits.",
+          "files": [
+            "docs/residual-risk.md"
+          ],
+          "rationale": "A document rewrite silently failed an evolve-only check.",
+          "scope": "tooling",
+          "predicted": [
+            "evolve returns to 88.24, the two failures that are already on main"
+          ],
+          "observed": {
+            "fixed": [
+              "OPTIMIZER-EVOLVE-DOC-DRIFT-47-2026-12-23"
+            ],
+            "missed": [],
+            "passed": 1,
+            "total": 1,
+            "excerpt": "state/LEDGER.jsonl row: OPTIMIZER-EVOLVE-DOC-DRIFT-47-2026-12-23"
           },
           "evidence_label": "VERIFIED-LOCAL",
           "enforcement": "test",

@@ -17,10 +17,8 @@ Two suites in one module:
   verification requirement is preserved in the method docstring).
 
 Scope honesty: nothing here executes PowerShell, DISM, firmware, or a real
-image.  Windows-runtime claims stay gate:human / CI.  The AUTH-01
-AuthorizationId/Domain/Action evidence-record schema is NOT implemented in
-the product and is deliberately not asserted as present; it is recorded as
-the next incomplete safe increment in state/HANDOFF.md.
+image.  Windows-runtime claims stay gate:human / CI.  The AUTH-01 record
+for the offline working copy is checked by tests/test_ws2_approval_contract.py.
 """
 from __future__ import annotations
 
@@ -31,7 +29,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 README = ROOT / "README.md"
 
 IMPL_ENUM = {
@@ -229,9 +227,7 @@ class FoundationTests(unittest.TestCase):
         """AUTH-01 (domain separation as implemented): WS2 Apply dual-authorization
         gate, OfflineRemediation-only binding, KitchenSink never sets either switch.
 
-        Preserved remainder (NOT implemented, not asserted): the AUTH-01
-        AuthorizationId/Domain/Action/TargetIdentity evidence-record schema —
-        recorded as the next incomplete safe increment in state/HANDOFF.md.
+        The AUTH-01 record itself is checked by test_ws2_approval_contract.py.
         """
         require_all(
             self.source,

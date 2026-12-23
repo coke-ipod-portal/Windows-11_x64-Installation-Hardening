@@ -1,7 +1,7 @@
 """Portable source-contract checks for WS1 format/source-hash validation (Part 11 steps 1-2).
 
 These tests do NOT execute PowerShell. They assert, against the shipped
-WIM-Servicer-1.0.0.ps1 source, that the by-inspection format detection and the
+WIM-Servicer-2.0.0.ps1 source, that the by-inspection format detection and the
 source SHA-256 / reference-hash recording are present and correctly wired, and
 that the documented WIM-family magic (0x4D 0x53 0x57 0x49 0x4D 0x00 0x00 0x00)
 is the constant used (negative control: a wrong magic is not used).
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 PREVIEW_HARNESS = ROOT / "tests" / "preview-powershell51.ps1"
 
 # SOURCED magic per WS1-FORMAT-INSPECT-001 (Microsoft _WIMHEADER_V1_PACKED ImageTag[8]).
@@ -61,7 +61,7 @@ def nested_phase_contract_issues(source):
     for field in risk_fields:
         if field not in risk_body:
             issues.append('offline risk gate missing check: ' + field)
-    if "$riskGateStatus = if ($RunCompleted -and $offlineRiskBlockers.Count -eq 0) { 'Planned' } else { 'Blocked' }" not in body:
+    if "$riskGateStatus = if ($RunCompleted -and $offlineRiskBlockers.Count -eq 0) { 'Eligible' } else { 'Blocked' }" not in body:
         issues.append('offline risk gate does not fail closed from its check results')
     if 'Offline image-risk gate blocked because the servicing run did not complete.' not in body:
         issues.append('offline risk gate can report pass language after an incomplete run')
@@ -81,7 +81,7 @@ def nested_phase_contract_issues(source):
     phase_records = [line for line in body.splitlines() if '[pscustomobject]@{ phase =' in line]
     if len(phase_records) != len(required):
         issues.append('offline nested phase record count differs from the seven required phases')
-    valid_statuses = ('Inventoried', 'Planned', 'NotApplicable', 'Blocked', 'Applied', 'Verified', 'Discarded')
+    valid_statuses = ('Inventoried', 'Planned', 'Eligible', 'NotApplicable', 'Blocked', 'Applied', 'Verified', 'Discarded')
     for record in phase_records:
         phase_match = re.search(r"phase = '([^']+)'", record)
         phase = phase_match.group(1) if phase_match else '<unknown>'
@@ -243,11 +243,12 @@ class FormatValidationSourceContract(unittest.TestCase):
     def test_existing_backup_refused_before_any_output_creation(self):
         guard = 'if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak"))'
         self.assertIn(guard, self.text)
-        guard_pos = self.text.index(guard)
-        should_process_pos = self.text.index('$PSCmdlet.ShouldProcess("source')
-        copy_pos = self.text.index('[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)')
-        log_create_pos = self.text.index('[System.IO.File]::Open($logFull, [System.IO.FileMode]::CreateNew')
-        manifest_create_pos = self.text.index('[System.IO.File]::Open($manifestFull, [System.IO.FileMode]::CreateNew')
+        main = self.text[self.text.index("\n# Main\n"):]  # WS1 flow; WS2 has its own.
+        guard_pos = main.index(guard)
+        should_process_pos = main.index('$PSCmdlet.ShouldProcess("source')
+        copy_pos = main.index('[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)')
+        log_create_pos = main.index('[System.IO.File]::Open($logFull, [System.IO.FileMode]::CreateNew')
+        manifest_create_pos = main.index('[System.IO.File]::Open($manifestFull, [System.IO.FileMode]::CreateNew')
         self.assertLess(guard_pos, should_process_pos)
         self.assertLess(guard_pos, copy_pos)
         self.assertLess(guard_pos, log_create_pos)
@@ -264,15 +265,16 @@ class FormatValidationSourceContract(unittest.TestCase):
     def test_script_help_describes_working_copy_and_uses_current_filename(self):
         self.assertIn("A commit requires -WorkingCopyPath naming a new WIM destination", self.text)
         self.assertIn("In-place source-image commits are refused", self.text)
-        self.assertIn(".\\WIM-Servicer-1.0.0.ps1 -ImageFile", self.text)
+        self.assertIn(".\\WIM-Servicer-2.0.0.ps1 -ImageFile", self.text)
         self.assertNotIn("Disable-WpbtExecution_via_WIM_MDM_v4.ps1", self.text)
 
     def test_working_copy_free_space_preflight_precedes_approval_and_copy(self):
         guard = "if ($workingCopyDrive.AvailableFreeSpace -lt $sourceBytes)"
         self.assertIn(guard, self.text)
-        space_pos = self.text.index(guard)
-        approval_pos = self.text.index('$PSCmdlet.ShouldProcess("source')
-        copy_pos = self.text.index('[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)')
+        main = self.text[self.text.index("\n# Main\n"):]  # WS1 flow; WS2 has its own.
+        space_pos = main.index(guard)
+        approval_pos = main.index('$PSCmdlet.ShouldProcess("source')
+        copy_pos = main.index('[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)')
         self.assertLess(space_pos, approval_pos)
         self.assertLess(space_pos, copy_pos)
         self.assertIn('not DISM mount/scratch space', self.text)

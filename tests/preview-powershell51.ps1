@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$scriptPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\WIM-Servicer-1.0.0.ps1'))
+$scriptPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\WIM-Servicer-2.0.0.ps1'))
 if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
     throw "Product script not found: $scriptPath"
 }
@@ -353,7 +353,7 @@ try {
         # 19th-increment maximum-scope KitchenSink implies the UNVERIFIED WPBT
         # opt-in and payload staging; the plan must disclose both as planned.
         'opt-in write of unverified DisableWpbtExecution value',
-        'Would stage the first-boot payload into',
+        'Would stage the post-setup verification kit into',
         'Would disable remote management services',
         'Would write OOBE unattend answers',
         'Would disable EnterpriseMgmt enrollment task XML files',

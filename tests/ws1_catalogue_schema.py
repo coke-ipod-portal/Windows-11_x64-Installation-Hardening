@@ -169,14 +169,14 @@ def row_documentation_issues(row):
 
 
 def catalogue_path_allowed(path):
-    """Portable mirror of Test-CatalogueRegistryPath (relative SOFTWARE paths only)."""
+    """Portable mirror of Test-CatalogueRegistryPath (SOFTWARE-hive or NTUSER.DAT relative)."""
     if not isinstance(path, str) or not path or path != path.strip():
         return False
     if not re.fullmatch(r"[A-Za-z0-9_. -]+(?:\\[A-Za-z0-9_. -]+)*", path):
         return False
     if any(segment in (".", "..") or segment != segment.strip() for segment in path.split("\\")):
         return False
-    return (re.match(r"^Policies\\Microsoft(?:\\|$)", path, re.IGNORECASE) is not None or
+    return (re.match(r"^(?:Software\\)?Policies\\Microsoft(?:\\|$)", path, re.IGNORECASE) is not None or
             path.lower() in (r"policies\windowsnotepad", r"microsoft\windows\currentversion\policies\paint"))
 
 

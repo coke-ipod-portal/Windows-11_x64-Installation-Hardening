@@ -7,7 +7,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 # Single-file architecture: the compatibility wrapper was retired; it must not return.
 RETIRED_WRAPPER = ROOT / "Invoke-EnrollmentRemediation.ps1"
 
@@ -53,6 +53,12 @@ def offline_adapter(text):
     return text[start:end] if start >= 0 and end >= 0 else ""
 
 
+def function_body(source, name):
+    start = source.find("function %s {" % name)
+    end = source.find("\n}\n", start)
+    return source[start:end + 3] if start >= 0 and end >= 0 else ""
+
+
 class TestMountedImageWs2Boundary(unittest.TestCase):
     def setUp(self):
         self.product = source(PRODUCT)
@@ -96,26 +102,32 @@ class TestMountedImageWs2Boundary(unittest.TestCase):
         self.assertIn("Get-EntraJoinState", damaged)
 
     def test_whatif_returns_before_hive_load_or_output_creation(self):
-        preview = self.adapter.find("if ($WhatIfPreference) {")
-        load = self.adapter.find("Mount-OfflineHive -HiveName $script:SystemHiveName")
-        create = self.adapter.find("New-Item -ItemType Directory -Path $OutputDirectory")
-        self.assertGreaterEqual(preview, 0)
-        self.assertGreater(load, preview)
-        self.assertGreater(create, preview)
-        self.assertIn("No hives loaded, no writes performed.", self.adapter[preview:load])
-        # Negative control: moving hive loading before preview invalidates the ordering guard.
-        self.assertFalse(load < preview)
+        owner = function_body(self.product, "Invoke-WS2ImageTransaction")
+        preview = owner.find("if ($WhatIfPreference) {")
+        preview_end = owner.find("return 0", preview)
+        self.assertTrue(0 < preview < preview_end)
+        self.assertIn("No hives loaded, no writes performed.", owner[preview:preview_end])
+        for write in ("New-ServicingJournal -Path", "[System.IO.File]::Copy($source, $working, $false)",
+                      "'/Mount-Image'", "Mount-OfflineHive -HiveName", "Get-DismMountedImageInfoText",
+                      "Resolve-ImageIndex", "Invoke-WS2OfflineRemediation -BoundParameters",
+                      "$PSCmdlet.ShouldProcess("):
+            with self.subTest(write=write):
+                self.assertGreater(owner.find(write), preview_end)
+        # The preview path runs no native command.
+        self.assertNotIn("Invoke-NativeCommand", owner[:preview_end])
 
     def test_offline_apply_has_two_authorization_gates_and_policy_write_reuses_allowlist(self):
         guard = "Offline WS2 Apply refused: -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite are both required."
         write = "Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName"
-        self.assertIn(guard, self.adapter)
-        self.assertIn(write, self.adapter)
-        self.assertLess(self.adapter.index(guard), self.adapter.index(write))
-        self.assertIn("Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName", self.adapter)
+        owner = function_body(self.product, "Invoke-WS2ImageTransaction")
+        phase = function_body(self.product, "Invoke-WS2OfflineRemediation")
+        self.assertIn(guard, owner)
+        self.assertLess(owner.index(guard), owner.index("'/Mount-Image'"))
+        self.assertIn(guard, phase)
+        self.assertLess(phase.index(guard), phase.index(write))
+        self.assertIn("Test-OfflinePolicyValue -HiveName $script:SoftwareHiveName", phase)
         # Negative control: removing either authorization term is caught.
-        damaged = self.adapter.replace(guard, "Offline WS2 Apply refused: authorization guard removed.", 1)
-        self.assertNotIn(guard, damaged)
+        self.assertNotIn(guard, phase.replace(guard, "Offline WS2 Apply refused: authorization guard removed.", 1))
 
     def test_reduction_catalogue_rows_are_three_sourced_ws1_subset_values(self):
         start = self.product.find("function Get-WS2ReEnrollmentPolicyRows {")
@@ -133,13 +145,14 @@ class TestMountedImageWs2Boundary(unittest.TestCase):
         self.assertNotIn(("Policies\\Microsoft\\Windows\\MDM", "NotARealPolicy", "1"), ws1_rows)
 
     def test_offline_hive_cleanup_is_in_finally_and_artifact_deletion_is_not_called(self):
-        self.assertIn("finally {", self.adapter)
-        self.assertIn("Dismount-OfflineHive -HiveName $offlineSysHive", self.adapter)
-        self.assertIn("Dismount-OfflineHive -HiveName $offlineSwHive", self.adapter)
+        owner = function_body(self.product, "Invoke-WS2ImageTransaction")
+        cleanup = owner[owner.find("\n    finally {"):]
+        marker = "Dismount-OfflineHive -HiveName $script:SoftwareHiveName -AllowMissing"
+        self.assertIn(marker, cleanup)
+        self.assertIn("Dismount-OfflineHive -HiveName $script:SystemHiveName -AllowMissing", cleanup)
         self.assertIn("No artifact was deleted.", self.adapter)
         # Negative control: removing a hive cleanup call is detected.
-        damaged = self.adapter.replace("Dismount-OfflineHive -HiveName $offlineSwHive", "Removed-For-Negative-Control", 1)
-        self.assertNotIn("Dismount-OfflineHive -HiveName $offlineSwHive", damaged)
+        self.assertNotIn(marker, cleanup.replace(marker, "Removed-For-Negative-Control", 1))
 
     def test_product_preserves_bom_and_no_duplicate_production_functions(self):
         self.assertTrue(PRODUCT.read_bytes().startswith(b"\xef\xbb\xbf"))

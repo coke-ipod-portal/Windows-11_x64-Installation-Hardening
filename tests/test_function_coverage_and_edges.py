@@ -5,7 +5,7 @@ gates (SOURCED, dille.name 2017: "create quality gates ... 100% function
 coverage"), Pester mock/verification patterns (SOURCED, pester.dev docs on
 mocking), and the community "three tests per function: happy path, edge
 case, error condition" habit (UNVERIFIED lead) motivated a durable gate:
-every function defined in WIM-Servicer-1.0.0.ps1 must be referenced by the
+every function defined in WIM-Servicer-2.0.0.ps1 must be referenced by the
 test corpus, and previously-unreferenced functions receive explicit
 happy/edge/error source contracts here.
 
@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 TESTS_DIR = ROOT / "tests"
 
 FUNCTION_RE = re.compile(r"(?im)^[ \t]*function\s+([A-Za-z][\w-]*)")
@@ -174,6 +174,7 @@ class TestHiveAndPolicyContracts(unittest.TestCase):
         self.assertIn("Unexpected hive name", body)
         self.assertIn("$script:SystemHiveName", body)
         self.assertIn("$script:SoftwareHiveName", body)
+        self.assertIn("$script:DefaultUserHiveName", body)
         # Enumerate the parent instead of OpenSubKey (null-vs-absent hazard).
         self.assertIn("GetSubKeyNames()", body)
         # The comment discusses OpenSubKey; the call form must be absent.
@@ -503,15 +504,6 @@ class TestWeakFunctionDepthContracts(unittest.TestCase):
         self.assertIn("ResidualStateObserved", lc_fn)
         self.assertIn("StateReappeared", lc_fn)
         self.assertIsNotNone(function_body(self.product, "Get-FirmwareTargetIdentity"))
-
-    def test_invoke_payload_self_cleanup_scope_and_result(self):
-        body = function_body(self.product, "Invoke-PayloadSelfCleanup")
-        self.assertIn("Self-cleanup is limited to the payload script and config", body)
-        self.assertIn("Audit runs never self-clean (re-auditable).", body)
-        self.assertIn("foreach ($path in @($PSCommandPath, $Config))", body)
-        self.assertIn("[System.IO.File]::Delete($path)", body)
-        self.assertIn("'self-cleanup: removed=' + $removed.Count + '; failed=' + $failed.Count", body)
-        self.assertIn("return $failed.Count -eq 0", body)
 
     def test_remove_nvram_variable_entry_is_retired_safe03(self):
         self.assertNotIn("function Remove-NvramVariableEntry {", self.product)

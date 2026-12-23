@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "SPEC_WS2.md"
 README = ROOT / "README.md"
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 
 
 def read(path):
@@ -69,7 +69,7 @@ class IrWarningContract(unittest.TestCase):
         product = read(PRODUCT)
         expected = required_warning(read(SPEC))
         self.assertEqual(console_warning(product), expected)
-        self.assertIn("Scope: this script only targets an already-mounted image", product)
+        self.assertIn("Scope: this script only services an offline image copy that it mounts itself", product)
         self.assertIn("This script NEVER contacts, authenticates to, probes, or modifies tenant/attacker infrastructure.", product)
         mutated = product.replace("In-place remediation is a containment stopgap.", "", 1)
         self.assertNotEqual(console_warning(mutated), expected)
@@ -78,7 +78,7 @@ class IrWarningContract(unittest.TestCase):
         product = read(PRODUCT)
         self.assertNotIn("LiveRemediation", product)
         self.assertNotIn("Invoke-WS2LiveRemediation", product)
-        self.assertIn("only targets an already-mounted image", product)
+        self.assertIn("only services an offline image copy that it mounts itself", product)
         # Single-file architecture: the mounted-image entry point is the
         # OfflineRemediation parameter set on the product script itself.
         self.assertIn("ParameterSetName = 'OfflineRemediation'", product)

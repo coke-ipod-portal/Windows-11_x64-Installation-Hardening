@@ -19,10 +19,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_ws2_source_contract as ws2_contract
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PRODUCT = ROOT / 'WIM-Servicer-1.0.0.ps1'
+PRODUCT = ROOT / 'WIM-Servicer-2.0.0.ps1'
 
 PROMPT_RESULTS = ['AppliedOffline', 'StagedFirstBoot', 'Inventoried', 'Planned',
-                  'NotApplicable', 'DeferredBlocked', 'Blocked']
+                  'Eligible', 'NotApplicable', 'DeferredBlocked', 'Blocked']
 
 
 def read(path):
@@ -38,7 +38,7 @@ class TestWs1NestedPhases(unittest.TestCase):
 
     def test_readme_tiered_mapping_documents_every_phase(self):
         """Spec section 15: README must document the nested tiered mapping -
-        one row per WS2 phase with tier/mechanism/window/result code, all 7
+        one row per WS2 phase with tier/mechanism/window/result code, all 8
         result codes, and windows W1-W3 (promoted from the optimizer's
         held-out docs task into the core suite, CI on every push)."""
         readme = read(ROOT / "README.md")

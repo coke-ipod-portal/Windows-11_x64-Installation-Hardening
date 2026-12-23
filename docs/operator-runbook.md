@@ -1,6 +1,6 @@
-# Operator runbook: WIM-Servicer-1.0.0.ps1 (offline WIM servicing)
+# Operator runbook: WIM-Servicer-2.0.0.ps1 (offline WIM servicing)
 
-**Status:** operator guidance tied to the current script (`WIM-Servicer-1.0.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remains not run.
+**Status:** operator guidance tied to the current script (`WIM-Servicer-2.0.0.ps1`) as of 2026-12-14. Reconciled against the script this date (exit-code contract, `-Force` rejection, backup/log-existence refusals, preview no-write, discard cleanup). This is a runbook, not proof of runtime/boot/firmware/tenant behavior. Rungs not executed remains not run.
 
 ## 1) Scope (binding, unless explicitly changed)
 
@@ -35,16 +35,21 @@ The 177 static catalogue rows live in `WIM-Servicer-Catalogue.json` alongside th
 - Adding/editing rows: edit `WIM-Servicer-Catalogue.json` or an explicitly reviewed custom file (never the inline globals). The loader re-validates the captured snapshot on every run (schema, contiguous positions, path/name non-empty, type/data consistency, unique hive+path+name, contiguous position slots 0..162) and **throws** on any violation rather than applying a partially-populated catalogue. Always re-run `python3 verify.py` (or, for a narrower rerun, `python3 tools/turn_check.py --fast`) after editing the catalogue.
 
 The component-class registry (`catalog/classes.json`, schema `classes/1`, classes
-C01..C35) is read on every offline run; WS1 accepts `-ClassRegistryPath <path>` (defaults
+C01..C36) is read on every offline run; WS1 accepts `-ClassRegistryPath <path>` (defaults
 to `catalog\classes.json` next to the script) with the same path discipline as
 `-CataloguePath`: FileSystem provider, existing normal `.json` leaf, no reparse points,
 strict UTF-8, and a schema/row-shape validation (`classes/1`, unique `Cnn` IDs, required
 fields and enum values) that refuses the run before any write. The manifest envelope
 records `class_registry_path`, `class_registry_sha256`, `class_registry_schema` and
 `class_registry_rows`, so a later plan can detect that the registry changed since this
-run was reviewed. WS2 rejects this offline-only parameter. Coverage truth for the
-registry lives in `state/COVERAGE.json` (all classes `not-enumerable` until a Windows
-enumeration run executes).
+run was reviewed. WS2 rejects this offline-only parameter; it reads the adjacent
+registry and `catalog\probes.json` (which maps each declared locator to read-only
+probes or a gap reason). WS2 Inventory and Plan write `ws2-class-coverage.json` and
+`ws2-class-report.md` for that run; `state/COVERAGE.json` records no real-image run.
+Review the report: `not-enumerable` or `enumerated-partial` classes name what was not
+observed, and only `linked`/`possibly-linked` members rest on local identity evidence.
+Resolve any `conflicting evidence` mark (two tenants, or another management provider)
+before relying on that linkage.
 
 ## 3) Prerequisites (operator/human gate)
 
@@ -72,7 +77,7 @@ enumeration run executes).
 
 ```powershell
 # Preview only: no log, backup, directory, mount, or registry writes.
-.\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WhatIf
+.\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WhatIf
 ```
 
 Expected: script validates host/admin/args, accepts the positive operator-supplied index without native DISM enumeration/metadata validation, prints plan (including omissions and planned paths), lists "Would set ..." entries, prints `Preview only: no log, backup, directory, mount or registry writes.` and exits without creating script-owned log/backup/working-copy/mount/registry changes. It emits `Preview: no native DISM command is invoked`. An omitted/zero index is refused before prompting; a positive index is not evidence of validity. If you pass `-LogPath` with `-WhatIf`, preview still performs no script-owned writes. For maximum scope in one flag, add `-KitchenSink`: the run log discloses `-KitchenSink enabled maximum explicit opt-ins: ...` listing every expanded switch (reversible capability switches, default-off catalogue gates, unverified options, and the runtime staging switches `-StageFirstBootPayload`/`-StageFirstLogonTask`/`-NvramMode Inventory` under v8.0.0 `SAFE-03` read-only policy), and the plan shows each resulting line (WPBT opt-in write, first-boot emission plan, gated catalogue rows). Every expanded flag can be opted back out with an explicit `-<name>:$false`, and an explicit `-NvramMode:<value>` keeps your mode; `Skip*`, `-Discard`, `-Force`, `-SkipVerification`, WS2-set parameters, and operator-supplied values such as `-EgressBlockListPath` are never set.
@@ -80,7 +85,7 @@ Expected: script validates host/admin/args, accepts the positive operator-suppli
 ## 6) Discard rehearsal (real servicing, no commit), recommended before commit
 
 ```powershell
-.\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
+.\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\rehearsal.wim -Backup -Discard -LogPath C:\logs\wim-servicer-discard.log
 ```
 
 Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerShell preference; script sets confirm behavior only after approval for cleanup safety), creates `<WorkingCopyPath>.bak` (fails if it exists) and verifies SHA-256 match before mount, mounts image, performs read-only inventories, loads/unloads hives, applies registry writes to mounted offline hives, verifies readback (unless `-SkipVerification`), unloads hives before unmount, then DISM unmounts with `/Discard`. Source WIM content should remain unchanged; verify by comparing source hash before/after. Treat "DISM reported successful discard" as requiring your own hash/check before use.
@@ -88,7 +93,7 @@ Expected: confirms via `ShouldProcess` prompt (unless suppressed by your PowerSh
 ## 7) Apply (commit), only after preview, discard rehearsal and backups check out
 
 ```powershell
-.\WIM-Servicer-1.0.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -LogPath C:\logs\wim-servicer-apply.log -Confirm
+.\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install-copy.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -LogPath C:\logs\wim-servicer-apply.log -Confirm
 ```
 
 Expected: same flow as discard rehearsal, but ends with `DISM /Unmount-Image /Commit /CheckIntegrity` (only when not `-Discard` and not `-WhatIf`). The commit is applied to `C:\work\serviced.wim`; the source `install-copy.wim` remains unchanged. `-Confirm` (or `-WhatIf`) is required by the confirmation contract for commit-capable runs; without an approved `ShouldProcess` decision the script exits without mounting or writing. The log reports writes/verification counts and `committed: True`. A failed verification refuses commit (`throw` before commit path). A failed hive unload is treated as error and commit is not taken.
@@ -114,6 +119,28 @@ absent services are `NotApplicable`). Preview first: `-WhatIf` prints
 `Would disable remote management services ...` and writes nothing. Restore = set
 each recorded service `Start` back to its before-value (from the log/manifest) or
 restore the pre-run backup; see `docs/antimdm-scope.md`.
+
+## 7a) WS2 re-enrollment reduction (Plan, review, Apply)
+
+Run from the repository folder. Plan and Apply read the catalogue, the `catalog\`
+files, `state\COVERAGE.json` and `state\CLAIMS.csv` beside the script.
+
+1. `-Phase Plan` writes `ws2-offline-plan.json` and `ws2-class-report.md`. Read
+   each entry in `PlanCore.Actions` (current value, planned value, what it affects)
+   and record the plan's SHA-256.
+2. Rehearse: `-Phase Apply` with `-Discard` and the same authorization switches.
+3. Commit: `-Phase Apply` without `-Discard`. Keep the evidence folder
+   (`ws2-offline-approval.json`, `ws2-offline-apply.json`,
+   `ws2-offline-transaction.json`) and the working copy's `.TRANSACTIONS.jsonl`.
+4. `-Phase Verify` on the committed image with the same `-OutputDirectory`.
+   `-Phase Rollback` names the source to rebuild from; it mounts nothing.
+
+Exit 12 from Apply usually means run Plan again: the plan is over 30 days old, the
+image no longer gives the reviewed PlanCore, or the plan already had a commit
+attempt, even a failed one. That is recorded in `ws2-offline-plan.json.consumed.json`
+next to the plan and under `%ProgramData%\WimServicer\ws2-consumed` on the servicing host.
+A claim past its recheck date in `state\CLAIMS.csv` blocks Plan and Apply until
+the claim is rechecked. The approval records are unsigned.
 
 ## 8) Abort / failure conditions (stop and recover)
 
@@ -199,10 +226,11 @@ Manual recovery (conservative): close open handles; run `DISM /Get-MountedImageI
     from the `policy-tattoo-prestate-<runid>.json` snapshot (values and subkey
     names), or restore the working copy. The `current` parent, `providers`,
     `AdmxInstalled`, `AdmxDefault` and `SOFTWARE\Policies` were never written.
-  - `-RemoveEnrollmentTaskCache`: restore each deleted Tree subtree and
-    `Tasks\{GUID}` entry from the `enrollment-task-cache-prestate-<runid>.json`
-    snapshot (values and subkey names), or restore the working copy. Task XML
-    files were never written by this switch.
+  - `-RemoveEnrollmentTaskCache`: rebuild from the source image. TaskCache keys
+    give Administrators no write access, so `reg.exe ADD` cannot recreate the
+    deleted Tree and `Tasks\{GUID}` keys from the
+    `enrollment-task-cache-prestate-<runid>.json` snapshot. Task XML files were
+    never written by this switch.
 - **26th-increment opt-ins (per-action restore, offline or from evidence):**
   - `-RemoveDeviceJoinIdentity`: restore the four deleted subtrees
     (`CDJ\AAD`, `WorkplaceJoin\TenantInfo\<GUID>`, `CloudDomainJoin\JoinInfo\<Guid>`

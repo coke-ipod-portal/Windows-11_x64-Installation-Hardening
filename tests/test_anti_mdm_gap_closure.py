@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "WIM-Servicer-1.0.0.ps1"
+SCRIPT = ROOT / "WIM-Servicer-2.0.0.ps1"
 SRC = SCRIPT.read_text(encoding="utf-8-sig")
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 PREVIEW = ROOT / "tests" / "preview-powershell51.ps1"
@@ -111,7 +111,7 @@ class EnrollmentTaskParamContract(unittest.TestCase):
 
 class EnrollmentTaskMechanicsContract(unittest.TestCase):
     def _function(self):
-        return _slice(ENROLL_FN, "function New-SpecializeRunSynchronousEntry {")
+        return _slice(ENROLL_FN, "function ConvertTo-VerificationRows {")
 
     def test_single_enabled_flip_with_readback(self):
         body = self._function()
@@ -242,6 +242,8 @@ class ExportCompressedCopyContract(unittest.TestCase):
         block = _slice("# --- Opt-in compressed export",
                        "$elapsed = (Get-Date) - $script:StartTime")
         self.assertIn("/Compress:Max", block)
+        # DISM /Export-Image takes /SourceImageFile; /ImageFile fails.
+        self.assertIn("'/Export-Image', \"/SourceImageFile:", block)
         self.assertIn("/CheckIntegrity", block)
         self.assertIn("never overwriting an existing file", block)
         self.assertIn("the committed image is unaffected", block)

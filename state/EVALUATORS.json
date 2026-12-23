@@ -1,13 +1,14 @@
 {
   "schema": "evaluators/1",
-  "generated": "2026-12-20",
+  "generated": "2026-12-23",
   "evaluators": [
     {
       "EvaluatorId": "EVAL-VERIFY-M6",
       "Path": "verify.py",
       "Sha256": "7ECFFD310DFD20F6BDA88D0399345C6CEAE9D8AD42812DFDBA8458E32AB8DF75",
       "Scope": "R0 portable invariants + state/link/BOM/catalogue checks",
-      "Isolation": "VisibleReleaseRegression"
+      "Isolation": "VisibleReleaseRegression",
+      "SupersededBy": "EVAL-VERIFY-M7"
     },
     {
       "EvaluatorId": "EVAL-VALIDATE-STATE",
@@ -21,13 +22,118 @@
       "Path": "tools/validate_v8_invariants.py",
       "Sha256": "5F915418AD9461E87A90D3181835E007B077748F8219F5312D3C6B4535CAFA50",
       "Scope": "I01-I60 + \u00a719.3 (39 general) + \u00a719.4 (46 firmware) + \u00a714.4 -Audit",
-      "Isolation": "VisibleReleaseRegression"
+      "Isolation": "VisibleReleaseRegression",
+      "SupersededBy": "EVAL-V8-INVARIANTS-2"
     },
     {
       "EvaluatorId": "EVAL-CI-WIN51",
       "Path": ".github/workflows/windows-powershell51-parse.yml",
       "Sha256": "5E3F9783E06DE9974CFE7F028D5DBCA82372E110D54232B5E2FFC00FDD14F46A",
       "Scope": "R1/R2/R4/R5/R5b on windows-latest + ubuntu-latest",
+      "Isolation": "IndependentCI",
+      "SupersededBy": "EVAL-CI-WIN51-2"
+    },
+    {
+      "EvaluatorId": "EVAL-VERIFY-M7",
+      "Version": "2",
+      "Supersedes": "EVAL-VERIFY-M6",
+      "ChangeClass": [
+        "ImplementationOnly"
+      ],
+      "Purpose": "R0 portable entry point",
+      "RequirementIds": [
+        "MERGED-R20"
+      ],
+      "Path": "verify.py",
+      "Sha256": "912886ACFA86E07200A19EFD4A90B2AFE41853A1EA254000D76D66C1BE124621",
+      "ImplementationIdentity": "912886ACFA86E07200A19EFD4A90B2AFE41853A1EA254000D76D66C1BE124621",
+      "FixtureIdentity": "tests/",
+      "PopulationIdentity": "synthetic fixtures",
+      "Scope": "R0 portable invariants + state/link/BOM/catalogue checks",
+      "ExpectedBehavior": "Exit 0 and every listed check passes",
+      "AcceptanceThreshold": "no failure",
+      "KnownLimitations": [
+        "No PowerShell on Linux: R1, R2 and R4 are skipped there."
+      ],
+      "FrozenAtUtc": "2026-12-23T04:54:45Z",
+      "Isolation": "VisibleReleaseRegression"
+    },
+    {
+      "EvaluatorId": "EVAL-V8-INVARIANTS-2",
+      "Version": "2",
+      "Supersedes": "EVAL-V8-INVARIANTS",
+      "ChangeClass": [
+        "ImplementationOnly",
+        "SpecificationInterpretation",
+        "ExpectedBehaviorChange"
+      ],
+      "Purpose": "Release, firmware and fixture-list invariants",
+      "RequirementIds": [
+        "MERGED-R20"
+      ],
+      "Path": "tools/validate_v8_invariants.py",
+      "Sha256": "0FD19186CE1284E8CF2DF492B4D3160C4C4C3B1750C4C9DCECCA07FD742D9C1A",
+      "ImplementationIdentity": "0FD19186CE1284E8CF2DF492B4D3160C4C4C3B1750C4C9DCECCA07FD742D9C1A",
+      "FixtureIdentity": "tests/",
+      "PopulationIdentity": "synthetic fixtures",
+      "Scope": "I01-I60 + \u00a719.3 (39 general) + \u00a719.4 (46 firmware) + \u00a714.4 -Audit",
+      "ExpectedBehavior": "No invariant error; the recorded release status equals the one derived from the gates",
+      "AcceptanceThreshold": "no failure",
+      "KnownLimitations": [
+        "Checks the length of the fixture name lists, not behavior (tests/FIXTURES.md)."
+      ],
+      "FrozenAtUtc": "2026-12-23T04:54:45Z",
+      "Isolation": "VisibleReleaseRegression"
+    },
+    {
+      "EvaluatorId": "EVAL-CI-WIN51-2",
+      "Version": "2",
+      "Supersedes": "EVAL-CI-WIN51",
+      "ChangeClass": [
+        "CoverageChange"
+      ],
+      "Purpose": "Windows PowerShell 5.1 checks in CI",
+      "RequirementIds": [
+        "MERGED-R20"
+      ],
+      "Path": ".github/workflows/windows-powershell51-parse.yml",
+      "Sha256": "147D7E212C34AB85F661412E1CE2E383802F816D21C20D939DE5F11C9BD5BC9C",
+      "ImplementationIdentity": "147D7E212C34AB85F661412E1CE2E383802F816D21C20D939DE5F11C9BD5BC9C",
+      "FixtureIdentity": "tests/",
+      "PopulationIdentity": "synthetic fixtures",
+      "Scope": "R1/R2/R4/R5/R5b on windows-latest + ubuntu-latest",
+      "ExpectedBehavior": "All five jobs succeed",
+      "AcceptanceThreshold": "no failure",
+      "KnownLimitations": [
+        "Windows Server runner and a synthetic WIM; no Windows 11 media, boot or firmware."
+      ],
+      "FrozenAtUtc": "2026-12-23T04:54:45Z",
+      "Isolation": "IndependentCI",
+      "SupersededBy": "EVAL-CI-WIN51-3"
+    },
+    {
+      "EvaluatorId": "EVAL-CI-WIN51-3",
+      "Version": "3",
+      "Supersedes": "EVAL-CI-WIN51-2",
+      "ChangeClass": [
+        "ImplementationOnly"
+      ],
+      "Purpose": "Windows PowerShell 5.1 checks in CI",
+      "RequirementIds": [
+        "MERGED-R20"
+      ],
+      "Path": ".github/workflows/windows-powershell51-parse.yml",
+      "Sha256": "62DBA8F7BC466390201BD03838DEF8337F24CDB9814A96E9EB685A1D7A20A6D4",
+      "ImplementationIdentity": "62DBA8F7BC466390201BD03838DEF8337F24CDB9814A96E9EB685A1D7A20A6D4",
+      "FixtureIdentity": "tests/",
+      "PopulationIdentity": "synthetic fixtures",
+      "Scope": "R1/R2/R4/R5/R5b on windows-latest + ubuntu-latest",
+      "ExpectedBehavior": "All five jobs succeed",
+      "AcceptanceThreshold": "no failure",
+      "KnownLimitations": [
+        "Windows Server runner and a synthetic WIM; no Windows 11 media, boot or firmware."
+      ],
+      "FrozenAtUtc": "2026-12-23T05:54:53Z",
       "Isolation": "IndependentCI"
     }
   ]

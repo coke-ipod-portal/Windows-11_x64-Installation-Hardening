@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / 'WIM-Servicer-1.0.0.ps1'
+PRODUCT = ROOT / 'WIM-Servicer-2.0.0.ps1'
 
 
 def read(path):
@@ -81,7 +81,7 @@ class TestOfflineSurfaceInventories(unittest.TestCase):
         ):
             body = fn_body(self.src, name)
             with self.subTest(name=name):
-                self.assertIn('[System.IO.FileAttributes]::ReparsePoint', body)
+                self.assertIn('Test-LinkReparsePoint -Item', body)
                 self.assertIn("Status = 'SkippedReparsePoint'", body)
 
     # ------------------------------------------------------------- redaction

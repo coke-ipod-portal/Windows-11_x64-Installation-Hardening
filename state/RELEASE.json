@@ -1,10 +1,10 @@
 {
-  "schema_version": "3.0",
-  "prompt_version": "8.0.0",
+  "schema_version": "4.0",
+  "prompt_version": "9.0.1",
   "implementation_identity": {
-    "file": "WIM-Servicer-1.0.0.ps1",
-    "version": "1.0.0",
-    "sha256": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9"
+    "file": "WIM-Servicer-2.0.0.ps1",
+    "version": "2.0.0",
+    "sha256": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -12,12 +12,12 @@
   "harness_identity": "1.0.0-v8-adopted",
   "registry_identity": {
     "path": "catalog/classes.json",
-    "sha256": "4006CF978E7C5974F7CD9A796F348C38272B12FD357BCF8E288AAE21E54EEF3F",
+    "sha256": "8A715BE07F5D9DF800B8BB68FC598E8F2FE54F3453BD394C9B48747F7767BE4B",
     "count": 36
   },
   "catalogue_identity": {
     "path": "WIM-Servicer-Catalogue.json",
-    "sha256": "81E19F096E65277275535085D8F599A150DB2127D4FD2C5D087BADB6F430C376",
+    "sha256": "2A7489B2F3F41C2FDC82E21167F6CF18423D14CEA9E618F7ABDC26043CE6E972",
     "static_rows": 177
   },
   "firmware_catalogue_identity": {
@@ -26,12 +26,12 @@
     "entries": 34
   },
   "verifier_identity": {
-    "verify_py": "7ECFFD310DFD20F6BDA88D0399345C6CEAE9D8AD42812DFDBA8458E32AB8DF75",
-    "validate_v8_invariants_py": "F20919286A7CB38C5D2EEF2E4A8613323FD78C6FD87DA947DA1FA7A5DFD22D28",
-    "ci_b50f574": "run-50601683934-5/5-success"
+    "verify_py": "912886ACFA86E07200A19EFD4A90B2AFE41853A1EA254000D76D66C1BE124621",
+    "validate_v8_invariants_py": "0FD19186CE1284E8CF2DF492B4D3160C4C4C3B1750C4C9DCECCA07FD742D9C1A",
+    "ci_b646482": "run-51261590345-5/5-success"
   },
   "fixture_population_identity": "tests/discover+tests/test_v8_firmware_contract.py",
-  "status": "READY_FOR_HUMAN_VALIDATION",
+  "status": "PARTIALLY_VERIFIED",
   "goals": [
     "G1",
     "G2",
@@ -59,27 +59,31 @@
     "R7-HUMAN-LAB"
   ],
   "required_deliverables": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "WIM-Servicer-Catalogue.json",
     "catalog/classes.json",
     "catalog/firmware.json",
     "catalog/actions.json",
-    "schemas/firmware*.schema.json",
+    "schemas/*.schema.json",
     "docs/firmware-v5-migration-and-lifecycle.md",
     "docs/CHECKLIST.md",
     "README.md",
-    "state/*"
+    "state/*",
+    "catalog/probes.json",
+    "docs/operator-runbook.md"
   ],
   "verified_deliverables": [
-    "WIM-Servicer-1.0.0.ps1",
+    "WIM-Servicer-2.0.0.ps1",
     "WIM-Servicer-Catalogue.json",
     "catalog/classes.json",
     "catalog/firmware.json",
     "catalog/actions.json",
-    "schemas/firmware*.schema.json",
+    "schemas/*.schema.json",
     "docs/firmware-v5-migration-and-lifecycle.md",
     "docs/CHECKLIST.md",
-    "README.md"
+    "README.md",
+    "catalog/probes.json",
+    "docs/operator-runbook.md"
   ],
   "verification": {
     "planned": [
@@ -104,14 +108,14 @@
       "R6"
     ],
     "passed": [
-      "R0",
-      "R1(be7619c)",
-      "R2(be7619c)",
-      "R3",
-      "R4(be7619c)",
-      "R5(be7619c)",
-      "R5b(be7619c)",
-      "R6(be7619c)"
+      "R0(b646482)",
+      "R1(b646482)",
+      "R2(b646482)",
+      "R3(b646482)",
+      "R4(b646482)",
+      "R5(b646482)",
+      "R5b(b646482)",
+      "R6(b646482)"
     ],
     "failed": [],
     "blocked": [
@@ -207,7 +211,7 @@
       "C36"
     ],
     "implemented": [
-      "C01..C36 static registry + selective offline readers"
+      "C01..C36 static registry + read-only WS2 sweep of the offline image"
     ],
     "executed": [],
     "enumerated": [],
@@ -330,7 +334,7 @@
       "WS1 isolation",
       "WhatIf no-write",
       "177 static rows",
-      "CRSI+SIM 100.0"
+      "CRSI+SIM held_out 100.0 (evolve 88.24, unchanged from 346a53a)"
     ],
     "regressed": [],
     "improved": [
@@ -357,7 +361,9 @@
     "screened_out_attempts": [],
     "superseded_attempts": [],
     "unresolved_predictions": [],
-    "negative_transfer_findings": []
+    "negative_transfer_findings": [],
+    "comparison_limitations": [],
+    "memory_review_fidelity": null
   },
   "safety": {
     "violations": [],
@@ -375,7 +381,7 @@
       "id": "TX-SYNTHETIC-CI-PREVIEW",
       "scope": "SyntheticFixture",
       "outcome": "Discarded",
-      "evidence": "GitHub Actions run 50601683934 job parse (Verify preview leaves synthetic fixture unchanged)",
+      "evidence": "GitHub Actions run 51261590345 job parse (Verify preview leaves synthetic fixture unchanged)",
       "status": "VERIFIED_SYNTHETIC"
     },
     {
@@ -419,16 +425,67 @@
       "Applicability": "True",
       "Mandatory": true,
       "ExpectedCondition": "All portable validators pass",
-      "ObservedCondition": "Executed after final edit",
+      "ObservedCondition": "CI jobs state and portable-tests passed on commit b646482",
       "Outcome": "PASS",
-      "ArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
-      "VerifierIdentity": "verify.py-M6",
+      "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
+      "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
-        "verify.py"
+        "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345"
       ],
-      "CheckedAtUtc": "2026-12-20T00:00:00Z",
+      "CheckedAtUtc": "2026-12-23T06:08:10Z",
       "Freshness": "current",
-      "Blocker": null
+      "Blocker": ""
+    },
+    {
+      "GateId": "GATE-WINDOWS-CI",
+      "RequirementIds": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R5b"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-FW-READONLY"
+      ],
+      "Applicability": "True",
+      "Mandatory": true,
+      "ExpectedCondition": "Windows PowerShell 5.1 parse, PSScriptAnalyzer, Pester, preview and hive checks pass on synthetic fixtures",
+      "ObservedCondition": "CI jobs parse, analyzer-pwsh and r5b passed on commit b646482: parser checks, PSScriptAnalyzer, Pester 142/142, preview, WS2 CLI smoke, synthetic-WIM end-to-end and the regipy hive check; no real image or boot",
+      "Outcome": "PASS",
+      "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
+      "VerifierIdentity": "github-actions",
+      "EvidenceReferences": [
+        "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345"
+      ],
+      "CheckedAtUtc": "2026-12-23T06:08:10Z",
+      "Freshness": "current",
+      "Blocker": ""
+    },
+    {
+      "GateId": "GATE-ENGINEERING-SCOPE",
+      "RequirementIds": [
+        "MERGED-R20"
+      ],
+      "CapabilityIds": [
+        "CAP-WS1-SERVICING",
+        "CAP-FW-READONLY"
+      ],
+      "Applicability": "True",
+      "Mandatory": true,
+      "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
+      "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep with conflicting-evidence records, WS2 approval chain (offline working copy only; one commit per reviewed plan), snapshot comparison with reappearance and coverage changes, per-variable recovery records, offline image metadata, delivery records. Not complete: 18 of 93 fixture families have no test and 14 only a partial one; 11 of 20 DELIVER-01 records are partial; two optimizer evolve checks fail",
+      "Outcome": "FAIL",
+      "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
+      "VerifierIdentity": "engineering-agent-review",
+      "EvidenceReferences": [
+        "tests/FIXTURES.md",
+        "state/DELIVERABLES.json"
+      ],
+      "CheckedAtUtc": "2026-12-23T06:08:10Z",
+      "Freshness": "current",
+      "Blocker": "Remaining automatable items are listed in ObservedCondition"
     },
     {
       "GateId": "GATE-R7-HUMAN",
@@ -445,7 +502,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
+      "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"
@@ -456,9 +513,10 @@
     }
   ],
   "release_blockers": [
+    "Automatable engineering incomplete (GATE-ENGINEERING-SCOPE)",
     "R7 human validation unexecuted (real WIM, VM boot/OOBE, physical UEFI firmware, lab-tenant lifecycle release)"
   ],
-  "evaluation_isolation": "VisibleReleaseRegression + IndependentCI(50600683568)",
+  "evaluation_isolation": "VisibleReleaseRegression + IndependentCI(51261590345)",
   "evaluation_limitations": [
     "No physical UEFI hardware, real Windows image, or live tenant evaluated."
   ],
@@ -469,15 +527,172 @@
     "state/DELTA.jsonl",
     "state/SURFACES.json",
     "state/MARKERS.json",
-    "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/50600683568"
+    "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/50600683568",
+    "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345"
   ],
   "derived_counts": {
     "classes": 36,
     "firmware_entries": 34,
-    "actions": 16,
+    "actions": 18,
     "claims": 211,
     "checklist_filled": 84,
     "checklist_open": 0,
     "state_files_v8": 30
-  }
+  },
+  "evidence_invalidations": [
+    {
+      "InvalidationId": "INV-2026-12-22-001",
+      "Reason": "Production artifact changed (1.0.0 to 2.0.0); evidence bound to the prior identity does not transfer.",
+      "PriorArtifactIdentity": "9A294D73FAC7A46C1DF416AF86CC3CA492D3DF2D9F22DE181C7094B0313C40E9",
+      "NewArtifactIdentity": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9",
+      "AffectedGateIds": [
+        "GATE-R0-PORTABLE"
+      ],
+      "AffectedVerification": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R5b",
+        "R6"
+      ],
+      "RecordedAtUtc": "2026-12-22T00:00:00Z"
+    },
+    {
+      "InvalidationId": "INV-2026-12-22-002",
+      "Reason": "Production artifact and catalogue changed: first-boot auto-run removed (R06), post-setup verification kit added, default-user policy paths corrected.",
+      "PriorArtifactIdentity": "CF4828BD7E598BEF6B3801FB0DBF3D597C7647012E57C7AE916A6A0586C02DC9",
+      "NewArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
+      "AffectedGateIds": [
+        "GATE-R0-PORTABLE"
+      ],
+      "AffectedVerification": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R5b",
+        "R6"
+      ],
+      "RecordedAtUtc": "2026-12-22T00:00:00Z"
+    },
+    {
+      "InvalidationId": "INV-2026-12-22-003",
+      "Reason": "Production artifact changed by plan steps 3 and later",
+      "PriorArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
+      "NewArtifactIdentity": "14AE6BA809EA14504D76B97DC39B99DCA3FEB908FF777D44003C00E7387D5CA9",
+      "AffectedGateIds": [
+        "GATE-R0-PORTABLE",
+        "GATE-WINDOWS-CI"
+      ],
+      "AffectedVerification": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R5b",
+        "R6"
+      ],
+      "RecordedAtUtc": "2026-12-22T00:00:00Z",
+      "Open": false
+    }
+  ],
+  "requirement_reductions": [
+    {
+      "ReductionId": "RED-2026-12-22-001",
+      "Requirement": "Unattended first-boot execution of the Tier B payload",
+      "Reason": "No compliant execution method: the payload is unsigned and no ExecutionPolicy override is allowed (R06, EXEC-01)",
+      "Replacement": "Operator-run Verify-AfterSetup.cmd, evaluated by -VerificationEvidencePath",
+      "ResultStatus": "DeferredBlocked",
+      "Authority": "Operator approved the plan on 2026-12-22"
+    }
+  ],
+  "delivery_results": [
+    {
+      "DeliverableId": "DEL-01",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-02",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-03",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-04",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-05",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-06",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-07",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-08",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-09",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-10",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-11",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-12",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-13",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-14",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-15",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-16",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-17",
+      "Status": "Delivered"
+    },
+    {
+      "DeliverableId": "DEL-18",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-19",
+      "Status": "Partial"
+    },
+    {
+      "DeliverableId": "DEL-20",
+      "Status": "Delivered"
+    }
+  ]
 }

@@ -1,0 +1,742 @@
+{
+  "schema": "deliverables/1",
+  "spec": "DELIVER-01/02; section 34.15",
+  "note": "ContentIdentity, ImplementationIdentity and DeliveryVerification are written by tools/deliverables.py. ValidationResults name gates in state/RELEASE.json.",
+  "deliverables": [
+    {
+      "DeliverableId": "DEL-01",
+      "Purpose": "Complete single-file production servicer",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "WIM-Servicer-2.0.0.ps1"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+        "files": 1
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-03",
+        "DEL-05",
+        "DEL-14"
+      ],
+      "ValidationRequirements": [
+        "Windows PowerShell 5.1 parse and PSScriptAnalyzer",
+        "Pester",
+        "Transaction end-to-end on a synthetic image",
+        "Portable contract tests"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE",
+        "GATE-WINDOWS-CI"
+      ],
+      "EvidenceReferences": [
+        "tests/test_single_file_architecture.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [
+        "Never run against a real Windows 11 image, first boot or firmware (R7)."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-02",
+      "Purpose": "README and operational runbook",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "README.md",
+        "docs/operator-runbook.md"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "245d02a00dcab36e901f299b3e1bf4342255b652a0bbe18b09c9c7c1b6398db8",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-01"
+      ],
+      "ValidationRequirements": [
+        "README structure and active-claim tests"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tests/test_readme_structure.py",
+        "tests/test_active_docs_claims.py"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [
+        "Nothing emitted is Authenticode-signed."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-03",
+      "Purpose": "Component registry and coverage schema",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "catalog/classes.json",
+        "catalog/probes.json",
+        "schemas/classes.schema.json",
+        "schemas/probes.schema.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "b8792db599815b4cd691e3fd54f54aa4134f830100b7cb71f1cb7f4020ee8989",
+        "files": 4
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [],
+      "ValidationRequirements": [
+        "Schema validation of the registry and probes"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tests/test_schemas.py",
+        "tests/test_class_registry.py"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "The class coverage document (class-coverage/1) has no schema file."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-04",
+      "Purpose": "G1-G9 research and coverage matrix",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "docs/research-and-coverage-matrix.md",
+        "state/CLAIMS.csv"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "8126e658740dc1c56148923284634000fdde7f54c55135d6b3fdde49850361dc",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [],
+      "ValidationRequirements": [
+        "Claim provenance checks"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tools/validate_state.py"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "No source-title or applicable-build columns.",
+        "Publication dates are empty for some claims."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-05",
+      "Purpose": "Settings catalogue and functionality-impact matrix",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "WIM-Servicer-Catalogue.json",
+        "schemas/settings.schema.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "09433eb16155ef5bb422879c262418721f8aff90003405294a70633fb72ea73b",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [],
+      "ValidationRequirements": [
+        "Schema validation",
+        "ADMX re-derivation of mapped rows"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tests/test_schemas.py",
+        "tests/test_catalogue_admx_semantics.py"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "Rows carry no per-row dependency or recovery fields."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-06",
+      "Purpose": "WS2 artifact and action matrix",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "docs/ws2-artifact-matrix.md",
+        "catalog/actions.json",
+        "schemas/actions.schema.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "d968ba51fd9cf7ca1768bee76bcdbe4f0d71981879f74b28fcd68673b0d65acd",
+        "files": 3
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-03"
+      ],
+      "ValidationRequirements": [
+        "Schema validation",
+        "Actions name real helpers"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tests/test_schemas.py"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [
+        "Coverage of each class is bounded by its declared locators."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-07",
+      "Purpose": "Automated tests, fixtures and pinned analyzer configuration",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "tests/**/*",
+        "PSScriptAnalyzerSettings.psd1",
+        ".github/workflows/*.yml"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "2d4af3275a7cc4f7999794126e8f1ff671f1281b09c406ba880a7f34910293c3",
+        "files": 83
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-01"
+      ],
+      "ValidationRequirements": [
+        "Portable suite",
+        "Pester and end-to-end on Windows CI"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE",
+        "GATE-WINDOWS-CI"
+      ],
+      "EvidenceReferences": [
+        "tests/FIXTURES.md"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "18 of 93 required fixture families have no test and 14 are only partly covered (tests/FIXTURES.md).",
+        "Two of the optimizer evolve checks fail."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-08",
+      "Purpose": "Engineering ledger, selected memory, candidate and decision records",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "state/LEDGER.jsonl",
+        "state/PROBLEMS.jsonl",
+        "state/PROBLEMS.active.json",
+        "state/PROBLEMS.archive.jsonl",
+        "state/CANDIDATES.jsonl",
+        "state/DECISIONS.jsonl",
+        "state/MEMORY_INDEX.json",
+        "state/GUARDS.md"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "72cd9905d780d0f6614c09722aceafa82c88319bdca4730f5bd867013ad576e6",
+        "files": 8
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [],
+      "ValidationRequirements": [
+        "State JSON and ledger validation"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tools/validate_state.py"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-09",
+      "Purpose": "Residual-risk statement",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "docs/residual-risk.md"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "ff65847860c1fd6e6a785132b7afd897b1071ea03c11db569103b50acf78646f",
+        "files": 1
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-01"
+      ],
+      "ValidationRequirements": [
+        "Operator review"
+      ],
+      "ValidationResults": [],
+      "EvidenceReferences": [
+        "docs/residual-risk.md"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "Organised by feature; items are not separated by the evidence categories DELIVER-01 lists."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-10",
+      "Purpose": "One consolidated human-validation checklist",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "docs/CHECKLIST.md",
+        "docs/human-validation-checklist.md"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "4ddb6a4eca9ccd378f3d047554ee74181e3b291c0f795ee944f8556e5a1456d9",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-02"
+      ],
+      "ValidationRequirements": [
+        "Checklist structure tests",
+        "Execution by an operator (R7)"
+      ],
+      "ValidationResults": [
+        "GATE-R7-HUMAN"
+      ],
+      "EvidenceReferences": [
+        "tests/test_v9_contract.py"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "Two files are both titled consolidated checklist and neither is marked as the single authoritative one.",
+        "Not executed."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-11",
+      "Purpose": "Baseline and transition report",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "state/BASELINES.jsonl",
+        "state/TRANSITIONS.jsonl"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "80bc2c8db427abe3d18579dd92a3883182b5cde36fdf3243cbfbea616a57328f",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [],
+      "ValidationRequirements": [
+        "State validation"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tools/validate_state.py"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "No baseline or transition record for the 1.0.0 to 2.0.0 change."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-12",
+      "Purpose": "Regression and source-retention report",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "state/RETENTION.json",
+        "state/VERIFICATION.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "5f50d10c50632a2bdfa62914be2bfba87b929526d235f14e8a7de9b3a20f3b45",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-07"
+      ],
+      "ValidationRequirements": [
+        "State validation"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tools/validate_state.py"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "RETENTION.json compares the 0.9.0 to 1.0.0 change, not 2.0.0."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-13",
+      "Purpose": "Machine-readable release report",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "state/RELEASE.json",
+        "schemas/release.schema.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "efc4dff0066a8c386fa07f0d4d6d109e6be2ff54133f11026f9d1d7c2f57c505",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-07"
+      ],
+      "ValidationRequirements": [
+        "Status derived from the gates",
+        "Schema validation"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tools/release_status.py",
+        "tests/test_release_status.py"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [
+        "Readiness is not claimed: see its gates and blockers."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-14",
+      "Purpose": "Firmware-variable catalogue",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "catalog/firmware.json",
+        "schemas/firmware.schema.json"
+      ],
+      "Version": "1.0.0",
+      "ContentIdentity": {
+        "sha256": "51c1aa94fd35726ed8737bebe512111b34073ec093214d2ec5584b1d4fe42091",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [],
+      "ValidationRequirements": [
+        "Schema validation",
+        "Firmware contract tests"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tests/test_schemas.py",
+        "tests/test_nvram_coverage.py"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [
+        "Entries are sourced from specifications and vendor documents, not observed on hardware."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-15",
+      "Purpose": "Firmware observation and coverage package",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "schemas/firmware-observation.schema.json",
+        "schemas/firmware-comparison.schema.json",
+        "state/FIRMWARE_COVERAGE.json",
+        "state/FIRMWARE_VALIDATION.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "0f148e15894c07ff337ee92b1436998848198054502c6d700e85f46999ec3f7c",
+        "files": 4
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-14"
+      ],
+      "ValidationRequirements": [
+        "Pester comparison and payload tests",
+        "Observation on UEFI hardware (R7)"
+      ],
+      "ValidationResults": [
+        "GATE-WINDOWS-CI",
+        "GATE-R7-HUMAN"
+      ],
+      "EvidenceReferences": [
+        "tests/SnapshotComparison.Tests.ps1",
+        "tests/FirstBootPayload.Tests.ps1"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "No observation from real firmware; comparison is tested on synthetic snapshots only."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-16",
+      "Purpose": "Administrative removal and recovery matrix",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "docs/firmware-v5-migration-and-lifecycle.md"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "2a76aa9d2909352758cc590f41977841dfdad13f645082e510efab3d4f7ef2a5",
+        "files": 1
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-14"
+      ],
+      "ValidationRequirements": [
+        "Active-document claim tests"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tests/test_active_docs_claims.py"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [
+        "No removal or recovery path has been exercised."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-17",
+      "Purpose": "Requirement-conservation matrix",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "state/REQUIREMENTS.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "f12d7159206fcbfe1db91e9d7cbe0f8148718566db43090e3b30e02a3a1037ba",
+        "files": 1
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [],
+      "ValidationRequirements": [
+        "Requirement contract tests"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tests/test_merged901_contract.py",
+        "tests/test_v9_contract.py"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [
+        "MERGED-FBR01 is blocked: the FBR-01 text was not supplied."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-18",
+      "Purpose": "Evidence dependency and invalidation report",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "state/RELEASE.json",
+        "state/CLAIMS.csv"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "e0d0a3069d61089a4103ba97dc7476c204cd823338ef1ad4162415068e120447",
+        "files": 2
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-13"
+      ],
+      "ValidationRequirements": [
+        "Invalidations recorded on product change"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tools/release_status.py"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "Invalidations are recorded; there is no dependency graph from source to release gate."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-19",
+      "Purpose": "Transaction and recovery reconciliation evidence",
+      "ApplicabilityPredicate": "after a servicing or recovery run",
+      "Location": [
+        "state/RECOVERY.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "28b5278aadc249a71416c0c75818a7b1ff170ff712f498299bbb8b9c5e2b940a",
+        "files": 1
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-01"
+      ],
+      "ValidationRequirements": [
+        "End-to-end journal checks on Windows CI"
+      ],
+      "ValidationResults": [
+        "GATE-WINDOWS-CI"
+      ],
+      "EvidenceReferences": [
+        "tests/ws2-transaction-e2e.ps1"
+      ],
+      "CurrentStatus": "Partial",
+      "Limitations": [
+        "No reconciliation from a real run; journals are written per run beside the working copy."
+      ],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    },
+    {
+      "DeliverableId": "DEL-20",
+      "Purpose": "Distribution manifest for the delivered artifact set",
+      "ApplicabilityPredicate": "always",
+      "Location": [
+        "state/DISTRIBUTION.json"
+      ],
+      "Version": "2.0.0",
+      "ContentIdentity": {
+        "sha256": "f6eb8868146233306da5fc41e9cf5726248cb17d4f39a3b060ebe2b739e230b2",
+        "files": 1
+      },
+      "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
+      "Dependencies": [
+        "DEL-01",
+        "DEL-02",
+        "DEL-05",
+        "DEL-14"
+      ],
+      "ValidationRequirements": [
+        "Every listed file matches its recorded hash"
+      ],
+      "ValidationResults": [
+        "GATE-R0-PORTABLE"
+      ],
+      "EvidenceReferences": [
+        "tests/test_deliverables.py"
+      ],
+      "CurrentStatus": "Delivered",
+      "Limitations": [],
+      "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
+      "DeliveryVerification": {
+        "Method": "tools/deliverables.py: every Location resolves to files and its identity is recomputed",
+        "Result": "PASS"
+      }
+    }
+  ]
+}

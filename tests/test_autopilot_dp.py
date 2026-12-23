@@ -9,7 +9,7 @@ import csv
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 CLAIMS = ROOT / "state" / "CLAIMS.csv"
 ARTIFACT_MATRIX = ROOT / "docs" / "ws2-artifact-matrix.md"
 ANTIMDM = ROOT / "docs" / "antimdm-scope.md"
@@ -183,7 +183,11 @@ class TestAutopilotClaimsAndDocs(unittest.TestCase):
         self.assertIn("EnrollmentStatusTracking", self.artifact)
         self.assertIn("AutopilotDevicePrepHint", self.artifact)
         self.assertIn("Covered for inventory:", self.artifact)
-        self.assertIn("Covered for action:", self.artifact)
+        # The product never changes Device Link variables (SAFE-03).
+        row = next(line for line in self.artifact.splitlines()
+                   if line.startswith("| Autopilot device preparation device association"))
+        self.assertIn("Uncovered for action", row)
+        self.assertIn("-NvramMode VerifyLifecycle", row)
 
     def test_antimdm_scope_records_terminology_and_persistence(self):
         self.assertIn("Autopilot v2", self.antimdm)

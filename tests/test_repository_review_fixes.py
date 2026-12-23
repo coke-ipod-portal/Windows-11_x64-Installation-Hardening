@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+SRC = (ROOT / "WIM-Servicer-2.0.0.ps1").read_text(encoding="utf-8-sig")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
@@ -21,6 +21,11 @@ def ws2_function(src=SRC):
     start = src.index("function Invoke-WS2OfflineRemediation")
     end = src.index("\nfunction ", start + 10)
     return src[start:end]
+
+
+def function_body(name, src=SRC):
+    start = src.index("function %s {" % name)
+    return src[start:src.index("\n}\n", start)]
 
 
 def main_dispatch(src=SRC):
@@ -72,14 +77,20 @@ class P1Bugs(unittest.TestCase):
         kitchen = re.search(r"if \(\$KitchenSink\) \{(.*?)\n    \}", SRC, re.DOTALL).group(1)
         self.assertIn("$NvramMode = 'Inventory'", kitchen)
 
-    def test_running_os_guard_refuses_drive_root_and_hashes_system_hive(self):
-        # P1-4: the dangerous C:\ value plus content-identity fallback.
-        fn = ws2_function()
-        self.assertRegex(fn, r"\^\[A-Za-z\]:\$")
-        self.assertIn("Get-FileHash -LiteralPath $imageSysHive -Algorithm SHA256", fn)
-        self.assertIn("Get-Item -LiteralPath $imageWindowsDir", fn)
-        # Old defect: the string-only compare against $liveRoot + suffixes.
-        self.assertNotIn("$liveRoot + '\\system32'", fn)
+    def test_ws2_only_targets_an_image_it_mounts_itself(self):
+        # P1-4 history: WS2 accepted -ImageRoot and had to guess whether it was
+        # the running OS. It now takes no mounted path: it copies a .wim and
+        # mounts the copy into an empty, non-root directory it checks itself.
+        start = SRC.index("\nparam(\n")
+        self.assertNotIn("$ImageRoot", SRC[start:SRC.index("\n)\n", start)])
+        check = function_body("Assert-WS2MountDirectory")
+        for marker in ("A filesystem root cannot be used as MountDir", "is not empty", "ReparsePoint"):
+            self.assertIn(marker, check)
+        owner = function_body("Invoke-WS2ImageTransaction")
+        self.assertIn("Assert-WS2MountDirectory -Path $mountPath", owner)
+        self.assertIn('"/ImageFile:`"$working`""', owner)
+        self.assertLess(owner.index("[System.IO.File]::Copy($source, $working, $false)"), owner.index("'/Mount-Image'"))
+        self.assertNotIn("$imageSysHive", SRC)
 
     def test_nvram_compare_replaces_restore_and_requires_hashes(self):
         # v8.0.0 SAFE-03/FW-19/FW-20: generic replay restore removed; Compare requires SHA-256 + matching target.
@@ -91,22 +102,13 @@ class P1Bugs(unittest.TestCase):
 
 
 class P2Security(unittest.TestCase):
-    def test_entry_point_hash_gate_in_setupcomplete_chain(self):
-        # P2-7: chain built after config write, pins both files, refuses edits.
-        chain_at = SRC.index("$chainLines = @(")
-        config_write_at = SRC.index("$actions += 'wrote-config'")
-        self.assertGreater(chain_at, config_write_at,
-                           "chain must be built after the config write to pin $configSha")
-        chain = SRC[chain_at:chain_at + 4000]
-        self.assertIn("certutil -hashfile", chain)
-        self.assertIn("$payloadSha", chain)
-        self.assertIn("$configSha", chain)
-        self.assertIn("entrypoint-gate.log", chain)
-        self.assertIn('if not "%WIMSERVICER_PAYLOAD_GATE%"=="fail"', chain)
-        # Gate failure must still end in the unconditional exit contract.
-        self.assertIn("'exit /b 0'", chain)
-        # README claim now says enforced, not merely pinned.
-        self.assertIn("enforced at run time", README)
+    def test_no_setupcomplete_chain_is_written(self):
+        # P2-7 pinned files from a SetupComplete chain; the chain itself is gone
+        # (R06), so nothing on the target is invoked without the operator.
+        self.assertNotIn("$chainLines", SRC)
+        self.assertNotIn("entrypoint-gate.log", SRC)
+        self.assertNotIn("WriteAllText($setupCmdPath", SRC)
+        self.assertNotIn("enforced at run time", README)
 
     def test_payload_directories_get_acl_lockdown(self):
         # P2-8: SYSTEM+Administrators, inheritance removed, SID-based rules.
@@ -135,7 +137,7 @@ class P2Security(unittest.TestCase):
             "EnableBiometricPolicy", "EnableRemoteManagementWinRM",
             "EnableNoAutoReboot", "EnableUnverifiedWpbtValue",
             "EnableUnverifiedWorkplaceJoinValue", "EnableUnsourcedCatalogueRows",
-            "StageFirstBootPayload", "StageFirstLogonTask",
+            "StageFirstBootPayload",
             "DisableRemoteManagementServices",
             "SetOobeUnattendAnswers", "DisableEnrollmentTasks",
             "DisableMdmPlatformServices", "RemoveCompanyPortalAppx",
@@ -226,7 +228,7 @@ class P5Docs(unittest.TestCase):
 class P6Devex(unittest.TestCase):
     def test_stale_banner_removed(self):
         self.assertNotIn("Disable-WpbtExecution v4", SRC)
-        self.assertIn("WIM-Servicer-1.0.0.ps1 offline WIM servicing starting", SRC)
+        self.assertIn("WIM-Servicer-2.0.0.ps1 offline WIM servicing starting", SRC)
 
     def test_dead_ws2_force_check_removed_and_assert_keeps_reachable_entries(self):
         fn = ws2_function()
@@ -257,7 +259,7 @@ class FirstBootPayloadDefectTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        raw = (ROOT / "WIM-Servicer-1.0.0.ps1").read_bytes().decode("utf-8-sig")
+        raw = (ROOT / "WIM-Servicer-2.0.0.ps1").read_bytes().decode("utf-8-sig")
         m = re.search(r"(?sm)^\s*\$payloadTemplate = @'\r?\n(.*?)\r?\n^'@", raw)
         assert m, "payloadTemplate here-string not found"
         cls.payload = m.group(1)
@@ -298,7 +300,7 @@ class EgressParamErrorMarkerTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = (ROOT / "WIM-Servicer-1.0.0.ps1").read_bytes().decode("utf-8-sig")
+        cls.src = (ROOT / "WIM-Servicer-2.0.0.ps1").read_bytes().decode("utf-8-sig")
 
     def test_egress_schema_id_and_address_throws_carry_paramerror(self):
         for needle in (
