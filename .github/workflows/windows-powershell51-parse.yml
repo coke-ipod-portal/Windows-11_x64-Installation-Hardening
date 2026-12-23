@@ -124,7 +124,15 @@ jobs:
                   }
                 }
               }
-              $details = @($scopeDetails)
+              # A failed test keeps a reference to its block, which holds a BeforeAll
+              # error even when the loop above finds none. Put it first: annotations
+              # are truncated at 4 KB.
+              $blockErrors = @(foreach ($f in $failed) {
+                  if ($f.Block -and $f.Block.ErrorRecord -and @($f.Block.ErrorRecord).Count -gt 0) {
+                    'BLOCK {0} => {1}' -f $f.Block.Name, ((@($f.Block.ErrorRecord) | ForEach-Object { '{0} @ {1}' -f $_.Exception.Message, $_.ScriptStackTrace }) -join ' ;; ')
+                  }
+                }) | Select-Object -Unique
+              $details = @(@($blockErrors) + @($scopeDetails) | Where-Object { $_ })
               if ($details.Count -eq 0) {
                 $details = @(foreach ($f in $failed) {
                   $message = ($f.ErrorRecord | Out-String).Trim()

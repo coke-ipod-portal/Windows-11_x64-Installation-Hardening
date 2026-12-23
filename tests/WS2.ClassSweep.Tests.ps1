@@ -17,6 +17,7 @@ $global:SweepProductScript = Join-Path $global:SweepTestRepoRoot 'WIM-Servicer-2
 
 Describe 'Offline class sweep' {
     BeforeAll {
+        try {
         . $global:SweepProductScript
 
         $script:enrollment = '0e2e0e2e-0000-4000-8000-000000000001'
@@ -135,6 +136,12 @@ Describe 'Offline class sweep' {
         $script:memberAt = {
             param([string] $ClassId, [string] $Pattern)
             @($script:sweep.Members | Where-Object { $_.ClassId -eq $ClassId -and $_.Locator -like $Pattern })
+        }
+        }
+        catch {
+            $detail = "$($_.Exception.Message) @ $($_.ScriptStackTrace)".Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Host "::error title=Class sweep BeforeAll::$detail"
+            throw
         }
     }
 
