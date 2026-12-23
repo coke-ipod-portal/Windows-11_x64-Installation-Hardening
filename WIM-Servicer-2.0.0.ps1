@@ -10473,37 +10473,6 @@ function Write-StateMarker {
     Write-JsonFileAtomic -Path $script:StatePath -Json ($marker | ConvertTo-Json -Depth 8)
 }
 
-# A-001 section 2: the only firmware variables that may be named for deletion.
-# Any other name, a case variant, or an empty list is refused.
-function Get-FirmwareDeleteAllowList {
-    # Function, not a script-scope variable: dot-sourced consumers (Pester) read it reliably.
-    return @(
-    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkId' },
-    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
-    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
-    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
-    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' }
-    )
-}
-
-function Resolve-FirmwareDeleteScope {
-    # Returns the exact allow-list entries named by -Names. Throws on any unknown,
-    # duplicate or empty request so that nothing is partially selected.
-    param([string[]] $Names)
-    $requested = @($Names | Where-Object { $_ -ne $null })
-    if ($requested.Count -eq 0) { throw 'Refused: -FirmwareDeleteScope is empty.' }
-    $resolved = @()
-    $seen = @{}
-    foreach ($n in $requested) {
-        $hit = @(Get-FirmwareDeleteAllowList | Where-Object { $_.Name -ceq $n })
-        if ($hit.Count -ne 1) { throw ('Refused: firmware variable not in the A-001 allow-list: ' + $n) }
-        if ($seen.ContainsKey($n)) { throw ('Refused: duplicate firmware variable in -FirmwareDeleteScope: ' + $n) }
-        $seen[$n] = $true
-        $resolved += $hit[0]
-    }
-    return , $resolved
-}
-
 function Initialize-NvramApi {
     # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
     # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
@@ -11796,6 +11765,37 @@ exit 0
     }
     Write-StatusLog "Verification kit $($result['Result'].ToLowerInvariant()) in $payloadDir; nothing is registered to auto-run." -Level Success
     return [pscustomobject]$result
+}
+
+# A-001 section 2: the only firmware variables that may be named for deletion.
+# Any other name, a case variant, or an empty list is refused.
+function Get-FirmwareDeleteAllowList {
+    # Function, not a script-scope variable: dot-sourced consumers (Pester) read it reliably.
+    return @(
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkId' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' }
+    )
+}
+
+function Resolve-FirmwareDeleteScope {
+    # Returns the exact allow-list entries named by -Names. Throws on any unknown,
+    # duplicate or empty request so that nothing is partially selected.
+    param([string[]] $Names)
+    $requested = @($Names | Where-Object { $_ -ne $null })
+    if ($requested.Count -eq 0) { throw 'Refused: -FirmwareDeleteScope is empty.' }
+    $resolved = @()
+    $seen = @{}
+    foreach ($n in $requested) {
+        $hit = @(Get-FirmwareDeleteAllowList | Where-Object { $_.Name -ceq $n })
+        if ($hit.Count -ne 1) { throw ('Refused: firmware variable not in the A-001 allow-list: ' + $n) }
+        if ($seen.ContainsKey($n)) { throw ('Refused: duplicate firmware variable in -FirmwareDeleteScope: ' + $n) }
+        $seen[$n] = $true
+        $resolved += $hit[0]
+    }
+    return , $resolved
 }
 
 # Main
