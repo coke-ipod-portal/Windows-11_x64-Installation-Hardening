@@ -13,7 +13,7 @@ Which required fixture families have a test, and what that test exercises:
 The firmware names in `tests/test_v8_firmware_contract.py` run against a model
 written inside that file, not against the product, so they are not counted here.
 
-## General (47): 21 product, 4 partial, 7 source only, 8 repository, 7 none
+## General (47): 24 product, 3 partial, 5 source only, 8 repository, 7 none
 
 | Fixture | Coverage | Where or why |
 |---|---|---|
@@ -36,9 +36,9 @@ written inside that file, not against the product, so they are not counted here.
 | ChangedSource | product | WS2.Approval.Tests.ps1 |
 | ChangedCatalogue | partial | WS2.Approval.Tests.ps1 changes the configuration digest, not the catalogue file |
 | ChangedRegistry | product | WS2.Remediation.Tests.ps1 |
-| InsufficientDisk | source only | test_ws1_format_validation.py (WS1 preflight order); the WS2 check is untested |
-| StaleMount | source only | test_ws1_format_validation.py (WS1 preflight); the WS2 listed-mount refusal is untested |
-| IncorrectMountOwner | partial | ws2-transaction-e2e.ps1 checks ownership is recorded; no refusal test |
+| InsufficientDisk | product | WS2.Approval.Tests.ps1 (WS2 refusal); test_ws1_format_validation.py (WS1 preflight order, source only) |
+| StaleMount | product | WS2.Approval.Tests.ps1 (WS2 refuses a listed mount); test_ws1_format_validation.py (WS1 preflight, source only) |
+| IncorrectMountOwner | product | WS2.Approval.Tests.ps1 (a mount this run did not create is refused, never unmounted); ws2-transaction-e2e.ps1 (ownership recorded) |
 | HiveUnloadFailure | source only | test_powershell_source_contract.py |
 | CleanupFailure | source only | test_ws1_format_validation.py (WS1 keeps a mount DISM still lists), test_servicing_transaction.py |
 | IncorrectIndex | product | WS2.Approval.Tests.ps1 (plan from another index) |

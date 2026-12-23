@@ -156,3 +156,57 @@ Describe 'WS2 approval chain' {
         @(Get-WS2ClaimRevisions -ClaimId $ids -AsOfUtc $script:now).Count | Should -Be 5
     }
 }
+
+Describe 'WS2 image transaction refusals before anything is copied' {
+    BeforeAll {
+        . $global:ApprovalProductScript
+    }
+
+    BeforeEach {
+        $id = [guid]::NewGuid().ToString('N')
+        $source = Join-Path $TestDrive "source-$id.wim"
+        [System.IO.File]::WriteAllText($source, ('x' * 4096))
+        $script:working = Join-Path $TestDrive "working-$id.wim"
+        $script:mount = Join-Path $TestDrive "mount-$id"
+        $script:request = @{ ImageFile = $source; Index = 1; WorkingCopyPath = $script:working; Phase = 'Inventory' }
+
+        Mock Assert-Administrator { }
+        Mock Assert-WindowsHost { }
+        Mock Get-DismMountedImageInfoText { 'No mounted images found.' }
+        # Reached only when every space and mount check above it passed.
+        Mock Resolve-ImageIndex { throw 'reached the image index check' }
+        Mock Invoke-NativeCommand { throw 'no native tool may run' }
+    }
+
+    It 'passes the space and mount checks for a usable volume and an unused mount directory (control)' {
+        $script:request['MountDir'] = $script:mount
+        { Invoke-WS2ImageTransaction -BoundParameters $script:request } | Should -Throw '*reached the image index check*'
+    }
+
+    It 'refuses when the working-copy volume has less free space than the source' {
+        Mock New-Object { [pscustomobject]@{ IsReady = $true; AvailableFreeSpace = [long]100 } } -ParameterFilter { $TypeName -eq 'System.IO.DriveInfo' }
+        { Invoke-WS2ImageTransaction -BoundParameters $script:request } | Should -Throw '*Not enough free space for the working copy*'
+        Test-Path -LiteralPath $script:working | Should -BeFalse
+        Test-Path -LiteralPath ($script:working + '.TRANSACTIONS.jsonl') | Should -BeFalse
+    }
+
+    It 'refuses a mount directory DISM still lists, and never unmounts it' {
+        [void][System.IO.Directory]::CreateDirectory($script:mount)
+        $script:request['MountDir'] = $script:mount
+        Mock Get-DismMountedImageInfoText { "Mount Dir : $([System.IO.Path]::GetFullPath($script:mount))`r`nStatus : Needs Remount" }
+        { Invoke-WS2ImageTransaction -BoundParameters $script:request } | Should -Throw '*already listed by DISM as mounted*'
+        Should -Invoke Invoke-NativeCommand -Times 0 -Exactly
+        Test-Path -LiteralPath $script:working | Should -BeFalse
+        Test-Path -LiteralPath $script:mount | Should -BeTrue
+    }
+
+    It 'refuses a mount directory that holds files this run did not create, and leaves them' {
+        [void][System.IO.Directory]::CreateDirectory($script:mount)
+        $foreign = Join-Path $script:mount 'another-owner.txt'
+        [System.IO.File]::WriteAllText($foreign, 'x')
+        $script:request['MountDir'] = $script:mount
+        { Invoke-WS2ImageTransaction -BoundParameters $script:request } | Should -Throw '*is not empty*'
+        Should -Invoke Invoke-NativeCommand -Times 0 -Exactly
+        Test-Path -LiteralPath $foreign | Should -BeTrue
+    }
+}
