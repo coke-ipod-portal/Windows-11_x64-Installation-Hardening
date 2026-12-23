@@ -93,6 +93,75 @@ Describe 'offline snapshot comparison' {
         @($result.boot_integrity_assessment.UnexpectedChanges).Count | Should -Be 3
     }
 
+    It 'classifies by presence when both queries succeeded, using the access results the inventory writes' {
+        # GetFirmwareEnvironmentVariableEx error 203 is recorded as VariableNotObserved.
+        function New-ScQuery {
+            param([string] $VariableName, [bool] $Present)
+            return [ordered]@{
+                VariableIdentity = [ordered]@{ NamespaceId = '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}'; ExactVariableName = $VariableName }
+                PresenceObservation = $(if ($Present) { 'Present' } else { 'NotObservedInProviderScope' })
+                AccessResult = $(if ($Present) { 'Success' } else { 'VariableNotObserved' })
+            }
+        }
+        $baseline = New-ScSnapshot -Name 'q-base.json' -Target 'T1' -Observations @((New-ScQuery 'BootNext' $true), (New-ScQuery 'Timeout' $true))
+        $current = New-ScSnapshot -Name 'q-curr.json' -Target 'T1' -Observations @((New-ScQuery 'BootNext' $false), (New-ScQuery 'Timeout' $false))
+        $byName = @{}
+        foreach ($diff in (Invoke-OfflineSnapshotComparison -BaselinePath $baseline.Path -BaselineSha256 $baseline.Sha256 `
+                    -CurrentPath $current.Path -CurrentSha256 $current.Sha256).variable_diffs) { $byName[$diff.ExactVariableName] = $diff.Classification }
+        $byName['BootNext'] | Should -Be 'ExpectedChange'
+        $byName['Timeout'] | Should -Be 'UnexpectedChange'
+    }
+
+    It 'reports a variable that came back as Reappeared, only with a prior snapshot that had it' {
+        $prior = New-ScSnapshot -Name 'r-prior.json' -Target 'T1' -TimeUtc '2026-12-01T00:00:00Z' -Observations @((New-ScObservation -VariableName 'Back' -Presence 'Present'))
+        $baseline = New-ScSnapshot -Name 'r-base.json' -Target 'T1' -TimeUtc '2026-12-02T00:00:00Z' -Observations @(
+            (New-ScObservation -VariableName 'Back' -Presence 'NotObservedInProviderScope'), (New-ScObservation -VariableName 'Fresh' -Presence 'NotObservedInProviderScope'))
+        $current = New-ScSnapshot -Name 'r-curr.json' -Target 'T1' -TimeUtc '2026-12-03T00:00:00Z' -Observations @(
+            (New-ScObservation -VariableName 'Back' -Presence 'Present'), (New-ScObservation -VariableName 'Fresh' -Presence 'Present'))
+        $compare = @{ BaselinePath = $baseline.Path; BaselineSha256 = $baseline.Sha256; CurrentPath = $current.Path; CurrentSha256 = $current.Sha256 }
+
+        $without = Invoke-OfflineSnapshotComparison @compare
+        @($without.variable_diffs | Where-Object { $_.Classification -eq 'Reappeared' }).Count | Should -Be 0
+        $without.Contains('prior_snapshot_sha256') | Should -BeFalse
+
+        $with = Invoke-OfflineSnapshotComparison @compare -PriorPath $prior.Path -PriorSha256 $prior.Sha256
+        $byName = @{}
+        foreach ($diff in $with.variable_diffs) { $byName[$diff.ExactVariableName] = $diff.Classification }
+        $byName['Back'] | Should -Be 'Reappeared'
+        $byName['Fresh'] | Should -Be 'UnexpectedChange'
+        @($with.boot_integrity_assessment.UnexpectedChanges) | Should -Contain 'ns:Back'
+        $with.prior_snapshot_sha256 | Should -Be $prior.Sha256.ToLowerInvariant()
+
+        { Invoke-OfflineSnapshotComparison @compare -PriorPath $global:ScOther.Path -PriorSha256 $global:ScOther.Sha256 } | Should -Throw '*IncompatibleTarget*'
+        { Invoke-OfflineSnapshotComparison @compare -PriorPath $current.Path -PriorSha256 $current.Sha256 } | Should -Throw '*newer than the baseline*'
+        { Invoke-OfflineSnapshotComparison @compare -PriorSha256 $prior.Sha256 } | Should -Throw '*without -PriorObservation*'
+    }
+
+    It 'calls a variable one side never queried CoverageChanged, not new or gone' {
+        function New-ScScoped {
+            param([string] $Name, [string[]] $Queried, [object[]] $Observations)
+            $document = [ordered]@{
+                schema_version = 'firmware-observation/1.0'
+                firmware_target = [ordered]@{ FirmwareTargetId = 'T1'; FirmwareRevision = 'r1'; ObservationEpoch = 'PostRestart' }
+                coverage_dimensions = [ordered]@{ SuccessfullyQueriedScope = $Queried; InaccessibleScope = @(); ExcludedSensitiveScope = @() }
+                observations = @($Observations)
+            }
+            $path = Join-Path $TestDrive $Name
+            [System.IO.File]::WriteAllText($path, ($document | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+            return [pscustomobject]@{ Path = $path; Sha256 = (Get-ServicerFileHash -Path $path) }
+        }
+        $baseline = New-ScScoped -Name 'c-base.json' -Queried @('ns:Kept', 'ns:Old') -Observations @(
+            (New-ScObservation -VariableName 'Kept' -Presence 'Present'), (New-ScObservation -VariableName 'Old' -Presence 'Present'))
+        $current = New-ScScoped -Name 'c-curr.json' -Queried @('ns:Kept', 'ns:Added') -Observations @(
+            (New-ScObservation -VariableName 'Kept' -Presence 'Present'), (New-ScObservation -VariableName 'Added' -Presence 'Present'))
+        $byName = @{}
+        foreach ($diff in (Invoke-OfflineSnapshotComparison -BaselinePath $baseline.Path -BaselineSha256 $baseline.Sha256 `
+                    -CurrentPath $current.Path -CurrentSha256 $current.Sha256).variable_diffs) { $byName[$diff.ExactVariableName] = $diff.Classification }
+        $byName['Kept'] | Should -Be 'Unchanged'
+        $byName['Old'] | Should -Be 'CoverageChanged'
+        $byName['Added'] | Should -Be 'CoverageChanged'
+    }
+
     It 'marks a current snapshot older than its baseline as stale (negative control)' {
         $older = New-ScSnapshot -Name 'older.json' -Target 'T1' -TimeUtc '2026-12-01T00:00:00Z' -Observations @()
         $newer = New-ScSnapshot -Name 'newer.json' -Target 'T1' -TimeUtc '2026-12-02T00:00:00Z' -Observations @()

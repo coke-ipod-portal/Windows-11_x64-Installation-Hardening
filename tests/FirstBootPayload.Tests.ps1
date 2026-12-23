@@ -146,7 +146,8 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
     BeforeAll {
         . $global:FirstBootProductScript
         $src = [System.IO.File]::ReadAllText($global:FirstBootProductScript)
-        foreach ($fn in @('Get-Sha256StringHex', 'Get-UefiAttributeNames', 'Get-Win32ErrorInfo', 'Get-NvramClassification', 'ConvertTo-NvramPermittedValue', 'Invoke-NvramCompareStep', 'Invoke-NvramLifecycleVerifyStep')) {
+        foreach ($fn in @('Get-Sha256StringHex', 'Get-UefiAttributeNames', 'Get-Win32ErrorInfo', 'Get-NvramClassification', 'ConvertTo-NvramPermittedValue', 'Invoke-NvramCompareStep', 'Invoke-NvramLifecycleVerifyStep',
+                'New-NvramRecoveryRecord', 'Invoke-NvramRecoveryAssessmentStep')) {
             $m = [regex]::Match($src, ('(?s)function ' + $fn + ' \{.*?\r?\n\}'))
             if (-not $m.Success) { throw ("payload function not found for extraction: {0}" -f $fn) }
             Invoke-Expression $m.Value
@@ -177,6 +178,41 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
         ($ids -join ',') | Should -Be 'nvram_inventory,nvram_recovery_assessment,bcdedit_enum,verify_policy,network_verify'
         [string]$cfg.nvram_mode | Should -Be 'Off'
         [string]$cfg.schema | Should -Be 'wimservicer-verify-config/3'
+    }
+
+    It 'builds the recovery assessment from the variables this run observed' {
+        $script:NvramModeEffective = 'RecoveryAssessment'
+        $runDir = Join-Path $script:NvramDir $script:RunId
+        if (Test-Path -LiteralPath $runDir) { Remove-Item -LiteralPath $runDir -Recurse -Force }
+
+        $none = (Invoke-NvramRecoveryAssessmentStep).data
+        $none.basis | Should -Be 'NoInventoryThisRun'
+        $none.snapshot_classification | Should -Be 'RecoveryNotEstablished'
+        @($none.objects).Count | Should -Be 0
+
+        $rows = foreach ($row in @(
+                @('OBS-db', 'Present', 'secure-boot-database', 'secure-boot-protected', 'RecoveryRequiresVendor'),
+                @('OBS-BootNext', 'NotObservedInProviderScope', 'boot-platform', 'boot-critical', 'RecoveryRequiresPhysicalAccess'),
+                @('OBS-DeviceLinkId', 'Present', 'device-association', 'managed-platform-retain', 'RecoveryRequiresAdministrator'))) {
+            [ordered]@{ ObservationId = $row[0]; PresenceObservation = $row[1]; Classification = $row[2]; ProtectionClass = $row[3]; RecoveryAuthority = $row[4] }
+        }
+        Ensure-PayloadDirectory -Path $runDir
+        Write-JsonFileAtomic -Path (Join-Path $runDir 'inventory.json') -Json ([ordered]@{ observations = @($rows) } | ConvertTo-Json -Depth 6)
+
+        $result = Invoke-NvramRecoveryAssessmentStep
+        $result.status | Should -Be 'ok'
+        $objects = @($result.data.objects)
+        ($objects.OriginalObservationId -join ',') | Should -Be 'OBS-db,OBS-DeviceLinkId'
+        $objects[0].RecoveryObjectId | Should -Be 'REC-OBS-db'
+        $objects[0].RequiredPhysicalAccess | Should -BeTrue
+        $objects[0].RequiredRecoveryAssets | Should -Contain 'BitLocker recovery key, if the volume is protected'
+        $objects[1].RecoveryAuthority | Should -Be 'OrganizationAdministrator'
+        $objects[1].RequiredAdministrativeAccess | Should -BeTrue
+        $objects[1].RecoveryVerificationStatus | Should -Be 'NotVerified'
+        $result.data.automated_restoration_supported | Should -BeFalse
+        $written = Get-Content -LiteralPath (Join-Path $runDir 'recovery-assessment.json') -Raw | ConvertFrom-Json
+        @($written.objects).Count | Should -Be 2
+        $written.basis | Should -Match '^inventory\.json sha256:[0-9a-f]{64}$'
     }
 
     It 'decodes all 8 UEFI 2.10 attribute bits and flags unknown high bits without overflow' {

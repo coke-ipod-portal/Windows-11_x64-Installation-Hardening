@@ -628,7 +628,7 @@
       ],
       "Tier": "A",
       "Window": "W1",
-      "OfflineMechanism": "Evaluate documented recovery feasibility (-NvramMode RecoveryAssessment + state/RECOVERY.json)",
+      "OfflineMechanism": "Record recovery requirements for each firmware variable this run observed (-NvramMode RecoveryAssessment); restores nothing",
       "RuntimeMechanism": "n/a",
       "SharedHelpers": [
         "Invoke-NvramRecoveryAssessmentStep"
@@ -638,8 +638,7 @@
         "Plan/Manifest"
       ],
       "OutputArtifacts": [
-        "recovery-assessment.json",
-        "state/RECOVERY.json"
+        "recovery-assessment.json"
       ],
       "Prerequisites": [
         "Valid catalogue"

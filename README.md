@@ -378,7 +378,7 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-ReferenceSha256 <64-hex>` | string, none | Expected SHA-256 of the source image. Supply it and a mismatch refuses to service the image. |
 | `-EvidenceManifestPath <path>` | string, none | JSON-lines evidence manifest (Part 11 step 9). Reserved with `CreateNew`, so it is written once and never overwritten. Emitted only on non-`-WhatIf` runs. |
 | `-StageFirstBootPayload` | switch | Stage the post-setup verification kit into the mounted image during a real WS1 apply. Registers nothing to run. Default off. |
-| `-NvramMode <Off\|Inventory\|RecoveryAssessment\|Compare\|VerifyLifecycle>` | string, `Off` | Read-only UEFI/NVRAM evidence mode (v8.0.0 `SAFE-03`) used with `-StageFirstBootPayload`. Payload never calls firmware write APIs or undocumented NT enumeration. `Off` disables firmware steps; `Inventory` records `CandidateListOnly` metadata with `DoNotCollect` exclusions; `RecoveryAssessment` emits `EvidenceSnapshotOnly`; `Compare` verifies snapshot SHA-256 and target identity; `VerifyLifecycle` classifies pre/post states after authorized Tier C release. |
+| `-NvramMode <Off\|Inventory\|RecoveryAssessment\|Compare\|VerifyLifecycle>` | string, `Off` | Read-only UEFI/NVRAM evidence mode (v8.0.0 `SAFE-03`) used with `-StageFirstBootPayload`. Payload never calls firmware write APIs or undocumented NT enumeration. `Off` disables firmware steps; `Inventory` records `CandidateListOnly` metadata with `DoNotCollect` exclusions, labelled by the payload's `-ObservationEpoch` (for example `PostRestart`; default `InitialObservation`); `RecoveryAssessment` also records recovery requirements for each variable that run observed (`EvidenceSnapshotOnly`; nothing is restored); `Compare` verifies snapshot SHA-256 and target identity; `VerifyLifecycle` classifies pre/post states after authorized Tier C release. |
 | *(Retired in 1.0.0 / v8.0.0 `SAFE-03`)* | — | `-ConfirmNvramAggressiveDeletion`, `-NvramMode EnrollmentOnly`, `-NvramMode Aggressive`, `-RestoreNvram`, and `-RepairBoot` were removed. See [`docs/firmware-v5-migration-and-lifecycle.md`](docs/firmware-v5-migration-and-lifecycle.md). |
 | `-KitchenSink` | switch | Convenience meta-switch: enables **every non-mutually-exclusive explicit opt-in** in one flag — the reversible capability switches (`-Backup`, `-EnableWorkplacePageHide`, `-EnableStoreAutoUpdateRestriction`, `-EnableNetworkProtection`, `-DisableRemoteManagementServices`, `-SetOobeUnattendAnswers`, `-DisableEnrollmentTasks`, `-DisableMdmPlatformServices`, `-RemoveCompanyPortalAppx`, `-DisableEnrollmentUriHandler`, `-RemoveEnrollmentResidue`, `-RemoveMdmEnrollmentCertificates`, `-RemoveLegacyMdmResidue`, `-RemoveDeviceJoinIdentity`,
 `-RemoveAutopilotProfileResidue`, `-RemoveIntuneManagementExtension`, `-RemoveNetworkResidue`, `-RemoveProvisioningPackages`, `-RemovePolicyTattoo`, `-RemoveEnrollmentTaskCache`, `-RemoveTokenCache`, `-ExportCompressedCopy`), the default-off catalogue gates (`-EnableBlockNtlm`, `-EnableCompatibilityPolicies`, `-EnableBiometricPolicy`, `-EnableRemoteManagementWinRM`, `-EnableNoAutoReboot`), the unverified options (`-EnableUnverifiedWpbtValue`, `-EnableUnverifiedWorkplaceJoinValue`, `-EnableUnsourcedCatalogueRows`; rows keep their evidence labels and limitations), and the destructive-write capabilities (`-StageFirstBootPayload`, `-StageFirstLogonTask`, `-NvramMode Inventory` (read-only firmware observation under v8.0.0 `SAFE-03`). Never set: `Skip*` scope reducers (any operator-supplied `Skip*` still wins at catalogue-filter time), `-Discard` (mode selector), `-Force` (rejected), `-SkipVerification` (weakens verification), WS2-set parameters (`-Phase`/`-PlanPath`/authorizations/risk-gate), and operator-supplied value parameters (`-EgressBlockListPath` — values are never invented). The expansion is disclosed in the run log and fills only flags you did not name: an explicit `-<name>:$false` alongside `-KitchenSink` opts that one out, and an explicit `-NvramMode:<value>` keeps your mode. It also satisfies the commit-time `-Backup` requirement. Default off; preview with `-WhatIf` first. |
@@ -725,7 +725,9 @@ C:\Windows\Setup\Scripts\WimServicer\Verify-AfterSetup.cmd
 
 ```powershell
 # Generic NVRAM write-back (-RestoreNvram) was retired in 1.0.0 per v8.0.0 SAFE-03.
+# WimServicer-FirstBoot.ps1 -NvramMode Inventory -ObservationEpoch PostRestart -Config <config>
 # WimServicer-FirstBoot.ps1 -NvramMode Compare -BaselineObservation <a.json> -BaselineObservationHash <sha256> -CurrentObservation <b.json> -CurrentObservationHash <sha256>
+# Add -PriorObservation <older.json> -PriorObservationHash <sha256> to report variables that came back.
 ```
 
 ## Safety contracts (both workstreams)
@@ -969,15 +971,18 @@ firmware and needs no elevation. Each file must match the SHA-256 you supply.
 | Code | Meaning |
 |------|---------|
 | 0 | Compared; differences are listed, not judged |
-| 10 | Refused: missing file, hash mismatch, unreadable snapshot, different firmware target without `-CrossPlatformComparison`, or report path not new |
+| 10 | Refused: missing file, hash mismatch, unreadable snapshot, different firmware target without `-CrossPlatformComparison`, a prior snapshot of another target or newer than the baseline, or report path not new |
 
 Variables are matched by namespace and case-sensitive name. Presence, access, data
 length, attributes and, for BootNext, BootCurrent, Timeout, PlatformLang,
 BootOptionSupport, SecureBoot and SetupMode, the value are compared. For every other
 variable `Unchanged` means the same presence, length and attributes, not the same
-content. A consumed BootNext is `ExpectedChange`. A current snapshot older than its
-baseline is labelled `StaleObservation`. `Reappeared` and `CoverageChanged` are
-never emitted.
+content. A consumed BootNext is `ExpectedChange`; other appearances and
+disappearances are `UnexpectedChange`, and `AccessChanged` means a query could not
+read the variable. A variable one snapshot never queried is `CoverageChanged`. Add
+`-PriorObservation` and `-PriorObservationHash` (an older snapshot) to report a
+variable that was present, gone at the baseline and present again as `Reappeared`.
+A current snapshot older than its baseline is labelled `StaleObservation`.
 
 A change in visibility does not prove that firmware storage changed.
 

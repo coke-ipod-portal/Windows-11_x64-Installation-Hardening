@@ -82,6 +82,11 @@ PSScriptInfo
     A later firmware inventory.json of the same firmware target.
 .PARAMETER CurrentObservationHash
     SHA-256 of the -CurrentObservation file.
+.PARAMETER PriorObservation
+    Optional older inventory.json of the same target. A variable present there, not found at the
+    baseline and present again is reported as Reappeared.
+.PARAMETER PriorObservationHash
+    SHA-256 of the -PriorObservation file.
 .PARAMETER CrossPlatformComparison
     Compare snapshots of different firmware targets; the result is labelled research only.
 .PARAMETER ComparisonReportPath
@@ -360,6 +365,12 @@ param(
     [Parameter(Mandatory = $true, ParameterSetName = 'SnapshotComparison', HelpMessage = 'SHA-256 of the current snapshot file.')]
     [ValidateNotNullOrEmpty()]
     [string] $CurrentObservationHash,
+
+    [Parameter(Mandatory = $false, ParameterSetName = 'SnapshotComparison', HelpMessage = 'Older inventory.json, so a variable that came back is reported as Reappeared.')]
+    [string] $PriorObservation,
+
+    [Parameter(Mandatory = $false, ParameterSetName = 'SnapshotComparison', HelpMessage = 'SHA-256 of the prior snapshot file.')]
+    [string] $PriorObservationHash,
 
     [Parameter(Mandatory = $false, ParameterSetName = 'SnapshotComparison', HelpMessage = 'Allow a different firmware target and label the result research only.')]
     [switch] $CrossPlatformComparison,
@@ -9889,13 +9900,20 @@ function Invoke-OfflineSnapshotComparison {
         [Parameter(Mandatory = $true)][string] $BaselineSha256,
         [Parameter(Mandatory = $true)][string] $CurrentPath,
         [Parameter(Mandatory = $true)][string] $CurrentSha256,
-        [switch] $CrossPlatformComparison
+        [switch] $CrossPlatformComparison,
+        [string] $PriorPath = '',
+        [string] $PriorSha256 = ''
     )
     $documents = @{}
     $hashes = @{}
-    foreach ($side in @(
-            @{ Label = 'baseline'; Path = $BaselinePath; Expected = $BaselineSha256 },
-            @{ Label = 'current'; Path = $CurrentPath; Expected = $CurrentSha256 })) {
+    $sides = @(
+        @{ Label = 'baseline'; Path = $BaselinePath; Expected = $BaselineSha256 },
+        @{ Label = 'current'; Path = $CurrentPath; Expected = $CurrentSha256 })
+    if (-not [string]::IsNullOrEmpty($PriorPath) -or -not [string]::IsNullOrEmpty($PriorSha256)) {
+        if ([string]::IsNullOrEmpty($PriorPath)) { throw 'A prior snapshot SHA-256 was given without -PriorObservation. (ParamError)' }
+        $sides += @{ Label = 'prior'; Path = $PriorPath; Expected = $PriorSha256 }
+    }
+    foreach ($side in $sides) {
         $label = [string]$side.Label
         if ($side.Expected -notmatch '^\s*[0-9A-Fa-f]{64}\s*$') { throw "The $label snapshot SHA-256 must be 64 hexadecimal characters. (ParamError)" }
         $full = Get-FileSystemProviderPath -Path $side.Path
@@ -9926,16 +9944,41 @@ function Invoke-OfflineSnapshotComparison {
     $bAt = [System.DateTimeOffset]::MinValue; $cAt = [System.DateTimeOffset]::MinValue
     if ($compat -eq 'Compatible' -and $bTime -and $cTime -and [System.DateTimeOffset]::TryParse([string]$bTime.Value, [ref]$bAt) -and
         [System.DateTimeOffset]::TryParse([string]$cTime.Value, [ref]$cAt) -and $cAt -lt $bAt) { $compat = 'StaleObservation' }
+    $pDoc = $null
+    if ($documents.ContainsKey('prior')) {
+        $pDoc = $documents['prior']
+        if ($pDoc.firmware_target.FirmwareTargetId -ne $bDoc.firmware_target.FirmwareTargetId) { throw 'IncompatibleTarget: the prior snapshot describes a different firmware target from the baseline. (ParamError)' }
+        $pTime = $pDoc.firmware_target.PSObject.Properties['ObservationTimeUtc']
+        $pAt = [System.DateTimeOffset]::MinValue
+        if ($pTime -and $bTime -and [System.DateTimeOffset]::TryParse([string]$pTime.Value, [ref]$pAt) -and
+            [System.DateTimeOffset]::TryParse([string]$bTime.Value, [ref]$bAt) -and $pAt -gt $bAt) { throw 'The prior snapshot is newer than the baseline. (ParamError)' }
+    }
     # BEGIN nvram-snapshot-diff (identical in the host servicer and this payload)
     # UEFI variable names are case-sensitive, so identity is compared ordinally.
     $bMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     $cMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+    $pMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     foreach ($o in @($bDoc.observations)) { $bMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
     foreach ($o in @($cDoc.observations)) { $cMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    if ($null -ne $pDoc) { foreach ($o in @($pDoc.observations)) { $pMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o } }
     # A variable a snapshot could not query is unreadable there, not gone.
     $bBlind = @(); $cBlind = @()
     if ($bDoc.PSObject.Properties['coverage_dimensions'] -and $bDoc.coverage_dimensions.PSObject.Properties['InaccessibleScope']) { $bBlind = @($bDoc.coverage_dimensions.InaccessibleScope) }
     if ($cDoc.PSObject.Properties['coverage_dimensions'] -and $cDoc.coverage_dimensions.PSObject.Properties['InaccessibleScope']) { $cBlind = @($cDoc.coverage_dimensions.InaccessibleScope) }
+    # A snapshot that lists what it queried and leaves a variable out never looked for it.
+    $queried = {
+        param($doc)
+        if (-not $doc.PSObject.Properties['coverage_dimensions'] -or -not $doc.coverage_dimensions.PSObject.Properties['SuccessfullyQueriedScope']) { return $null }
+        $keys = @()
+        foreach ($name in @('SuccessfullyQueriedScope', 'InaccessibleScope', 'ExcludedSensitiveScope')) {
+            $property = $doc.coverage_dimensions.PSObject.Properties[$name]
+            if ($property) { $keys += @($property.Value) }
+        }
+        return , $keys
+    }
+    $bScope = & $queried $bDoc; $cScope = & $queried $cDoc
+    # "Variable not found" is a successful query, not a change of access.
+    $readable = @('Success', 'VariableNotObserved')
     $field = {
         param($o, [string] $name)
         if ($name -eq 'Attributes') {
@@ -9955,12 +9998,14 @@ function Invoke-OfflineSnapshotComparison {
         if ($null -eq $b) {
             $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation
             if ($bBlind -ccontains $scopeKey) { $cls = 'AccessChanged'; $bs = 'Inaccessible' }
+            elseif ($null -ne $bScope -and $bScope -cnotcontains $scopeKey) { $cls = 'CoverageChanged'; $bs = 'NotQueried' }
         }
         elseif ($null -eq $c) {
             $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot'
             if ($cBlind -ccontains $scopeKey) { $cls = 'AccessChanged'; $cs = 'Inaccessible' }
+            elseif ($null -ne $cScope -and $cScope -cnotcontains $scopeKey) { $cls = 'CoverageChanged'; $cs = 'NotQueried' }
         }
-        elseif ($b.AccessResult -ne $c.AccessResult) { $cls = 'AccessChanged'; $bs = [string]$b.AccessResult; $cs = [string]$c.AccessResult }
+        elseif ($b.AccessResult -ne $c.AccessResult -and -not ($readable -contains $b.AccessResult -and $readable -contains $c.AccessResult)) { $cls = 'AccessChanged'; $bs = [string]$b.AccessResult; $cs = [string]$c.AccessResult }
         else {
             $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation
             if ($bs -ne $cs) {
@@ -9981,10 +10026,15 @@ function Invoke-OfflineSnapshotComparison {
                 else { $cls = 'Unchanged' }
             }
         }
+        # Present now and in the prior snapshot, looked for and not found at the baseline.
+        if ($cs -eq 'Present' -and ($bs -eq 'NotObservedInProviderScope' -or ($null -eq $b -and $null -ne $bScope -and $bScope -ccontains $scopeKey)) -and
+            $pMap.ContainsKey($k) -and [string]$pMap[$k].PresenceObservation -eq 'Present') {
+            $cls = 'Reappeared'; $reason = "$compat; present in the prior snapshot and not at the baseline"
+        }
         $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $reason }
     }
     # END nvram-snapshot-diff
-    return [ordered]@{
+    $result = [ordered]@{
         schema_version = 'firmware-comparison/1.0'; comparison_id = ('CMP-' + (New-HardeningRunId))
         cross_platform_comparison = [bool]$CrossPlatformComparison
         baseline_snapshot_sha256 = $hashes['baseline']; current_snapshot_sha256 = $hashes['current']
@@ -9992,9 +10042,11 @@ function Invoke-OfflineSnapshotComparison {
         current_firmware_target_id = [string]$cDoc.firmware_target.FirmwareTargetId
         baseline_epoch = [string]$bDoc.firmware_target.ObservationEpoch; current_epoch = [string]$cDoc.firmware_target.ObservationEpoch
         compatibility_status = $compat; variable_diffs = $diffs; lifecycle_verifications = @()
-        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @($diffs | Where-Object { $_.Classification -eq 'UnexpectedChange' } | ForEach-Object { $_.NamespaceId + ':' + $_.ExactVariableName }); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
+        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @($diffs | Where-Object { @('UnexpectedChange', 'Reappeared') -contains $_.Classification } | ForEach-Object { $_.NamespaceId + ':' + $_.ExactVariableName }); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
         residuals = @('Comparison is strictly read-only.')
     }
+    if ($hashes.ContainsKey('prior')) { $result['prior_snapshot_sha256'] = $hashes['prior'] }
+    return $result
 }
 
 function Test-VerificationEvidence {
@@ -10158,6 +10210,11 @@ param(
     [string] $CurrentObservationHash = '',
     [string] $AdminLifecycleEvidence = '',
     [switch] $CrossPlatformComparison,
+    [string] $PriorObservation = '',
+    [string] $PriorObservationHash = '',
+    # Operator label for this observation (FW-21); the payload cannot verify it.
+    [ValidateSet('InitialObservation', 'PreAdministrativeChange', 'PostAdministrativeChange', 'PostRestart', 'PostColdBoot', 'PostPolicyRefresh', 'PostManagementSynchronization', 'PostOperatingSystemUpdate', 'PostFirmwareUpdate', 'RecoveryVerification')]
+    [string] $ObservationEpoch = 'InitialObservation',
     [string] $Step = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -10609,7 +10666,7 @@ function Invoke-NvramInventoryStep {
     if ($script:NvramModeEffective -eq 'Off') {
         return [ordered]@{ status = 'skipped'; detail = 'nvram-mode-off (default safe read-only contract)' }
     }
-    $target = Get-FirmwareTargetIdentity -Epoch 'InitialObservation'
+    $target = Get-FirmwareTargetIdentity -Epoch $ObservationEpoch
     $enabled = Enable-NvramPrivilege
     $providerResults = @(); $observations = @(); $exclusions = @()
     $inaccessible = @(); $excludedSensitive = @(); $queriedOk = @()
@@ -10791,23 +10848,70 @@ function Invoke-NvramInventoryStep {
     finally { Disable-NvramPrivilege }
 }
 
+function New-NvramRecoveryRecord {
+    # FW-20 record for one observed variable. Nothing here restores firmware.
+    param([Parameter(Mandatory = $true)][psobject] $Observation)
+    # The catalogue's requirement for this kind of variable; see PresenceObservation.
+    $support = [string]$Observation.RecoveryAuthority
+    $class = [string]$Observation.Classification
+    $protection = [string]$Observation.ProtectionClass
+    $plan = switch ($support) {
+        'EvidenceSnapshotOnly' { @('PlatformOwner', 'None automated; the observation is a record only') }
+        'RecoveryRequiresPhysicalAccess' { @('PlatformOwner', 'Firmware setup or boot menu at the device') }
+        'RecoveryRequiresVendor' { @('OEMOrPlatformOwner', 'Manufacturer-supported recovery') }
+        'RecoveryRequiresAdministrator' { @('OrganizationAdministrator', 'Organization administrator action in the management service') }
+        default { @('NotEstablished', 'None established') }
+    }
+    if ($class -eq 'dfci-management') { $plan[0] = 'OrganizationAdminAndOEM' }
+    $restrictions = @(switch ($protection) {
+            'boot-critical' { 'Boot-critical: a wrong value can stop the device booting' }
+            'secure-boot-protected' { 'Secure Boot protected: updates must be signed' }
+            'managed-platform-retain' { 'Managed state: changed only through the owning service or manufacturer' }
+        })
+    $affectsBoot = @('boot-critical', 'secure-boot-protected') -contains $protection
+    return [ordered]@{
+        RecoveryObjectId = 'REC-' + [string]$Observation.ObservationId
+        OriginalObservationId = [string]$Observation.ObservationId
+        PresenceObservation = [string]$Observation.PresenceObservation
+        SupportedRecoveryMethod = $plan[1]; RecoveryAuthority = $plan[0]; VendorDocumentation = @()
+        RequiredPhysicalAccess = (@('RecoveryRequiresPhysicalAccess', 'RecoveryRequiresVendor') -contains $support)
+        RequiredAdministrativeAccess = ($support -eq 'RecoveryRequiresAdministrator' -or $class -eq 'dfci-management')
+        FirmwareRestrictions = $restrictions
+        ExpectedOperatingSystemImpact = 'NotEstablished'
+        ExpectedBootImpact = $(if ($affectsBoot) { 'PossibleBootImpact' } else { 'NotEstablished' })
+        RequiredRecoveryAssets = @(if ($affectsBoot) { 'Windows recovery media'; 'BitLocker recovery key, if the volume is protected' })
+        RecoveryAssetValidation = 'NotValidated'; RestorationSupport = $support
+        RecoveryAttemptStatus = 'NotAttempted'; RecoveryVerificationStatus = 'NotVerified'
+        ResidualRisk = 'An observation is not a restorable backup.'
+    }
+}
+
 function Invoke-NvramRecoveryAssessmentStep {
     if ($script:NvramModeEffective -notin @('Inventory', 'RecoveryAssessment')) {
         return [ordered]@{ status = 'skipped'; detail = ('recovery-assessment-skipped-mode-' + $script:NvramModeEffective) }
     }
+    # One record per variable this run's inventory did not find absent.
+    $runDir = Join-Path $script:NvramDir $script:RunId
+    $inventoryPath = Join-Path $runDir 'inventory.json'
+    $basis = 'NoInventoryThisRun'
+    $objects = @()
+    if (-not $script:AuditMode -and (Test-Path -LiteralPath $inventoryPath -PathType Leaf)) {
+        $inventoryText = [System.IO.File]::ReadAllText($inventoryPath)
+        $basis = 'inventory.json sha256:' + (Get-Sha256StringHex -Text $inventoryText)
+        $objects = @(foreach ($observation in @(($inventoryText | ConvertFrom-Json).observations)) {
+                if ($null -eq $observation -or $observation.PresenceObservation -eq 'NotObservedInProviderScope') { continue }
+                New-NvramRecoveryRecord -Observation $observation
+            })
+    }
+    $residuals = @('Recovery was neither attempted nor verified.')
+    if ($objects.Count -eq 0) { $residuals += 'No observed variable to assess; that does not show there is nothing to recover.' }
     $assessment = [ordered]@{
-        schema = 'wimservicer-firmware-recovery-assessment/1'; run_id = $script:RunId
-        snapshot_classification = 'EvidenceSnapshotOnly'; automated_restoration_supported = $false
-        objects = @(
-            [ordered]@{ id = 'REC-FW-SNAPSHOT'; restoration_support = 'EvidenceSnapshotOnly'; authority = 'LocalOperator'; physical_access = $false },
-            [ordered]@{ id = 'REC-FW-BOOT-ENTRIES'; restoration_support = 'RecoveryRequiresPhysicalAccess'; authority = 'PlatformOwner'; physical_access = $true },
-            [ordered]@{ id = 'REC-FW-SECUREBOOT'; restoration_support = 'RecoveryRequiresVendor'; authority = 'OEMOrPlatformOwner'; physical_access = $true },
-            [ordered]@{ id = 'REC-FW-C32-DEVICELINK'; restoration_support = 'RecoveryRequiresAdministrator'; authority = 'OrganizationAdmin'; physical_access = $false },
-            [ordered]@{ id = 'REC-FW-C33-DFCI'; restoration_support = 'RecoveryRequiresVendor'; authority = 'OrganizationAdminAndOEM'; physical_access = $true }
-        )
+        schema = 'wimservicer-firmware-recovery-assessment/2'; run_id = $script:RunId
+        snapshot_classification = $(if ($objects.Count -gt 0) { 'EvidenceSnapshotOnly' } else { 'RecoveryNotEstablished' })
+        automated_restoration_supported = $false; basis = $basis
+        objects = $objects; residuals = $residuals
     }
     if (-not $script:AuditMode) {
-        $runDir = Join-Path $script:NvramDir $script:RunId
         Ensure-PayloadDirectory -Path $runDir
         Write-JsonFileAtomic -Path (Join-Path $runDir 'recovery-assessment.json') -Json ($assessment | ConvertTo-Json -Depth 6)
     }
@@ -10844,16 +10948,56 @@ function Invoke-NvramCompareStep {
     $bAt = [System.DateTimeOffset]::MinValue; $cAt = [System.DateTimeOffset]::MinValue
     if ($compat -eq 'Compatible' -and $bTime -and $cTime -and [System.DateTimeOffset]::TryParse([string]$bTime.Value, [ref]$bAt) -and
         [System.DateTimeOffset]::TryParse([string]$cTime.Value, [ref]$cAt) -and $cAt -lt $bAt) { $compat = 'StaleObservation' }
+    $pDoc = $null; $pSha = ''
+    if (-not [string]::IsNullOrWhiteSpace($PriorObservation) -or -not [string]::IsNullOrWhiteSpace($PriorObservationHash)) {
+        if ([string]::IsNullOrWhiteSpace($PriorObservation) -or -not (Test-Path -LiteralPath $PriorObservation -PathType Leaf)) {
+            Write-PayloadEvidence -Level 'error' -Message 'Compare refused: prior observation file missing' -Data $null
+            return 1
+        }
+        $pRaw = [System.IO.File]::ReadAllText($PriorObservation); $pSha = Get-Sha256StringHex -Text $pRaw
+        if ($pSha -ne $PriorObservationHash.Trim().ToLowerInvariant()) {
+            Write-PayloadEvidence -Level 'error' -Message 'Compare refused: SnapshotHashMismatch (prior)' -Data @{ prior_sha = $pSha }
+            return 1
+        }
+        $pDoc = $pRaw | ConvertFrom-Json
+        if ($pDoc.firmware_target.FirmwareTargetId -ne $bDoc.firmware_target.FirmwareTargetId) {
+            Write-PayloadEvidence -Level 'error' -Message 'Compare refused: IncompatibleTarget (the prior snapshot is of another target)' -Data $null
+            return 1
+        }
+        $pTime = $pDoc.firmware_target.PSObject.Properties['ObservationTimeUtc']
+        $pAt = [System.DateTimeOffset]::MinValue
+        if ($pTime -and $bTime -and [System.DateTimeOffset]::TryParse([string]$pTime.Value, [ref]$pAt) -and
+            [System.DateTimeOffset]::TryParse([string]$bTime.Value, [ref]$bAt) -and $pAt -gt $bAt) {
+            Write-PayloadEvidence -Level 'error' -Message 'Compare refused: the prior snapshot is newer than the baseline' -Data $null
+            return 1
+        }
+    }
     # BEGIN nvram-snapshot-diff (identical in the host servicer and this payload)
     # UEFI variable names are case-sensitive, so identity is compared ordinally.
     $bMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     $cMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+    $pMap = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     foreach ($o in @($bDoc.observations)) { $bMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
     foreach ($o in @($cDoc.observations)) { $cMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o }
+    if ($null -ne $pDoc) { foreach ($o in @($pDoc.observations)) { $pMap[($o.VariableIdentity.NamespaceId + '|' + $o.VariableIdentity.ExactVariableName)] = $o } }
     # A variable a snapshot could not query is unreadable there, not gone.
     $bBlind = @(); $cBlind = @()
     if ($bDoc.PSObject.Properties['coverage_dimensions'] -and $bDoc.coverage_dimensions.PSObject.Properties['InaccessibleScope']) { $bBlind = @($bDoc.coverage_dimensions.InaccessibleScope) }
     if ($cDoc.PSObject.Properties['coverage_dimensions'] -and $cDoc.coverage_dimensions.PSObject.Properties['InaccessibleScope']) { $cBlind = @($cDoc.coverage_dimensions.InaccessibleScope) }
+    # A snapshot that lists what it queried and leaves a variable out never looked for it.
+    $queried = {
+        param($doc)
+        if (-not $doc.PSObject.Properties['coverage_dimensions'] -or -not $doc.coverage_dimensions.PSObject.Properties['SuccessfullyQueriedScope']) { return $null }
+        $keys = @()
+        foreach ($name in @('SuccessfullyQueriedScope', 'InaccessibleScope', 'ExcludedSensitiveScope')) {
+            $property = $doc.coverage_dimensions.PSObject.Properties[$name]
+            if ($property) { $keys += @($property.Value) }
+        }
+        return , $keys
+    }
+    $bScope = & $queried $bDoc; $cScope = & $queried $cDoc
+    # "Variable not found" is a successful query, not a change of access.
+    $readable = @('Success', 'VariableNotObserved')
     $field = {
         param($o, [string] $name)
         if ($name -eq 'Attributes') {
@@ -10873,12 +11017,14 @@ function Invoke-NvramCompareStep {
         if ($null -eq $b) {
             $cls = 'NewlyObserved'; $bs = 'AbsentFromSnapshot'; $cs = [string]$c.PresenceObservation
             if ($bBlind -ccontains $scopeKey) { $cls = 'AccessChanged'; $bs = 'Inaccessible' }
+            elseif ($null -ne $bScope -and $bScope -cnotcontains $scopeKey) { $cls = 'CoverageChanged'; $bs = 'NotQueried' }
         }
         elseif ($null -eq $c) {
             $cls = 'NoLongerObserved'; $bs = [string]$b.PresenceObservation; $cs = 'AbsentFromSnapshot'
             if ($cBlind -ccontains $scopeKey) { $cls = 'AccessChanged'; $cs = 'Inaccessible' }
+            elseif ($null -ne $cScope -and $cScope -cnotcontains $scopeKey) { $cls = 'CoverageChanged'; $cs = 'NotQueried' }
         }
-        elseif ($b.AccessResult -ne $c.AccessResult) { $cls = 'AccessChanged'; $bs = [string]$b.AccessResult; $cs = [string]$c.AccessResult }
+        elseif ($b.AccessResult -ne $c.AccessResult -and -not ($readable -contains $b.AccessResult -and $readable -contains $c.AccessResult)) { $cls = 'AccessChanged'; $bs = [string]$b.AccessResult; $cs = [string]$c.AccessResult }
         else {
             $bs = [string]$b.PresenceObservation; $cs = [string]$c.PresenceObservation
             if ($bs -ne $cs) {
@@ -10899,6 +11045,11 @@ function Invoke-NvramCompareStep {
                 else { $cls = 'Unchanged' }
             }
         }
+        # Present now and in the prior snapshot, looked for and not found at the baseline.
+        if ($cs -eq 'Present' -and ($bs -eq 'NotObservedInProviderScope' -or ($null -eq $b -and $null -ne $bScope -and $bScope -ccontains $scopeKey)) -and
+            $pMap.ContainsKey($k) -and [string]$pMap[$k].PresenceObservation -eq 'Present') {
+            $cls = 'Reappeared'; $reason = "$compat; present in the prior snapshot and not at the baseline"
+        }
         $diffs += [ordered]@{ NamespaceId = $parts[0]; ExactVariableName = $parts[1]; Classification = $cls; BaselineStatus = $bs; CurrentStatus = $cs; Reason = $reason }
     }
     # END nvram-snapshot-diff
@@ -10910,9 +11061,10 @@ function Invoke-NvramCompareStep {
         current_firmware_target_id = [string]$cDoc.firmware_target.FirmwareTargetId
         baseline_epoch = [string]$bDoc.firmware_target.ObservationEpoch; current_epoch = [string]$cDoc.firmware_target.ObservationEpoch
         compatibility_status = $compat; variable_diffs = $diffs; lifecycle_verifications = @()
-        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @($diffs | Where-Object { $_.Classification -eq 'UnexpectedChange' } | ForEach-Object { $_.NamespaceId + ':' + $_.ExactVariableName }); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
+        boot_integrity_assessment = [ordered]@{ BootAssessmentStatus = 'ObservationOnly'; BootEntryEvidence = @(); SecureBootEvidence = @(); ExpectedConfiguration = 'BaselineSnapshot'; ObservedConfiguration = 'CurrentSnapshot'; UnexpectedChanges = @($diffs | Where-Object { @('UnexpectedChange', 'Reappeared') -contains $_.Classification } | ForEach-Object { $_.NamespaceId + ':' + $_.ExactVariableName }); RecoveryDependency = 'External'; ResidualRisk = 'Visibility change does not prove physical storage change.' }
         residuals = @('Comparison is strictly read-only.')
     }
+    if ($pSha) { $cmp['prior_snapshot_sha256'] = $pSha }
     if (-not $script:AuditMode) {
         $runDir = Join-Path $script:NvramDir $script:RunId
         Ensure-PayloadDirectory -Path $runDir
@@ -11191,7 +11343,8 @@ function Invoke-StepChildProcess {
         '-Step', ('"{0}"' -f $StepId),
         '-RunId', ('"{0}"' -f $script:RunId),
         '-Config', ('"{0}"' -f $Config),
-        '-NvramMode', $script:NvramModeEffective
+        '-NvramMode', $script:NvramModeEffective,
+        '-ObservationEpoch', $ObservationEpoch
     )
     if ($script:AuditMode) { $argList += '-Audit' }
     if ($AllowNetworkVerify) { $argList += '-AllowNetworkVerify' }
@@ -11591,7 +11744,8 @@ if ($MyInvocation.InvocationName -ne '.') {
         # Exit codes: 0 compared, 10 refused (Blocked).
         try {
             $comparison = Invoke-OfflineSnapshotComparison -BaselinePath $BaselineObservation -BaselineSha256 $BaselineObservationHash `
-                -CurrentPath $CurrentObservation -CurrentSha256 $CurrentObservationHash -CrossPlatformComparison:$CrossPlatformComparison
+                -CurrentPath $CurrentObservation -CurrentSha256 $CurrentObservationHash -CrossPlatformComparison:$CrossPlatformComparison `
+                -PriorPath $PriorObservation -PriorSha256 $PriorObservationHash
             if (-not [string]::IsNullOrEmpty($ComparisonReportPath)) {
                 if (-not $WhatIfPreference) { $null = Write-NewReportFile -Path $ComparisonReportPath -Json ($comparison | ConvertTo-Json -Depth 8) }
                 else { Write-Host "WhatIf: report not written to $ComparisonReportPath" }
