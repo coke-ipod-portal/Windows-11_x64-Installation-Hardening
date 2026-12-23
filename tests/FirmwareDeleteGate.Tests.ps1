@@ -11,10 +11,13 @@ $global:FwDeleteRepoRoot = Split-Path -Parent $PSScriptRoot
 $global:FwDeleteProduct = Join-Path $global:FwDeleteRepoRoot 'WIM-Servicer-2.0.0.ps1'
 if (-not (Test-Path -LiteralPath $global:FwDeleteProduct -PathType Leaf)) { throw 'WIM product script missing.' }
 
-# Definitions only: the product's main body is guarded by its own entry logic.
-. $global:FwDeleteProduct
-
 Describe 'A-001 firmware-delete allow-list' {
+    # Pester 5 runs It bodies in the run phase, so definitions are loaded here, not at file
+    # top level (discovery phase). Dot-sourcing is definitions-only, as in the product's own tests.
+    BeforeAll {
+        . $global:FwDeleteProduct
+    }
+
     It 'contains exactly the five authorised variables with their namespaces' {
         $pairs = @($script:FirmwareDeleteAllowList | ForEach-Object { $_.Namespace + ':' + $_.Name } | Sort-Object)
         $pairs.Count | Should -Be 5
