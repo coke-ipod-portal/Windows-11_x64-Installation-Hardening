@@ -96,7 +96,7 @@ jobs:
             $hadActionsMarker = Test-Path env:GITHUB_ACTIONS
             if ($hadActionsMarker) { Remove-Item env:GITHUB_ACTIONS }
             try {
-              $result = Invoke-Pester -Path @('tests/WS2.Remediation.Tests.ps1', 'tests/WIM-Servicer.DotSource.Tests.ps1', 'tests/FirstBootPayload.Tests.ps1', 'tests/VerificationKit.Tests.ps1', 'tests/SnapshotComparison.Tests.ps1', 'tests/ImageLinkGuards.Tests.ps1', 'tests/WS2.ClassSweep.Tests.ps1', 'tests/WS2.Approval.Tests.ps1') -Output Detailed -PassThru
+              $result = Invoke-Pester -Path @('tests/WS2.Remediation.Tests.ps1', 'tests/WIM-Servicer.DotSource.Tests.ps1', 'tests/FirstBootPayload.Tests.ps1', 'tests/VerificationKit.Tests.ps1', 'tests/SnapshotComparison.Tests.ps1', 'tests/ImageLinkGuards.Tests.ps1', 'tests/WS2.ClassSweep.Tests.ps1', 'tests/WS2.Approval.Tests.ps1', 'tests/FirmwareDeleteGate.Tests.ps1') -Output Detailed -PassThru
             }
             finally {
               if ($hadActionsMarker) { $env:GITHUB_ACTIONS = 'true' }
