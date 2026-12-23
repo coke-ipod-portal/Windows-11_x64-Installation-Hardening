@@ -19,10 +19,10 @@ Describe 'offline snapshot comparison' {
         . $global:ScScript
 
         function New-ScSnapshot {
-            param([string] $Name, [string] $Target, [object[]] $Observations, [string] $TimeUtc = '', [string[]] $Inaccessible = @())
+            param([string] $Name, [string] $Target, [object[]] $Observations, [string] $TimeUtc = '', [string[]] $Inaccessible = @(), [string] $Revision = 'r1')
             $document = [ordered]@{
                 schema_version = 'firmware-observation/1.0'
-                firmware_target = [ordered]@{ FirmwareTargetId = $Target; FirmwareRevision = 'r1'; ObservationEpoch = 'InitialObservation' }
+                firmware_target = [ordered]@{ FirmwareTargetId = $Target; FirmwareRevision = $Revision; ObservationEpoch = 'InitialObservation' }
                 observations = @($Observations)
             }
             if ($TimeUtc) { $document.firmware_target['ObservationTimeUtc'] = $TimeUtc }
@@ -100,6 +100,23 @@ Describe 'offline snapshot comparison' {
                 -CurrentPath $older.Path -CurrentSha256 $older.Sha256).compatibility_status | Should -Be 'StaleObservation'
         (Invoke-OfflineSnapshotComparison -BaselinePath $older.Path -BaselineSha256 $older.Sha256 `
                 -CurrentPath $newer.Path -CurrentSha256 $newer.Sha256).compatibility_status | Should -Be 'Compatible'
+    }
+
+    It 'keeps equal names in different namespaces apart and reports a firmware revision change' {
+        function New-ScNamed {
+            param([string] $Namespace, [string] $Presence)
+            return [ordered]@{ VariableIdentity = [ordered]@{ NamespaceId = $Namespace; ExactVariableName = 'Dup' }; PresenceObservation = $Presence; AccessResult = 'Success' }
+        }
+        $baseline = New-ScSnapshot -Name 'ns-base.json' -Target 'T1' -Observations @((New-ScNamed 'ns-a' 'Present'), (New-ScNamed 'ns-b' 'Present'))
+        $current = New-ScSnapshot -Name 'ns-curr.json' -Target 'T1' -Revision 'r2' -Observations @((New-ScNamed 'ns-a' 'Present'), (New-ScNamed 'ns-b' 'NotObservedInProviderScope'))
+        $result = Invoke-OfflineSnapshotComparison -BaselinePath $baseline.Path -BaselineSha256 $baseline.Sha256 `
+            -CurrentPath $current.Path -CurrentSha256 $current.Sha256
+        $result.compatibility_status | Should -Be 'RevisionChanged'
+        $byNamespace = @{}
+        foreach ($diff in $result.variable_diffs) { $byNamespace[$diff.NamespaceId] = $diff.Classification }
+        $byNamespace.Count | Should -Be 2
+        $byNamespace['ns-a'] | Should -Be 'Unchanged'
+        $byNamespace['ns-b'] | Should -Be 'UnexpectedChange'
     }
 
     It 'refuses a snapshot that does not match its SHA-256' {

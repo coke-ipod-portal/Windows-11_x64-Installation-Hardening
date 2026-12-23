@@ -50,6 +50,16 @@ Describe 'WS2 approval chain' {
         }
     }
 
+    It 'refuses a plan made from a different source image or index (negative controls)' {
+        $path = Join-Path $TestDrive 'other-source.json'
+        [System.IO.File]::WriteAllText($path, (ConvertTo-Json -InputObject @{ Phase = 'Plan'; Target = 'mounted-image'; SourceImageSha256 = ('a' * 64); ImageIndex = 1 }))
+        $hash = Get-Sha256FileHex -Path $path
+        { Read-WS2ReviewedPlan -PlanPath $path -PlanHash $hash -SourceSha256 ('b' * 64) -Index 1 } |
+            Should -Throw '*different source image or index*'
+        { Read-WS2ReviewedPlan -PlanPath $path -PlanHash $hash -SourceSha256 ('a' * 64) -Index 2 } |
+            Should -Throw '*different source image or index*'
+    }
+
     It 'lists one action per change with unique ids and the state before and after' {
         $script:core.Actions.Count | Should -Be 3
         @($script:core.Actions | ForEach-Object { $_.ActionId } | Sort-Object -Unique).Count | Should -Be 3

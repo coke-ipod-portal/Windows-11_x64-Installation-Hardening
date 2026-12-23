@@ -1336,10 +1336,12 @@ Run on Windows PowerShell 5.1 (R1/R6):
 ```powershell
 .\tests\parse-powershell51.ps1
 .\tests\parse-ws2-powershell51.ps1
-Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource.Tests.ps1,tests/FirstBootPayload.Tests.ps1,tests/VerificationKit.Tests.ps1,tests/SnapshotComparison.Tests.ps1,tests/ImageLinkGuards.Tests.ps1 -CI
+Invoke-Pester -Path tests/WS2.Remediation.Tests.ps1,tests/WIM-Servicer.DotSource.Tests.ps1,tests/FirstBootPayload.Tests.ps1,tests/VerificationKit.Tests.ps1,tests/SnapshotComparison.Tests.ps1,tests/ImageLinkGuards.Tests.ps1,tests/WS2.ClassSweep.Tests.ps1,tests/WS2.Approval.Tests.ps1 -CI
 .\tests\ws2-transaction-e2e.ps1                           # elevated: real DISM and reg.exe on a synthetic WIM
 .\tests\ps-analyzer-check.ps1                             # R2, see rung table below
 ```
+
+`tests/FIXTURES.md` lists which required fixture families have a test and which do not.
 
 `verify.py` is the R0 entry point: portable suite, state validator, mutation negative
 controls, encoding and compatibility checks, required-deliverable checks. The

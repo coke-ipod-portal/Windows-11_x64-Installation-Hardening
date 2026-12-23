@@ -191,6 +191,11 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
         (Get-Win32ErrorInfo -Code 203).symbol  | Should -Be 'ERROR_ENVVAR_NOT_FOUND'
         (Get-Win32ErrorInfo -Code 1314).symbol | Should -Be 'ERROR_PRIVILEGE_NOT_HELD'
         (Get-Win32ErrorInfo -Code 1470).symbol | Should -Be 'ERROR_NO_NVRAM_RESOURCES'
+        (Get-Win32ErrorInfo -Code 1).classification    | Should -Be 'InterfaceUnsupported'
+        (Get-Win32ErrorInfo -Code 5).classification    | Should -Be 'AccessDenied'
+        (Get-Win32ErrorInfo -Code 1314).classification | Should -Be 'PrivilegeUnavailable'
+        (Get-Win32ErrorInfo -Code 1460).classification | Should -Be 'Timeout'
+        (Get-Win32ErrorInfo -Code 4242).classification | Should -Be 'UnknownFailure'
     }
 
     It 'classifies db/dbx/dbt/dbr under EFI_IMAGE_SECURITY_DATABASE_GUID and excludes DeviceLinkJwtCompressed' {
@@ -207,6 +212,10 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
         $jwt.policy | Should -Be 'DoNotCollect'
         $dfciId = Get-NvramClassification -Name 'DfciIdentityCurrent' -GuidText '{DE6A8726-05DF-43CE-B600-92BD5D286CFD}'
         $dfciId.policy | Should -Be 'DoNotCollect'
+        (Get-NvramClassification -Name 'BootOrder' -GuidText $globalGuid).policy | Should -Be 'MetadataOnly'
+        $unknown = Get-NvramClassification -Name 'BootOrder' -GuidText '{11111111-2222-3333-4444-555555555555}'
+        $unknown.class | Should -Be 'unknown-vendor'
+        $unknown.policy | Should -Be 'MetadataOnly'
     }
 
     It 'decodes only the permitted boot variable encodings (negative controls)' {
@@ -244,6 +253,21 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
             Invoke-NvramLifecycleVerifyStep | Should -Be 0
             ($global:FwEvidence -join ' ') | Should -Match 'RemovalOutcomeInconclusive' -Because $flag
             ($global:FwEvidence -join ' ') | Should -Not -Match 'RemovalVerifiedWithinScope' -Because $flag
+        }
+    }
+
+    It 'VerifyLifecycle reports residual, reappeared and pending states' {
+        foreach ($case in @(
+                @('Present', 'Present', 'true', 'ResidualStateObserved'),
+                @('NotObservedInProviderScope', 'Present', 'true', 'StateReappeared'),
+                @('Present', 'NotObservedInProviderScope', 'false', 'RemovalVerificationPending'))) {
+            $global:FwEvidence.Clear()
+            $evPath = Join-Path $TestDrive 'lc-state.json'
+            $json = '{{"pre_presence":"{0}","post_presence":"{1}","authorized_operation_completed":{2}}}' -f $case[0], $case[1], $case[2]
+            [System.IO.File]::WriteAllText($evPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+            $AdminLifecycleEvidence = $evPath
+            Invoke-NvramLifecycleVerifyStep | Should -Be 0
+            ($global:FwEvidence -join ' ') | Should -Match $case[3] -Because $json
         }
     }
 
@@ -413,6 +437,9 @@ Invoke-PayloadMain
         $report = [regex]::Match($text, '(?ms)^\{\r?$.*^\}\r?$').Value | ConvertFrom-Json
         $report.overall | Should -Be 'audit'
         @($report.steps).Count | Should -Be $global:FbStepTotal
+        $inventory = @($report.steps | Where-Object { $_.id -eq 'nvram_inventory' })
+        $inventory.Count | Should -Be 1
+        $inventory[0].status | Should -Be 'skipped' -Because 'NvramMode Off reads no firmware'
         foreach ($step in @($report.steps)) {
             $step.detail | Should -Not -Match 'no-step-output|unparseable|launch-failed|child-dispatch' -Because $step.id
         }
