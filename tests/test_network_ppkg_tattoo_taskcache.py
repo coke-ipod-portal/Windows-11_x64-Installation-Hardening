@@ -333,7 +333,7 @@ class EnrollmentTaskCacheBlockContract(unittest.TestCase):
 
 
 class AclProtectedDeleteContract(unittest.TestCase):
-    """Remove-OfflineRegistrySubtree: TaskCache keys deny Administrators DELETE."""
+    """Remove-OfflineRegistrySubtree: reg.exe is refused on TaskCache keys."""
 
     @classmethod
     def setUpClass(cls):
@@ -347,20 +347,26 @@ class AclProtectedDeleteContract(unittest.TestCase):
     def test_only_hives_loaded_by_this_run(self):
         self.assertIn("if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne "
                       "$script:SoftwareHiveName) { throw", self.helper)
-        self.assertLess(self.helper.find("throw"), self.helper.find("$script:RegExe"))
+        self.assertLess(self.helper.find("throw"), self.helper.find("::DeleteTree("))
 
-    def test_reg_exe_first_and_privileges_only_after_it_fails(self):
-        reg = self.helper.find("-FilePath $script:RegExe")
-        self.assertTrue(0 <= reg < self.helper.find("return", reg) < self.helper.find("catch", reg)
-                        < self.helper.find("::DeleteTree("))
-        # The DACL is bypassed, never rewritten.
-        for rewrite in ("SetAccessControl", "Set-Acl", "RegSetKeySecurity", "TakeOwnership"):
-            self.assertNotIn(rewrite, self.helper)
+    def test_respects_the_dacl(self):
+        # Delete and read rights only, which Windows grants on TaskCache keys.
+        self.assertIn("DeleteAndRead = 0x10000 | 0x8 | QueryValue", self.helper)
+        for bypass in ("SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege",
+                       "SetAccessControl", "Set-Acl", "RegSetKeySecurity", "$script:RegExe"):
+            self.assertNotIn(bypass, self.helper)
 
     def test_registry_links_are_refused_before_anything_is_deleted(self):
-        delete = self.helper[self.helper.find("private static void Delete(string path)"):]
-        self.assertLess(delete.find("IsPlainKey(path)"), delete.find("NtDeleteKey(key)"))
+        self.assertIn("RegOpenKeyExW(LocalMachine, path, 8, access, out key)", self.helper)
         self.assertIn("is a registry link; it is never followed.", self.helper)
+        delete = self.helper[self.helper.find("private static void Delete(string path)"):]
+        self.assertLess(delete.find("Open(path, DeleteAndRead)"), delete.find("NtDeleteKey(key)"))
+
+    def test_registry_keys_with_spaces_are_quoted_for_reg_exe(self):
+        for hive_key in ("$joinTarget.Hive)\\$([string]$joinTarget.Key)",
+                         "$nrTarget.Hive)\\$([string]$nrTarget.Key)"):
+            self.assertIn('"`"HKLM\\$([string]' + hive_key + '`""', SRC)
+        self.assertNotIn('"/Image:$($script:MountDirPath)"', SRC)
 
     def test_task_ids_tolerate_a_trailing_nul_and_block_other_shapes(self):
         block = _tc_block()

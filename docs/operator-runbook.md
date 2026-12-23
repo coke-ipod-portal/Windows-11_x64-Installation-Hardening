@@ -199,10 +199,11 @@ Manual recovery (conservative): close open handles; run `DISM /Get-MountedImageI
     from the `policy-tattoo-prestate-<runid>.json` snapshot (values and subkey
     names), or restore the working copy. The `current` parent, `providers`,
     `AdmxInstalled`, `AdmxDefault` and `SOFTWARE\Policies` were never written.
-  - `-RemoveEnrollmentTaskCache`: restore each deleted Tree subtree and
-    `Tasks\{GUID}` entry from the `enrollment-task-cache-prestate-<runid>.json`
-    snapshot (values and subkey names), or restore the working copy. Task XML
-    files were never written by this switch.
+  - `-RemoveEnrollmentTaskCache`: rebuild from the source image. TaskCache keys
+    give Administrators no write access, so `reg.exe ADD` cannot recreate the
+    deleted Tree and `Tasks\{GUID}` keys from the
+    `enrollment-task-cache-prestate-<runid>.json` snapshot. Task XML files were
+    never written by this switch.
 - **26th-increment opt-ins (per-action restore, offline or from evidence):**
   - `-RemoveDeviceJoinIdentity`: restore the four deleted subtrees
     (`CDJ\AAD`, `WorkplaceJoin\TenantInfo\<GUID>`, `CloudDomainJoin\JoinInfo\<Guid>`

@@ -185,7 +185,7 @@ function New-Hives {
         $null = Invoke-Tool $reg @('add', "$tree\EnterpriseMgmt\e2e", '/v', 'Id', '/t', 'REG_SZ', '/d', $script:taskCacheId, '/f')
         foreach ($n in 1..70) { $null = Invoke-Tool $reg @('add', "$tree\E2eSibling$n", '/f') }
         $taskKeys = @("$tree\EnterpriseMgmt", "$tree\EnterpriseMgmt\e2e", "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tasks\$($script:taskCacheId)")
-        foreach ($taskKey in $taskKeys) { Set-TaskKeyAccess -Path $taskKey.Substring(5) -Administrators ReadKey }
+        foreach ($taskKey in $taskKeys) { Set-TaskKeyAccess -Path $taskKey.Substring(5) -Administrators 'ReadKey, Delete' }
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Classes\ms-device-enrollment", '/ve', '/t', 'REG_SZ', '/d', 'URL:ms-device-enrollment', '/f')
         foreach ($entry in @($script:mdmCert, $script:otherCert)) {
             $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\SystemCertificates\My\Certificates\$($entry.Thumbprint)", '/v', 'Blob', '/t', 'REG_BINARY', '/d', $entry.Hex, '/f')
@@ -459,13 +459,12 @@ try {
     $ws1Manifest = Join-Path $ws1Evidence 'manifest.json'
     $before = $failures.Count
     Write-Stage 'WS1 servicing commit'
-    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-RemoveTokenCache', '-RemoveEnrollmentResidue', '-RemoveMdmEnrollmentCertificates', '-RemoveLegacyMdmResidue', '-RemoveDeviceJoinIdentity', '-RemoveAutopilotProfileResidue', '-RemoveIntuneManagementExtension', '-RemoveNetworkResidue', '-RemoveProvisioningPackages', '-RemovePolicyTattoo', '-RemoveEnrollmentTaskCache', '-DisableMdmPlatformServices', '-DisableEnrollmentUriHandler', '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
+    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-RemoveTokenCache', '-RemoveEnrollmentResidue', '-RemoveMdmEnrollmentCertificates', '-RemoveLegacyMdmResidue', '-RemoveDeviceJoinIdentity', '-RemoveAutopilotProfileResidue', '-RemoveIntuneManagementExtension', '-RemoveNetworkResidue', '-RemoveProvisioningPackages', '-RemovePolicyTattoo', '-RemoveEnrollmentTaskCache', '-DisableMdmPlatformServices', '-DisableEnrollmentUriHandler', '-MountDir', (Join-Path $work 'ws1 mount'), '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
     if ($failures.Count -gt $before -and (Test-Path -LiteralPath $ws1Log)) {
         $errors = @(Get-Content -LiteralPath $ws1Log | Where-Object { $_ -match '\[(Error|Warning)\]' } | Select-Object -First 40)
         Write-Host ('::error title=WS1 log errors and warnings::' + ($errors -join '%0A'))
     }
     Assert-True 'WS1 manifest lists the written settings' (@(Select-String -LiteralPath $ws1Manifest -SimpleMatch '"kind":"setting"').Count -gt 0)
-    Assert-True 'WS1 removed ACL-protected task cache keys with privileges' (@(Select-String -LiteralPath $ws1Log -SimpleMatch 'retrying with backup/restore privileges').Count -gt 0)
     Write-Stage 'WS1 committed image checks'
     $last = @(Get-JournalRecords $ws1Copy) | Select-Object -Last 1
     Assert-True 'WS1 journal ends with the image committed' ($last.RecordType -eq 'OutcomeCommitted' -and $last.ObservedState -eq 'Committed') ($last | ConvertTo-Json -Compress)

@@ -2026,10 +2026,10 @@ function Get-OfflineRegistrySubKeySnapshot {
 }
 
 function Remove-OfflineRegistrySubtree {
-    # reg.exe DELETE first. Windows denies Administrators DELETE on some keys
-    # (TaskCache), even in an offline copy; those are removed with the backup and
-    # restore privileges, which bypass the DACL without changing it. Only keys in
-    # a hive this run loaded, and never through a registry link.
+    # Deletes with DELETE and read rights only, which Windows grants
+    # Administrators on TaskCache keys; reg.exe asks for more and is refused.
+    # Only in a hive this run loaded, never through a registry link, and no
+    # ownership or ACL is changed.
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
     param(
         [Parameter(Mandatory = $true)][string] $HiveName,
@@ -2038,11 +2038,7 @@ function Remove-OfflineRegistrySubtree {
     )
     if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName) { throw "Refusing to delete outside a hive this run loaded: '$HiveName'." }
     if (-not $PSCmdlet.ShouldProcess("HKLM\$HiveName\$KeyPath", 'Delete offline registry subtree')) { return }
-    try {
-        Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$HiveName\$KeyPath", '/f') -Description $Description | Out-Host
-        return
-    }
-    catch { Write-StatusLog "$Description failed; retrying with backup/restore privileges. $($_.Exception.Message)" -Level Warning }
+    Write-StatusLog "$Description (HKLM\$HiveName\$KeyPath)"
     if (-not ('WimServicerHiveDelete' -as [type])) {
         $source = @"
 using System;
@@ -2051,84 +2047,48 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class WimServicerHiveDelete {
-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
-    private struct Privilege { public uint Count; public long Luid; public uint Attributes; }
-    [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
-    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
-    [DllImport("advapi32.dll", SetLastError = true)] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool LookupPrivilegeValueW(string system, string name, out long luid);
-    [DllImport("advapi32.dll", SetLastError = true)] private static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref Privilege state, int length, out Privilege previous, out int returned);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegOpenKeyExW(IntPtr root, string subKey, int options, int access, out IntPtr key);
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegCreateKeyExW(IntPtr root, string subKey, int reserved, string keyClass, int options, int access, IntPtr security, out IntPtr key, out int disposition);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegQueryValueExW(IntPtr key, string name, IntPtr reserved, out int type, IntPtr data, IntPtr size);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegEnumKeyExW(IntPtr key, int index, StringBuilder name, ref int length, IntPtr reserved, IntPtr keyClass, IntPtr classLength, IntPtr written);
     [DllImport("advapi32.dll")] private static extern int RegCloseKey(IntPtr key);
     [DllImport("ntdll.dll")] private static extern int NtDeleteKey(IntPtr key);
     private static readonly IntPtr LocalMachine = new IntPtr(unchecked((int)0x80000002));
+    private const int QueryValue = 0x1;
+    private const int DeleteAndRead = 0x10000 | 0x8 | QueryValue; // DELETE, KEY_ENUMERATE_SUB_KEYS
 
     public static void DeleteTree(string path) {
-        IntPtr token;
-        if (!OpenProcessToken(GetCurrentProcess(), 0x28, out token)) { throw new Win32Exception(); }
-        var saved = new List<Privilege>();
-        try {
-            foreach (string name in new string[] { "SeBackupPrivilege", "SeRestorePrivilege" }) {
-                var state = new Privilege { Count = 1, Attributes = 2 };
-                if (!LookupPrivilegeValueW(null, name, out state.Luid)) { throw new Win32Exception(); }
-                Privilege previous;
-                int returned;
-                bool adjusted = AdjustTokenPrivileges(token, false, ref state, Marshal.SizeOf(typeof(Privilege)), out previous, out returned);
-                int error = Marshal.GetLastWin32Error();
-                saved.Add(previous);
-                if (!adjusted) { throw new Win32Exception(error); }
-                if (error != 0) { throw new InvalidOperationException(name + " is not available to this account."); }
-            }
-            string cursor = null;
-            foreach (string part in path.Split('\\')) {
-                cursor = cursor == null ? part : cursor + "\\" + part;
-                if (!IsPlainKey(cursor)) { return; }
-            }
-            Delete(path);
+        string cursor = null;
+        foreach (string part in path.Split('\\')) {
+            cursor = cursor == null ? part : cursor + "\\" + part;
+            IntPtr ancestor = Open(cursor, QueryValue);
+            if (ancestor == IntPtr.Zero) { return; }
+            RegCloseKey(ancestor);
         }
-        finally {
-            for (int i = 0; i < saved.Count; i++) {
-                Privilege state = saved[i];
-                Privilege previous;
-                int returned;
-                AdjustTokenPrivileges(token, false, ref state, Marshal.SizeOf(typeof(Privilege)), out previous, out returned);
-            }
-            CloseHandle(token);
-        }
+        Delete(path);
     }
 
-    // False when the key is absent; throws for a registry link, which is never followed.
-    private static bool IsPlainKey(string path) {
+    // Zero when the key is absent; throws for a registry link, which is never followed.
+    private static IntPtr Open(string path, int access) {
         IntPtr key;
-        int error = RegOpenKeyExW(LocalMachine, path, 8, 1, out key);
-        if (error == 2) { return false; }
-        if (error != 0) { throw new Win32Exception(error, "Cannot inspect HKLM\\" + path + " (error " + error + ")."); }
-        try {
-            int type;
-            if (RegQueryValueExW(key, "SymbolicLinkValue", IntPtr.Zero, out type, IntPtr.Zero, IntPtr.Zero) == 0) {
-                if (type == 6) { throw new InvalidOperationException("HKLM\\" + path + " is a registry link; it is never followed."); }
-            }
+        int error = RegOpenKeyExW(LocalMachine, path, 8, access, out key); // 8 = REG_OPTION_OPEN_LINK
+        if (error == 2) { return IntPtr.Zero; }
+        if (error != 0) { throw new Win32Exception(error, "Cannot open HKLM\\" + path + " (error " + error + ")."); }
+        int type;
+        if (RegQueryValueExW(key, "SymbolicLinkValue", IntPtr.Zero, out type, IntPtr.Zero, IntPtr.Zero) == 0) {
+            if (type == 6) { RegCloseKey(key); throw new InvalidOperationException("HKLM\\" + path + " is a registry link; it is never followed."); }
         }
-        finally { RegCloseKey(key); }
-        return true;
+        return key;
     }
 
     private static void Delete(string path) {
-        if (!IsPlainKey(path)) { return; }
-        IntPtr key;
-        int disposition;
-        // REG_OPTION_BACKUP_RESTORE: access comes from the privileges, not the DACL.
-        int error = RegCreateKeyExW(LocalMachine, path, 0, null, 4, 0, IntPtr.Zero, out key, out disposition);
-        if (error != 0) { throw new Win32Exception(error, "Cannot open HKLM\\" + path + " (error " + error + ")."); }
+        IntPtr key = Open(path, DeleteAndRead);
+        if (key == IntPtr.Zero) { return; }
         try {
             var children = new List<string>();
             var name = new StringBuilder(256);
             for (int index = 0; ; index++) {
                 int length = name.Capacity;
-                error = RegEnumKeyExW(key, index, name, ref length, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                int error = RegEnumKeyExW(key, index, name, ref length, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                 if (error == 259) { break; }
                 if (error != 0) { throw new Win32Exception(error, "Cannot enumerate HKLM\\" + path + " (error " + error + ")."); }
                 children.Add(name.ToString());
@@ -10642,7 +10602,7 @@ try {
         # classified here; removals are operator-scope with curated lists (dossier:
         # docs/antimdm-artifact-dossier.md).
         try {
-            $appxLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/English', '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (read-only inventory)')
+            $appxLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:`"$($script:MountDirPath)`"", '/English', '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (read-only inventory)')
             $appxNames = @(Get-DismAppxPackageName -Lines $appxLines)
             Write-StatusLog "Offline provisioned-Appx inventory: $($appxNames.Count) package(s); names only, no classification or removal (read-only)."
             foreach ($appxName in $appxNames) {
@@ -10675,7 +10635,7 @@ try {
             if (-not (Test-Path -LiteralPath $cpEvidenceDir -PathType Container)) {
                 throw "Company Portal evidence directory does not exist: '$cpEvidenceDir'."
             }
-            $cpPreLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/English', '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (Company Portal pre-removal snapshot)')
+            $cpPreLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:`"$($script:MountDirPath)`"", '/English', '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (Company Portal pre-removal snapshot)')
             $cpPreNames = @(Get-DismAppxPackageName -Lines $cpPreLines)
             $cpMatches = @($cpPreNames | Where-Object { $_ -like 'Microsoft.CompanyPortal_*' })
             $cpPrestatePath = Join-Path $cpEvidenceDir ("companyportal-appx-prestate-" + $runId + ".json")
@@ -10689,10 +10649,10 @@ try {
             }
             else {
                 foreach ($cpName in $cpMatches) {
-                    Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/Remove-ProvisionedAppxPackage', "/PackageName:$cpName") -Description "DISM /Remove-ProvisionedAppxPackage $cpName (Company Portal, opt-in)"
+                    Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:`"$($script:MountDirPath)`"", '/Remove-ProvisionedAppxPackage', "/PackageName:$cpName") -Description "DISM /Remove-ProvisionedAppxPackage $cpName (Company Portal, opt-in)"
                     Write-StatusLog "Company Portal provisioned package removed: $cpName"
                 }
-                $cpPostLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/English', '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (Company Portal readback)')
+                $cpPostLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:`"$($script:MountDirPath)`"", '/English', '/Get-ProvisionedAppxPackages') -Description 'DISM /Get-ProvisionedAppxPackages (Company Portal readback)')
                 $cpPostNames = @(Get-DismAppxPackageName -Lines $cpPostLines)
                 $cpStillPresent = @($cpMatches | Where-Object { $cpPostNames -contains $_ })
                 if ($cpStillPresent.Count -gt 0) {
@@ -10708,7 +10668,7 @@ try {
             Write-StatusLog 'Company Portal provisioned-Appx removal skipped: opt-in switch not selected; no package was removed.'
         }
         try {
-            $capLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:$($script:MountDirPath)", '/English', '/Get-Capabilities') -Description 'DISM /Get-Capabilities (read-only inventory)')
+            $capLines = @(Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @("/Image:`"$($script:MountDirPath)`"", '/English', '/Get-Capabilities') -Description 'DISM /Get-Capabilities (read-only inventory)')
             $capRecords = @()
             $currentCap = $null
             foreach ($capLine in ($capLines | ForEach-Object { [string]$_ })) {
@@ -12217,7 +12177,7 @@ try {
                 foreach ($joinTarget in $joinTargets) {
                     $joinHiveToken = 'SOFTWARE'
                     if ([string]$joinTarget.Hive -eq $script:SystemHiveName) { $joinHiveToken = 'SYSTEM' }
-                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$([string]$joinTarget.Hive)\$([string]$joinTarget.Key)", '/f') -Description ("reg.exe DELETE device join identity subtree (" + $joinHiveToken + ')')
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "`"HKLM\$([string]$joinTarget.Hive)\$([string]$joinTarget.Key)`"", '/f') -Description ("reg.exe DELETE device join identity subtree (" + $joinHiveToken + ')')
                 }
                 $joinSurvivors = @()
                 foreach ($joinTarget in $joinTargets) {
@@ -12291,7 +12251,7 @@ try {
                 if (Test-Path -LiteralPath $apFilePath -PathType Leaf) {
                     try {
                         $apFileItem = Get-Item -LiteralPath $apFilePath -Force -ErrorAction Stop
-                        if (Test-LinkReparsePoint -Item $apFileItem) { $apFileWalk = 'reparse-point' }
+                        if (Test-LinkReparsePoint -Item $apFileItem) { $apScanBlocked += ($apFilePath + ' : is a link; refusing to delete through it') }
                         else { $apFilePresent = $true }
                     }
                     catch { $apScanBlocked += ($apFilePath + ' : ' + $_.Exception.Message) }
@@ -12424,7 +12384,7 @@ try {
                     $imeVisited = 0
                     while ($imeWalkQueue.Count -gt 0) {
                         $imeVisited++
-                        if ($imeVisited -gt 256) { $imeSnapshotBlocked += ($imeRegPath + ' : snapshot walk visited-cap reached with keys remaining'); break }
+                        if ($imeVisited -gt 4096) { $imeSnapshotBlocked += ($imeRegPath + ' : snapshot walk visited-cap reached with keys remaining'); break }
                         $imeCurrent = [string]$imeWalkQueue.Dequeue()
                         $imeValues = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $imeCurrent -MaximumValues 64)
                         foreach ($imeValue in $imeValues) {
@@ -12441,7 +12401,7 @@ try {
                             }
                         }
                         if ($imeSnapshotBlocked.Count -gt 0) { break }
-                        $imeSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $imeCurrent -MaximumSubKeys 64)
+                        $imeSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $imeCurrent -MaximumSubKeys 1024)
                         foreach ($imeSub in $imeSubs) {
                             if ($null -eq $imeSub) { continue }
                             if ($imeSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$imeSub.SubKeyName)) {
@@ -12612,7 +12572,7 @@ try {
             )
             $nrRegTargets = New-Object 'System.Collections.Generic.List[object]'
             foreach ($nrRoot in $nrRegRoots) {
-                $nrRootSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $nrRoot.Hive -KeyPath $nrRoot.Key -MaximumSubKeys 64)
+                $nrRootSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $nrRoot.Hive -KeyPath $nrRoot.Key -MaximumSubKeys 1024)
                 foreach ($nrRootSub in $nrRootSubs) {
                     if ($null -eq $nrRootSub) { continue }
                     if ($nrRootSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$nrRootSub.SubKeyName)) {
@@ -12694,7 +12654,7 @@ try {
                     Remove-Item -LiteralPath $nrFile -Force -ErrorAction Stop
                 }
                 foreach ($nrTarget in $nrRegTargets) {
-                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$([string]$nrTarget.Hive)\$([string]$nrTarget.Key)", '/f') -Description 'reg.exe DELETE network residue registry subtree'
+                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "`"HKLM\$([string]$nrTarget.Hive)\$([string]$nrTarget.Key)`"", '/f') -Description 'reg.exe DELETE network residue registry subtree'
                 }
                 $nrSurvivors = @()
                 foreach ($nrFile in $nrFileTargets) {
