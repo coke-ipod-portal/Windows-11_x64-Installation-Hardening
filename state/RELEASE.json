@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-2.0.0.ps1",
     "version": "2.0.0",
-    "sha256": "14AE6BA809EA14504D76B97DC39B99DCA3FEB908FF777D44003C00E7387D5CA9"
+    "sha256": "351D857A9BF43B949BEB9E2F017808DB07C3E369DC675DDB7B7B70B7FF865E1E"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -31,7 +31,7 @@
     "ci_542a875": "run-51250482414-5/5-success"
   },
   "fixture_population_identity": "tests/discover+tests/test_v8_firmware_contract.py",
-  "status": "PARTIALLY_VERIFIED",
+  "status": "IMPLEMENTED_UNEXECUTED",
   "goals": [
     "G1",
     "G2",
@@ -426,15 +426,15 @@
       "Mandatory": true,
       "ExpectedCondition": "All portable validators pass",
       "ObservedCondition": "CI jobs state and portable-tests passed on commit 542a875",
-      "Outcome": "PASS",
+      "Outcome": "STALE",
       "ArtifactIdentity": "14AE6BA809EA14504D76B97DC39B99DCA3FEB908FF777D44003C00E7387D5CA9",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
         "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51250482414"
       ],
       "CheckedAtUtc": "2026-12-23T04:54:45Z",
-      "Freshness": "current",
-      "Blocker": ""
+      "Freshness": "stale",
+      "Blocker": "Re-execution on the current artifact pending"
     },
     {
       "GateId": "GATE-WINDOWS-CI",
@@ -453,15 +453,15 @@
       "Mandatory": true,
       "ExpectedCondition": "Windows PowerShell 5.1 parse, PSScriptAnalyzer, Pester, preview and hive checks pass on synthetic fixtures",
       "ObservedCondition": "CI jobs parse, analyzer-pwsh and r5b passed on commit 542a875: parser checks, PSScriptAnalyzer, Pester 130/130, preview, WS2 CLI smoke, synthetic-WIM end-to-end and the regipy hive check; no real image or boot",
-      "Outcome": "PASS",
+      "Outcome": "STALE",
       "ArtifactIdentity": "14AE6BA809EA14504D76B97DC39B99DCA3FEB908FF777D44003C00E7387D5CA9",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
         "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51250482414"
       ],
       "CheckedAtUtc": "2026-12-23T04:54:45Z",
-      "Freshness": "current",
-      "Blocker": ""
+      "Freshness": "stale",
+      "Blocker": "Re-execution on the current artifact pending"
     },
     {
       "GateId": "GATE-ENGINEERING-SCOPE",
@@ -477,7 +477,7 @@
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
       "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep, WS2 approval chain (offline working copy only), snapshot comparison. Not complete: 22 of 93 fixture families have no test and 14 only a partial one; recovery assessment is static; the snapshot comparison never reports Reappeared or CoverageChanged; DELIVER-01 per-deliverable records are not produced; two optimizer evolve checks fail",
       "Outcome": "FAIL",
-      "ArtifactIdentity": "14AE6BA809EA14504D76B97DC39B99DCA3FEB908FF777D44003C00E7387D5CA9",
+      "ArtifactIdentity": "351D857A9BF43B949BEB9E2F017808DB07C3E369DC675DDB7B7B70B7FF865E1E",
       "VerifierIdentity": "engineering-agent-review",
       "EvidenceReferences": [
         "tests/FIXTURES.md"
@@ -501,7 +501,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "14AE6BA809EA14504D76B97DC39B99DCA3FEB908FF777D44003C00E7387D5CA9",
+      "ArtifactIdentity": "351D857A9BF43B949BEB9E2F017808DB07C3E369DC675DDB7B7B70B7FF865E1E",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"

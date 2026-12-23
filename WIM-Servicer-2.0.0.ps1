@@ -7099,7 +7099,7 @@ function Assert-WS2ApprovedPlanEnvelope {
         [Parameter(Mandatory = $true)][string] $PlanSha256,
         [Parameter(Mandatory = $true)][string] $ConfigurationDigest,
         [Parameter(Mandatory = $true)][datetime] $NowUtc,
-        [Parameter(Mandatory = $true)][string] $ConsumptionPath
+        [Parameter(Mandatory = $true)][string[]] $ConsumptionPath
     )
     $refuse = { param($Reason) throw "Offline WS2 Apply refused: $Reason. (PhaseGate)" }
     $core = $Envelope.PlanCore
@@ -7125,26 +7125,52 @@ function Assert-WS2ApprovedPlanEnvelope {
     if ($NowUtc -lt (ConvertFrom-WS2UtcText -Text ([string]$authorization.IssuedAtUtc)) -or $NowUtc -ge (ConvertFrom-WS2UtcText -Text ([string]$authorization.ExpiresAtUtc))) {
         & $refuse "authorization $($authorization.AuthorizationId) is not valid at $($NowUtc.ToString('o'))"
     }
-    if (Test-Path -LiteralPath $ConsumptionPath) {
-        & $refuse "authorization $($authorization.AuthorizationId) was already used to commit (record '$ConsumptionPath'); run Plan again"
+    foreach ($path in $ConsumptionPath) {
+        if (Test-Path -LiteralPath $path) {
+            & $refuse "authorization $($authorization.AuthorizationId) was already used to commit (record '$path'); run Plan again"
+        }
     }
     return $authorization
 }
 
-function Write-WS2AuthorizationConsumption {
-    # One commit per authorization: create-new fails if it was already used.
+function Get-WS2ConsumptionRecordPath {
+    # Where one commit per reviewed Plan is recorded. The record beside the plan
+    # travels with it to another host; the ProgramData record catches a copy of
+    # the plan on this one. Both key on what Plan wrote, not on the file bytes.
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][psobject] $ReviewedPlan,
+        [Parameter(Mandatory = $true)][string] $PlanFile,
+        [string] $LedgerDirectory
+    )
+    if ([string]::IsNullOrEmpty($LedgerDirectory)) {
+        # The known folder rather than $env:ProgramData, which the caller can redirect.
+        $programData = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonApplicationData)
+        if ([string]::IsNullOrEmpty($programData)) { throw 'Offline WS2 Apply refused: the ProgramData folder is unavailable, so use of the plan cannot be recorded. (PhaseGate)' }
+        $LedgerDirectory = Join-Path $programData 'WimServicer\ws2-consumed'
+    }
+    Assert-NoReparsePointPath -Path $LedgerDirectory -Label 'Authorization record'
+    $identity = Get-Sha256StringHex -Text ('{0}|{1}|{2}' -f $ReviewedPlan.PlanCoreDigest, $ReviewedPlan.RunId, $ReviewedPlan.IssuedAtUtc)
+    return @(($PlanFile + '.consumed.json'), (Join-Path $LedgerDirectory ($identity + '.consumed.json')))
+}
+
+function Write-WS2AuthorizationConsumption {
+    # One commit per reviewed Plan: every record is create-new, so a second use fails.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string[]] $Path,
         [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Record
     )
     $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo-Json -InputObject $Record -Depth 4))
-    try {
-        $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
-        try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
-        finally { $stream.Dispose() }
+    foreach ($target in $Path) {
+        try {
+            [System.IO.Directory]::CreateDirectory((Split-Path -Parent $target)) | Out-Null
+            $stream = [System.IO.File]::Open($target, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+            try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
+            finally { $stream.Dispose() }
+        }
+        catch { throw "Offline WS2 Apply refused: the authorization could not be recorded as used in '$target' (already used, or the folder is not writable), so nothing was committed: $($_.Exception.Message) (PhaseGate)" }
     }
-    catch { throw "Offline WS2 Apply refused: the authorization could not be recorded as used in '$Path' (already used, or the folder is not writable), so nothing was committed: $($_.Exception.Message) (PhaseGate)" }
 }
 
 # ---------------------------------------------------------------------------
@@ -8704,7 +8730,7 @@ function Read-WS2ReviewedPlan {
     # binding is absent or stale. (Slice CLASS-REGISTRY-PLANBIND-002.)
     Assert-WS2PlanRegistryBinding -ReviewedPlan $reviewedPlan
     # Spec 14.4: the PlanCore is what gets approved.
-    foreach ($field in @('PlanCore', 'PlanCoreDigest', 'ExpiresAtUtc')) {
+    foreach ($field in @('RunId', 'IssuedAtUtc', 'PlanCore', 'PlanCoreDigest', 'ExpiresAtUtc')) {
         if ($null -eq $reviewedPlan.PSObject.Properties[$field]) { throw "Offline WS2 Apply refused: the reviewed Plan lacks $field; run Plan again with this build. (PhaseGate)" }
     }
     if ((Get-WS2RecordDigest -Record $reviewedPlan.PlanCore) -cne [string]$reviewedPlan.PlanCoreDigest) {
@@ -8860,7 +8886,7 @@ function Invoke-WS2ImageTransaction {
     $authorization = $null
     $approvalPath = ''
     $planFile = ''
-    $consumption = ''
+    $consumption = @()
     if ($phase -eq 'Apply') {
         if (-not $phaseParameters['AuthorizeOfflineApply'] -or -not $phaseParameters['AuthorizeOfflinePolicyWrite']) {
             throw 'Offline WS2 Apply refused: -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite are both required. (PhaseGate)'
@@ -8871,7 +8897,7 @@ function Invoke-WS2ImageTransaction {
         # Spec 14.4-14.6: the approval is derived from the switches and checked
         # before anything is copied; a used authorization is refused here.
         $planFile = Get-FileSystemProviderPath -Path ([string]$phaseParameters['PlanPath'])
-        $consumption = $planFile + '.consumed.json'
+        $consumption = @(Get-WS2ConsumptionRecordPath -ReviewedPlan $reviewedPlan -PlanFile $planFile)
         $planSha = Get-Sha256FileHex -Path $planFile
         $configuration = Get-WS2ConfigurationDigest
         $approval = New-WS2ApprovedPlanEnvelope -ReviewedPlan $reviewedPlan -PlanSha256 $planSha -ConfigurationDigest $configuration -Gate $gate -Discard:([bool]$request['Discard']) -IssuedAtUtc ([System.DateTime]::UtcNow)

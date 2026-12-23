@@ -652,10 +652,13 @@ The plan's `PlanCore` lists each change with the value it found and the value it
 will write. Apply rebuilds that PlanCore from the mounted image before it writes
 anything, and refuses if it differs. It saves `ws2-offline-approval.json` (PlanCore
 digest, risk decision, authorization) with the other evidence. Just before a
-commit it creates `ws2-offline-plan.json.consumed.json` next to the plan, so run
-Plan again before committing another copy. A `-Discard` rehearsal doesn't use the
-plan up. These records aren't signed: they stop stale or repeated use by mistake,
-not an edit by someone who can write your evidence folder.
+commit it records the plan as used in two places: `ws2-offline-plan.json.consumed.json`
+next to the plan, and `%ProgramData%\WimServicer\ws2-consumed` on the servicing host,
+which also refuses a copy of the plan. Run Plan again before committing another copy.
+A `-Discard` rehearsal doesn't use the plan up. A plan moved to another host without
+its `.consumed.json` isn't recognized there. These records aren't signed: they stop
+stale or repeated use by mistake, not someone who can edit your evidence folder or
+ProgramData.
 
 **24. Apply rehearsal with a categorized risk-gate override: everything runs,
 nothing is committed**

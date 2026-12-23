@@ -480,6 +480,13 @@ try {
     $replayCopy = Join-Path $work 'replay.wim'
     Invoke-Phase 'Apply the used plan again' 12 (@('-Phase', 'Apply', '-WorkingCopyPath', $replayCopy, '-OutputDirectory', (Join-Path $work 'replay'), '-PlanPath', $planPath, '-PlanHash', $planHash, '-EgressBlockListPath', $egress, '-Discard') + $gates + $common)
     Assert-True 'A used authorization is refused before anything is copied' ($script:lastOutput -match 'already used to commit' -and -not (Test-Path -LiteralPath $replayCopy)) $script:lastOutput
+    # A copy of the used plan has no record beside it; the host record still refuses it.
+    $copiedPlan = Join-Path $work 'copied\ws2-offline-plan.json'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $copiedPlan) | Out-Null
+    Copy-Item -LiteralPath $planPath -Destination $copiedPlan
+    $copiedRun = Join-Path $work 'copied.wim'
+    Invoke-Phase 'Apply a copy of the used plan' 12 (@('-Phase', 'Apply', '-WorkingCopyPath', $copiedRun, '-OutputDirectory', (Join-Path $work 'copied-apply'), '-PlanPath', $copiedPlan, '-PlanHash', $planHash, '-EgressBlockListPath', $egress) + $gates + $common)
+    Assert-True 'A copy of a used plan is refused before anything is copied' ($script:lastOutput -match 'already used to commit' -and -not (Test-Path -LiteralPath $copiedRun)) $script:lastOutput
     # The same image planned again gives the same PlanCore under a new plan.
     Invoke-Phase 'Plan again' 0 (@('-Phase', 'Plan', '-WorkingCopyPath', (Join-Path $work 'plan2.wim'), '-OutputDirectory', (Join-Path $work 'plan2'), '-EgressBlockListPath', $egress) + $common)
     $secondPlan = Join-Path $work 'plan2\ws2-offline-plan.json'

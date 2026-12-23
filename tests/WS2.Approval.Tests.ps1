@@ -35,7 +35,7 @@ Describe 'WS2 approval chain' {
         $script:core = New-WS2PlanCore -SourceSha256 ('a' * 64) -Index 1 -InventoryHash ('5' * 64) -CoverageHash ('6' * 64) `
             -Binding $binding -ProbeCatalogSha256 ('7' * 64) -ClaimRevisions $claims -Actions $actions
         # The plan file form, as Apply reads it.
-        $script:planned = [pscustomobject]@{ PlanCore = $script:core; ExpiresAtUtc = $script:now.AddDays(30).ToString('o') }
+        $script:planned = [pscustomobject]@{ RunId = 'run-1'; IssuedAtUtc = $script:now.ToString('o'); PlanCore = $script:core; PlanCoreDigest = (Get-WS2RecordDigest -Record $script:core); ExpiresAtUtc = $script:now.AddDays(30).ToString('o') }
         $script:planned = (ConvertTo-Json -InputObject $script:planned -Depth 12) | ConvertFrom-Json
 
         function New-TestEnvelope {
@@ -44,8 +44,8 @@ Describe 'WS2 approval chain' {
             return New-WS2ApprovedPlanEnvelope -ReviewedPlan $script:planned -PlanSha256 $PlanSha -ConfigurationDigest ('c' * 64) -Gate $gate -IssuedAtUtc $script:now
         }
         function Test-TestEnvelope {
-            param($Envelope, [string] $PlanSha = ('b' * 64), [string] $Configuration = ('c' * 64), [datetime] $At = $script:now.AddMinutes(1), [string] $Consumption)
-            if (-not $Consumption) { $Consumption = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '.consumed.json') }
+            param($Envelope, [string] $PlanSha = ('b' * 64), [string] $Configuration = ('c' * 64), [datetime] $At = $script:now.AddMinutes(1), [string[]] $Consumption)
+            if (-not $Consumption) { $Consumption = @(Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '.consumed.json')) }
             return Assert-WS2ApprovedPlanEnvelope -Envelope $Envelope -PlanSha256 $PlanSha -ConfigurationDigest $Configuration -NowUtc $At -ConsumptionPath $Consumption
         }
     }
@@ -121,6 +121,26 @@ Describe 'WS2 approval chain' {
         Write-WS2AuthorizationConsumption -Path $consumption -Record ([ordered]@{ AuthorizationId = $envelope.AuthorizationReferences[0] })
         { Test-TestEnvelope -Envelope $envelope -Consumption $consumption } | Should -Throw '*already used to commit*'
         { Write-WS2AuthorizationConsumption -Path $consumption -Record ([ordered]@{ AuthorizationId = 'x' }) } | Should -Throw '*nothing was committed*'
+    }
+
+    It 'refuses a copy of a used plan through the host record (replay negative control)' {
+        $ledger = Join-Path $TestDrive 'ledger'
+        $original = Join-Path $TestDrive 'original'
+        $null = New-Item -ItemType Directory -Path $original -Force
+        $envelope = New-TestEnvelope
+        $first = @(Get-WS2ConsumptionRecordPath -ReviewedPlan $script:planned -PlanFile (Join-Path $original 'plan.json') -LedgerDirectory $ledger)
+        $first.Count | Should -Be 2
+        Write-WS2AuthorizationConsumption -Path $first -Record ([ordered]@{ AuthorizationId = $envelope.AuthorizationReferences[0] })
+        @(Get-ChildItem -LiteralPath $ledger -Filter '*.consumed.json').Count | Should -Be 1
+        # A copy elsewhere has no record beside it; the host record is what refuses it.
+        $copy = @(Get-WS2ConsumptionRecordPath -ReviewedPlan $script:planned -PlanFile (Join-Path $TestDrive 'copy\plan.json') -LedgerDirectory $ledger)
+        Test-Path -LiteralPath $copy[0] | Should -BeFalse
+        { Test-TestEnvelope -Envelope $envelope -Consumption $copy } | Should -Throw '*already used to commit*'
+        { Write-WS2AuthorizationConsumption -Path $copy -Record ([ordered]@{ AuthorizationId = 'x' }) } | Should -Throw '*nothing was committed*'
+        # A new Plan run of the same image is a different plan.
+        $replanned = [pscustomobject]@{ PlanCoreDigest = $script:planned.PlanCoreDigest; RunId = 'run-2'; IssuedAtUtc = $script:now.AddMinutes(5).ToString('o') }
+        $fresh = @(Get-WS2ConsumptionRecordPath -ReviewedPlan $replanned -PlanFile (Join-Path $TestDrive 'replanned\plan.json') -LedgerDirectory $ledger)
+        { Test-TestEnvelope -Envelope $envelope -Consumption $fresh } | Should -Not -Throw
     }
 
     It 'refuses an expired or unrecorded claim (negative controls)' {

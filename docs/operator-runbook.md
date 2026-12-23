@@ -135,7 +135,8 @@ files, `state\COVERAGE.json` and `state\CLAIMS.csv` beside the script.
 
 Exit 12 from Apply usually means run Plan again: the plan is over 30 days old, the
 image no longer gives the reviewed PlanCore, or the plan already had a commit
-attempt (`ws2-offline-plan.json.consumed.json` exists, even if that commit failed).
+attempt, even a failed one. That is recorded in `ws2-offline-plan.json.consumed.json`
+next to the plan and under `%ProgramData%\WimServicer\ws2-consumed` on the servicing host.
 A claim past its recheck date in `state\CLAIMS.csv` blocks Plan and Apply until
 the claim is rechecked. The approval records are unsigned.
 
