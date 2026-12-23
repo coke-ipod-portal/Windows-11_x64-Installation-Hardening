@@ -17,7 +17,6 @@ $global:SweepProductScript = Join-Path $global:SweepTestRepoRoot 'WIM-Servicer-2
 
 Describe 'Offline class sweep' {
     BeforeAll {
-        try {
         . $global:SweepProductScript
 
         $script:enrollment = '0e2e0e2e-0000-4000-8000-000000000001'
@@ -26,46 +25,42 @@ Describe 'Offline class sweep' {
         $script:tenant = '7a7a7a7a-1111-4222-8333-944444444444'
 
         # Registry: "hive\key" -> values. A key exists if it or a descendant is listed.
+        # Global, not GetNewClosure: that re-validates the dot-sourced product's
+        # parameter variables and fails.
         $registry = @{}
-        $broken = @{}
-        $addKey = {
-            param([string] $Key, [System.Collections.IDictionary] $Values)
-            if ($null -eq $Values) { $Values = [ordered]@{} }
-            $registry[$Key] = $Values
-        }.GetNewClosure()
+        $global:SweepRegistry = $registry
+        $global:SweepBroken = @{}
         $enrollments = 'SOFT\Microsoft\Enrollments'
-        & $addKey "$enrollments\$($script:enrollment)" ([ordered]@{ ProviderID = 'MS DM Server'; EnrollmentState = 1; UPN = 'user@contoso.example'; AADTenantID = $script:tenant })
-        & $addKey "$enrollments\$($script:otherProvider)" ([ordered]@{ ProviderID = 'Contoso MDM'; EnrollmentState = 1 })
-        & $addKey "$enrollments\$($script:noProvider)" ([ordered]@{ EnrollmentType = 6 })
-        & $addKey "$enrollments\Status\$($script:enrollment)"
-        & $addKey "SOFT\Microsoft\PolicyManager\providers\$($script:enrollment)"
-        & $addKey 'SOFT\Microsoft\Provisioning\Diagnostics\AutoPilot' ([ordered]@{ CloudAssignedTenantId = $script:tenant })
-        & $addKey 'SOFT\Microsoft\Windows\CurrentVersion\Uninstall\App1' ([ordered]@{ DisplayName = 'App One'; Publisher = 'Fabrikam'; InstallLocation = 'C:\Program Files\App1' })
-        & $addKey 'SOFT\Policies\Microsoft\Windows\WindowsUpdate' ([ordered]@{ WUServer = 'https://wsus.contoso.example:8531'; TargetReleaseVersion = 1 })
-        & $addKey 'SOFT\Microsoft\Policies\LAPS' ([ordered]@{ BackupDirectory = 1 })
-        & $addKey 'SOFT\Policies\Microsoft Services\AdmPwd' ([ordered]@{ AdmPwdEnabled = 1 })
-        & $addKey 'SOFT\Classes\contoso' ([ordered]@{ 'URL Protocol' = '' })
-        & $addKey 'SOFT\Classes\contoso\shell\open\command' ([ordered]@{ '' = '"C:\Program Files\Contoso\handler.exe" "%1"' })
-        & $addKey 'SYS\ControlSet001\Services\bootdrv' ([ordered]@{ Type = 1; Start = 0; ImagePath = 'System32\drivers\bootdrv.sys' })
-        & $addKey 'SYS\ControlSet001\Services\agent' ([ordered]@{ Type = 16; Start = 2; ImagePath = '"C:\Program Files\Agent\agent.exe" -token SECRETVALUE' })
-        & $addKey 'SYS\ControlSet001\Services\agent\Parameters' ([ordered]@{ ServiceDll = '%SystemRoot%\System32\agent.dll' })
-        & $addKey "SYS\ControlSet001\Control\CloudDomainJoin\TenantInfo\$($script:tenant)" ([ordered]@{ DisplayName = 'Contoso' })
-        $script:registry = $registry
-        $script:broken = $broken
+        $registry["$enrollments\$($script:enrollment)"] = [ordered]@{ ProviderID = 'MS DM Server'; EnrollmentState = 1; UPN = 'user@contoso.example'; AADTenantID = $script:tenant }
+        $registry["$enrollments\$($script:otherProvider)"] = [ordered]@{ ProviderID = 'Contoso MDM'; EnrollmentState = 1 }
+        $registry["$enrollments\$($script:noProvider)"] = [ordered]@{ EnrollmentType = 6 }
+        $registry["$enrollments\Status\$($script:enrollment)"] = [ordered]@{}
+        $registry["SOFT\Microsoft\PolicyManager\providers\$($script:enrollment)"] = [ordered]@{}
+        $registry['SOFT\Microsoft\Provisioning\Diagnostics\AutoPilot'] = [ordered]@{ CloudAssignedTenantId = $script:tenant }
+        $registry['SOFT\Microsoft\Windows\CurrentVersion\Uninstall\App1'] = [ordered]@{ DisplayName = 'App One'; Publisher = 'Fabrikam'; InstallLocation = 'C:\Program Files\App1' }
+        $registry['SOFT\Policies\Microsoft\Windows\WindowsUpdate'] = [ordered]@{ WUServer = 'https://wsus.contoso.example:8531'; TargetReleaseVersion = 1 }
+        $registry['SOFT\Microsoft\Policies\LAPS'] = [ordered]@{ BackupDirectory = 1 }
+        $registry['SOFT\Policies\Microsoft Services\AdmPwd'] = [ordered]@{ AdmPwdEnabled = 1 }
+        $registry['SOFT\Classes\contoso'] = [ordered]@{ 'URL Protocol' = '' }
+        $registry['SOFT\Classes\contoso\shell\open\command'] = [ordered]@{ '' = '"C:\Program Files\Contoso\handler.exe" "%1"' }
+        $registry['SYS\ControlSet001\Services\bootdrv'] = [ordered]@{ Type = 1; Start = 0; ImagePath = 'System32\drivers\bootdrv.sys' }
+        $registry['SYS\ControlSet001\Services\agent'] = [ordered]@{ Type = 16; Start = 2; ImagePath = '"C:\Program Files\Agent\agent.exe" -token SECRETVALUE' }
+        $registry['SYS\ControlSet001\Services\agent\Parameters'] = [ordered]@{ ServiceDll = '%SystemRoot%\System32\agent.dll' }
+        $registry["SYS\ControlSet001\Control\CloudDomainJoin\TenantInfo\$($script:tenant)"] = [ordered]@{ DisplayName = 'Contoso' }
 
-        $exists = {
+        $global:SweepKeyExists = {
             param([string] $Key)
-            if ($registry.ContainsKey($Key)) { return $true }
-            foreach ($candidate in $registry.Keys) { if (([string]$candidate).StartsWith("$Key\", [System.StringComparison]::OrdinalIgnoreCase)) { return $true } }
+            if ($global:SweepRegistry.ContainsKey($Key)) { return $true }
+            foreach ($candidate in $global:SweepRegistry.Keys) { if (([string]$candidate).StartsWith("$Key\", [System.StringComparison]::OrdinalIgnoreCase)) { return $true } }
             return $false
-        }.GetNewClosure()
+        }
         $script:subKeyReader = {
             param([string] $HiveName, [string] $KeyPath, [int] $MaximumSubKeys = 256)
             $full = "$HiveName\$KeyPath"
-            if ($broken.ContainsKey($full)) { return [pscustomobject]@{ SubKeyName = ''; Status = 'ReadError' } }
-            if (-not (& $exists $full)) { return [pscustomobject]@{ SubKeyName = ''; Status = 'MissingOrInaccessible' } }
+            if ($global:SweepBroken.ContainsKey($full)) { return [pscustomobject]@{ SubKeyName = ''; Status = 'ReadError' } }
+            if (-not (& $global:SweepKeyExists $full)) { return [pscustomobject]@{ SubKeyName = ''; Status = 'MissingOrInaccessible' } }
             $children = @{}
-            foreach ($candidate in $registry.Keys) {
+            foreach ($candidate in $global:SweepRegistry.Keys) {
                 if (([string]$candidate).StartsWith("$full\", [System.StringComparison]::OrdinalIgnoreCase)) {
                     $children[(([string]$candidate).Substring($full.Length + 1) -split '\\')[0]] = $true
                 }
@@ -74,19 +69,19 @@ Describe 'Offline class sweep' {
             $names = @($children.Keys | Sort-Object)
             $names | Select-Object -First $MaximumSubKeys | ForEach-Object { [pscustomobject]@{ SubKeyName = $_; Status = 'Read' } }
             if ($names.Count -gt $MaximumSubKeys) { [pscustomobject]@{ SubKeyName = ''; Status = 'LimitReached' } }
-        }.GetNewClosure()
+        }
         $script:keyReader = {
             param([string] $HiveName, [string] $KeyPath, [int] $MaximumValues = 8192)
             $full = "$HiveName\$KeyPath"
-            if ($broken.ContainsKey($full)) { return [pscustomobject]@{ ValueName = ''; Status = 'ReadError' } }
-            if (-not (& $exists $full)) { return [pscustomobject]@{ ValueName = ''; Status = 'MissingOrInaccessible' } }
-            if (-not $registry.ContainsKey($full) -or $registry[$full].Count -eq 0) { return [pscustomobject]@{ ValueName = ''; Status = 'KeyEmpty' } }
-            foreach ($name in @($registry[$full].Keys)) {
-                $data = $registry[$full][$name]
+            if ($global:SweepBroken.ContainsKey($full)) { return [pscustomobject]@{ ValueName = ''; Status = 'ReadError' } }
+            if (-not (& $global:SweepKeyExists $full)) { return [pscustomobject]@{ ValueName = ''; Status = 'MissingOrInaccessible' } }
+            if (-not $global:SweepRegistry.ContainsKey($full) -or $global:SweepRegistry[$full].Count -eq 0) { return [pscustomobject]@{ ValueName = ''; Status = 'KeyEmpty' } }
+            foreach ($name in @($global:SweepRegistry[$full].Keys)) {
+                $data = $global:SweepRegistry[$full][$name]
                 $kind = if ($data -is [int]) { 'DWord' } else { 'String' }
                 [pscustomobject]@{ ValueName = $name; Kind = $kind; Data = $data; Status = 'Read' }
             }
-        }.GetNewClosure()
+        }
         $script:dismReader = {
             param([string[]] $Arguments)
             if ($Arguments[0] -eq '/Get-ProvisionedAppxPackages') {
@@ -137,12 +132,10 @@ Describe 'Offline class sweep' {
             param([string] $ClassId, [string] $Pattern)
             @($script:sweep.Members | Where-Object { $_.ClassId -eq $ClassId -and $_.Locator -like $Pattern })
         }
-        }
-        catch {
-            $detail = "$($_.Exception.Message) @ $($_.ScriptStackTrace)".Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-            Write-Host "::error title=Class sweep BeforeAll::$detail"
-            throw
-        }
+    }
+
+    AfterAll {
+        Remove-Variable -Name SweepRegistry, SweepBroken, SweepKeyExists -Scope Global -ErrorAction SilentlyContinue
     }
 
     It 'covers all 36 classes and keeps unobserved apart from zero' {
@@ -214,9 +207,9 @@ Describe 'Offline class sweep' {
     }
 
     It 'turns unreadable keys, truncation and failed DISM listings into residuals' {
-        $script:broken['SOFT\Microsoft\IdentityCRL'] = $true
+        $global:SweepBroken['SOFT\Microsoft\IdentityCRL'] = $true
         try { $unreadable = & $script:invoke }
-        finally { $script:broken.Remove('SOFT\Microsoft\IdentityCRL') }
+        finally { $global:SweepBroken.Remove('SOFT\Microsoft\IdentityCRL') }
         $entry = @($unreadable.Coverage | Where-Object { $_.ClassId -eq 'C35' })[0]
         $entry.EnumerationStatus | Should -Be 'enumerated-partial'
         ($entry.Residuals -join ';') | Should -Match 'IdentityCRL.*unreadable'
