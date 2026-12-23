@@ -107,23 +107,19 @@ the runbook, and the research matrix. It does not certify production readiness.
   first-logon task XML was never registered in TaskCache
   (`OFFLINE-TASK-REGISTRATION-UNVERIFIED`).
 
-- **NVRAM enumeration uses an undocumented API (`NVRAM-ENUM-NT-001`, SOURCED-THIRD-PARTY).**
-  `NtEnumerateSystemEnvironmentValuesEx` (plural `ValuesEx`; prompt text references
-  singular `NtEnumerateSystemEnvironmentValueEx`) is undocumented and gated behind a
-  curated candidate-list + `bcdedit /enum firmware` fallback. Absence claims require
-  successful enumeration or a per-name probe; otherwise absence is
-  `blocked(unfalsifiable-by-available-artifacts)`.
-- **Zero-length NVRAM deletion mechanism is `SOURCED` (`NVRAM-DELETE-DOC-008`, upgrading
-  `NVRAM-DELETE-ZERO-005`); the safety posture is unchanged.** HP's `Set-HPUEFIVariable`
-  documentation states a NULL value deletes the variable, and the phnt
-  `NtSetSystemEnvironmentValueEx` doc-comment states a zero parameter deletes it. The
-  Under **1.0.0 / v8.0.0 `SAFE-03`**, automated firmware variable writes, deletes,
-  flashing, and boot repair are retired (see
-  [`docs/firmware-v5-migration-and-lifecycle.md`](firmware-v5-migration-and-lifecycle.md));
-  the payload operates strictly read-only (`Off`/`Inventory`/`RecoveryAssessment`/
-  `Compare`/`VerifyLifecycle`) with `CandidateListOnly` coverage and
-  `EvidenceSnapshotOnly` recovery assessment. Server-side enrollment records, TPM
-  state, and tenant device objects are never changed.
+- **NVRAM observation is a named-candidate list, not an enumeration.** The payload does not
+  call the undocumented `ntdll!NtEnumerateSystemEnvironmentValuesEx` (the spec text writes it
+  singular, `NtEnumerateSystemEnvironmentValueEx`; claim `NVRAM-ENUM-NT-001`). It queries the
+  catalogued names with `GetFirmwareEnvironmentVariableExW`, reads the Secure Boot subset with
+  `Get-SecureBootUEFI` and boot entries with `bcdedit /enum firmware`. Anything outside those
+  lists is never observed, and absence is reported only for a queried name.
+- **The zero-length delete mechanism is documented but unused (`NVRAM-DELETE-DOC-008`).**
+  Vendor and phnt documentation describe deleting a variable by writing it with zero length.
+  Since 1.0.0 (v8.0.0 `SAFE-03`) automated firmware writes, deletes, flashing and boot repair are
+  retired (see [`docs/firmware-v5-migration-and-lifecycle.md`](firmware-v5-migration-and-lifecycle.md));
+  the payload is strictly read-only (`Off`/`Inventory`/`RecoveryAssessment`/`Compare`/
+  `VerifyLifecycle`) with `EvidenceSnapshotOnly` recovery assessment. Server-side enrollment
+  records, TPM state and tenant device objects are never changed.
 - **Autopilot device preparation association outlives local cleanup (added 2026-12-15,
   `APDP-ASSOC-PERSIST-009`, SOURCED).** Device association stores tenant affinity in the
   Device Link UEFI namespace `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` (four variables),
