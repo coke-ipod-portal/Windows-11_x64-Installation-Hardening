@@ -118,6 +118,27 @@ absent services are `NotApplicable`). Preview first: `-WhatIf` prints
 each recorded service `Start` back to its before-value (from the log/manifest) or
 restore the pre-run backup; see `docs/antimdm-scope.md`.
 
+## 7a) WS2 re-enrollment reduction (Plan, review, Apply)
+
+Run from the repository folder. Plan and Apply read the catalogue, the `catalog\`
+files, `state\COVERAGE.json` and `state\CLAIMS.csv` beside the script.
+
+1. `-Phase Plan` writes `ws2-offline-plan.json` and `ws2-class-report.md`. Read
+   each entry in `PlanCore.Actions` (current value, planned value, what it affects)
+   and record the plan's SHA-256.
+2. Rehearse: `-Phase Apply` with `-Discard` and the same authorization switches.
+3. Commit: `-Phase Apply` without `-Discard`. Keep the evidence folder
+   (`ws2-offline-approval.json`, `ws2-offline-apply.json`,
+   `ws2-offline-transaction.json`) and the working copy's `.TRANSACTIONS.jsonl`.
+4. `-Phase Verify` on the committed image with the same `-OutputDirectory`.
+   `-Phase Rollback` names the source to rebuild from; it mounts nothing.
+
+Exit 12 from Apply usually means run Plan again: the plan is over 30 days old, the
+image no longer gives the reviewed PlanCore, or the plan already had a commit
+attempt (`ws2-offline-plan.json.consumed.json` exists, even if that commit failed).
+A claim past its recheck date in `state\CLAIMS.csv` blocks Plan and Apply until
+the claim is rechecked. The approval records are unsigned.
+
 ## 8) Abort / failure conditions (stop and recover)
 
 Stop and do not retry blindly if you see:

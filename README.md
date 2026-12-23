@@ -189,6 +189,10 @@ source markers, and the contract tests — not dangling references.
 - **WS2 needs** DISM and the same kind of `.wim` (usually the one WS1 produced), plus
   free space for one more copy of it. Pass the copy's path with `-WorkingCopyPath`.
   Don't mount anything yourself.
+- **Run it from the repository folder**, not from a copied `.ps1`. WS2 reads
+  `WIM-Servicer-Catalogue.json`, `catalog\classes.json`, `catalog\probes.json`,
+  `catalog\firmware.json`, `state\COVERAGE.json` and `state\CLAIMS.csv` beside the
+  script, and refuses without them.
 - **Python 3** for the portable test suite. **Pester 5** on Windows for the
   Windows-only parse and runtime harnesses.
 - A disposable VM, if you plan to reach the R7 gates. This sandbox and its CI prove
@@ -397,7 +401,7 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-ReferenceSha256 <64-hex>` | string, none | Expected SHA-256 of `-ImageFile`; a mismatch refuses the run. |
 | `-Phase <Inventory\|Plan\|Apply\|Verify\|Rollback>` | string, **mandatory** | Which phase to run. Only a successful Apply commits. |
 | `-OutputDirectory <path>` | string | Where inventory, plan and apply evidence lands. Required for Apply, Verify and Rollback (the Apply folder). Must not be inside a Windows image. Existing evidence is never overwritten. |
-| `-PlanPath <path>` | string | Path to the reviewed Plan JSON. Required for Apply. |
+| `-PlanPath <path>` | string | Path to the reviewed Plan JSON. Required for Apply. A plan is usable for 30 days and allows one commit attempt. |
 | `-PlanHash <64-hex>` | string | Expected SHA-256 of that plan. Verified before the plan is parsed. Required for Apply. |
 | `-OfflineRecoverySourceAvailable` | switch | Your acknowledgment that an independently verified recovery source exists for the image. Required before a real Apply unless you override it. |
 | `-RiskGateOverride` | switch | Acknowledged override path around the recovery-source gate. |
@@ -405,7 +409,7 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-InventoryPath <path>` | string | Declared on this parameter set for interface stability. The current offline implementation does not read it. Don't rely on it. |
 | `-SkipCertificateInventory` | switch | Skips the offline certificate-store walk during Inventory. Faster, narrower. |
 | `-AuthorizeOfflineApply` | switch | First of the two mandatory Apply authorizations. Authorizes the offline Apply of selected re-enrollment-reduction values to the mounted image. |
-| `-AuthorizeOfflinePolicyWrite` | switch | Second mandatory Apply authorization. Authorizes writing the sourced policy values to the mounted image. Both switches are required together. |
+| `-AuthorizeOfflinePolicyWrite` | switch | Second mandatory Apply authorization. Authorizes writing the sourced policy values to the mounted image. Both switches are required together. Apply records them in `ws2-offline-approval.json` as an authorization for this plan that lasts at most 12 hours. |
 | `-EgressBlockListPath <path>` | string, none | Same egress block list as the WS1 set. At Plan time the validated rules are embedded in the hash-bound plan; Apply writes exactly those rules, Verify rereads them (run tags normalized across invocations), and a list that disagrees with the reviewed plan is refused. |
 
 ## Usage examples, every scenario
@@ -643,6 +647,15 @@ first. A successful run commits `hardened.wim`.**
 .\WIM-Servicer-2.0.0.ps1 -Phase Apply -ImageFile C:\work\serviced.wim -Index 1 -WorkingCopyPath C:\work\hardened.wim -OutputDirectory C:\evidence\ws2 -PlanPath C:\evidence\ws2\ws2-offline-plan.json -PlanHash <sha256> -AuthorizeOfflineApply -AuthorizeOfflinePolicyWrite -OfflineRecoverySourceAvailable -Confirm
 ```
 
+The plan's `PlanCore` lists each change with the value it found and the value it
+will write. Apply rebuilds that PlanCore from the mounted image before it writes
+anything, and refuses if it differs. It saves `ws2-offline-approval.json` (PlanCore
+digest, risk decision, authorization) with the other evidence. Just before a
+commit it creates `ws2-offline-plan.json.consumed.json` next to the plan, so run
+Plan again before committing another copy. A `-Discard` rehearsal doesn't use the
+plan up. These records aren't signed: they stop stale or repeated use by mistake,
+not an edit by someone who can write your evidence folder.
+
 **24. Apply rehearsal with a categorized risk-gate override: everything runs,
 nothing is committed**
 
@@ -670,6 +683,9 @@ nothing.**
 ```powershell
 # Apply without PlanPath+PlanHash, or with a plan for another image or index: exit 12.
 # Apply with a wrong -PlanHash: exit 13.
+# Apply with a plan older than 30 days, one already used for a commit attempt, or one
+#   whose PlanCore no longer matches the image: exit 12. Run Plan again.
+# Plan (exit 18) or Apply (exit 12) when a claim behind a change is past its recheck date.
 # Apply without both authorization switches: exit 12.
 # Verify or Rollback without the Apply record (ws2-offline-transaction.json): exit 12.
 # A WorkingCopyPath that already exists, or a non-empty MountDir: exit 10.
@@ -842,9 +858,10 @@ any reparse point.
 - Offline WS2 Apply needs both `-PlanPath` and `-PlanHash` from a reviewed Plan
   phase, plus `-AuthorizeOfflineApply` and `-AuthorizeOfflinePolicyWrite`. The plan
   hash is verified before parsing; the plan must name the same source SHA-256 and
-  index and the current registry and coverage files. All of that happens before
-  anything is copied or mounted. Then the inventory digest is compared and the
-  three curated policy rows must match the current allowlist before any write.
+  index and the current registry and coverage files, be under 30 days old and not
+  already used to commit. All of that happens before anything is copied or mounted.
+  Then the inventory digest and the PlanCore are compared, and the three curated
+  policy rows and the task action must match the current allowlist before any write.
 - A failed readback, a failed egress rule or a blocked task disable discards the
   copy (exit 15). If DISM will not commit or unmount, the script says so and keeps
   the mount for manual recovery; it never discards after a commit attempt.
