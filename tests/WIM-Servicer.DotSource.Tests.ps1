@@ -618,3 +618,37 @@ if (@($ancestor | Where-Object { $_.Status -eq 'SkippedReparsePoint' -and $_.Loc
         @($output | Where-Object { $_ -eq 'PROVISIONING_INVENTORY_OK' }).Count | Should -Be 1
     }
 }
+
+Describe 'DISM provisioned-package listing' {
+    It 'reads the PackageName lines of DISM /English output' {
+        . (Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1')
+        $lines = @(
+            'Deployment Image Servicing and Management tool',
+            '',
+            'DisplayName : Microsoft.CompanyPortal',
+            'Version : 11.2.1551.0',
+            'Architecture : neutral',
+            'ResourceId : ~',
+            'PackageName : Microsoft.CompanyPortal_11.2.1551.0_neutral_~_8wekyb3d8bbwe',
+            'Regions :',
+            '',
+            'DisplayName : Microsoft.GetHelp',
+            'PackageName : Microsoft.GetHelp_10.1706.13331.0_neutral_~_8wekyb3d8bbwe',
+            '',
+            'The operation completed successfully.')
+        $names = @(Get-DismAppxPackageName -Lines $lines)
+        $names.Count | Should -Be 2
+        @($names | Where-Object { $_ -like 'Microsoft.CompanyPortal_*' }).Count | Should -Be 1
+    }
+
+    It 'matches the live DISM listing of this host' {
+        . (Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1')
+        $lines = @(& $script:DismExe /English /Online /Get-ProvisionedAppxPackages 2>&1 | ForEach-Object { [string]$_ })
+        $labelled = @($lines | Where-Object { $_ -match '^\s*DisplayName\s*:' })
+        if ($LASTEXITCODE -ne 0 -or $labelled.Count -eq 0) {
+            Set-ItResult -Skipped -Because "this host lists no provisioned packages (DISM exit $LASTEXITCODE)"
+            return
+        }
+        @(Get-DismAppxPackageName -Lines $lines).Count | Should -Be $labelled.Count
+    }
+}

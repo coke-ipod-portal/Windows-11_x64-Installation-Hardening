@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-2.0.0.ps1",
     "version": "2.0.0",
-    "sha256": "86BB468AAB2360439C930194EF47AE0033D3BB13081D7F35C91A8CFF9A4BA6FA"
+    "sha256": "3FF59AA119F50D9C01119C55573BB11ADD9D9AB6D32EBDC4E0692A31458CF630"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -473,7 +473,7 @@
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
       "ObservedCondition": "Schemas, transaction journal, 36-class sweep, authorization chain and fixtures are not implemented",
       "Outcome": "FAIL",
-      "ArtifactIdentity": "86BB468AAB2360439C930194EF47AE0033D3BB13081D7F35C91A8CFF9A4BA6FA",
+      "ArtifactIdentity": "3FF59AA119F50D9C01119C55573BB11ADD9D9AB6D32EBDC4E0692A31458CF630",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [],
       "CheckedAtUtc": "2026-12-22T19:30:00Z",
@@ -495,7 +495,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "86BB468AAB2360439C930194EF47AE0033D3BB13081D7F35C91A8CFF9A4BA6FA",
+      "ArtifactIdentity": "3FF59AA119F50D9C01119C55573BB11ADD9D9AB6D32EBDC4E0692A31458CF630",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"
@@ -576,7 +576,7 @@
       "InvalidationId": "INV-2026-12-22-003",
       "Reason": "Production artifact changed by plan steps 3 and later",
       "PriorArtifactIdentity": "C8D60F1017A0828ECEB972129803E163886462E075C55652FB246DC0746A0326",
-      "NewArtifactIdentity": "86BB468AAB2360439C930194EF47AE0033D3BB13081D7F35C91A8CFF9A4BA6FA",
+      "NewArtifactIdentity": "3FF59AA119F50D9C01119C55573BB11ADD9D9AB6D32EBDC4E0692A31458CF630",
       "AffectedGateIds": [
         "GATE-R0-PORTABLE",
         "GATE-WINDOWS-CI"

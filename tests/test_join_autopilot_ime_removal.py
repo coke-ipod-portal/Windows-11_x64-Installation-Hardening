@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = (ROOT / 'WIM-Servicer-2.0.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 B1 = chr(92)            # one backslash
-B2 = chr(92) * 2        # two backslashes (script literal convention)
+B2 = chr(92)            # one backslash (registry and file paths are passed as written)
 
 JOIN_START = "# --- Opt-in device join identity removal"
 AP_START = "# --- Opt-in Autopilot profile residue removal"

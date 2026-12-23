@@ -198,6 +198,14 @@ class CallSignatureTests(unittest.TestCase):
         bad = "$x = New-Object 'System.Collections.Generic.List[object]'\n$n = @($x).Count\n"
         self.assertEqual(["line 2: @($x)"], wrapped_new_object_lists(bad))
 
+    def test_reg_exe_arguments_carry_single_backslashes(self):
+        # reg.exe receives its arguments verbatim, so a doubled separator is part of the key name.
+        calls = re.findall(r"-FilePath \$script:RegExe -ArgumentList @\(.*?\) -Description",
+                           PRODUCT.read_text(encoding="utf-8-sig"))
+        self.assertGreater(len(calls), 10)
+        for call in calls:
+            self.assertNotIn(chr(92) * 2, call, call)
+
 
 if __name__ == "__main__":
     unittest.main()
