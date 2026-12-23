@@ -10475,13 +10475,16 @@ function Write-StateMarker {
 
 # A-001 section 2: the only firmware variables that may be named for deletion.
 # Any other name, a case variant, or an empty list is refused.
-$script:FirmwareDeleteAllowList = @(
+function Get-FirmwareDeleteAllowList {
+    # Function, not a script-scope variable: dot-sourced consumers (Pester) read it reliably.
+    return @(
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkId' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
     @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' }
-)
+    )
+}
 
 function Resolve-FirmwareDeleteScope {
     # Returns the exact allow-list entries named by -Names. Throws on any unknown,
@@ -10492,7 +10495,7 @@ function Resolve-FirmwareDeleteScope {
     $resolved = @()
     $seen = @{}
     foreach ($n in $requested) {
-        $hit = @($script:FirmwareDeleteAllowList | Where-Object { $_.Name -ceq $n })
+        $hit = @(Get-FirmwareDeleteAllowList | Where-Object { $_.Name -ceq $n })
         if ($hit.Count -ne 1) { throw ('Refused: firmware variable not in the A-001 allow-list: ' + $n) }
         if ($seen.ContainsKey($n)) { throw ('Refused: duplicate firmware variable in -FirmwareDeleteScope: ' + $n) }
         $seen[$n] = $true

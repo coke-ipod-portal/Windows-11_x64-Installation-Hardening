@@ -20,7 +20,7 @@ ALLOW = [
 
 
 def _allow_block():
-    m = re.search(r"\$script:FirmwareDeleteAllowList = @\((.*?)\n\)", PRODUCT, re.S)
+    m = re.search(r"function Get-FirmwareDeleteAllowList \{.*?return @\((.*?)\n    \)\n\}", PRODUCT, re.S)
     assert m, "allow-list block missing"
     return m.group(1)
 

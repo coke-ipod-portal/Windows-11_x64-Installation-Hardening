@@ -19,7 +19,7 @@ Describe 'A-001 firmware-delete allow-list' {
     }
 
     It 'contains exactly the five authorised variables with their namespaces' {
-        $pairs = @($script:FirmwareDeleteAllowList | ForEach-Object { $_.Namespace + ':' + $_.Name } | Sort-Object)
+        $pairs = @(Get-FirmwareDeleteAllowList | ForEach-Object { $_.Namespace + ':' + $_.Name } | Sort-Object)
         $pairs.Count | Should -Be 5
         $pairs | Should -Contain '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}:FORCED_NETWORK_FLAG'
         $pairs | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkId'
