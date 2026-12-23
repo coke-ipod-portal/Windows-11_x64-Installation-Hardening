@@ -508,3 +508,12 @@ PROBLEMS P1-P13 read in full at SELECT before any state mutation (P8 has 5 attem
 - next: push turn-45 content, watch BOTH CI runs (push + pull_request) green 5/5, closeout-repoint pins (README R-rungs/HANDOFF/BLOCKERS/STATE/TURNLOG/VERIFICATION/test_review_fixes), then `V9-AUTH-RECORD-001`.
 - turn-45 closeout: content commit `74904a9` push run `51086457424` + pull_request run `51086479379` green 5/5 each (parse, analyzer-pwsh, portable-tests, r5b, state). Repoint moved README R1/R2/R4/R5/R5b/R6 + HANDOFF CI-at-head + BLOCKERS header + `tests/test_review_fixes.py` pins to `74904a9`/`51086457424` (`9434091`/`50653909799` added to the stale list; branch pins moved `arena/6f5ac4d1-…` -> `arena/53ba76d3-…`); `state/VERIFICATION.json` evaluated pair updated.
 - turn-45 PR: **#36 OPEN** `arena/53ba76d3-windows-11-x64-installation-ha` -> `main` (operator merge only).
+
+## Turn 46 — 46th increment (2026-12-22/23): version 2.0.0
+- intake: baseline `346a53a` (959 tests OK, CI `51103148897`); plan approved by the operator ("Go").
+- change: product renamed to 2.0.0; operator-run first-boot kit; gate-derived release status; schemas and offline snapshot comparison; WS2-owned servicing transaction; link guards; hive/mount ownership journal; opt-in removal fixes; 36-class sweep; approval chain from a deterministic PlanCore; review fixes to the snapshot diff, NVRAM decoding, payload, sweep and plan binding.
+- fixtures: `tests/FIXTURES.md` maps the 93 required families (39 product, 14 partial, 9 source only, 9 repository, 22 none).
+- CI: head `542a875` push `51250482414` + pull_request `51250674533` green 5/5; Pester 130/130. Several earlier pushes failed CI and were fixed forward.
+- battery: **1007 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; `git diff --check` clean.
+- not run: PowerShell locally (no runtime in this Linux sandbox — CI only); real Windows 11 media, boot, firmware, lab tenant.
+- PR: **#38 OPEN** `arena/379b926c-windows-11-x64-installation-ha` -> `main` (operator merge only).
