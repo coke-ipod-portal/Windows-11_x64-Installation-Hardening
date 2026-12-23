@@ -213,7 +213,7 @@ class SafetyMechanicsContract(unittest.TestCase):
         self.assertLess(valuedelete, readback)
         # The pre-delete capture reads the value before any enumeration of
         # targets is acted on.
-        capture = block.find("$residueLoggerValue = [string]$residueLoggerRecord.Data")
+        capture = block.find("$residueLoggerValue = ([string]$residueLoggerRecord.Data).TrimEnd([char]0)")
         self.assertNotEqual(capture, -1)
         self.assertLess(capture, block.find("reg.exe DELETE enrollment-residue"))
 

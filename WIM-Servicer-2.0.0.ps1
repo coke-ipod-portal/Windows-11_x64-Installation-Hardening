@@ -2025,6 +2025,127 @@ function Get-OfflineRegistrySubKeySnapshot {
     }
 }
 
+function Remove-OfflineRegistrySubtree {
+    # reg.exe DELETE first. Windows denies Administrators DELETE on some keys
+    # (TaskCache), even in an offline copy; those are removed with the backup and
+    # restore privileges, which bypass the DACL without changing it. Only keys in
+    # a hive this run loaded, and never through a registry link.
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
+    param(
+        [Parameter(Mandatory = $true)][string] $HiveName,
+        [Parameter(Mandatory = $true)][string] $KeyPath,
+        [Parameter(Mandatory = $true)][string] $Description
+    )
+    if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName) { throw "Refusing to delete outside a hive this run loaded: '$HiveName'." }
+    if (-not $PSCmdlet.ShouldProcess("HKLM\$HiveName\$KeyPath", 'Delete offline registry subtree')) { return }
+    try {
+        Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$HiveName\$KeyPath", '/f') -Description $Description | Out-Host
+        return
+    }
+    catch { Write-StatusLog "$Description failed; retrying with backup/restore privileges. $($_.Exception.Message)" -Level Warning }
+    if (-not ('WimServicerHiveDelete' -as [type])) {
+        $source = @"
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class WimServicerHiveDelete {
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct Privilege { public uint Count; public long Luid; public uint Attributes; }
+    [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("advapi32.dll", SetLastError = true)] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool LookupPrivilegeValueW(string system, string name, out long luid);
+    [DllImport("advapi32.dll", SetLastError = true)] private static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref Privilege state, int length, out Privilege previous, out int returned);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegOpenKeyExW(IntPtr root, string subKey, int options, int access, out IntPtr key);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegCreateKeyExW(IntPtr root, string subKey, int reserved, string keyClass, int options, int access, IntPtr security, out IntPtr key, out int disposition);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegQueryValueExW(IntPtr key, string name, IntPtr reserved, out int type, IntPtr data, IntPtr size);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegEnumKeyExW(IntPtr key, int index, StringBuilder name, ref int length, IntPtr reserved, IntPtr keyClass, IntPtr classLength, IntPtr written);
+    [DllImport("advapi32.dll")] private static extern int RegCloseKey(IntPtr key);
+    [DllImport("ntdll.dll")] private static extern int NtDeleteKey(IntPtr key);
+    private static readonly IntPtr LocalMachine = new IntPtr(unchecked((int)0x80000002));
+
+    public static void DeleteTree(string path) {
+        IntPtr token;
+        if (!OpenProcessToken(GetCurrentProcess(), 0x28, out token)) { throw new Win32Exception(); }
+        var saved = new List<Privilege>();
+        try {
+            foreach (string name in new string[] { "SeBackupPrivilege", "SeRestorePrivilege" }) {
+                var state = new Privilege { Count = 1, Attributes = 2 };
+                if (!LookupPrivilegeValueW(null, name, out state.Luid)) { throw new Win32Exception(); }
+                Privilege previous;
+                int returned;
+                bool adjusted = AdjustTokenPrivileges(token, false, ref state, Marshal.SizeOf(typeof(Privilege)), out previous, out returned);
+                int error = Marshal.GetLastWin32Error();
+                saved.Add(previous);
+                if (!adjusted) { throw new Win32Exception(error); }
+                if (error != 0) { throw new InvalidOperationException(name + " is not available to this account."); }
+            }
+            string cursor = null;
+            foreach (string part in path.Split('\\')) {
+                cursor = cursor == null ? part : cursor + "\\" + part;
+                if (!IsPlainKey(cursor)) { return; }
+            }
+            Delete(path);
+        }
+        finally {
+            for (int i = 0; i < saved.Count; i++) {
+                Privilege state = saved[i];
+                Privilege previous;
+                int returned;
+                AdjustTokenPrivileges(token, false, ref state, Marshal.SizeOf(typeof(Privilege)), out previous, out returned);
+            }
+            CloseHandle(token);
+        }
+    }
+
+    // False when the key is absent; throws for a registry link, which is never followed.
+    private static bool IsPlainKey(string path) {
+        IntPtr key;
+        int error = RegOpenKeyExW(LocalMachine, path, 8, 1, out key);
+        if (error == 2) { return false; }
+        if (error != 0) { throw new Win32Exception(error, "Cannot inspect HKLM\\" + path + " (error " + error + ")."); }
+        try {
+            int type;
+            if (RegQueryValueExW(key, "SymbolicLinkValue", IntPtr.Zero, out type, IntPtr.Zero, IntPtr.Zero) == 0) {
+                if (type == 6) { throw new InvalidOperationException("HKLM\\" + path + " is a registry link; it is never followed."); }
+            }
+        }
+        finally { RegCloseKey(key); }
+        return true;
+    }
+
+    private static void Delete(string path) {
+        if (!IsPlainKey(path)) { return; }
+        IntPtr key;
+        int disposition;
+        // REG_OPTION_BACKUP_RESTORE: access comes from the privileges, not the DACL.
+        int error = RegCreateKeyExW(LocalMachine, path, 0, null, 4, 0, IntPtr.Zero, out key, out disposition);
+        if (error != 0) { throw new Win32Exception(error, "Cannot open HKLM\\" + path + " (error " + error + ")."); }
+        try {
+            var children = new List<string>();
+            var name = new StringBuilder(256);
+            for (int index = 0; ; index++) {
+                int length = name.Capacity;
+                error = RegEnumKeyExW(key, index, name, ref length, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                if (error == 259) { break; }
+                if (error != 0) { throw new Win32Exception(error, "Cannot enumerate HKLM\\" + path + " (error " + error + ")."); }
+                children.Add(name.ToString());
+            }
+            foreach (string child in children) { Delete(path + "\\" + child); }
+            int status = NtDeleteKey(key);
+            if (status != 0) { throw new InvalidOperationException("Cannot delete HKLM\\" + path + " (NTSTATUS 0x" + status.ToString("X8") + ")."); }
+        }
+        finally { RegCloseKey(key); }
+    }
+}
+"@
+        Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop | Out-Null
+    }
+    [WimServicerHiveDelete]::DeleteTree("$HiveName\$KeyPath")
+}
+
 function Get-OfflineServiceInventory {
     [CmdletBinding()]
     param(
@@ -10942,10 +11063,7 @@ try {
             }
         }
 
-        Dismount-OfflineHive -HiveName $script:SystemHiveName -Confirm:$false
-        $script:SystemHiveLoaded = $false
-
-        # --- SOFTWARE hive: policy catalog ---
+        # --- SOFTWARE hive: policy catalog (SYSTEM stays loaded for the opt-ins below) ---
         Write-StatusLog '--- SOFTWARE hive: policy registry values ---'
         $catalog = @(Get-PolicyCatalog -Snapshot $script:CatalogueSnapshot)
         # Split user-scope rows (hive HKCU) from machine-scope rows: the machine
@@ -11541,7 +11659,7 @@ try {
             $residueLoggerRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath 'Microsoft\Provisioning\OMADM\Logger' -MaximumValues 64)
             foreach ($residueLoggerRecord in $residueLoggerRecords) {
                 if ($null -ne $residueLoggerRecord -and [string]$residueLoggerRecord.Status -eq 'Read' -and [string]$residueLoggerRecord.ValueName -eq 'CurrentEnrollmentId') {
-                    $residueLoggerValue = [string]$residueLoggerRecord.Data
+                    $residueLoggerValue = ([string]$residueLoggerRecord.Data).TrimEnd([char]0)
                 }
             }
             if ($residueTargetKeys.Count -eq 0) {
@@ -12863,8 +12981,10 @@ try {
                     foreach ($tcValue in $tcValues) {
                         if ($null -eq $tcValue) { continue }
                         if ($tcValue.Status -eq 'Read' -and [string]$tcValue.ValueName -eq 'Id') {
-                            $tcIdData = [string]$tcValue.Data
-                            if ($tcIdData -match $tcGuidPattern -and -not $tcIds.Contains($tcIdData)) { $tcIds.Add($tcIdData) }
+                            # Some real Ids carry an extra terminating NUL.
+                            $tcIdData = ([string]$tcValue.Data).TrimEnd([char]0)
+                            if ($tcIdData -match $tcGuidPattern) { if (-not $tcIds.Contains($tcIdData)) { $tcIds.Add($tcIdData) } }
+                            elseif ($tcIdData) { $tcScanBlocked += ($tcCurrent + ' : unrecognized Id value; its Tasks entry cannot be linked') }
                         }
                         elseif ($tcValue.Status -eq 'ReadError' -or $tcValue.Status -eq 'LimitReached') {
                             $tcScanBlocked += ($tcCurrent + ' : ' + [string]$tcValue.Status + ' during Id enumeration')
@@ -12957,7 +13077,7 @@ try {
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($tcTarget in $tcTargets) {
-                    Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$([string]$tcTarget.Hive)\$([string]$tcTarget.Key)", '/f') -Description 'reg.exe DELETE enrollment TaskCache target'
+                    Remove-OfflineRegistrySubtree -HiveName ([string]$tcTarget.Hive) -KeyPath ([string]$tcTarget.Key) -Description 'reg.exe DELETE enrollment TaskCache target' -Confirm:$false
                 }
                 $tcSurvivors = @()
                 foreach ($tcTarget in $tcTargets) {
@@ -13236,6 +13356,8 @@ try {
 
         Dismount-OfflineHive -HiveName $script:SoftwareHiveName -Confirm:$false
         $script:SoftwareHiveLoaded = $false
+        Dismount-OfflineHive -HiveName $script:SystemHiveName -Confirm:$false
+        $script:SystemHiveLoaded = $false
     }
 
     # --- Unmount: Commit or Discard ---

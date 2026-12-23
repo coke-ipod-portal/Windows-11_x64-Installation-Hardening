@@ -155,9 +155,23 @@ $residueKeys = @(
     "Microsoft\SystemCertificates\My\Certificates\$($mdmCert.Thumbprint)",
     'Classes\ms-device-enrollment')
 
+function Set-TaskKeyAccess {
+    param([string] $Path, [System.Security.AccessControl.RegistryRights] $Administrators)
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Path, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [System.Security.AccessControl.RegistryRights]'ReadKey, ChangePermissions')
+    $acl = New-Object System.Security.AccessControl.RegistrySecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($rule in @(@('S-1-5-18', [System.Security.AccessControl.RegistryRights]::FullControl), @('S-1-5-32-544', $Administrators))) {
+        $identity = New-Object System.Security.Principal.SecurityIdentifier $rule[0]
+        $acl.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($identity, $rule[1], 'ContainerInherit', 'None', 'Allow')))
+    }
+    $key.SetAccessControl($acl)
+    $key.Close()
+}
+
 function New-Hives {
     param([string] $ConfigDirectory, [string] $DefaultUserHive)
     $key = 'HKCU\Software\WimServicerE2E-' + [guid]::NewGuid().ToString('N')
+    $taskKeys = @()
     try {
         $null = Invoke-Tool $reg @('add', "$key\SYSTEM\Select", '/v', 'Default', '/t', 'REG_DWORD', '/d', '1', '/f')
         $null = Invoke-Tool $reg @('add', "$key\SYSTEM\ControlSet001\Control\Session Manager", '/f')
@@ -170,6 +184,8 @@ function New-Hives {
         $tree = "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows"
         $null = Invoke-Tool $reg @('add', "$tree\EnterpriseMgmt\e2e", '/v', 'Id', '/t', 'REG_SZ', '/d', $script:taskCacheId, '/f')
         foreach ($n in 1..70) { $null = Invoke-Tool $reg @('add', "$tree\E2eSibling$n", '/f') }
+        $taskKeys = @("$tree\EnterpriseMgmt", "$tree\EnterpriseMgmt\e2e", "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tasks\$($script:taskCacheId)")
+        foreach ($taskKey in $taskKeys) { Set-TaskKeyAccess -Path $taskKey.Substring(5) -Administrators ReadKey }
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Classes\ms-device-enrollment", '/ve', '/t', 'REG_SZ', '/d', 'URL:ms-device-enrollment', '/f')
         foreach ($entry in @($script:mdmCert, $script:otherCert)) {
             $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\SystemCertificates\My\Certificates\$($entry.Thumbprint)", '/v', 'Blob', '/t', 'REG_BINARY', '/d', $entry.Hex, '/f')
@@ -181,61 +197,99 @@ function New-Hives {
         $null = Invoke-Tool $reg @('add', "$key\DefaultUser\Software", '/f')
         $null = Invoke-Tool $reg @('save', "$key\DefaultUser", $DefaultUserHive, '/y')
     }
-    finally { $null = Invoke-Tool $reg @('delete', $key, '/f') }
+    finally {
+        foreach ($taskKey in @($taskKeys)) { if ($taskKey) { Set-TaskKeyAccess -Path $taskKey.Substring(5) -Administrators FullControl } }
+        $null = Invoke-Tool $reg @('delete', $key, '/f')
+    }
 }
 
 # Real task cache Ids and ACLs, so the synthetic target matches Windows. Reads
-# the runner's registry and deletes only in a saved copy of that subtree. A run
-# hung in this probe, so it has its own time limit and marks each step.
+# the runner's registry and deletes only in a saved copy of the TaskCache
+# subtree, through the product's own helper. Bounded: an earlier version hung.
 function Test-RealTaskCache {
     param([string] $HiveFile)
     $probe = @'
-$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-function Stage($text) { Write-Host ('::notice title=TaskCache probe::{0:HH:mm:ss} {1}' -f [datetime]::UtcNow, $text) }
-$root = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache'
-$reg = Join-Path $env:SystemRoot 'System32\reg.exe'
-Stage 'find a task'
+. '__PRODUCT__'
+function Get-Access($path) {
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($path)
+    if ($null -eq $key) { return "$path : absent" }
+    try {
+        $acl = $key.GetAccessControl('Access, Owner')
+        $admins = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
+            Where-Object { $_.IdentityReference.Value -eq 'S-1-5-32-544' -and $_.PropagationFlags -ne 'InheritOnly' } |
+            ForEach-Object { "$($_.AccessControlType) $($_.RegistryRights)" })
+        return "$path : owner=$($acl.GetOwner([System.Security.Principal.NTAccount]).Value) admins=$($admins -join '; ')"
+    }
+    finally { $key.Close() }
+}
+$taskCache = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache'
 $queue = New-Object System.Collections.Queue
 $queue.Enqueue('Tree\Microsoft\Windows')
 $relative = ''
-$id = ''
-while ($queue.Count -gt 0 -and -not $id) {
+$rawId = ''
+while ($queue.Count -gt 0 -and -not $rawId) {
     $path = [string]$queue.Dequeue()
-    try { $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$root\$path") } catch { continue }
+    try { $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$taskCache\$path") } catch { continue }
     if ($null -eq $key) { continue }
     $value = [string]$key.GetValue('Id')
-    if ($value) { $relative = $path; $id = $value }
+    if ($value) { $relative = $path; $rawId = $value }
     else { foreach ($name in $key.GetSubKeyNames()) { $queue.Enqueue("$path\$name") } }
     $key.Close()
 }
-$tasks = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$root\Tasks\$id")
+$id = $rawId.TrimEnd([char]0)
+Write-Host "task=$relative id=$id trailing-NULs=$($rawId.Length - $id.Length)"
+$tasks = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$taskCache\Tasks\$id")
 if ($id -match '^\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$' -and $null -ne $tasks) { Write-Host 'BRACED-ID-OK' }
 if ($null -ne $tasks) { $tasks.Close() }
-Stage "Id=$id at $relative"
-$ErrorActionPreference = 'Continue'
-Stage 'reg save'
-$saved = (& $reg save "HKLM\$root" '__HIVE__' /y 2>&1 | Out-String).Trim()
-Stage "reg save exit $LASTEXITCODE $saved"
-$loaded = (& $reg load HKLM\WSE2E_TASKCACHE '__HIVE__' 2>&1 | Out-String).Trim()
-Stage "reg load exit $LASTEXITCODE $loaded"
-foreach ($target in @($relative, "Tasks\$id")) {
-    Stage "reg delete $target"
-    $deleted = (& $reg delete "HKLM\WSE2E_TASKCACHE\$target" /f 2>&1 | Out-String).Trim() -replace '[\r\n]+', ' '
-    Write-Host "::notice title=TaskCache ACL probe::$target -> exit $LASTEXITCODE $deleted"
+foreach ($root in @("$taskCache\Tree\Microsoft\Windows", "$taskCache\$relative", "$taskCache\Tasks\$id",
+        'SOFTWARE\Microsoft\Enrollments', 'SOFTWARE\Microsoft\EnterpriseResourceManager\Tracked',
+        'SOFTWARE\Microsoft\PolicyManager\current\device', 'SOFTWARE\Microsoft\PolicyManager\Providers', 'SOFTWARE\Microsoft\PolicyManager\AdmxInstalled',
+        'SOFTWARE\Microsoft\Provisioning\OMADM\Accounts', 'SOFTWARE\Microsoft\Provisioning\OMADM\Logger', 'SOFTWARE\Microsoft\Provisioning\Diagnostics\AutoPilot',
+        'SOFTWARE\Microsoft\SystemCertificates\My\Certificates', 'SOFTWARE\Policies\Microsoft\SystemCertificates', 'SOFTWARE\Microsoft\OnlineManagement',
+        'SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles', 'SOFTWARE\Microsoft\WlanSvc\Interfaces',
+        'SOFTWARE\Microsoft\Windows\CurrentVersion\CDJ', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\WorkplaceJoin',
+        'SYSTEM\CurrentControlSet\Control\CloudDomainJoin', 'SOFTWARE\Classes\ms-device-enrollment', 'SOFTWARE\Classes\Installer\Products',
+        'SOFTWARE\Microsoft\IntuneManagementExtension', 'SYSTEM\CurrentControlSet\Services\dmwappushservice',
+        'SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules')) {
+    try { Write-Host (Get-Access $root) } catch { Write-Host "$root : $($_.Exception.Message)" }
 }
-[gc]::Collect()
-Stage 'reg unload'
-$unloaded = (& $reg unload HKLM\WSE2E_TASKCACHE 2>&1 | Out-String).Trim()
-Stage "reg unload exit $LASTEXITCODE $unloaded"
+$ErrorActionPreference = 'Continue'
+$saved = (& $script:RegExe save "HKLM\$taskCache" '__HIVE__' /y 2>&1 | Out-String).Trim()
+Write-Host "reg save exit $LASTEXITCODE $saved"
+$script:SoftwareHiveName = 'OWH_SOFT_e2eprobe'
+$loaded = (& $script:RegExe load "HKLM\$script:SoftwareHiveName" '__HIVE__' 2>&1 | Out-String).Trim()
+Write-Host "reg load exit $LASTEXITCODE $loaded"
+try {
+    # /f: without it reg.exe waits for a confirmation that never comes.
+    $plain = (& $script:RegExe delete "HKLM\$script:SoftwareHiveName\$relative" /f 2>&1 | Out-String).Trim() -replace '\s+', ' '
+    Write-Host "plain reg delete exit $LASTEXITCODE $plain"
+    $ErrorActionPreference = 'Stop'
+    foreach ($target in @($relative, "Tasks\$id")) {
+        Remove-OfflineRegistrySubtree -HiveName $script:SoftwareHiveName -KeyPath $target -Description "probe delete $target" -Confirm:$false
+        $left = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$script:SoftwareHiveName\$target")
+        if ($null -eq $left) { Write-Host "GONE $target" } else { $left.Close(); Write-Host "SURVIVED $target" }
+    }
+}
+catch { Write-Host "helper failed: $($_.Exception.Message)" }
+finally {
+    $ErrorActionPreference = 'Continue'
+    [gc]::Collect()
+    [gc]::WaitForPendingFinalizers()
+    $unloaded = (& $script:RegExe unload "HKLM\$script:SoftwareHiveName" 2>&1 | Out-String).Trim()
+    Write-Host "reg unload exit $LASTEXITCODE $unloaded"
+}
 '@
-    $run = Invoke-Child -Command ($probe.Replace('__HIVE__', ($HiveFile -replace "'", "''"))) -Seconds 180
-    foreach ($line in ($run.Output -split "`r?`n")) { if ($line) { Write-Host $line } }
+    $command = $probe.Replace('__PRODUCT__', ($product -replace "'", "''")).Replace('__HIVE__', ($HiveFile -replace "'", "''"))
+    $run = Invoke-Child -Command $command -Seconds 180
+    # One annotation: GitHub keeps only ten notices per step.
+    Write-Host ('::notice title=TaskCache probe::' + (@($run.Output -split "`r?`n" | Where-Object { $_ }) -join '%0A'))
     Assert-True 'Real TaskCache probe finished' $run.Finished "($($run.Code))"
     Assert-True 'Runner TaskCache Id is a braced GUID naming its Tasks key' ($run.Output -match 'BRACED-ID-OK')
-    if ((Invoke-Tool $reg @('query', 'HKLM')) -match 'WSE2E_TASKCACHE') {
+    Assert-True 'Product deletes a real TaskCache entry from an offline copy' ($run.Output -match '(?m)^GONE Tree\\' -and $run.Output -match '(?m)^GONE Tasks\\' -and $run.Output -match 'reg unload exit 0')
+    if ((Invoke-Tool $reg @('query', 'HKLM')) -match 'OWH_SOFT_e2eprobe') {
         [gc]::Collect()
-        $null = Invoke-Tool $reg @('unload', 'HKLM\WSE2E_TASKCACHE')
+        $null = Invoke-Tool $reg @('unload', 'HKLM\OWH_SOFT_e2eprobe')
     }
 }
 
@@ -411,6 +465,7 @@ try {
         Write-Host ('::error title=WS1 log errors and warnings::' + ($errors -join '%0A'))
     }
     Assert-True 'WS1 manifest lists the written settings' (@(Select-String -LiteralPath $ws1Manifest -SimpleMatch '"kind":"setting"').Count -gt 0)
+    Assert-True 'WS1 removed ACL-protected task cache keys with privileges' (@(Select-String -LiteralPath $ws1Log -SimpleMatch 'retrying with backup/restore privileges').Count -gt 0)
     Write-Stage 'WS1 committed image checks'
     $last = @(Get-JournalRecords $ws1Copy) | Select-Object -Last 1
     Assert-True 'WS1 journal ends with the image committed' ($last.RecordType -eq 'OutcomeCommitted' -and $last.ObservedState -eq 'Committed') ($last | ConvertTo-Json -Compress)

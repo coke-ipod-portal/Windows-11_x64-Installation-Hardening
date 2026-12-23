@@ -332,6 +332,42 @@ class EnrollmentTaskCacheBlockContract(unittest.TestCase):
         self.assertIn("claims      = @('TASKCACHE-STRUCT-001')", SRC)
 
 
+class AclProtectedDeleteContract(unittest.TestCase):
+    """Remove-OfflineRegistrySubtree: TaskCache keys deny Administrators DELETE."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.helper = _slice("function Remove-OfflineRegistrySubtree {",
+                            "function Get-OfflineServiceInventory {")
+
+    def test_task_cache_targets_use_it(self):
+        self.assertIn("Remove-OfflineRegistrySubtree -HiveName ([string]$tcTarget.Hive) "
+                      "-KeyPath ([string]$tcTarget.Key)", _tc_block())
+
+    def test_only_hives_loaded_by_this_run(self):
+        self.assertIn("if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne "
+                      "$script:SoftwareHiveName) { throw", self.helper)
+        self.assertLess(self.helper.find("throw"), self.helper.find("$script:RegExe"))
+
+    def test_reg_exe_first_and_privileges_only_after_it_fails(self):
+        reg = self.helper.find("-FilePath $script:RegExe")
+        self.assertTrue(0 <= reg < self.helper.find("return", reg) < self.helper.find("catch", reg)
+                        < self.helper.find("::DeleteTree("))
+        # The DACL is bypassed, never rewritten.
+        for rewrite in ("SetAccessControl", "Set-Acl", "RegSetKeySecurity", "TakeOwnership"):
+            self.assertNotIn(rewrite, self.helper)
+
+    def test_registry_links_are_refused_before_anything_is_deleted(self):
+        delete = self.helper[self.helper.find("private static void Delete(string path)"):]
+        self.assertLess(delete.find("IsPlainKey(path)"), delete.find("NtDeleteKey(key)"))
+        self.assertIn("is a registry link; it is never followed.", self.helper)
+
+    def test_task_ids_tolerate_a_trailing_nul_and_block_other_shapes(self):
+        block = _tc_block()
+        self.assertIn("$tcIdData = ([string]$tcValue.Data).TrimEnd([char]0)", block)
+        self.assertIn("unrecognized Id value; its Tasks entry cannot be linked", block)
+
+
 class NegativeControls(unittest.TestCase):
     def test_no_dsregcmd_or_live_hive_writes_in_any_block(self):
         for block in (_nr_block(), _pp_block(), _pt_block(), _tc_block()):

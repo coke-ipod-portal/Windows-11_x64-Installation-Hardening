@@ -214,7 +214,7 @@ class EnrollmentUriHandlerContract(unittest.TestCase):
         delete_call = ("Invoke-NativeCommand -FilePath $script:RegExe"
                        " -ArgumentList @('DELETE',")
         self.assertIn(delete_call, SRC)
-        seg = SRC[start:SRC.index(delete_call)]
+        seg = SRC[start:SRC.index(delete_call, start)]
         gc = seg.index("[System.GC]::Collect()")
         finalizers = seg.index("[System.GC]::WaitForPendingFinalizers()")
         self.assertLess(gc, finalizers)
