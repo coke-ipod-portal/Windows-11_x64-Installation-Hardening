@@ -63,15 +63,13 @@ function Assert-NoResidue {
     if ($hives.Count -gt 0) { Assert-True "$Name leaves no loaded hive" $false ($hives -join ', ') }
 }
 
-# One child Windows PowerShell per run, so the process exit code is what is checked.
-# Standard input is closed and the run is bounded, so a prompt or hang is reported.
-function Invoke-Phase {
-    param([string] $Name, [int] $Expected, [string[]] $Arguments)
-    $words = @($Arguments | ForEach-Object { if ($_ -match '^-[A-Za-z]') { $_ } else { "'" + ($_ -replace "'", "''") + "'" } })
-    $command = "`$ProgressPreference = 'SilentlyContinue'; try { & '" + $product + "' " + ($words -join ' ') + '; exit $LASTEXITCODE } catch { Write-Host $_; exit 97 }'
+# A child Windows PowerShell with standard input closed and a time limit, so a
+# prompt or hang is reported instead of holding the CI step.
+function Invoke-Child {
+    param([string] $Command, [int] $Seconds)
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $info.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand ' + [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+    $info.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand ' + [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($Command))
     $info.UseShellExecute = $false
     $info.RedirectStandardInput = $true
     $info.RedirectStandardOutput = $true
@@ -79,17 +77,26 @@ function Invoke-Phase {
     $process = [System.Diagnostics.Process]::Start($info)
     $process.StandardInput.Close()
     $reads = @($process.StandardOutput.ReadToEndAsync(), $process.StandardError.ReadToEndAsync())
-    $finished = $process.WaitForExit(600000)
+    $finished = $process.WaitForExit($Seconds * 1000)
     if (-not $finished) {
         $null = & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /T /F /PID $process.Id
         $null = $process.WaitForExit(30000)
     }
     $captured = ''
     foreach ($read in $reads) { if ($read.Wait(30000)) { $captured += $read.Result } }
-    $code = if ($finished) { $process.ExitCode } else { 'none: stopped after 10 minutes' }
-    $tail = $captured -replace '\s+', ' '
+    $code = if ($finished) { $process.ExitCode } else { 'none: stopped after ' + $Seconds + ' seconds' }
+    return @{ Finished = $finished; Code = $code; Output = $captured }
+}
+
+# One child per run, so the process exit code is what is checked.
+function Invoke-Phase {
+    param([string] $Name, [int] $Expected, [string[]] $Arguments)
+    $words = @($Arguments | ForEach-Object { if ($_ -match '^-[A-Za-z]') { $_ } else { "'" + ($_ -replace "'", "''") + "'" } })
+    $command = "`$ProgressPreference = 'SilentlyContinue'; try { & '" + $product + "' " + ($words -join ' ') + '; exit $LASTEXITCODE } catch { Write-Host $_; exit 97 }'
+    $run = Invoke-Child -Command $command -Seconds 600
+    $tail = $run.Output -replace '\s+', ' '
     if ($tail.Length -gt 1500) { $tail = $tail.Substring($tail.Length - 1500) }
-    Assert-True "$Name exits $Expected" ($finished -and $code -eq $Expected) "(got $code): $tail"
+    Assert-True "$Name exits $Expected" ($run.Finished -and $run.Code -eq $Expected) "(got $($run.Code)): $tail"
     Assert-NoResidue $Name
 }
 
@@ -113,11 +120,15 @@ function Get-JournalRecords {
 
 # One target for every WS1 opt-in removal that needs no DISM package operation.
 $enrollGuid = '0e2e0e2e-0000-4000-8000-000000000001'
-$taskCacheId = '1d1d1d1d-0000-4000-8000-000000000002'
+$taskCacheId = '{1D1D1D1D-0000-4000-8000-000000000002}'
 function New-CertificateHex {
     param([string] $Subject)
     $cert = New-SelfSignedCertificate -Subject $Subject -CertStoreLocation 'Cert:\CurrentUser\My'
-    try { return @{ Thumbprint = $cert.Thumbprint; Hex = ([System.BitConverter]::ToString($cert.RawData) -replace '-', '') } }
+    try {
+        # Serialized store element: property 0x20 (the DER certificate), reserved 1, length.
+        $blob = [byte[]](@(0x20, 0, 0, 0, 1, 0, 0, 0) + [System.BitConverter]::GetBytes([uint32]$cert.RawData.Length) + $cert.RawData)
+        return @{ Thumbprint = $cert.Thumbprint; Hex = ([System.BitConverter]::ToString($blob) -replace '-', '') }
+    }
     finally { Remove-Item -LiteralPath ('Cert:\CurrentUser\My\' + $cert.Thumbprint) -ErrorAction SilentlyContinue }
 }
 # Stage markers reach the check-run annotations even if the step is stopped.
@@ -156,8 +167,10 @@ function New-Hives {
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Provisioning\OMADM\Logger", '/v', 'CurrentEnrollmentId', '/t', 'REG_SZ', '/d', $script:enrollGuid, '/f')
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Enrollments", '/v', 'MmpcEnrollmentFlag', '/t', 'REG_DWORD', '/d', '1', '/f')
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Provisioning\Diagnostics\AutoPilot", '/v', 'CloudAssignedTenantDomain', '/t', 'REG_SZ', '/d', 'e2e.invalid', '/f')
-        $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\EnterpriseMgmt\e2e", '/v', 'Id', '/t', 'REG_SZ', '/d', "{$($script:taskCacheId)}", '/f')
-        $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\EnterpriseMgmt\e2e\entry", '/v', 'Id', '/t', 'REG_SZ', '/d', $script:taskCacheId, '/f')
+        $tree = "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows"
+        $null = Invoke-Tool $reg @('add', "$tree\EnterpriseMgmt\e2e", '/v', 'Id', '/t', 'REG_SZ', '/d', $script:taskCacheId, '/f')
+        foreach ($n in 1..70) { $null = Invoke-Tool $reg @('add', "$tree\E2eSibling$n", '/f') }
+        $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Classes\ms-device-enrollment", '/ve', '/t', 'REG_SZ', '/d', 'URL:ms-device-enrollment', '/f')
         foreach ($entry in @($script:mdmCert, $script:otherCert)) {
             $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\SystemCertificates\My\Certificates\$($entry.Thumbprint)", '/v', 'Blob', '/t', 'REG_BINARY', '/d', $entry.Hex, '/f')
         }
@@ -171,29 +184,56 @@ function New-Hives {
     finally { $null = Invoke-Tool $reg @('delete', $key, '/f') }
 }
 
-# Real task cache Ids and ACLs, so the synthetic target matches Windows.
-# Reads the runner's registry; deletes only in a saved copy of that subtree.
+# Real task cache Ids and ACLs, so the synthetic target matches Windows. Reads
+# the runner's registry and deletes only in a saved copy of that subtree. A run
+# hung in this probe, so it has its own time limit and marks each step.
 function Test-RealTaskCache {
     param([string] $HiveFile)
-    $root = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache'
-    $task = Get-ChildItem -LiteralPath "HKLM:\$root\Tree\Microsoft\Windows" -Recurse -ErrorAction SilentlyContinue |
-        Where-Object { $null -ne $_.GetValue('Id') } | Select-Object -First 1
-    $id = [string]$task.GetValue('Id')
-    Assert-True "Runner TaskCache Id '$id' is a braced GUID naming its Tasks key" ($id -match '^\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$' -and (Test-Path -LiteralPath "HKLM:\$root\Tasks\$id"))
-    $relative = $task.Name.Substring("HKEY_LOCAL_MACHINE\$root\".Length)
-    $null = Invoke-Tool $reg @('save', "HKLM\$root", $HiveFile, '/y')
-    $null = Invoke-Tool $reg @('load', 'HKLM\WSE2E_TASKCACHE', $HiveFile)
-    $previous = $ErrorActionPreference
-    try {
-        $ErrorActionPreference = 'Continue'
-        $results = foreach ($target in @($relative, "Tasks\$id")) {
-            $output = (& $reg delete "HKLM\WSE2E_TASKCACHE\$target" /f 2>&1 | Out-String).Trim()
-            "$target -> exit $LASTEXITCODE $output"
-        }
-        Write-Host ('::notice title=TaskCache ACL probe::' + (($results -join ' | ') -replace '[\r\n]+', ' '))
-    }
-    finally {
-        $ErrorActionPreference = $previous
+    $probe = @'
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+function Stage($text) { Write-Host ('::notice title=TaskCache probe::{0:HH:mm:ss} {1}' -f [datetime]::UtcNow, $text) }
+$root = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache'
+$reg = Join-Path $env:SystemRoot 'System32\reg.exe'
+Stage 'find a task'
+$queue = New-Object System.Collections.Queue
+$queue.Enqueue('Tree\Microsoft\Windows')
+$relative = ''
+$id = ''
+while ($queue.Count -gt 0 -and -not $id) {
+    $path = [string]$queue.Dequeue()
+    try { $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$root\$path") } catch { continue }
+    if ($null -eq $key) { continue }
+    $value = [string]$key.GetValue('Id')
+    if ($value) { $relative = $path; $id = $value }
+    else { foreach ($name in $key.GetSubKeyNames()) { $queue.Enqueue("$path\$name") } }
+    $key.Close()
+}
+$tasks = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$root\Tasks\$id")
+if ($id -match '^\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$' -and $null -ne $tasks) { Write-Host 'BRACED-ID-OK' }
+if ($null -ne $tasks) { $tasks.Close() }
+Stage "Id=$id at $relative"
+$ErrorActionPreference = 'Continue'
+Stage 'reg save'
+$saved = (& $reg save "HKLM\$root" '__HIVE__' /y 2>&1 | Out-String).Trim()
+Stage "reg save exit $LASTEXITCODE $saved"
+$loaded = (& $reg load HKLM\WSE2E_TASKCACHE '__HIVE__' 2>&1 | Out-String).Trim()
+Stage "reg load exit $LASTEXITCODE $loaded"
+foreach ($target in @($relative, "Tasks\$id")) {
+    Stage "reg delete $target"
+    $deleted = (& $reg delete "HKLM\WSE2E_TASKCACHE\$target" /f 2>&1 | Out-String).Trim() -replace '[\r\n]+', ' '
+    Write-Host "::notice title=TaskCache ACL probe::$target -> exit $LASTEXITCODE $deleted"
+}
+[gc]::Collect()
+Stage 'reg unload'
+$unloaded = (& $reg unload HKLM\WSE2E_TASKCACHE 2>&1 | Out-String).Trim()
+Stage "reg unload exit $LASTEXITCODE $unloaded"
+'@
+    $run = Invoke-Child -Command ($probe.Replace('__HIVE__', ($HiveFile -replace "'", "''"))) -Seconds 180
+    foreach ($line in ($run.Output -split "`r?`n")) { if ($line) { Write-Host $line } }
+    Assert-True 'Real TaskCache probe finished' $run.Finished "($($run.Code))"
+    Assert-True 'Runner TaskCache Id is a braced GUID naming its Tasks key' ($run.Output -match 'BRACED-ID-OK')
+    if ((Invoke-Tool $reg @('query', 'HKLM')) -match 'WSE2E_TASKCACHE') {
         [gc]::Collect()
         $null = Invoke-Tool $reg @('unload', 'HKLM\WSE2E_TASKCACHE')
     }
@@ -383,7 +423,7 @@ try {
             Assert-True "WS1 disabled $relative" ($text -match '<Enabled>false</Enabled>') $text
         }
         Assert-True 'WS1 wrote the OOBE answer file' (Test-Path -LiteralPath (Join-Path $ws1Check 'Windows\Panther\unattend.xml'))
-        foreach ($gone in (@($identity, $tbres, $brokerCache) + $removedFiles)) {
+        foreach ($gone in (@($identity, $tbres, $brokerCache, 'Program Files (x86)\Microsoft Intune Management Extension') + $removedFiles)) {
             Assert-True "WS1 removed $gone" (-not (Test-Path -LiteralPath (Join-Path $ws1Check $gone)))
         }
         $hiveCopy = Join-Path $work 'ws1-hives'
@@ -397,9 +437,10 @@ try {
         foreach ($relative in $residueKeys) {
             Assert-True "WS1 removed SOFTWARE\$relative" (-not (Test-RegPresent "HKLM\WSE2E_SOFTWARE\$relative"))
         }
-        foreach ($value in @(@('Microsoft\Provisioning\OMADM\Logger', 'CurrentEnrollmentId'), @('Microsoft\Enrollments', 'MmpcEnrollmentFlag'), @('Microsoft\Provisioning\Diagnostics\AutoPilot', 'CloudAssignedTenantDomain'))) {
+        foreach ($value in @(@('Microsoft\Provisioning\OMADM\Logger', 'CurrentEnrollmentId'), @('Microsoft\Provisioning\Diagnostics\AutoPilot', 'CloudAssignedTenantDomain'))) {
             Assert-True "WS1 removed $($value[1])" (-not (Test-RegPresent ('HKLM\WSE2E_SOFTWARE\' + $value[0]) $value[1]))
         }
+        Assert-True 'WS1 reset MmpcEnrollmentFlag to 0' ((Invoke-Tool $reg @('query', 'HKLM\WSE2E_SOFTWARE\Microsoft\Enrollments', '/v', 'MmpcEnrollmentFlag')) -match '0x0\b')
         Assert-True 'WS1 removed the join info' (-not (Test-RegPresent 'HKLM\WSE2E_SYSTEM\ControlSet001\Control\CloudDomainJoin\JoinInfo\e2e'))
         Assert-True 'WS1 disabled the MDM platform service' ((Invoke-Tool $reg @('query', 'HKLM\WSE2E_SYSTEM\ControlSet001\Services\dmwappushservice', '/v', 'Start')) -match '0x4')
         Assert-True 'WS1 kept the unrelated certificate' (Test-RegPresent "HKLM\WSE2E_SOFTWARE\Microsoft\SystemCertificates\My\Certificates\$($otherCert.Thumbprint)")
