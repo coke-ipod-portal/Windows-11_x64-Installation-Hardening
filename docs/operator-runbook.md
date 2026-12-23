@@ -48,6 +48,8 @@ probes or a gap reason). WS2 Inventory and Plan write `ws2-class-coverage.json` 
 `ws2-class-report.md` for that run; `state/COVERAGE.json` records no real-image run.
 Review the report: `not-enumerable` or `enumerated-partial` classes name what was not
 observed, and only `linked`/`possibly-linked` members rest on local identity evidence.
+Resolve any `conflicting evidence` mark (two tenants, or another management provider)
+before relying on that linkage.
 
 ## 3) Prerequisites (operator/human gate)
 

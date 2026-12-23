@@ -7380,6 +7380,7 @@ function Get-SweepRecord {
         [string[]] $Identifier,
         [string[]] $Ownership,
         [string[]] $Dependency,
+        [string[]] $Tenant,
         [switch] $Anchor,
         [switch] $WeakAnchor
     )
@@ -7388,8 +7389,19 @@ function Get-SweepRecord {
         Type = $Type; Raw = $Raw; Shown = $Shown; Metadata = $Metadata; Anchor = [bool]$Anchor; WeakAnchor = [bool]$WeakAnchor
         Identifiers = @($Identifier | Where-Object { $_ } | Select-Object -Unique)
         Ownership = @($Ownership | Where-Object { $_ }); Dependencies = @($Dependency | Where-Object { $_ })
+        Tenants = @($Tenant | Where-Object { $_ } | Select-Object -Unique)
         Evidence = ''; ClassId = ''; MemberId = ''; Attribution = 'unknown'; Linkage = @()
     }
+}
+
+function Get-SweepTenant {
+    # Tenant identifiers a record names, for conflicting-attribution evidence.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $ValueName,
+        [AllowNull()] $Data
+    )
+    if ($ValueName -match '^(AAD|AzureAD|CloudAssigned)?TenantID$') { Get-SweepIdentifier (ConvertTo-SweepValueText -Data $Data) }
 }
 
 function Invoke-SweepRegistryProbe {
@@ -7436,7 +7448,8 @@ function Invoke-SweepRegistryProbe {
             $shownName = if ($redact) { Protect-SweepName -Name $name } else { Protect-SweepText -Text $name }
             $identifiers = @(Get-SweepIdentifier $name, $text)
             if ($identify -contains '*' -or $identify -contains $name) { $identifiers += @(Get-SweepIdentifier (ConvertTo-SweepValueText -Data $values[$name].Data)) }
-            $records.Add((Get-SweepRecord -Type 'RegistryValue' -Raw "$shownRoot!$name" -Shown "$shownRoot!$shownName" -Metadata $metadata -Identifier $identifiers -Anchor:$anchorAll))
+            $tenants = @(Get-SweepTenant -ValueName $name -Data $values[$name].Data)
+            $records.Add((Get-SweepRecord -Type 'RegistryValue' -Raw "$shownRoot!$name" -Shown "$shownRoot!$shownName" -Metadata $metadata -Identifier $identifiers -Tenant $tenants -Anchor:$anchorAll))
         }
         return [pscustomobject]@{ Records = $records.ToArray(); Reason = '' }
     }
@@ -7453,7 +7466,7 @@ function Invoke-SweepRegistryProbe {
             foreach ($name in @($values.Keys)) {
                 if ($records.Count -ge $Context.Maximum) { return [pscustomobject]@{ Records = $records.ToArray(); Reason = 'truncated' } }
                 $shownName = Protect-SweepText -Text $name
-                $records.Add((Get-SweepRecord -Type 'RegistryValue' -Raw "$($node.Raw)!$name" -Shown "$($node.Shown)!$shownName" -Metadata ([ordered]@{ Kind = [string]$values[$name].Kind }) -Identifier @(Get-SweepIdentifier $node.Raw, $name)))
+                $records.Add((Get-SweepRecord -Type 'RegistryValue' -Raw "$($node.Raw)!$name" -Shown "$($node.Shown)!$shownName" -Metadata ([ordered]@{ Kind = [string]$values[$name].Kind }) -Identifier @(Get-SweepIdentifier $node.Raw, $name) -Tenant @(Get-SweepTenant -ValueName $name -Data $values[$name].Data)))
             }
             try { $children = Get-SweepSubKeyName -SubKeyReader $Context.SubKeyReader -HiveName $hive -KeyPath $node.Path }
             catch { $reason = Get-SweepReasonCode -Message $_.Exception.Message; continue }
@@ -7582,6 +7595,9 @@ function Invoke-SweepRegistryProbe {
                 if ($values.Contains($valueName)) { $identifiers += @(Get-SweepIdentifier (ConvertTo-SweepValueText -Data $values[$valueName].Data)) }
             }
             if ($listNames) { $metadata['ValueNames'] = @($values.Keys | Where-Object { $_ } | ForEach-Object { Protect-SweepName -Name (Protect-SweepText -Text $_) } | Sort-Object) }
+            $tenants = @(foreach ($valueName in @($values.Keys)) { Get-SweepTenant -ValueName $valueName -Data $values[$valueName].Data })
+            # TenantInfo subkeys are named by tenant.
+            if ($node.Path -match '\\TenantInfo$') { $tenants += @(Get-SweepIdentifier $child) }
             if ($null -ne $childSpec) {
                 $read = Get-SweepChildMap -KeyReader $Context.KeyReader -HiveName $hive -KeyPath "$childPath\$($childSpec.Key)"
                 if ($read.Problem) { $reason = $read.Problem }
@@ -7595,7 +7611,7 @@ function Invoke-SweepRegistryProbe {
             }
             if ($protectBoot -and $values.Contains('Start') -and @(0, 1) -contains $values['Start'].Data) { $metadata['BootStart'] = $true }
             if ($records.Count -ge $Context.Maximum) { return [pscustomobject]@{ Records = $records.ToArray(); Reason = 'truncated' } }
-            $records.Add((Get-SweepRecord -Type 'RegistryKey' -Raw "$($node.Raw)\$child" -Shown "$($node.Shown)\$shownChild" -Metadata $metadata -Identifier $identifiers -Ownership $ownership -Dependency $dependencies -Anchor:$anchor -WeakAnchor:$weak))
+            $records.Add((Get-SweepRecord -Type 'RegistryKey' -Raw "$($node.Raw)\$child" -Shown "$($node.Shown)\$shownChild" -Metadata $metadata -Identifier $identifiers -Ownership $ownership -Dependency $dependencies -Tenant $tenants -Anchor:$anchor -WeakAnchor:$weak))
             if ($node.Level -lt $depth) {
                 $queue.Enqueue([pscustomobject]@{ Path = $childPath; Raw = "$($node.Raw)\$child"; Shown = "$($node.Shown)\$shownChild"; Level = $node.Level + 1 })
             }
@@ -7959,6 +7975,7 @@ function Invoke-OfflineClassSweep {
             # Two probes saw one artifact: keep one member with all its evidence.
             $kept = $unique[$key]
             $kept.Identifiers = @(@($kept.Identifiers) + @($record.Identifiers) | Select-Object -Unique)
+            $kept.Tenants = @(@($kept.Tenants) + @($record.Tenants) | Where-Object { $_ } | Select-Object -Unique)
             $kept.Anchor = $kept.Anchor -or $record.Anchor
             $kept.WeakAnchor = $kept.WeakAnchor -or $record.WeakAnchor
             foreach ($name in @($record.Metadata.Keys)) { if (-not $kept.Metadata.Contains($name)) { $kept.Metadata[$name] = $record.Metadata[$name] } }
@@ -8022,6 +8039,8 @@ function Invoke-OfflineClassSweep {
         $frontier = $next
     }
     $termination = if ($frontier.Count -gt 0) { 'depth-cap' } else { 'complete' }
+    $organizational = @{}
+    foreach ($record in $all) { if ($record.Attribution -ne 'unknown') { $organizational[$record.MemberId] = $true } }
     # A weak anchor (an enrolled state with another provider) suggests, but does
     # not establish, organizational origin; its direct references likewise.
     $weakSeen = @{}
@@ -8042,6 +8061,39 @@ function Invoke-OfflineClassSweep {
         }
     }
 
+    # Conflicting evidence (CAT-06) is recorded beside the positive linkage and
+    # never changes it: more than one tenant in the image, or organizational
+    # linkage that also reaches another provider's enrollment.
+    $contested = @{}
+    $tenants = @($all | ForEach-Object { $_.Tenants } | Where-Object { $_ } | Select-Object -Unique)
+    $otherProvider = @{}
+    foreach ($record in $all) {
+        if (-not $record.WeakAnchor -or $record.Anchor) { continue }
+        foreach ($identifier in $record.Identifiers) {
+            if ($tenants -notcontains $identifier -and -not $otherProvider.ContainsKey($identifier)) { $otherProvider[$identifier] = $record.MemberId }
+        }
+    }
+    foreach ($record in $all) {
+        $notes = @()
+        if ($tenants.Count -gt 1) {
+            foreach ($tenant in $record.Tenants) { $notes += "conflicting: names tenant $(Get-RedactedIdentifierValue -Value $tenant -Kind 'Id'), one of $($tenants.Count) tenants recorded in this image" }
+        }
+        if ($organizational.ContainsKey($record.MemberId)) {
+            if ($record.WeakAnchor -and -not $record.Anchor) { $notes += 'conflicting: an enrollment with another management provider, reached from organizational identity records' }
+            else {
+                foreach ($identifier in $record.Identifiers) {
+                    if ($otherProvider.ContainsKey($identifier)) { $notes += "conflicting: also shares a local identifier with $($otherProvider[$identifier]), an enrollment with another management provider"; break }
+                }
+            }
+        }
+        if ($notes.Count -gt 0) { $contested[$record.MemberId] = $notes }
+    }
+    foreach ($relationship in $relationships) {
+        if (-not $contested.ContainsKey($relationship.Parent)) { continue }
+        $note = "conflicting: linked through $($relationship.Parent), whose attribution is contested"
+        $contested[$relationship.Child] = @(@($contested[$relationship.Child]) + $note | Where-Object { $_ })
+    }
+
     $members = New-Object 'System.Collections.Generic.List[object]'
     $actions = @{}
     $attributions = @{}
@@ -8058,6 +8110,7 @@ function Invoke-OfflineClassSweep {
         if ($protected) { $record.Metadata['Protected'] = $protected }
         $flags = @()
         if (@('C01', 'C02', 'C35') -contains $record.ClassId -or $record.Attribution -ne 'unknown') { $flags += 'organizational-state' }
+        if ($contested.ContainsKey($record.MemberId)) { $flags += 'conflicting-attribution' }
         if ($record.ClassId -eq 'C23' -and $record.Shown -match '(?i)^SOFTWARE\\Policies\\|EnterpriseCertificates') { $flags += 'trust-relationship' }
         if (@('C24', 'C26', 'C27') -contains $record.ClassId) { $flags += 'security-management' }
         if ($record.Shown -match '(?i)\\(LAPS|AdmPwd|FVE|PassportForWork)(\\|!|$)') {
@@ -8077,6 +8130,7 @@ function Invoke-OfflineClassSweep {
                 MemberId = $record.MemberId; ClassId = $record.ClassId; Locator = $record.Shown; ArtifactType = $record.Type
                 Tier = [string]$row.Tier; Window = [string]$row.Window; ObservedMetadata = $record.Metadata
                 OwnershipEvidence = $record.Ownership; LinkageEvidence = $record.Linkage; AttributionStatus = $record.Attribution
+                ConflictingEvidence = @(if ($contested.ContainsKey($record.MemberId)) { $contested[$record.MemberId] })
                 AbsenceProvability = 'offline-image-readback'; ProposedAction = $action; Dependencies = $record.Dependencies
                 Flags = $flags; EvidenceReferences = @($record.Evidence)
             })
@@ -8099,7 +8153,7 @@ function Invoke-OfflineClassSweep {
         FullyEnumeratedClasses = @($coverage | Where-Object { $_.EnumerationStatus -eq 'enumerated' }).Count
         PartiallyEnumeratedClasses = @($coverage | Where-Object { $_.EnumerationStatus -eq 'enumerated-partial' }).Count
         NotEnumerableClasses = @($coverage | Where-Object { $_.EnumerationStatus -eq 'not-enumerable' }).Count
-        NotApplicableClasses = 0; IndependentlyValidatedClasses = 0
+        NotApplicableClasses = 0; IndependentlyValidatedClasses = 0; ContestedMembers = $contested.Count
     }
     return [pscustomobject]@{
         Members = $members.ToArray(); Relationships = $relationships.ToArray()
@@ -8149,7 +8203,8 @@ function ConvertTo-ClassSweepReport {
     $lines.Add('')
     $linkedMembers = @($Sweep.Members | Where-Object { $_.AttributionStatus -ne 'unknown' })
     foreach ($member in @($linkedMembers | Select-Object -First 500)) {
-        $lines.Add("- $($member.MemberId) [$($member.AttributionStatus), $($member.ProposedAction)] $(& $escape $member.Locator)")
+        $mark = if ($member.Flags -contains 'conflicting-attribution') { ', conflicting evidence' } else { '' }
+        $lines.Add("- $($member.MemberId) [$($member.AttributionStatus), $($member.ProposedAction)$mark] $(& $escape $member.Locator)")
     }
     if ($linkedMembers.Count -gt 500) { $lines.Add("- ... $($linkedMembers.Count - 500) more in ws2-offline-inventory.json") }
     if ($linkedMembers.Count -eq 0) { $lines.Add('- none') }
@@ -8161,6 +8216,7 @@ function ConvertTo-ClassSweepReport {
             @('trust-relationship', 'Trust certificates distributed by policy or enterprise stores'),
             @('security-management', 'Security management (agents, Defender, application control)'),
             @('recovery-escrow', 'Recovery and escrow dependencies (LAPS, BitLocker, Windows Hello policy)'),
+            @('conflicting-attribution', 'Conflicting attribution evidence (resolve before relying on linkage)'),
             @('policy-conflict', 'LAPS configured from more than one policy source'))) {
         $lines.Add("- $($flag[1]): $(@($Sweep.Members | Where-Object { $_.Flags -contains $flag[0] }).Count) member(s).")
     }

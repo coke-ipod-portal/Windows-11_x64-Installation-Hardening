@@ -271,7 +271,9 @@ Inventory and Plan also sweep the 36 component classes and write
 `enumerated-partial` or `not-enumerable` with its residuals (not observed is not zero:
 firmware variables and the SAM hive are not read). Members are `linked` or
 `possibly-linked` only when local organizational identity records support it; the rest
-stay `unknown`. Account, tenant and device identifiers and profile names are
+stay `unknown`. Evidence against a link is listed beside it (`conflicting-attribution`):
+records naming more than one tenant, or a link that also reaches another management
+provider's enrollment. Account, tenant and device identifiers and profile names are
 pseudonymized. Proposed actions are review items: Apply does not act on them. The sweep
 needs `catalog\classes.json` and `catalog\probes.json` next to the script.
 

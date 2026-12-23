@@ -169,6 +169,54 @@ Describe 'Offline class sweep' {
         $script:byClass['C06'].AttributionStatus | Should -Be 'linked'
     }
 
+    It 'reads tenant identifiers only from tenant-named values' {
+        @(Get-SweepTenant -ValueName 'AADTenantID' -Data $script:tenant.ToUpperInvariant()) | Should -Be $script:tenant
+        @(Get-SweepTenant -ValueName 'CloudAssignedTenantId' -Data $script:tenant) | Should -Be $script:tenant
+        @(Get-SweepTenant -ValueName 'DeviceId' -Data $script:tenant).Count | Should -Be 0
+        @(Get-SweepTenant -ValueName 'TenantId' -Data 'contoso.onmicrosoft.com').Count | Should -Be 0
+    }
+
+    It 'records conflicting attribution evidence beside the linkage, never instead of it' {
+        # One tenant and an unrelated second provider: nothing is contested.
+        $script:sweep.Summary.ContestedMembers | Should -Be 0
+        @($script:sweep.Members | Where-Object { @($_.ConflictingEvidence).Count -gt 0 }).Count | Should -Be 0
+
+        $join = 'SYS\ControlSet001\Control\CloudDomainJoin\JoinInfo\0123456789ABCDEF0123456789ABCDEF01234567'
+        $other = "SOFT\Microsoft\Enrollments\$($script:otherProvider)"
+        $provider = "SOFT\Microsoft\PolicyManager\providers\$($script:otherProvider)"
+        $original = $global:SweepRegistry[$other]
+        try {
+            # A second tenant: every record naming a tenant, and what links through it.
+            $global:SweepRegistry[$join] = [ordered]@{ TenantId = '8b8b8b8b-2222-4333-8444-955555555555' }
+            $conflict = & $script:invoke
+            $primary = @($conflict.Members | Where-Object { $_.ClassId -eq 'C02' -and $_.ObservedMetadata['HasUPN'] })[0]
+            $primary.AttributionStatus | Should -Be 'linked'
+            $primary.Flags | Should -Contain 'conflicting-attribution'
+            @($primary.ConflictingEvidence)[0] | Should -Match '^conflicting: names tenant <redacted id>#[0-9a-f]{12}, one of 2 tenants'
+            $task = @($conflict.Members | Where-Object { $_.ClassId -eq 'C06' -and $_.Locator -like '*Schedule' })[0]
+            $task.AttributionStatus | Should -Be 'linked'
+            @($task.ConflictingEvidence) -join ' ' | Should -Match 'linked through .+ contested'
+            $report = ConvertTo-ClassSweepReport -Sweep $conflict -InventorySha256 ('e' * 64) -ObservationTimeUtc '2026-12-22T00:00:00Z'
+            $report | Should -Match 'linked, ReviewForRemoval, conflicting evidence\]'
+            $report | Should -Match 'Conflicting attribution evidence[^\n]*: [1-9]'
+            $global:SweepRegistry.Remove($join)
+
+            # Another provider's enrollment reached through the same tenant.
+            $global:SweepRegistry[$other] = [ordered]@{ ProviderID = 'Contoso MDM'; EnrollmentState = 1; AADTenantID = $script:tenant }
+            $global:SweepRegistry[$provider] = [ordered]@{}
+            $shared = & $script:invoke
+            $third = @($shared.Members | Where-Object { $_.ClassId -eq 'C02' -and $_.ObservedMetadata['EnrollmentState'] -eq '1' -and -not $_.ObservedMetadata['HasUPN'] })[0]
+            @($third.ConflictingEvidence) -join ' ' | Should -Match 'another management provider'
+            @($shared.Members | Where-Object { $_.ClassId -eq 'C03' -and (@($_.ConflictingEvidence) -join ' ') -match 'also shares a local identifier' }).Count | Should -Be 1
+            @($shared.Members | Where-Object { $_.ClassId -eq 'C02' -and $_.ObservedMetadata['HasUPN'] })[0].Flags | Should -Not -Contain 'conflicting-attribution'
+        }
+        finally {
+            $global:SweepRegistry[$other] = $original
+            $global:SweepRegistry.Remove($join)
+            $global:SweepRegistry.Remove($provider)
+        }
+    }
+
     It 'pseudonymizes identifiers, accounts and profile names and never records arguments' {
         foreach ($secret in @($script:enrollment, $script:tenant, 'alice', 'contoso.example', 'contoso-corp', 'SECRET')) {
             $script:memberJson | Should -Not -Match ([regex]::Escape($secret))

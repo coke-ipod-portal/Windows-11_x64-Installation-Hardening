@@ -13,7 +13,7 @@ Which required fixture families have a test, and what that test exercises:
 The firmware names in `tests/test_v8_firmware_contract.py` run against a model
 written inside that file, not against the product, so they are not counted here.
 
-## General (47): 20 product, 4 partial, 7 source only, 8 repository, 8 none
+## General (47): 21 product, 4 partial, 7 source only, 8 repository, 7 none
 
 | Fixture | Coverage | Where or why |
 |---|---|---|
@@ -23,7 +23,7 @@ written inside that file, not against the product, so they are not counted here.
 | EmptyClass | product | WS2.ClassSweep.Tests.ps1 |
 | PartialEnumeration | product | WS2.ClassSweep.Tests.ps1 |
 | UnknownAttribution | product | WS2.ClassSweep.Tests.ps1 |
-| ConflictingAttribution | none | no conflicting-attribution state exists |
+| ConflictingAttribution | product | WS2.ClassSweep.Tests.ps1 (second tenant; another provider reached through the tenant) |
 | CyclicDependencies | none |  |
 | ProtectedSecurityComponent | partial | WS2.ClassSweep.Tests.ps1 (boot-start and framework retention; no security-class member is asserted) |
 | MissingAuthorization | product | WS2.Approval.Tests.ps1 |
