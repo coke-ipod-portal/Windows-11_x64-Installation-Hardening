@@ -79,12 +79,50 @@ function Invoke-Phase {
     Assert-NoResidue $Name
 }
 
+function Test-RegPresent {
+    param([string] $Key, [string] $Value)
+    $arguments = @('query', $Key)
+    if ($Value) { $arguments += @('/v', $Value) }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { $null = & $reg @arguments 2>&1 }
+    finally { $ErrorActionPreference = $previous }
+    return $LASTEXITCODE -eq 0
+}
+
 function Get-JournalRecords {
     param([string] $WorkingCopy)
     $path = $WorkingCopy + '.TRANSACTIONS.jsonl'
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return @() }
     return @(Get-Content -LiteralPath $path | ForEach-Object { $_ | ConvertFrom-Json })
 }
+
+# One target for every WS1 opt-in removal that needs no DISM package operation.
+$enrollGuid = '0e2e0e2e-0000-4000-8000-000000000001'
+$taskCacheId = '1d1d1d1d-0000-4000-8000-000000000002'
+function New-CertificateHex {
+    param([string] $Subject)
+    $cert = New-SelfSignedCertificate -Subject $Subject -CertStoreLocation 'Cert:\CurrentUser\My'
+    try { return @{ Thumbprint = $cert.Thumbprint; Hex = ([System.BitConverter]::ToString($cert.RawData) -replace '-', '') } }
+    finally { Remove-Item -LiteralPath ('Cert:\CurrentUser\My\' + $cert.Thumbprint) -ErrorAction SilentlyContinue }
+}
+$mdmCert = New-CertificateHex 'CN=Microsoft Intune MDM Device CA'
+$otherCert = New-CertificateHex 'CN=WIM-Servicer e2e unrelated root'
+$residueKeys = @(
+    "Microsoft\Enrollments\$enrollGuid",
+    "Microsoft\Enrollments\Status\$enrollGuid",
+    "Microsoft\Provisioning\OMADM\Accounts\$enrollGuid",
+    'Microsoft\OnlineManagement',
+    'Microsoft\Windows\CurrentVersion\CDJ\AAD\e2e',
+    'Microsoft\Windows NT\CurrentVersion\WorkplaceJoin',
+    'Microsoft\IntuneManagementExtension',
+    'Microsoft\PolicyManager\current\device\e2e',
+    'Microsoft\WLansvc\Interfaces\e2e',
+    'Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles\e2e',
+    'Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\EnterpriseMgmt\e2e',
+    "Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tasks\$taskCacheId",
+    "Microsoft\SystemCertificates\My\Certificates\$($mdmCert.Thumbprint)",
+    'Classes\ms-device-enrollment')
 
 function New-Hives {
     param([string] $ConfigDirectory, [string] $DefaultUserHive)
@@ -94,6 +132,17 @@ function New-Hives {
         $null = Invoke-Tool $reg @('add', "$key\SYSTEM\ControlSet001\Control\Session Manager", '/f')
         $null = Invoke-Tool $reg @('add', "$key\SYSTEM\ControlSet001\Services", '/f')
         $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion", '/v', 'ProductName', '/t', 'REG_SZ', '/d', 'WIM-Servicer synthetic', '/f')
+        foreach ($relative in $script:residueKeys) { $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\$relative", '/f') }
+        $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Provisioning\OMADM\Logger", '/v', 'CurrentEnrollmentId', '/t', 'REG_SZ', '/d', $script:enrollGuid, '/f')
+        $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Enrollments", '/v', 'MmpcEnrollmentFlag', '/t', 'REG_DWORD', '/d', '1', '/f')
+        $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Provisioning\Diagnostics\AutoPilot", '/v', 'CloudAssignedTenantDomain', '/t', 'REG_SZ', '/d', 'e2e.invalid', '/f')
+        $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\EnterpriseMgmt\e2e", '/v', 'Id', '/t', 'REG_SZ', '/d', "{$($script:taskCacheId)}", '/f')
+        $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\EnterpriseMgmt\e2e\entry", '/v', 'Id', '/t', 'REG_SZ', '/d', $script:taskCacheId, '/f')
+        foreach ($entry in @($script:mdmCert, $script:otherCert)) {
+            $null = Invoke-Tool $reg @('add', "$key\SOFTWARE\Microsoft\SystemCertificates\My\Certificates\$($entry.Thumbprint)", '/v', 'Blob', '/t', 'REG_BINARY', '/d', $entry.Hex, '/f')
+        }
+        $null = Invoke-Tool $reg @('add', "$key\SYSTEM\ControlSet001\Control\CloudDomainJoin\JoinInfo\e2e", '/f')
+        $null = Invoke-Tool $reg @('add', "$key\SYSTEM\ControlSet001\Services\dmwappushservice", '/v', 'Start', '/t', 'REG_DWORD', '/d', '3', '/f')
         $null = Invoke-Tool $reg @('save', "$key\SYSTEM", (Join-Path $ConfigDirectory 'SYSTEM'), '/y')
         $null = Invoke-Tool $reg @('save', "$key\SOFTWARE", (Join-Path $ConfigDirectory 'SOFTWARE'), '/y')
         $null = Invoke-Tool $reg @('add', "$key\DefaultUser\Software", '/f')
@@ -102,7 +151,36 @@ function New-Hives {
     finally { $null = Invoke-Tool $reg @('delete', $key, '/f') }
 }
 
+# Real task cache Ids and ACLs, so the synthetic target matches Windows.
+# Reads the runner's registry; deletes only in a saved copy of that subtree.
+function Test-RealTaskCache {
+    param([string] $HiveFile)
+    $root = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache'
+    $task = Get-ChildItem -LiteralPath "HKLM:\$root\Tree\Microsoft\Windows" -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $null -ne $_.GetValue('Id') } | Select-Object -First 1
+    $id = [string]$task.GetValue('Id')
+    Assert-True "Runner TaskCache Id '$id' is a braced GUID naming its Tasks key" ($id -match '^\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$' -and (Test-Path -LiteralPath "HKLM:\$root\Tasks\$id"))
+    $relative = $task.Name.Substring("HKEY_LOCAL_MACHINE\$root\".Length)
+    $null = Invoke-Tool $reg @('save', "HKLM\$root", $HiveFile, '/y')
+    $null = Invoke-Tool $reg @('load', 'HKLM\WSE2E_TASKCACHE', $HiveFile)
+    $previous = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $results = foreach ($target in @($relative, "Tasks\$id")) {
+            $output = (& $reg delete "HKLM\WSE2E_TASKCACHE\$target" /f 2>&1 | Out-String).Trim()
+            "$target -> exit $LASTEXITCODE $output"
+        }
+        Write-Host ('::notice title=TaskCache ACL probe::' + (($results -join ' | ') -replace '[\r\n]+', ' '))
+    }
+    finally {
+        $ErrorActionPreference = $previous
+        [gc]::Collect()
+        $null = Invoke-Tool $reg @('unload', 'HKLM\WSE2E_TASKCACHE')
+    }
+}
+
 try {
+    Test-RealTaskCache -HiveFile (Join-Path $work 'taskcache.hiv')
     # --- synthetic images ---------------------------------------------------
     $root = Join-Path $work 'image'
     $config = Join-Path $root 'Windows\System32\config'
@@ -136,6 +214,16 @@ try {
     foreach ($file in @((Join-Path $identity 'sub\entry.bin'), $tbres, (Join-Path $brokerCache 'Accounts\entry.json'))) {
         New-Item -ItemType Directory -Path (Split-Path -Parent (Join-Path $root $file)) -Force | Out-Null
         Set-Content -LiteralPath (Join-Path $root $file) -Value 'synthetic' -Encoding ASCII
+    }
+    $removedFiles = @(
+        'Program Files (x86)\Microsoft Intune Management Extension\Content\agent.bin',
+        'ProgramData\Microsoft\Wlansvc\Profiles\Interfaces\{2e2e2e2e-0000-4000-8000-000000000003}\profile.xml',
+        'ProgramData\Microsoft\Network\Connections\Pbk\rasphone.pbk',
+        'Recovery\Customizations\e2e.ppkg',
+        'Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json')
+    foreach ($file in $removedFiles) {
+        New-Item -ItemType Directory -Path (Split-Path -Parent (Join-Path $root $file)) -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $root $file) -Value '{}' -Encoding ASCII
     }
     # Links that point outside the image. A plain DISM mount presents them; the
     # /Optimize mount the product uses was observed not to (2026-12-22), so this run
@@ -253,7 +341,7 @@ try {
     $ws1Log = Join-Path $ws1Evidence 'ws1.log'
     $ws1Manifest = Join-Path $ws1Evidence 'manifest.json'
     $before = $failures.Count
-    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-RemoveTokenCache', '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
+    Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-RemoveTokenCache', '-RemoveEnrollmentResidue', '-RemoveMdmEnrollmentCertificates', '-RemoveLegacyMdmResidue', '-RemoveDeviceJoinIdentity', '-RemoveAutopilotProfileResidue', '-RemoveIntuneManagementExtension', '-RemoveNetworkResidue', '-RemoveProvisioningPackages', '-RemovePolicyTattoo', '-RemoveEnrollmentTaskCache', '-DisableMdmPlatformServices', '-DisableEnrollmentUriHandler', '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
     if ($failures.Count -gt $before -and (Test-Path -LiteralPath $ws1Log)) {
         $errors = @(Get-Content -LiteralPath $ws1Log | Where-Object { $_ -match '\[(Error|Warning)\]' } | Select-Object -First 40)
         Write-Host ('::error title=WS1 log errors and warnings::' + ($errors -join '%0A'))
@@ -270,11 +358,31 @@ try {
             Assert-True "WS1 disabled $relative" ($text -match '<Enabled>false</Enabled>') $text
         }
         Assert-True 'WS1 wrote the OOBE answer file' (Test-Path -LiteralPath (Join-Path $ws1Check 'Windows\Panther\unattend.xml'))
-        foreach ($gone in @($identity, $tbres, $brokerCache)) {
+        foreach ($gone in (@($identity, $tbres, $brokerCache) + $removedFiles)) {
             Assert-True "WS1 removed $gone" (-not (Test-Path -LiteralPath (Join-Path $ws1Check $gone)))
         }
+        $hiveCopy = Join-Path $work 'ws1-hives'
+        New-Item -ItemType Directory -Path $hiveCopy | Out-Null
+        foreach ($name in @('SYSTEM', 'SOFTWARE')) { Copy-Item -LiteralPath (Join-Path $ws1Check "Windows\System32\config\$name") -Destination $hiveCopy }
     }
     finally { $null = Invoke-Tool $dism @('/English', '/Unmount-Image', "/MountDir:$ws1Check", '/Discard') }
+    $null = Invoke-Tool $reg @('load', 'HKLM\WSE2E_SOFTWARE', (Join-Path $work 'ws1-hives\SOFTWARE'))
+    $null = Invoke-Tool $reg @('load', 'HKLM\WSE2E_SYSTEM', (Join-Path $work 'ws1-hives\SYSTEM'))
+    try {
+        foreach ($relative in $residueKeys) {
+            Assert-True "WS1 removed SOFTWARE\$relative" (-not (Test-RegPresent "HKLM\WSE2E_SOFTWARE\$relative"))
+        }
+        foreach ($value in @(@('Microsoft\Provisioning\OMADM\Logger', 'CurrentEnrollmentId'), @('Microsoft\Enrollments', 'MmpcEnrollmentFlag'), @('Microsoft\Provisioning\Diagnostics\AutoPilot', 'CloudAssignedTenantDomain'))) {
+            Assert-True "WS1 removed $($value[1])" (-not (Test-RegPresent ('HKLM\WSE2E_SOFTWARE\' + $value[0]) $value[1]))
+        }
+        Assert-True 'WS1 removed the join info' (-not (Test-RegPresent 'HKLM\WSE2E_SYSTEM\ControlSet001\Control\CloudDomainJoin\JoinInfo\e2e'))
+        Assert-True 'WS1 disabled the MDM platform service' ((Invoke-Tool $reg @('query', 'HKLM\WSE2E_SYSTEM\ControlSet001\Services\dmwappushservice', '/v', 'Start')) -match '0x4')
+        Assert-True 'WS1 kept the unrelated certificate' (Test-RegPresent "HKLM\WSE2E_SOFTWARE\Microsoft\SystemCertificates\My\Certificates\$($otherCert.Thumbprint)")
+    }
+    finally {
+        $null = Invoke-Tool $reg @('unload', 'HKLM\WSE2E_SYSTEM')
+        $null = Invoke-Tool $reg @('unload', 'HKLM\WSE2E_SOFTWARE')
+    }
 
     Assert-True 'Source image is unchanged' ((Get-Sha256 $source) -eq $sourceSha)
     $outsideFiles = @(Get-ChildItem -LiteralPath $outside -Force)
@@ -289,4 +397,4 @@ finally {
 }
 
 if ($failures.Count -gt 0) { throw ('WS2 transaction end-to-end FAILED: ' + ($failures -join ' | ')) }
-Write-Host '::notice title=WS2 transaction end-to-end::synthetic image: inventory, plan, apply/commit, readback, verify, rollback, discard and cleanup paths, plus a WS1 commit, passed'
+Write-Host '::notice title=WS2 transaction end-to-end::synthetic image: inventory, plan, apply/commit, readback, verify, rollback, discard and cleanup paths, plus a WS1 commit with the opt-in removals, passed'

@@ -295,7 +295,13 @@ class EnrollmentTaskCacheBlockContract(unittest.TestCase):
         block = _tc_block()
         self.assertIn("'Microsoft" + B1 + "Windows NT" + B1 + "CurrentVersion" + B1 + "Schedule" + B1 + "TaskCache" + B1 + "Tree" + B1 + "Microsoft" + B1 + "Windows'", block)
         self.assertIn("$tcSubName -eq 'EnterpriseMgmt' -or $tcSubName -eq 'EnterpriseMgmtNonCritical'", block)
-        self.assertIn("'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'", block)
+        pattern = re.search(r"\$tcGuidPattern = '([^']+)'", block).group(1)
+        guid = "1D1D1D1D-0000-4000-8000-000000000002"
+        # Windows stores "{GUID}"; the Tasks key has the same name.
+        self.assertRegex("{" + guid + "}", pattern)
+        self.assertRegex(guid.lower(), pattern)
+        for bad in ("{" + guid, guid + "}", guid + "\\..\\x", ""):
+            self.assertNotRegex(bad, pattern)
         self.assertIn("Schedule" + B1 + "TaskCache" + B1 + "Tasks" + B1 + "' + $tcId", block)
 
     def test_ids_collected_before_any_delete(self):

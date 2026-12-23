@@ -157,6 +157,23 @@ def unbound_parameters(source):
     return problems
 
 
+def wrapped_new_object_lists(source):
+    """Lines that apply @() to a New-Object generic list. Windows PowerShell 5.1
+    can fail there with "Argument types do not match"; use .ToArray()."""
+    assign = re.compile(r"\$([A-Za-z_:]+)\s*=(?!=)\s*(.*)")
+    history, found = {}, []
+    for number, line in enumerate(source.split("\n"), 1):
+        if line.startswith("function "):
+            history = {}
+        for name in re.findall(r"@\(\s*\$([A-Za-z_:]+)\s*\)", line):
+            if re.search(r"New-Object\s+'?System\.Collections\.Generic\.", history.get(name.lower(), ""), re.I):
+                found.append("line %d: @($%s)" % (number, name))
+        match = assign.search(line)
+        if match:
+            history[match.group(1).lower()] = match.group(2)
+    return found
+
+
 class CallSignatureTests(unittest.TestCase):
     def setUp(self):
         self.source = PRODUCT.read_text(encoding="utf-8-sig")
@@ -175,6 +192,11 @@ class CallSignatureTests(unittest.TestCase):
                   "Get-Thing -Name 'x -NotAParameter' # -AlsoNotOne\n"
                   "$y = Get-Thing `\n    -ImageRoot $x\n")
         self.assertEqual(["line 5: Get-Thing -ImageRoot"], unbound_parameters(source))
+
+    def test_new_object_lists_are_not_wrapped_in_array_subexpressions(self):
+        self.assertEqual([], wrapped_new_object_lists(self.source))
+        bad = "$x = New-Object 'System.Collections.Generic.List[object]'\n$n = @($x).Count\n"
+        self.assertEqual(["line 2: @($x)"], wrapped_new_object_lists(bad))
 
 
 if __name__ == "__main__":

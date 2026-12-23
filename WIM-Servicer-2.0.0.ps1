@@ -11433,10 +11433,10 @@ try {
             }
             else {
                 $uriPrestatePath = Join-Path $uriEvidenceDir ("enrollment-uri-handler-prestate-" + $runId + ".json")
-                $uriPrestateJson = ConvertTo-Json -InputObject @($uriTree) -Depth 6
+                $uriPrestateJson = ConvertTo-Json -InputObject $uriTree.ToArray() -Depth 6
                 $utf8NoBomUri = New-Object System.Text.UTF8Encoding($false)
                 [System.IO.File]::WriteAllText($uriPrestatePath, $uriPrestateJson, $utf8NoBomUri)
-                Write-StatusLog "Enrollment deep-link handler snapshot: $(@($uriTree).Count) value record(s) stored at '$uriPrestatePath' before any delete."
+                Write-StatusLog "Enrollment deep-link handler snapshot: $($uriTree.Count) value record(s) stored at '$uriPrestatePath' before any delete."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\$($script:SoftwareHiveName)\$uriKeyPath", '/f') -Description 'reg.exe DELETE ms-device-enrollment protocol handler key'
@@ -11523,7 +11523,7 @@ try {
                 }
             }
             if ($residueScanBlocked.Count -gt 0) {
-                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = @($residueRootSummaries); guid_keys_deleted = 0; snapshot = ''; logger_value = 'not evaluated'; note = ('Pre-delete scan blocked: ' + ($residueScanBlocked -join ' ')) }
+                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = $residueRootSummaries.ToArray(); guid_keys_deleted = 0; snapshot = ''; logger_value = 'not evaluated'; note = ('Pre-delete scan blocked: ' + ($residueScanBlocked -join ' ')) }
                 throw ('Enrollment residue pre-delete scan blocked (' + ($residueScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
             }
             # Logger CurrentEnrollmentId: capture before any delete; removed
@@ -11540,7 +11540,7 @@ try {
                 if ($null -ne $residueLoggerValue -and -not [string]::IsNullOrWhiteSpace($residueLoggerValue)) {
                     $residueLoggerNote = ' Logger CurrentEnrollmentId is present but no canonical-GUID enrollment key exists anywhere in scope; value left in place (never deleted without a matching GUID removal).'
                 }
-                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'NotApplicable'; roots = @($residueRootSummaries); guid_keys_deleted = 0; snapshot = ''; logger_value = 'unchanged'; note = ('No canonical-GUID enrollment residue in any of the ' + @($residueRoots).Count + ' roots (NotApplicable; no write).' + $residueLoggerNote) }
+                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'NotApplicable'; roots = $residueRootSummaries.ToArray(); guid_keys_deleted = 0; snapshot = ''; logger_value = 'unchanged'; note = ('No canonical-GUID enrollment residue in any of the ' + @($residueRoots).Count + ' roots (NotApplicable; no write).' + $residueLoggerNote) }
                 Write-StatusLog ('Enrollment residue: no canonical-GUID enrollment residue in any of the ' + @($residueRoots).Count + ' roots (NotApplicable; no write).' + $residueLoggerNote)
             }
             else {
@@ -11587,7 +11587,7 @@ try {
                     if ($residueSnapshotBlocked.Count -gt 0) { break }
                 }
                 if ($residueSnapshotBlocked.Count -gt 0) {
-                    $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = @($residueRootSummaries); guid_keys_deleted = 0; snapshot = ''; logger_value = 'not evaluated'; note = ('Prestate snapshot incomplete: ' + ($residueSnapshotBlocked -join ' ')) }
+                    $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = $residueRootSummaries.ToArray(); guid_keys_deleted = 0; snapshot = ''; logger_value = 'not evaluated'; note = ('Prestate snapshot incomplete: ' + ($residueSnapshotBlocked -join ' ')) }
                     throw ('Enrollment residue prestate snapshot incomplete (' + ($residueSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
                 }
                 $residueLoggerMatchesGuid = $false
@@ -11601,8 +11601,8 @@ try {
                     }
                 }
                 $utf8NoBomResidue = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($residueSnapshotPath, (ConvertTo-Json -InputObject @($residueSnapshotRecords) -Depth 6), $utf8NoBomResidue)
-                Write-StatusLog "Enrollment residue snapshot: $(@($residueSnapshotRecords).Count) value record(s) for $(@($residueTargetKeys).Count) GUID key tree(s) stored at '$residueSnapshotPath' before any delete."
+                [System.IO.File]::WriteAllText($residueSnapshotPath, (ConvertTo-Json -InputObject $residueSnapshotRecords.ToArray() -Depth 6), $utf8NoBomResidue)
+                Write-StatusLog "Enrollment residue snapshot: $($residueSnapshotRecords.Count) value record(s) for $($residueTargetKeys.Count) GUID key tree(s) stored at '$residueSnapshotPath' before any delete."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($residueTargetKey in $residueTargetKeys) {
@@ -11642,15 +11642,15 @@ try {
                     }
                 }
                 if ($residueSurvivors.Count -gt 0) {
-                    $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = @($residueRootSummaries); guid_keys_deleted = @($residueTargetKeys).Count; snapshot = $residueSnapshotPath; logger_value = $(if ($residueLoggerDeleted) { 'delete attempted' } else { 'unchanged' }); note = ('Still present after reg.exe DELETE readback: ' + ($residueSurvivors -join ', ') + '; refusing to commit.') }
+                    $script:EnrollmentResidueEvidence = [ordered]@{ result = 'Blocked'; roots = $residueRootSummaries.ToArray(); guid_keys_deleted = $residueTargetKeys.Count; snapshot = $residueSnapshotPath; logger_value = $(if ($residueLoggerDeleted) { 'delete attempted' } else { 'unchanged' }); note = ('Still present after reg.exe DELETE readback: ' + ($residueSurvivors -join ', ') + '; refusing to commit.') }
                     throw ('Enrollment residue readback failed: ' + ($residueSurvivors -join ', ') + ' still present after reg.exe DELETE. Refusing to commit.')
                 }
                 $script:VerifyPassed++
                 $residueLoggerOutcome = 'unchanged (no GUID match in this run)'
                 if ($residueLoggerDeleted) { $residueLoggerOutcome = 'removed (matched a GUID deleted in this run)' }
                 elseif ($null -ne $residueLoggerValue -and -not [string]::IsNullOrWhiteSpace($residueLoggerValue)) { $residueLoggerOutcome = 'left in place (data did not match any GUID deleted in this run)' }
-                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'AppliedOffline'; roots = @($residueRootSummaries); guid_keys_deleted = @($residueTargetKeys).Count; snapshot = $residueSnapshotPath; logger_value = $residueLoggerOutcome; note = 'Canonical-GUID enrollment residue trees snapshotted to evidence then deleted; all-roots readback confirms zero surviving GUID children (bytes only; post-boot re-enrollment block removal is an R7 observation).' }
-                Write-StatusLog ("Enrollment residue removed: " + (@($residueTargetKeys).Count) + " canonical-GUID key tree(s) deleted; all-roots readback clean; Logger CurrentEnrollmentId: " + $residueLoggerOutcome + " (snapshot: $residueSnapshotPath).") -Level Success
+                $script:EnrollmentResidueEvidence = [ordered]@{ result = 'AppliedOffline'; roots = $residueRootSummaries.ToArray(); guid_keys_deleted = $residueTargetKeys.Count; snapshot = $residueSnapshotPath; logger_value = $residueLoggerOutcome; note = 'Canonical-GUID enrollment residue trees snapshotted to evidence then deleted; all-roots readback confirms zero surviving GUID children (bytes only; post-boot re-enrollment block removal is an R7 observation).' }
+                Write-StatusLog ("Enrollment residue removed: " + ($residueTargetKeys.Count) + " canonical-GUID key tree(s) deleted; all-roots readback clean; Logger CurrentEnrollmentId: " + $residueLoggerOutcome + " (snapshot: $residueSnapshotPath).") -Level Success
             }
         }
         else {
@@ -11741,11 +11741,11 @@ try {
                 $mdmCertRootSummaries.Add([ordered]@{ root = $mdmCertRoot; status = $mdmCertRootStatus; matched = $mdmCertMatchedInRoot })
             }
             if ($mdmCertScanBlocked.Count -gt 0) {
-                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'Blocked'; roots = @($mdmCertRootSummaries); matched = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($mdmCertScanBlocked -join ' ')) }
+                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'Blocked'; roots = $mdmCertRootSummaries.ToArray(); matched = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($mdmCertScanBlocked -join ' ')) }
                 throw ('MDM enrollment certificate pre-delete scan blocked (' + ($mdmCertScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
             }
             if ($mdmCertTargets.Count -eq 0) {
-                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'NotApplicable'; roots = @($mdmCertRootSummaries); matched = 0; snapshot = ''; note = ('No issuer-family MDM enrollment certificate entries in any of the ' + @($mdmCertStoreRoots).Count + ' roots (NotApplicable; no write).') }
+                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'NotApplicable'; roots = $mdmCertRootSummaries.ToArray(); matched = 0; snapshot = ''; note = ('No issuer-family MDM enrollment certificate entries in any of the ' + @($mdmCertStoreRoots).Count + ' roots (NotApplicable; no write).') }
                 Write-StatusLog ('MDM enrollment certificates: no issuer-family MDM enrollment certificate entries in any of the ' + @($mdmCertStoreRoots).Count + ' roots (NotApplicable; no write).')
             }
             else {
@@ -11763,8 +11763,8 @@ try {
                     })
                 }
                 $utf8NoBomCerts = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($mdmCertSnapshotPath, (ConvertTo-Json -InputObject @($mdmCertSnapshotRecords) -Depth 6), $utf8NoBomCerts)
-                Write-StatusLog "MDM enrollment certificate snapshot: $(@($mdmCertSnapshotRecords).Count) public certificate record(s) stored at '$mdmCertSnapshotPath' before any delete."
+                [System.IO.File]::WriteAllText($mdmCertSnapshotPath, (ConvertTo-Json -InputObject $mdmCertSnapshotRecords.ToArray() -Depth 6), $utf8NoBomCerts)
+                Write-StatusLog "MDM enrollment certificate snapshot: $($mdmCertSnapshotRecords.Count) public certificate record(s) stored at '$mdmCertSnapshotPath' before any delete."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($mdmCertTarget in $mdmCertTargets) {
@@ -11820,11 +11820,11 @@ try {
                     }
                 }
                 if ($mdmCertSurvivors.Count -gt 0) {
-                    $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'Blocked'; roots = @($mdmCertRootSummaries); matched = @($mdmCertTargets).Count; snapshot = $mdmCertSnapshotPath; note = ('Survivor(s) after delete: ' + ($mdmCertSurvivors -join ' ')) }
+                    $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'Blocked'; roots = $mdmCertRootSummaries.ToArray(); matched = $mdmCertTargets.Count; snapshot = $mdmCertSnapshotPath; note = ('Survivor(s) after delete: ' + ($mdmCertSurvivors -join ' ')) }
                     throw ('MDM enrollment certificate readback found survivor(s) (' + ($mdmCertSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'AppliedOffline'; roots = @($mdmCertRootSummaries); matched = @($mdmCertTargets).Count; snapshot = $mdmCertSnapshotPath; note = ('Removed ' + @($mdmCertTargets).Count + ' issuer-family certificate entrie(s) across ' + @($mdmCertStoreRoots).Count + ' roots; preserved ' + $mdmCertPreserved + ' non-matching and ' + $mdmCertUnparsed + ' unparsable entrie(s); ProgramData\\Microsoft\\Crypto private-key containers untouched (documented orphaned-key limit).') }
-                Write-StatusLog ("MDM enrollment certificates: removed " + @($mdmCertTargets).Count + " issuer-family certificate entrie(s); preserved " + $mdmCertPreserved + " non-matching and " + $mdmCertUnparsed + " unparsable entrie(s); readback clean. Snapshot: '$mdmCertSnapshotPath'.") -Level Success
+                $script:MdmEnrollmentCertificatesEvidence = [ordered]@{ result = 'AppliedOffline'; roots = $mdmCertRootSummaries.ToArray(); matched = $mdmCertTargets.Count; snapshot = $mdmCertSnapshotPath; note = ('Removed ' + $mdmCertTargets.Count + ' issuer-family certificate entrie(s) across ' + @($mdmCertStoreRoots).Count + ' roots; preserved ' + $mdmCertPreserved + ' non-matching and ' + $mdmCertUnparsed + ' unparsable entrie(s); ProgramData\\Microsoft\\Crypto private-key containers untouched (documented orphaned-key limit).') }
+                Write-StatusLog ("MDM enrollment certificates: removed " + $mdmCertTargets.Count + " issuer-family certificate entrie(s); preserved " + $mdmCertPreserved + " non-matching and " + $mdmCertUnparsed + " unparsable entrie(s); readback clean. Snapshot: '$mdmCertSnapshotPath'.") -Level Success
             }
         }
         else {
@@ -11942,8 +11942,8 @@ try {
                     throw ('Legacy MDM residue prestate snapshot incomplete (' + ($legacySnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
                 }
                 $utf8NoBomLegacy = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($legacySnapshotPath, (ConvertTo-Json -InputObject @($legacySnapshotRecords) -Depth 6), $utf8NoBomLegacy)
-                Write-StatusLog "Legacy MDM residue snapshot: $(@($legacySnapshotRecords).Count) record(s) for $(@($legacyKeyTargets).Count) key target(s) and $(@($legacyValueTargets).Count) value target(s) stored at '$legacySnapshotPath' before any write."
+                [System.IO.File]::WriteAllText($legacySnapshotPath, (ConvertTo-Json -InputObject $legacySnapshotRecords.ToArray() -Depth 6), $utf8NoBomLegacy)
+                Write-StatusLog "Legacy MDM residue snapshot: $($legacySnapshotRecords.Count) record(s) for $($legacyKeyTargets.Count) key target(s) and $($legacyValueTargets.Count) value target(s) stored at '$legacySnapshotPath' before any write."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($legacyKeyTarget in $legacyKeyTargets) {
@@ -11984,8 +11984,8 @@ try {
                     $script:LegacyMdmResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $legacySnapshotPath; note = ('Survivor(s) after write: ' + ($legacySurvivors -join ' ')) }
                     throw ('Legacy MDM residue readback found survivor(s) (' + ($legacySurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:LegacyMdmResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = (@($legacyKeyTargets).Count + @($legacyValueTargets).Count); snapshot = $legacySnapshotPath; note = ('Removed ' + @($legacyKeyTargets).Count + ' key target(s) and set ' + @($legacyValueTargets).Count + ' value target(s) to 0; Enrollments key and GUID children untouched.') }
-                Write-StatusLog ("Legacy MDM residue: removed " + @($legacyKeyTargets).Count + " key target(s), set " + @($legacyValueTargets).Count + " value target(s) to 0; readback clean. Snapshot: '$legacySnapshotPath'.") -Level Success
+                $script:LegacyMdmResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = ($legacyKeyTargets.Count + $legacyValueTargets.Count); snapshot = $legacySnapshotPath; note = ('Removed ' + $legacyKeyTargets.Count + ' key target(s) and set ' + $legacyValueTargets.Count + ' value target(s) to 0; Enrollments key and GUID children untouched.') }
+                Write-StatusLog ("Legacy MDM residue: removed " + $legacyKeyTargets.Count + " key target(s), set " + $legacyValueTargets.Count + " value target(s) to 0; readback clean. Snapshot: '$legacySnapshotPath'.") -Level Success
             }
         }
         else {
@@ -12083,8 +12083,8 @@ try {
                     throw ('Device join identity prestate snapshot incomplete (' + ($joinSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
                 }
                 $utf8NoBomJoin = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($joinSnapshotPath, (ConvertTo-Json -InputObject @($joinSnapshotRecords) -Depth 6), $utf8NoBomJoin)
-                Write-StatusLog "Device join identity snapshot: $(@($joinSnapshotRecords).Count) record(s) for $(@($joinTargets).Count) subtree target(s) stored at '$joinSnapshotPath' before any write."
+                [System.IO.File]::WriteAllText($joinSnapshotPath, (ConvertTo-Json -InputObject $joinSnapshotRecords.ToArray() -Depth 6), $utf8NoBomJoin)
+                Write-StatusLog "Device join identity snapshot: $($joinSnapshotRecords.Count) record(s) for $($joinTargets.Count) subtree target(s) stored at '$joinSnapshotPath' before any write."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($joinTarget in $joinTargets) {
@@ -12110,8 +12110,8 @@ try {
                     $script:DeviceJoinIdentityEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $joinSnapshotPath; note = ('Survivor(s) after delete: ' + ($joinSurvivors -join ' ')) }
                     throw ('Device join identity readback found survivor(s) (' + ($joinSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:DeviceJoinIdentityEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($joinTargets).Count; snapshot = $joinSnapshotPath; note = ('Removed ' + @($joinTargets).Count + ' join identity subtree target(s); CDJ and CloudDomainJoin parents untouched; per-user HKCU WorkplaceJoin not addressed (documented).') }
-                Write-StatusLog ("Device join identity: removed " + @($joinTargets).Count + " subtree target(s); readback clean. Snapshot: '$joinSnapshotPath'.") -Level Success
+                $script:DeviceJoinIdentityEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = $joinTargets.Count; snapshot = $joinSnapshotPath; note = ('Removed ' + $joinTargets.Count + ' join identity subtree target(s); CDJ and CloudDomainJoin parents untouched; per-user HKCU WorkplaceJoin not addressed (documented).') }
+                Write-StatusLog ("Device join identity: removed " + $joinTargets.Count + " subtree target(s); readback clean. Snapshot: '$joinSnapshotPath'.") -Level Success
             }
         }
         else {
@@ -12201,8 +12201,8 @@ try {
                     $apSnapshotRecords.Add([ordered]@{ kind = 'file'; path = 'Windows\\Provisioning\\Autopilot\\AutopilotConfigurationFile.json'; length = $apFileLength; sha256 = $apFileSha })
                 }
                 $utf8NoBomAp = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($apSnapshotPath, (ConvertTo-Json -InputObject @($apSnapshotRecords) -Depth 6), $utf8NoBomAp)
-                Write-StatusLog "Autopilot profile residue snapshot: $(@($apSnapshotRecords).Count) record(s) for $(@($apValueTargets).Count) value target(s) and staged-file present=$apFilePresent stored at '$apSnapshotPath' before any write."
+                [System.IO.File]::WriteAllText($apSnapshotPath, (ConvertTo-Json -InputObject $apSnapshotRecords.ToArray() -Depth 6), $utf8NoBomAp)
+                Write-StatusLog "Autopilot profile residue snapshot: $($apSnapshotRecords.Count) record(s) for $($apValueTargets.Count) value target(s) and staged-file present=$apFilePresent stored at '$apSnapshotPath' before any write."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($apValueTarget in $apValueTargets) {
@@ -12228,8 +12228,8 @@ try {
                     $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $apSnapshotPath; note = ('Survivor(s) after delete: ' + ($apSurvivors -join ' ')) }
                     throw ('Autopilot profile residue readback found survivor(s) (' + ($apSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = (@($apValueTargets).Count + $(if ($apFilePresent) { 1 } else { 0 })); snapshot = $apSnapshotPath; note = ('Removed ' + @($apValueTargets).Count + ' documented value target(s) and staged profile file present=' + $apFilePresent + '; key and IsAutopilotDisabled retained; Autopilot registration/assignment unchanged (Tier C).') }
-                Write-StatusLog ("Autopilot profile residue: removed " + @($apValueTargets).Count + " documented value target(s), staged file present was " + $apFilePresent + "; readback clean. Snapshot: '$apSnapshotPath'.") -Level Success
+                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = ($apValueTargets.Count + $(if ($apFilePresent) { 1 } else { 0 })); snapshot = $apSnapshotPath; note = ('Removed ' + $apValueTargets.Count + ' documented value target(s) and staged profile file present=' + $apFilePresent + '; key and IsAutopilotDisabled retained; Autopilot registration/assignment unchanged (Tier C).') }
+                Write-StatusLog ("Autopilot profile residue: removed " + $apValueTargets.Count + " documented value target(s), staged file present was " + $apFilePresent + "; readback clean. Snapshot: '$apSnapshotPath'.") -Level Success
             }
         }
         else {
@@ -12362,15 +12362,15 @@ try {
                         if ($imeSnapshotBlocked.Count -gt 0) { break }
                     }
                     if ($imeSnapshotBlocked.Count -gt 0) { break }
-                    $imeSnapshotRecords.Add([ordered]@{ kind = 'directory'; path = [string]$imeDirSpec.rel; file_count = $imeFileCount; total_bytes = $imeFileBytes; sample_truncated = $imeFilesTruncated; sample = @($imeFileSample) })
+                    $imeSnapshotRecords.Add([ordered]@{ kind = 'directory'; path = [string]$imeDirSpec.rel; file_count = $imeFileCount; total_bytes = $imeFileBytes; sample_truncated = $imeFilesTruncated; sample = $imeFileSample.ToArray() })
                 }
                 if ($imeSnapshotBlocked.Count -gt 0) {
                     $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Prestate snapshot incomplete: ' + ($imeSnapshotBlocked -join ' ')) }
                     throw ('Intune Management Extension prestate snapshot incomplete (' + ($imeSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
                 }
                 $utf8NoBomIme = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($imeSnapshotPath, (ConvertTo-Json -InputObject @($imeSnapshotRecords) -Depth 6), $utf8NoBomIme)
-                Write-StatusLog "Intune Management Extension snapshot: $(@($imeSnapshotRecords).Count) record(s) (registry present=$imeRegPresent, directories=$($imeDirSpecs.Count)) stored at '$imeSnapshotPath' before any write."
+                [System.IO.File]::WriteAllText($imeSnapshotPath, (ConvertTo-Json -InputObject $imeSnapshotRecords.ToArray() -Depth 6), $utf8NoBomIme)
+                Write-StatusLog "Intune Management Extension snapshot: $($imeSnapshotRecords.Count) record(s) (registry present=$imeRegPresent, directories=$($imeDirSpecs.Count)) stored at '$imeSnapshotPath' before any write."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 if ($imeRegPresent) {
@@ -12396,8 +12396,8 @@ try {
                     $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $imeSnapshotPath; note = ('Survivor(s) after delete: ' + ($imeSurvivors -join ' ')) }
                     throw ('Intune Management Extension readback found survivor(s) (' + ($imeSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = (@($imeDirSpecs).Count + $(if ($imeRegPresent) { 1 } else { 0 })); snapshot = $imeSnapshotPath; note = ('Removed registry subtree present=' + $imeRegPresent + ' and ' + @($imeDirSpecs).Count + ' agent director(y/ies); service and IMECache untouched; registry basis WS2-IME-006 UNVERIFIED community-consistent.') }
-                Write-StatusLog ("Intune Management Extension: removed registry subtree present=" + $imeRegPresent + ", " + @($imeDirSpecs).Count + " director(y/ies); readback clean. Snapshot: '$imeSnapshotPath'.") -Level Success
+                $script:IntuneManagementExtensionEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = ($imeDirSpecs.Count + $(if ($imeRegPresent) { 1 } else { 0 })); snapshot = $imeSnapshotPath; note = ('Removed registry subtree present=' + $imeRegPresent + ' and ' + $imeDirSpecs.Count + ' agent director(y/ies); service and IMECache untouched; registry basis WS2-IME-006 UNVERIFIED community-consistent.') }
+                Write-StatusLog ("Intune Management Extension: removed registry subtree present=" + $imeRegPresent + ", " + $imeDirSpecs.Count + " director(y/ies); readback clean. Snapshot: '$imeSnapshotPath'.") -Level Success
             }
         }
         else {
@@ -12559,8 +12559,8 @@ try {
                     throw ('Network residue prestate snapshot incomplete (' + ($nrSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
                 }
                 $utf8NoBomNr = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($nrSnapshotPath, (ConvertTo-Json -InputObject @($nrSnapshotRecords) -Depth 6), $utf8NoBomNr)
-                Write-StatusLog "Network residue snapshot: $(@($nrSnapshotRecords).Count) record(s) for $(@($nrFileTargets).Count) file and $(@($nrRegTargets).Count) registry target(s) stored at '$nrSnapshotPath' before any write."
+                [System.IO.File]::WriteAllText($nrSnapshotPath, (ConvertTo-Json -InputObject $nrSnapshotRecords.ToArray() -Depth 6), $utf8NoBomNr)
+                Write-StatusLog "Network residue snapshot: $($nrSnapshotRecords.Count) record(s) for $($nrFileTargets.Count) file and $($nrRegTargets.Count) registry target(s) stored at '$nrSnapshotPath' before any write."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($nrFile in $nrFileTargets) {
@@ -12590,8 +12590,8 @@ try {
                     $script:NetworkResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $nrSnapshotPath; note = ('Survivor(s) after delete: ' + ($nrSurvivors -join ' ')) }
                     throw ('Network residue readback found survivor(s) (' + ($nrSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:NetworkResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = (@($nrFileTargets).Count + @($nrRegTargets).Count); snapshot = $nrSnapshotPath; note = ('Removed ' + @($nrFileTargets).Count + ' profile store file(s) and ' + @($nrRegTargets).Count + ' registry subtree(s); machine proxy values untouched; saved profiles/phonebooks must be re-entered after apply.') }
-                Write-StatusLog ("Network residue: removed " + @($nrFileTargets).Count + " file(s) and " + @($nrRegTargets).Count + " registry subtree(s); readback clean. Snapshot: '$nrSnapshotPath'.") -Level Success
+                $script:NetworkResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = ($nrFileTargets.Count + $nrRegTargets.Count); snapshot = $nrSnapshotPath; note = ('Removed ' + $nrFileTargets.Count + ' profile store file(s) and ' + $nrRegTargets.Count + ' registry subtree(s); machine proxy values untouched; saved profiles/phonebooks must be re-entered after apply.') }
+                Write-StatusLog ("Network residue: removed " + $nrFileTargets.Count + " file(s) and " + $nrRegTargets.Count + " registry subtree(s); readback clean. Snapshot: '$nrSnapshotPath'.") -Level Success
             }
         }
         else {
@@ -12682,8 +12682,8 @@ try {
                     throw ('Provisioning package prestate snapshot incomplete (' + ($ppSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
                 }
                 $utf8NoBomPp = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($ppSnapshotPath, (ConvertTo-Json -InputObject @($ppSnapshotRecords) -Depth 6), $utf8NoBomPp)
-                Write-StatusLog "Provisioning package snapshot: $(@($ppSnapshotRecords).Count) *.ppkg file record(s) stored at '$ppSnapshotPath' before any write."
+                [System.IO.File]::WriteAllText($ppSnapshotPath, (ConvertTo-Json -InputObject $ppSnapshotRecords.ToArray() -Depth 6), $utf8NoBomPp)
+                Write-StatusLog "Provisioning package snapshot: $($ppSnapshotRecords.Count) *.ppkg file record(s) stored at '$ppSnapshotPath' before any write."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($ppFile in $ppFileTargets) {
@@ -12697,8 +12697,8 @@ try {
                     $script:ProvisioningPackagesEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $ppSnapshotPath; note = ('Survivor(s) after delete: ' + ($ppSurvivors -join ' ')) }
                     throw ('Provisioning package readback found survivor(s) (' + ($ppSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:ProvisioningPackagesEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($ppFileTargets).Count; snapshot = $ppSnapshotPath; note = ('Removed ' + @($ppFileTargets).Count + ' *.ppkg file(s) under the two provisioning roots; non-ppkg files untouched; package contents never opened; factory-reset/OEM customizations carried as ppkgs are lost (restore = snapshot or working copy).') }
-                Write-StatusLog ("Provisioning packages: removed " + @($ppFileTargets).Count + " *.ppkg file(s); readback clean. Snapshot: '$ppSnapshotPath'.") -Level Success
+                $script:ProvisioningPackagesEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = $ppFileTargets.Count; snapshot = $ppSnapshotPath; note = ('Removed ' + $ppFileTargets.Count + ' *.ppkg file(s) under the two provisioning roots; non-ppkg files untouched; package contents never opened; factory-reset/OEM customizations carried as ppkgs are lost (restore = snapshot or working copy).') }
+                Write-StatusLog ("Provisioning packages: removed " + $ppFileTargets.Count + " *.ppkg file(s); readback clean. Snapshot: '$ppSnapshotPath'.") -Level Success
             }
         }
         else {
@@ -12780,8 +12780,8 @@ try {
                     throw ('Policy tattoo prestate snapshot incomplete (' + ($ptSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
                 }
                 $utf8NoBomPt = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($ptSnapshotPath, (ConvertTo-Json -InputObject @($ptSnapshotRecords) -Depth 6), $utf8NoBomPt)
-                Write-StatusLog "Policy tattoo snapshot: $(@($ptSnapshotRecords).Count) record(s) for the current\device subtree stored at '$ptSnapshotPath' before any write."
+                [System.IO.File]::WriteAllText($ptSnapshotPath, (ConvertTo-Json -InputObject $ptSnapshotRecords.ToArray() -Depth 6), $utf8NoBomPt)
+                Write-StatusLog "Policy tattoo snapshot: $($ptSnapshotRecords.Count) record(s) for the current\device subtree stored at '$ptSnapshotPath' before any write."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 Invoke-NativeCommand -FilePath $script:RegExe -ArgumentList @('DELETE', "HKLM\\$([string]$ptTargetSpec.Hive)\\$([string]$ptTargetSpec.Key)", '/f') -Description 'reg.exe DELETE PolicyManager current\device subtree'
@@ -12838,9 +12838,10 @@ try {
                     $tcScanBlocked += ($tcTreeRoot + ' : ' + [string]$tcTreeSub.Status + ' during child enumeration')
                 }
             }
-            $tcGuidPattern = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+            # Task Scheduler stores Ids as {GUID}; the Tasks key carries the same name.
+            $tcGuidPattern = '^(\{[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})$'
             $tcIds = New-Object 'System.Collections.Generic.List[string]'
-            foreach ($tcTarget in @($tcTargets)) {
+            foreach ($tcTarget in $tcTargets.ToArray()) {
                 if ($tcScanBlocked.Count -gt 0) { break }
                 $tcIdQueue = New-Object 'System.Collections.Generic.Queue[string]'
                 $tcIdQueue.Enqueue([string]$tcTarget.Key)
@@ -12942,8 +12943,8 @@ try {
                     throw ('Enrollment task cache prestate snapshot incomplete (' + ($tcSnapshotBlocked -join ' ') + '); refusing to delete without a complete backup.')
                 }
                 $utf8NoBomTc = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($tcSnapshotPath, (ConvertTo-Json -InputObject @($tcSnapshotRecords) -Depth 6), $utf8NoBomTc)
-                Write-StatusLog "Enrollment task cache snapshot: $(@($tcSnapshotRecords).Count) record(s) for $(@($tcTargets).Count) target(s) stored at '$tcSnapshotPath' before any write."
+                [System.IO.File]::WriteAllText($tcSnapshotPath, (ConvertTo-Json -InputObject $tcSnapshotRecords.ToArray() -Depth 6), $utf8NoBomTc)
+                Write-StatusLog "Enrollment task cache snapshot: $($tcSnapshotRecords.Count) record(s) for $($tcTargets.Count) target(s) stored at '$tcSnapshotPath' before any write."
                 [System.GC]::Collect()
                 [System.GC]::WaitForPendingFinalizers()
                 foreach ($tcTarget in $tcTargets) {
@@ -12967,8 +12968,8 @@ try {
                     $script:EnrollmentTaskCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $tcSnapshotPath; note = ('Survivor(s) after delete: ' + ($tcSurvivors -join ' ')) }
                     throw ('Enrollment task cache readback found survivor(s) (' + ($tcSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:EnrollmentTaskCacheEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($tcTargets).Count; snapshot = $tcSnapshotPath; note = ('Removed ' + @($tcTargets).Count + ' TaskCache target(s) (' + (@($tcIds).Count) + ' canonical Id(s) linked); task XML files untouched; execution state still derives from -DisableEnrollmentTasks XML settings.') }
-                Write-StatusLog ("Enrollment task cache: removed " + @($tcTargets).Count + " target(s); readback clean. Snapshot: '$tcSnapshotPath'.") -Level Success
+                $script:EnrollmentTaskCacheEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = $tcTargets.Count; snapshot = $tcSnapshotPath; note = ('Removed ' + $tcTargets.Count + ' TaskCache target(s) (' + ($tcIds.Count) + ' canonical Id(s) linked); task XML files untouched; execution state still derives from -DisableEnrollmentTasks XML settings.') }
+                Write-StatusLog ("Enrollment task cache: removed " + $tcTargets.Count + " target(s); readback clean. Snapshot: '$tcSnapshotPath'.") -Level Success
             }
         }
         else {
@@ -13113,8 +13114,8 @@ try {
                     $tkSnapshotRecords.Add([ordered]@{ profile = [string]$tkTarget.Profile; surface = [string]$tkTarget.Surface; kind = [string]$tkTarget.Kind; length = $tkTarget.Length; last_write_utc = [string]$tkTarget.LastWriteUtc })
                 }
                 $utf8NoBomTk = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($tkSnapshotPath, (ConvertTo-Json -InputObject @($tkSnapshotRecords) -Depth 5), $utf8NoBomTk)
-                Write-StatusLog "Token cache snapshot: $(@($tkSnapshotRecords).Count) record(s) for $(@($tkTargets).Count) target(s) stored at '$tkSnapshotPath' before any write; token file contents were never opened, read, hashed or copied."
+                [System.IO.File]::WriteAllText($tkSnapshotPath, (ConvertTo-Json -InputObject $tkSnapshotRecords.ToArray() -Depth 5), $utf8NoBomTk)
+                Write-StatusLog "Token cache snapshot: $($tkSnapshotRecords.Count) record(s) for $($tkTargets.Count) target(s) stored at '$tkSnapshotPath' before any write; token file contents were never opened, read, hashed or copied."
                 foreach ($tkTarget in $tkTargets) {
                     try {
                         if ([string]$tkTarget.Kind -eq 'Directory') { Remove-Item -LiteralPath ([string]$tkTarget.Path) -Recurse -Force -ErrorAction Stop }
@@ -13142,8 +13143,8 @@ try {
                     $script:TokenCacheEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $tkSnapshotPath; note = ('Survivor(s) after delete: ' + ($tkSurvivors -join ' ')) }
                     throw ('Token cache readback found survivor(s) (' + ($tkSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:TokenCacheEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = @($tkTargets).Count; snapshot = $tkSnapshotPath; note = ('Removed ' + @($tkTargets).Count + ' per-user WAM/token-broker cache target(s) across ' + @($tkProfiles).Count + ' profile(s); token file contents never opened, read, hashed or copied; machine CloudAPCache, the BrokerPlugin package root and CloudExperienceHost untouched; cached sign-in state is not restorable (caches regenerate and users re-authenticate).') }
-                Write-StatusLog ("Token cache: removed " + @($tkTargets).Count + " target(s); readback clean. Snapshot: '$tkSnapshotPath'.") -Level Success
+                $script:TokenCacheEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = $tkTargets.Count; snapshot = $tkSnapshotPath; note = ('Removed ' + $tkTargets.Count + ' per-user WAM/token-broker cache target(s) across ' + @($tkProfiles).Count + ' profile(s); token file contents never opened, read, hashed or copied; machine CloudAPCache, the BrokerPlugin package root and CloudExperienceHost untouched; cached sign-in state is not restorable (caches regenerate and users re-authenticate).') }
+                Write-StatusLog ("Token cache: removed " + $tkTargets.Count + " target(s); readback clean. Snapshot: '$tkSnapshotPath'.") -Level Success
             }
         }
         else {
