@@ -336,6 +336,7 @@ try {
         'Program Files (x86)\Microsoft Intune Management Extension\Content\agent.bin',
         'ProgramData\Microsoft\Wlansvc\Profiles\Interfaces\{2e2e2e2e-0000-4000-8000-000000000003}\profile.xml',
         'ProgramData\Microsoft\Network\Connections\Pbk\rasphone.pbk',
+        'Users\e2e-pbk\AppData\Roaming\Microsoft\Network\Connections\Pbk\rasphone.pbk',
         'Recovery\Customizations\e2e.ppkg',
         'Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json')
     foreach ($file in $removedFiles) {

@@ -12551,11 +12551,15 @@ try {
             foreach ($nrPbkRel in $nrPbkRelPaths) {
                 $nrPbkAbs = $script:MountDirPath
                 $nrPbkWalk = 'ok'
-                foreach ($nrPart in ($nrPbkRel -split '\\')) {
+                $nrParts = @($nrPbkRel -split '\\')
+                $nrRemaining = $nrParts.Count
+                foreach ($nrPart in $nrParts) {
+                    $nrRemaining--
                     $nrPbkAbs = Join-Path $nrPbkAbs $nrPart
                     try {
                         $nrPartItem = Get-Item -LiteralPath $nrPbkAbs -Force -ErrorAction Stop
-                        if ($null -eq $nrPartItem -or $nrPartItem.PSIsContainer) { $nrPbkWalk = 'missing'; break }
+                        # Folders up to the last part, which is the phonebook file.
+                        if ($null -eq $nrPartItem -or $nrPartItem.PSIsContainer -ne ($nrRemaining -gt 0)) { $nrPbkWalk = 'missing'; break }
                         if (Test-LinkReparsePoint -Item $nrPartItem) { $nrPbkWalk = 'reparse-point'; break }
                     }
                     catch { $nrPbkWalk = 'missing'; break }

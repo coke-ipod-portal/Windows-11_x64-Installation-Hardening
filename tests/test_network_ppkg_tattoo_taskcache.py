@@ -180,6 +180,11 @@ class NetworkResidueBlockContract(unittest.TestCase):
         self.assertIn("Users" + B1 + "' + [string]$nrUserDir.Name + '" + B1 + "AppData", block)
         self.assertNotIn('_hiddenPbk', block)
 
+    def test_phonebook_walk_expects_folders_then_a_file(self):
+        # An earlier walk treated the first folder as missing, so no phonebook
+        # was ever removed.
+        self.assertIn("$nrPartItem.PSIsContainer -ne ($nrRemaining -gt 0)", _nr_block())
+
     def test_proxy_values_never_written(self):
         block = _nr_block()
         for token in ('WinHttpSettings', 'ProxyServer', 'ProxyOverride',
