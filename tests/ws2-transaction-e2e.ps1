@@ -64,18 +64,32 @@ function Assert-NoResidue {
 }
 
 # One child Windows PowerShell per run, so the process exit code is what is checked.
+# Standard input is closed and the run is bounded, so a prompt or hang is reported.
 function Invoke-Phase {
     param([string] $Name, [int] $Expected, [string[]] $Arguments)
     $words = @($Arguments | ForEach-Object { if ($_ -match '^-[A-Za-z]') { $_ } else { "'" + ($_ -replace "'", "''") + "'" } })
-    $command = "try { & '" + $product + "' " + ($words -join ' ') + '; exit $LASTEXITCODE } catch { Write-Host $_; exit 97 }'
-    $previous = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try { $captured = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $command 2>&1 | Out-String }
-    finally { $ErrorActionPreference = $previous }
-    $code = $LASTEXITCODE
+    $command = "`$ProgressPreference = 'SilentlyContinue'; try { & '" + $product + "' " + ($words -join ' ') + '; exit $LASTEXITCODE } catch { Write-Host $_; exit 97 }'
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $info.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand ' + [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+    $info.UseShellExecute = $false
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($info)
+    $process.StandardInput.Close()
+    $reads = @($process.StandardOutput.ReadToEndAsync(), $process.StandardError.ReadToEndAsync())
+    $finished = $process.WaitForExit(600000)
+    if (-not $finished) {
+        $null = & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /T /F /PID $process.Id
+        $null = $process.WaitForExit(30000)
+    }
+    $captured = ''
+    foreach ($read in $reads) { if ($read.Wait(30000)) { $captured += $read.Result } }
+    $code = if ($finished) { $process.ExitCode } else { 'none: stopped after 10 minutes' }
     $tail = $captured -replace '\s+', ' '
     if ($tail.Length -gt 1500) { $tail = $tail.Substring($tail.Length - 1500) }
-    Assert-True "$Name exits $Expected" ($code -eq $Expected) "(got $code): $tail"
+    Assert-True "$Name exits $Expected" ($finished -and $code -eq $Expected) "(got $code): $tail"
     Assert-NoResidue $Name
 }
 
@@ -106,6 +120,12 @@ function New-CertificateHex {
     try { return @{ Thumbprint = $cert.Thumbprint; Hex = ([System.BitConverter]::ToString($cert.RawData) -replace '-', '') } }
     finally { Remove-Item -LiteralPath ('Cert:\CurrentUser\My\' + $cert.Thumbprint) -ErrorAction SilentlyContinue }
 }
+# Stage markers reach the check-run annotations even if the step is stopped.
+function Write-Stage {
+    param([string] $Text)
+    Write-Host ('::notice title=e2e stage::{0:HH:mm:ss} {1}' -f [datetime]::UtcNow, $Text)
+}
+Write-Stage 'certificates'
 $mdmCert = New-CertificateHex 'CN=Microsoft Intune MDM Device CA'
 $otherCert = New-CertificateHex 'CN=WIM-Servicer e2e unrelated root'
 $residueKeys = @(
@@ -180,7 +200,10 @@ function Test-RealTaskCache {
 }
 
 try {
-    Test-RealTaskCache -HiveFile (Join-Path $work 'taskcache.hiv')
+    Write-Stage 'real TaskCache probe'
+    try { Test-RealTaskCache -HiveFile (Join-Path $work 'taskcache.hiv') }
+    catch { Assert-True 'Real TaskCache probe ran' $false $_.Exception.Message }
+    Write-Stage 'synthetic images and WS2 phases'
     # --- synthetic images ---------------------------------------------------
     $root = Join-Path $work 'image'
     $config = Join-Path $root 'Windows\System32\config'
@@ -341,12 +364,14 @@ try {
     $ws1Log = Join-Path $ws1Evidence 'ws1.log'
     $ws1Manifest = Join-Path $ws1Evidence 'manifest.json'
     $before = $failures.Count
+    Write-Stage 'WS1 servicing commit'
     Invoke-Phase 'WS1 servicing commit' 0 (@('-WorkingCopyPath', $ws1Copy, '-Backup', '-DisableEnrollmentTasks', '-SetOobeUnattendAnswers', '-RemoveTokenCache', '-RemoveEnrollmentResidue', '-RemoveMdmEnrollmentCertificates', '-RemoveLegacyMdmResidue', '-RemoveDeviceJoinIdentity', '-RemoveAutopilotProfileResidue', '-RemoveIntuneManagementExtension', '-RemoveNetworkResidue', '-RemoveProvisioningPackages', '-RemovePolicyTattoo', '-RemoveEnrollmentTaskCache', '-DisableMdmPlatformServices', '-DisableEnrollmentUriHandler', '-EvidenceManifestPath', $ws1Manifest, '-LogPath', $ws1Log) + $common)
     if ($failures.Count -gt $before -and (Test-Path -LiteralPath $ws1Log)) {
         $errors = @(Get-Content -LiteralPath $ws1Log | Where-Object { $_ -match '\[(Error|Warning)\]' } | Select-Object -First 40)
         Write-Host ('::error title=WS1 log errors and warnings::' + ($errors -join '%0A'))
     }
     Assert-True 'WS1 manifest lists the written settings' (@(Select-String -LiteralPath $ws1Manifest -SimpleMatch '"kind":"setting"').Count -gt 0)
+    Write-Stage 'WS1 committed image checks'
     $last = @(Get-JournalRecords $ws1Copy) | Select-Object -Last 1
     Assert-True 'WS1 journal ends with the image committed' ($last.RecordType -eq 'OutcomeCommitted' -and $last.ObservedState -eq 'Committed') ($last | ConvertTo-Json -Compress)
     $ws1Check = Join-Path $work 'ws1-check'

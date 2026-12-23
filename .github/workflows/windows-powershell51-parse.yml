@@ -169,6 +169,7 @@ jobs:
             exit 1
           }
       - name: WS2 servicing transaction end to end on a synthetic image
+        timeout-minutes: 20
         shell: powershell
         run: |
           # Real DISM mount/commit/discard and reg.exe load/unload on a small
