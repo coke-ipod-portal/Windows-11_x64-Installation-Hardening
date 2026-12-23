@@ -35,6 +35,10 @@ PSScriptInfo
     explicitly authorized Apply. No live-endpoint parameter set exists.
     Every mount writes a transaction journal beside the working copy
     (<working copy>.TRANSACTIONS.jsonl).
+    -DeleteDeviceLinkFirmware (A-001) requests guarded deletion of the Device Link
+    and FORCED_NETWORK_FLAG firmware variables. It requires -AuthorizeFirmwareDelete and
+    -FirmwareDeleteScope naming the exact variables. -KitchenSink never supplies either.
+    This build validates authority and scope, then refuses: deletion is not implemented.
     -StageFirstBootPayload stages a post-setup verification kit and registers
     nothing to run automatically: Verify-AfterSetup.cmd (reg.exe/bcdedit.exe,
     no PowerShell) is run by the operator after setup, and its output folder is
@@ -388,6 +392,20 @@ param(
     [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage', HelpMessage = 'Read-only firmware evidence mode: Off (default), Inventory, RecoveryAssessment, Compare, or VerifyLifecycle.')]
     [ValidateSet('Off', 'Inventory', 'RecoveryAssessment', 'Compare', 'VerifyLifecycle')]
     [string] $NvramMode = 'Off',
+
+    # A-001 (docs/spec-amendment-001.md): request guarded deletion of Device Link
+    # and FORCED_NETWORK_FLAG firmware variables. Requires BOTH -AuthorizeFirmwareDelete
+    # and -FirmwareDeleteScope naming the exact variables. -KitchenSink never supplies
+    # either authority switch. Execution is NOT implemented in this build: the run is
+    # refused after validation, and no firmware is read or written.
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
+    [switch] $DeleteDeviceLinkFirmware,
+
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
+    [switch] $AuthorizeFirmwareDelete,
+
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
+    [string[]] $FirmwareDeleteScope,
 
     # -KitchenSink meta-switch: one flag enables every non-mutually-exclusive
     # explicit opt-in (operator directive, 19th increment): the reversible
@@ -10455,6 +10473,34 @@ function Write-StateMarker {
     Write-JsonFileAtomic -Path $script:StatePath -Json ($marker | ConvertTo-Json -Depth 8)
 }
 
+# A-001 section 2: the only firmware variables that may be named for deletion.
+# Any other name, a case variant, or an empty list is refused.
+$script:FirmwareDeleteAllowList = @(
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkId' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' }
+)
+
+function Resolve-FirmwareDeleteScope {
+    # Returns the exact allow-list entries named by -Names. Throws on any unknown,
+    # duplicate or empty request so that nothing is partially selected.
+    param([string[]] $Names)
+    $requested = @($Names | Where-Object { $_ -ne $null })
+    if ($requested.Count -eq 0) { throw 'Refused: -FirmwareDeleteScope is empty.' }
+    $resolved = @()
+    $seen = @{}
+    foreach ($n in $requested) {
+        $hit = @($script:FirmwareDeleteAllowList | Where-Object { $_.Name -ceq $n })
+        if ($hit.Count -ne 1) { throw ('Refused: firmware variable not in the A-001 allow-list: ' + $n) }
+        if ($seen.ContainsKey($n)) { throw ('Refused: duplicate firmware variable in -FirmwareDeleteScope: ' + $n) }
+        $seen[$n] = $true
+        $resolved += $hit[0]
+    }
+    return , $resolved
+}
+
 function Initialize-NvramApi {
     # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
     # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
@@ -11894,6 +11940,14 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstBootPayload')) { $StageFirstBootPayload = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Inventory' }
         Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, NvramMode=Inventory (read-only v8.0.0 assessment; destructive firmware modes removed per SAFE-03; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+    }
+    if ($DeleteDeviceLinkFirmware) {
+        # A-001 section 3, authority and scope only. Every refusal happens before any
+        # firmware access, and the execution step is not part of this build.
+        if (-not $AuthorizeFirmwareDelete) { throw 'Refused: -DeleteDeviceLinkFirmware requires -AuthorizeFirmwareDelete. -KitchenSink does not supply it.' }
+        if (-not $FirmwareDeleteScope) { throw 'Refused: -DeleteDeviceLinkFirmware requires -FirmwareDeleteScope naming the exact variables.' }
+        $null = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope
+        throw 'Refused: firmware-variable deletion execution is not implemented in this build (A-001 section 3 preconditions pending). Authority and scope were validated; no firmware was read or written.'
     }
     Write-StatusLog 'WIM-Servicer-2.0.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
