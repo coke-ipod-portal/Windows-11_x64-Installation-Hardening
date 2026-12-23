@@ -43,7 +43,7 @@ written inside that file, not against the product, so they are not counted here.
 | CleanupFailure | source only | test_ws1_format_validation.py (WS1 keeps a mount DISM still lists), test_servicing_transaction.py |
 | IncorrectIndex | product | WS2.Approval.Tests.ps1 (plan from another index) |
 | ExportedIndexChanged | none |  |
-| UnsupportedBuild | none | there is no build gate |
+| UnsupportedBuild | none | the build is recorded and warned about, not gated; no test uses an older build |
 | RuntimeWindowUnavailable | none |  |
 | RuntimeStepInterrupted | product | FirstBootPayload.Tests.ps1 |
 | RuntimeMarkerCorrupt | product | FirstBootPayload.Tests.ps1 |
@@ -65,7 +65,7 @@ written inside that file, not against the product, so they are not counted here.
 | EmptyMandatoryGatePopulation | repository | test_release_status.py |
 | UnsupportedFirmwareAccess | partial | FirstBootPayload.Tests.ps1 (error-code mapping only) |
 
-## Firmware (46): 19 product, 10 partial, 2 source only, 1 repository, 14 none
+## Firmware (46): 21 product, 11 partial, 2 source only, 1 repository, 11 none
 
 | Fixture | Coverage | Where or why |
 |---|---|---|
@@ -99,7 +99,7 @@ written inside that file, not against the product, so they are not counted here.
 | FirmwareSnapshotWrongDevice | product | SnapshotComparison.Tests.ps1 |
 | FirmwareSnapshotIncomplete | partial | SnapshotComparison.Tests.ps1 (unreadable variables only; there is no incomplete status) |
 | FirmwareObservationStale | product | SnapshotComparison.Tests.ps1 |
-| FirmwareCoverageRegression | none | the comparison never reports it |
+| FirmwareCoverageRegression | product | SnapshotComparison.Tests.ps1 (a variable the current snapshot never queried is CoverageChanged) |
 | UnexpectedProtectedStateChange | partial | SnapshotComparison.Tests.ps1 (not specific to protected variables) |
 | AdministrativeRemovalPending | product | FirstBootPayload.Tests.ps1 |
 | AdministrativeRemovalUnverified | product | FirstBootPayload.Tests.ps1 |
@@ -109,9 +109,9 @@ written inside that file, not against the product, so they are not counted here.
 | PostRestartStateChanged | none |  |
 | PostColdBootStateChanged | none |  |
 | BootEntryUnexpectedChange | partial | SnapshotComparison.Tests.ps1 (not specific to boot entries) |
-| RecoverySupportUnavailable | none | recovery assessment is static |
-| RecoveryEvidenceMissing | none | recovery assessment is static |
-| RecoveryReportedButUnverified | none | recovery assessment is static |
-| RecoveryVerifiedWithinScope | none | recovery assessment is static |
+| RecoverySupportUnavailable | partial | FirstBootPayload.Tests.ps1 (no automated restoration is claimed; no variable without a supported method) |
+| RecoveryEvidenceMissing | product | FirstBootPayload.Tests.ps1 (no inventory in the run: RecoveryNotEstablished, no records) |
+| RecoveryReportedButUnverified | none | nothing accepts a recovery report; every record says NotVerified |
+| RecoveryVerifiedWithinScope | none | recovery is never verified |
 | FirmwareWriteRefused | source only | test_nvram_coverage.py: no write API is declared |
 | SecureBootModificationRefused | source only | test_nvram_coverage.py: no write API is declared |

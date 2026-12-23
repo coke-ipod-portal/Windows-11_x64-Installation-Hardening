@@ -526,3 +526,4 @@ PROBLEMS P1-P13 read in full at SELECT before any state mutation (P8 has 5 attem
 - battery: **1015 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; `git diff --check` clean.
 - not run: PowerShell locally (no runtime in this Linux sandbox — CI only); real Windows 11 media, boot, firmware, lab tenant.
 - not done: ntdll label note (a repository test forbids the name); `FBR-01.1-9` text not supplied.
+- after close-out: `tests/FIXTURES.md` kept pre-`51ab22f` reasons; corrected to 45 product, 14 partial, 7 source only, 9 repository, 18 none.

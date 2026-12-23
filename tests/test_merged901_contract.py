@@ -260,7 +260,7 @@ class Merged901ContractTests(unittest.TestCase):
 
     def test_memory_index_counts_reconstruct(self) -> None:
         """MEMORY_INDEX is a projection: counts reconstruct from the
-        preserved event files at the turn-47 watermark (196/19)."""
+        preserved event files at the turn-47 watermark (197/19)."""
         idx = load_json("state/MEMORY_INDEX.json")
         counts = idx["counts"]
 
@@ -270,7 +270,7 @@ class Merged901ContractTests(unittest.TestCase):
         self.assertEqual(counts["ledger_rows"], n_lines("state/LEDGER.jsonl"))
         self.assertEqual(counts["delta_rows"], n_lines("state/DELTA.jsonl"))
         self.assertEqual(counts["problems_rows"], n_lines("state/PROBLEMS.jsonl"))
-        self.assertEqual(counts["ledger_rows"], 196)
+        self.assertEqual(counts["ledger_rows"], 197)
         self.assertEqual(counts["delta_rows"], 19)
         with self.assertRaises(AssertionError):
             self.assertEqual(counts["ledger_rows"] + 1, n_lines("state/LEDGER.jsonl"))

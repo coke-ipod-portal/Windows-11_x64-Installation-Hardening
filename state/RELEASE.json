@@ -475,7 +475,7 @@
       "Applicability": "True",
       "Mandatory": true,
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
-      "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep with conflicting-evidence records, WS2 approval chain (offline working copy only; one commit per reviewed plan), snapshot comparison with reappearance and coverage changes, per-variable recovery records, offline image metadata, delivery records. Not complete: 21 of 93 fixture families have no test and 13 only a partial one; 11 of 20 DELIVER-01 records are partial; two optimizer evolve checks fail",
+      "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep with conflicting-evidence records, WS2 approval chain (offline working copy only; one commit per reviewed plan), snapshot comparison with reappearance and coverage changes, per-variable recovery records, offline image metadata, delivery records. Not complete: 18 of 93 fixture families have no test and 14 only a partial one; 11 of 20 DELIVER-01 records are partial; two optimizer evolve checks fail",
       "Outcome": "FAIL",
       "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
       "VerifierIdentity": "engineering-agent-review",

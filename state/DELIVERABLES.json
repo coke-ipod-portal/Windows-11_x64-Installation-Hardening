@@ -239,7 +239,7 @@
       ],
       "Version": "2.0.0",
       "ContentIdentity": {
-        "sha256": "09bbfe63e76d2806a7581f83bf025cde814e119f800a47370e7c53e7c59051ae",
+        "sha256": "2d4af3275a7cc4f7999794126e8f1ff671f1281b09c406ba880a7f34910293c3",
         "files": 83
       },
       "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
@@ -259,7 +259,7 @@
       ],
       "CurrentStatus": "Partial",
       "Limitations": [
-        "21 of 93 required fixture families have no test and 13 are only partly covered (tests/FIXTURES.md).",
+        "18 of 93 required fixture families have no test and 14 are only partly covered (tests/FIXTURES.md).",
         "Two of the optimizer evolve checks fail."
       ],
       "DeliveryInterface": "file in the Git repository, delivered by merging the pull request into main",
@@ -284,7 +284,7 @@
       ],
       "Version": "2.0.0",
       "ContentIdentity": {
-        "sha256": "391694190851379ff2aa34936e10803c2e12e7ac4dc917c93da62782af0beaa1",
+        "sha256": "72cd9905d780d0f6614c09722aceafa82c88319bdca4730f5bd867013ad576e6",
         "files": 8
       },
       "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
@@ -457,7 +457,7 @@
       ],
       "Version": "2.0.0",
       "ContentIdentity": {
-        "sha256": "bfd12260d4ded937cb86dc74d7ef0dd1217464cbd61f62b8e5ff69225250614a",
+        "sha256": "efc4dff0066a8c386fa07f0d4d6d109e6be2ff54133f11026f9d1d7c2f57c505",
         "files": 2
       },
       "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",
@@ -641,7 +641,7 @@
       ],
       "Version": "2.0.0",
       "ContentIdentity": {
-        "sha256": "b769c0274edf4a1f1c5d8f47e00e6ca90ef218bb4cfcbe0eb3d583d46ef5a0ce",
+        "sha256": "e0d0a3069d61089a4103ba97dc7476c204cd823338ef1ad4162415068e120447",
         "files": 2
       },
       "ImplementationIdentity": "sha256:95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6",

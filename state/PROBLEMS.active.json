@@ -1,7 +1,7 @@
 {
   "SchemaVersion": "problems-active/1",
   "ProjectionVersion": "1.0",
-  "ProjectionIdentity": "22254E2B81110DFEE3A047DDD7F31EF7BF27E48902659CC725F100AEA069F829",
+  "ProjectionIdentity": "7A988952887E03DEF4E480543924C1C6E27BD483AEF720C28681FD5631990A50",
   "SourceEventWatermark": 13,
   "next_id": "P14",
   "carried_from": "state/PROBLEMS.jsonl",
@@ -114,6 +114,34 @@
           },
           "evidence_label": "VERIFIED-LOCAL",
           "enforcement": "test",
+          "superseded_by": null
+        },
+        {
+          "round": 47,
+          "accepted": true,
+          "change": "Corrected the stale coverage rows and every count quoted from them.",
+          "files": [
+            "tests/FIXTURES.md",
+            "state/RELEASE.json",
+            "state/DELIVERABLES.json",
+            "state/STATE.md"
+          ],
+          "rationale": "Tests landed with a feature while the coverage map kept the old reasons.",
+          "scope": "state",
+          "predicted": [
+            "counts quoted in the gate and delivery records match the map"
+          ],
+          "observed": {
+            "fixed": [
+              "FIXTURE-MAP-STALE-47-2026-12-23"
+            ],
+            "missed": [],
+            "passed": 1,
+            "total": 1,
+            "excerpt": "state/LEDGER.jsonl row: FIXTURE-MAP-STALE-47-2026-12-23"
+          },
+          "evidence_label": "VERIFIED-LOCAL",
+          "enforcement": "none (review; no test reads the map)",
           "superseded_by": null
         }
       ],
