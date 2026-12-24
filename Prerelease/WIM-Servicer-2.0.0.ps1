@@ -12262,7 +12262,7 @@ try {
         }
     }
     Write-StatusLog "Catalogue rows requiring a write before first boot: $($script:CatalogueRowsRequiringBeforeFirstBoot). Every row carries an R7 runtime-validation gate; readback proves bytes, not enforced behaviour." -Level Warning
-    if ($Backup) { Write-StatusLog "Planned backup: $ImageFile.bak (copy of the source image, next to it)" }
+    if ($Backup) { Write-StatusLog "Planned backup: $plannedImage.bak" }
     Write-StatusLog 'Policy registry writes are not GPOs and may be ignored or overridden. Review README and catalog; restore the WIM backup to undo a commit.' -Level Warning
     if ($WhatIfPreference) {
         if ($EnableUnverifiedWpbtValue) {
@@ -12375,8 +12375,8 @@ try {
     if (-not $Discard -and -not $Backup) {
         throw 'A commit-capable run requires -Backup. The servicing target will be modified; use -Backup to create and hash-verify a non-overwriting .bak copy, or use -Discard for a non-committing run.'
     }
-    if ($Backup -and (Test-Path -LiteralPath "$ImageFile.bak")) {
-        throw "Backup destination already exists: '$ImageFile.bak'. Refusing before creating a working copy, log, or manifest; move or preserve the existing backup."
+    if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak")) {
+        throw "Backup destination already exists: '$plannedImage.bak'. Refusing before creating a working copy, log, or manifest; select a new servicing target or preserve the existing backup."
     }
     if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) {
         $sourceBytes = (Get-Item -LiteralPath $script:SourceImageFile -Force -ErrorAction Stop).Length

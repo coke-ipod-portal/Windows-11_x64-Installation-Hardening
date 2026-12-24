@@ -36,7 +36,7 @@ Nothing in this folder has been run on Windows. The repository's Windows PowerSh
    ```powershell
    .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
    ```
-3. **Commit, default options only.** A commit requires `-Backup`. The script copies the source image to `<source image>.bak` (next to it), refuses if that file already exists, and checks the copy's SHA-256 against the source. Run this only after steps 1 and 2 are clean.
+3. **Commit, default options only.** A commit requires `-Backup`. The script creates the working copy first, then writes `<working copy>.bak` (a copy of the working copy, hash-checked before any mount). It refuses before creating anything if that `.bak` already exists. Run this only after steps 1 and 2 are clean.
    ```powershell
    .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test2.wim -Backup
    ```

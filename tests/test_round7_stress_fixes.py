@@ -22,11 +22,17 @@ class Round7StressFixContract(unittest.TestCase):
         reads = [m.start() for m in re.finditer(r"\$script:AuditMode", MAIN_TEXT)]
         self.assertEqual(reads, [], "main flow must not read $script:AuditMode")
 
-    def test_backup_precheck_checks_the_path_the_copy_writes(self):
-        # The copy is written to "$ImageFile.bak"; the pre-check must test the same path.
-        self.assertIn('Test-Path -LiteralPath "$ImageFile.bak"', MAIN_TEXT)
-        self.assertIn('[System.IO.File]::Copy($ImageFile, $backupPath, $false)', MAIN_TEXT)
-        self.assertNotIn('Test-Path -LiteralPath "$plannedImage.bak"', MAIN_TEXT)
+    def test_backup_precheck_matches_the_working_copy_backup_path(self):
+        # Contract (CI run 51480482883 proved it): $ImageFile is reassigned to the working copy
+        # before the backup block, so "$ImageFile.bak" is "<working copy>.bak". The pre-check
+        # must test that same path, "$plannedImage.bak" (plannedImage = working copy).
+        self.assertIn("$plannedImage = $script:WorkingCopyPathResolved", MAIN_TEXT)
+        reassign = MAIN_TEXT.find("$ImageFile = $script:WorkingCopyPathResolved")
+        backup = MAIN_TEXT.find('$backupPath = "$ImageFile.bak"')
+        precheck = MAIN_TEXT.find('if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak"))')
+        self.assertTrue(0 < reassign < backup, "working copy must be the backup source before the copy")
+        self.assertGreater(precheck, 0)
+        self.assertLess(precheck, MAIN_TEXT.find("$backupPath = \"$ImageFile.bak\""), "pre-check must run before any backup write")
 
     def test_phase_with_no_output_cannot_report_success(self):
         self.assertIn("if ($phaseOutput.Count -eq 0) { throw", MAIN_TEXT)
@@ -62,7 +68,7 @@ class PrereleaseKitContract(unittest.TestCase):
     def test_kit_readme_states_unexecuted_and_names_the_backup_path(self):
         text = (self.KIT / "README.md").read_text(encoding="utf-8")
         self.assertIn("UNEXECUTED", text)
-        self.assertIn("<source image>.bak", text)
+        self.assertIn("<working copy>.bak", text)
 
 
 if __name__ == "__main__":

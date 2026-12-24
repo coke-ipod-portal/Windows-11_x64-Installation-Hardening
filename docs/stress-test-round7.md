@@ -18,7 +18,7 @@ Scope: a two-layer stress review of `WIM-Servicer-2.0.0.ps1`, then the Prereleas
 | 3 | Medium | The NVRAM privilege enabled for the firmware path was never released. | Dispatch wrapped in `try`/`finally { Disable-NvramPrivilege }`. |
 | 4 | Medium | `-AuthorizeFirmwareDelete` or `-FirmwareDeleteScope` without `-DeleteDeviceLinkFirmware` was silently ignored. | Refused (unless `-KitchenSink`, which arms the component). |
 | 5 | High (fail-open) | `$phaseOutput[-1]` on an empty WS2 phase output cast to `0`, which reads as success and allows a commit. | Empty output now throws (fail closed). |
-| 6 | High (backup) | The backup pre-check tested `"$plannedImage.bak"` (next to the working copy), but the copy is written to `"$ImageFile.bak"` (next to the source). A pre-existing source backup passed the check, then failed inside `File.Copy`, with a misleading message. | Pre-check, WhatIf message and copy now all use `"$ImageFile.bak"`. Two source-contract pins updated. |
+| 6 | None (reverted) | Suspected backup-path mismatch: pre-check tests `<working copy>.bak`, copy writes `"$ImageFile.bak"`. Re-reading showed `$ImageFile` is reassigned to the working copy before the backup block, so the original pair is correct. My change to the source `.bak` broke the preview-discard collision test (CI run 51480482883). Reverted; test pins corrected to the real contract. | Reverted to the original lines. |
 | 7 | Info (preview) | `-WhatIf` gave no sign that the firmware component would run. | WhatIf preview line added. The component is not executed under `-WhatIf`. |
 
 ## Checked and found sound (static)
