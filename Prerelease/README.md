@@ -18,6 +18,9 @@ Tests, optimizer, documentation and CI are not included.
 
 - `Invoke-NativeCommand` clears `$global:LASTEXITCODE` before each native call (round 9, R-1), so a process that fails to start cannot inherit a stale exit code. **Its runtime effect on Windows PowerShell 5.1 is UNEXECUTED**; the Windows CI parse and analyzer jobs only confirm the file parses and passes analysis.
 
+- The PowerShell-host and Administrator refusal messages named an old function. They now name `WIM-Servicer-2.0.0.ps1`. No behaviour change.
+- The repository CI job `prerelease-kit` runs the README steps from a copy of this folder under Windows PowerShell 5.1, against a synthetic image that is not Windows. It is CI evidence for the kit's file layout and refusal paths. It is **not** evidence from hardware.
+
 ## Status: UNEXECUTED on hardware
 
 Nothing in this folder has been run on Windows. The repository's Windows PowerShell 5.1 parse and Pester checks run only in CI, and CI does not mount images, load hives, write registry values, change firmware, or boot a machine. Treat every result from this kit as a new observation, and record it as one.

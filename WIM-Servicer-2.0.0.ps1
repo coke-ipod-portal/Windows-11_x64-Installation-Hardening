@@ -683,7 +683,7 @@ function Assert-WindowsHost {
     }
 
     if (-not $windowsHost) {
-        throw 'Microsoft Windows is required to run Disable-WpbtExecution (DISM.exe and reg.exe are Windows-only).'
+        throw 'Microsoft Windows is required to run WIM-Servicer-2.0.0.ps1 (DISM.exe and reg.exe are Windows-only).'
     }
 }
 
@@ -693,7 +693,7 @@ function Assert-Administrator {
 
     $principal = [System.Security.Principal.WindowsPrincipal][System.Security.Principal.WindowsIdentity]::GetCurrent()
     if (-not $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Elevated (Administrator) permissions are required to run Disable-WpbtExecution. Start PowerShell with "Run as administrator".'
+        throw 'Elevated (Administrator) permissions are required to run WIM-Servicer-2.0.0.ps1. Start PowerShell with "Run as administrator".'
     }
 }
 
