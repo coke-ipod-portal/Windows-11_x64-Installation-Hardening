@@ -55,7 +55,12 @@ function Get-ChildOutcome {
     $inFile = Join-Path $root 'empty-stdin.txt'
     if (-not (Test-Path -LiteralPath $inFile)) { [System.IO.File]::WriteAllText($inFile, '') }
     # RedirectStandardInput from an empty file: any prompt reads EOF instead of hanging.
-    $proc = Start-Process -FilePath $Exe -ArgumentList $ChildArgs -Wait -PassThru -NoNewWindow `
+    # Windows PowerShell 5.1 Start-Process joins -ArgumentList items with spaces and does NOT
+    # quote them, so a value with a space (for example /Name:Kit Smoke Fixture) would split.
+    $quoted = @(foreach ($a in $ChildArgs) {
+            if ($a -match '\s' -and -not $a.StartsWith('"')) { '"' + $a + '"' } else { $a }
+        })
+    $proc = Start-Process -FilePath $Exe -ArgumentList $quoted -Wait -PassThru -NoNewWindow `
         -RedirectStandardOutput $outFile -RedirectStandardError $errFile -RedirectStandardInput $inFile
     $text = ''
     foreach ($f in @($outFile, $errFile)) {
@@ -86,7 +91,10 @@ try {
     $null = New-Item -ItemType Directory -Path (Join-Path $src 'Windows\System32') -Force
     [System.IO.File]::WriteAllText((Join-Path $src 'Windows\System32\marker.txt'), 'synthetic fixture')
     $capture = Get-ChildOutcome -Exe $dism -ChildArgs @('/English', '/Capture-Image', "/ImageFile:$wim", "/CaptureDir:$src", '/Name:Kit Smoke Fixture', '/Compress:fast', '/CheckIntegrity')
-    Assert-True ($capture.ExitCode -eq 0 -and (Test-Path -LiteralPath $wim -PathType Leaf)) 'synthetic fixture WIM captured by DISM'
+    if ($capture.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $wim -PathType Leaf)) {
+        throw ('KIT SMOKE FAILED: DISM capture exit ' + $capture.ExitCode + '; output: ' + $capture.Output)
+    }
+    $results.Add('PASS: synthetic fixture WIM captured by DISM')
     $sourceHash = Get-Sha256 -Path $wim
 
     # Step 0: PowerShell 7 must be refused. Only when pwsh is installed on the runner.
