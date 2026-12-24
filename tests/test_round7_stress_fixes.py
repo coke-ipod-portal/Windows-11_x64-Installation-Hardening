@@ -34,6 +34,10 @@ class Round7StressFixContract(unittest.TestCase):
         self.assertGreater(precheck, 0)
         self.assertLess(precheck, MAIN_TEXT.find("$backupPath = \"$ImageFile.bak\""), "pre-check must run before any backup write")
 
+    def test_scope_is_validated_in_the_authority_gate_before_any_preflight(self):
+        gate = PRODUCT[PRODUCT.find("if ($DeleteDeviceLinkFirmware) {"):PRODUCT.find("Write-StatusLog 'WIM-Servicer-2.0.0.ps1 offline WIM servicing starting.'")]
+        self.assertIn("$null = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope", gate)
+
     def test_phase_with_no_output_cannot_report_success(self):
         self.assertIn("if ($phaseOutput.Count -eq 0) { throw", MAIN_TEXT)
 
@@ -73,3 +77,24 @@ class PrereleaseKitContract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SwitchMatrixContract(unittest.TestCase):
+    MATRIX = (ROOT / "tests" / "switch-matrix-powershell51.ps1").read_text(encoding="utf-8")
+    WORKFLOW = (ROOT / ".github" / "workflows" / "windows-powershell51-parse.yml").read_text(encoding="utf-8")
+
+    def test_matrix_is_run_by_the_parse_job_preview_step(self):
+        self.assertIn(r".\tests\switch-matrix-powershell51.ps1", self.WORKFLOW)
+
+    def test_matrix_is_whatif_only_and_names_the_authority_without_scope_case(self):
+        self.assertIn("-WhatIf", self.MATRIX)
+        self.assertIn("kitchen:authority-without-scope", self.MATRIX)
+
+    def test_matrix_reads_switches_from_parameter_metadata_not_a_hand_list(self):
+        self.assertIn("Get-Command -Name $scriptPath", self.MATRIX)
+        self.assertIn("ParameterType -eq [System.Management.Automation.SwitchParameter]", self.MATRIX)
+
+    def test_matrix_asserts_no_firmware_read_and_no_tree_change(self):
+        self.assertIn("A-001 pre-state", self.MATRIX)
+        self.assertIn("Get-MatrixTreeSnapshot", self.MATRIX)
+        self.assertIn("Get-FileHash", self.MATRIX)

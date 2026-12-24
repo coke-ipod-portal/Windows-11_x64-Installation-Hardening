@@ -12098,6 +12098,11 @@ try {
         }
         elseif (-not $AuthorizeFirmwareDelete) { throw 'Refused: -DeleteDeviceLinkFirmware requires -AuthorizeFirmwareDelete. -KitchenSink does not supply it.' }
         elseif (-not $FirmwareDeleteScope) { throw 'Refused: -DeleteDeviceLinkFirmware requires -FirmwareDeleteScope naming the exact variables.' }
+        else {
+            # Pure check (no I/O): an unknown, duplicate or mis-cased name refuses here, so -WhatIf
+            # and a real run agree before any preflight or write.
+            $null = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope
+        }
     }
     Write-StatusLog 'WIM-Servicer-2.0.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
