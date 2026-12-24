@@ -9150,6 +9150,7 @@ function Invoke-WS2ImageTransaction {
         }
         $phaseOutput = @(Invoke-WS2OfflineRemediation -BoundParameters $phaseParameters -Transaction $handle @phaseParameters)
         if ($phaseOutput.Count -gt 1) { $phaseOutput[0..($phaseOutput.Count - 2)] | Out-Host }
+        if ($phaseOutput.Count -eq 0) { throw "WS2 $phase phase returned no exit code; refusing to treat the phase as successful." }
         $phaseExit = [int]$phaseOutput[-1]
 
         Dismount-OfflineHive -HiveName $script:SoftwareHiveName -Confirm:$false | Out-Host
@@ -12025,6 +12026,13 @@ if ($MyInvocation.InvocationName -ne '.') {
     }
 try {
     if ([string]::IsNullOrEmpty($ImageFile)) { throw 'ImageFile is required when invoking offline servicing.' }
+    # A-001: the authority switches mean something only with the delete component, or with
+    # -KitchenSink (which arms it). Refuse an orphaned authority so no operator believes a
+    # delete was armed when it was silently ignored. Checked before any expansion, on the
+    # explicit switch alone.
+    if ((-not $DeleteDeviceLinkFirmware) -and (-not $KitchenSink) -and ($AuthorizeFirmwareDelete -or ($null -ne $FirmwareDeleteScope -and @($FirmwareDeleteScope | Where-Object { $_ }).Count -gt 0))) {
+        throw 'Refused: -AuthorizeFirmwareDelete and -FirmwareDeleteScope require -DeleteDeviceLinkFirmware (or -KitchenSink with both authority switches). Nothing was changed.'
+    }
     # -KitchenSink expansion (OfflineImage set only): enable every
     # non-mutually-exclusive explicit opt-in, unverified option, and
     # destructive-write capability in one flag (19th-increment operator
@@ -12090,12 +12098,6 @@ try {
         }
         elseif (-not $AuthorizeFirmwareDelete) { throw 'Refused: -DeleteDeviceLinkFirmware requires -AuthorizeFirmwareDelete. -KitchenSink does not supply it.' }
         elseif (-not $FirmwareDeleteScope) { throw 'Refused: -DeleteDeviceLinkFirmware requires -FirmwareDeleteScope naming the exact variables.' }
-    }
-    if ($DeleteDeviceLinkFirmware) {
-        if ($script:AuditMode) { throw 'Refused: -DeleteDeviceLinkFirmware writes firmware and cannot run with -Audit.' }
-        # No @() here: the resolver returns the list with the comma operator, and @() would nest it one level deeper.
-        $script:FirmwareDeleteTargets = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope
-        $null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets
     }
     Write-StatusLog 'WIM-Servicer-2.0.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
@@ -12260,7 +12262,7 @@ try {
         }
     }
     Write-StatusLog "Catalogue rows requiring a write before first boot: $($script:CatalogueRowsRequiringBeforeFirstBoot). Every row carries an R7 runtime-validation gate; readback proves bytes, not enforced behaviour." -Level Warning
-    if ($Backup) { Write-StatusLog "Planned backup: $plannedImage.bak" }
+    if ($Backup) { Write-StatusLog "Planned backup: $ImageFile.bak (copy of the source image, next to it)" }
     Write-StatusLog 'Policy registry writes are not GPOs and may be ignored or overridden. Review README and catalog; restore the WIM backup to undo a commit.' -Level Warning
     if ($WhatIfPreference) {
         if ($EnableUnverifiedWpbtValue) {
@@ -12357,6 +12359,7 @@ try {
         if ($ExportCompressedCopy) {
             Write-StatusLog 'Would export the committed servicing result to a sibling *-compressed.wim (DISM /Export-Image /Compress:Max /CheckIntegrity) with SHA-256 report after commit; opt-in, not executed under -WhatIf.' -Level Warning
         }
+        if ($DeleteDeviceLinkFirmware) { Write-StatusLog 'Would run the A-001 firmware component (delete the named Device Link / FORCED_NETWORK_FLAG UEFI variables after a read-only pre-check). Not executed under -WhatIf.' -Level Warning }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
     }
@@ -12372,8 +12375,8 @@ try {
     if (-not $Discard -and -not $Backup) {
         throw 'A commit-capable run requires -Backup. The servicing target will be modified; use -Backup to create and hash-verify a non-overwriting .bak copy, or use -Discard for a non-committing run.'
     }
-    if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak")) {
-        throw "Backup destination already exists: '$plannedImage.bak'. Refusing before creating a working copy, log, or manifest; select a new servicing target or preserve the existing backup."
+    if ($Backup -and (Test-Path -LiteralPath "$ImageFile.bak")) {
+        throw "Backup destination already exists: '$ImageFile.bak'. Refusing before creating a working copy, log, or manifest; move or preserve the existing backup."
     }
     if (-not [string]::IsNullOrEmpty($script:WorkingCopyPathResolved)) {
         $sourceBytes = (Get-Item -LiteralPath $script:SourceImageFile -Force -ErrorAction Stop).Length
@@ -12393,6 +12396,16 @@ try {
     if (-not $PSCmdlet.ShouldProcess("source '$ImageFile'; target '$plannedImage' (index $resolvedIndex)", $operation)) {
         Write-StatusLog 'Operation declined; no script changes made. DISM may have written image-info diagnostic logs.' -Level Warning
         return
+    }
+    # A-001: the firmware component runs only after the operator accepted this run's
+    # confirmation and every image and catalogue preflight above has passed, so a refused
+    # image or catalogue never leaves firmware already changed. Its own refusals still run
+    # first, inside Invoke-FirmwareVariableDeletion. The NVRAM privilege is released on every path.
+    if ($DeleteDeviceLinkFirmware) {
+        # No @() here: the resolver returns the list with the comma operator, and @() would nest it one level deeper.
+        $script:FirmwareDeleteTargets = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope
+        try { $null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets }
+        finally { Disable-NvramPrivilege }
     }
     # Choose a unique mount path in memory and refuse a stale DISM mount before
     # creating any log, manifest, working copy, backup, or directory.

@@ -241,7 +241,7 @@ class FormatValidationSourceContract(unittest.TestCase):
         )
 
     def test_existing_backup_refused_before_any_output_creation(self):
-        guard = 'if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak"))'
+        guard = 'if ($Backup -and (Test-Path -LiteralPath "$ImageFile.bak"))'
         self.assertIn(guard, self.text)
         main = self.text[self.text.index("\n# Main\n"):]  # WS1 flow; WS2 has its own.
         guard_pos = main.index(guard)
@@ -256,11 +256,11 @@ class FormatValidationSourceContract(unittest.TestCase):
 
     def test_existing_backup_guard_negative_control(self):
         mutated = self.text.replace(
-            'if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak"))',
+            'if ($Backup -and (Test-Path -LiteralPath "$ImageFile.bak"))',
             'if ($Backup -and $false)',
             1,
         )
-        self.assertNotIn('if ($Backup -and (Test-Path -LiteralPath "$plannedImage.bak"))', mutated)
+        self.assertNotIn('if ($Backup -and (Test-Path -LiteralPath "$ImageFile.bak"))', mutated)
 
     def test_script_help_describes_working_copy_and_uses_current_filename(self):
         self.assertIn("A commit requires -WorkingCopyPath naming a new WIM destination", self.text)

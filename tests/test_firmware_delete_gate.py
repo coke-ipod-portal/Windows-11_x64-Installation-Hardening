@@ -79,11 +79,35 @@ class FirmwareDeleteGateContract(unittest.TestCase):
         gate = PRODUCT[start:end]
         self.assertIn("-AuthorizeFirmwareDelete", gate)
         self.assertIn("-FirmwareDeleteScope", gate)
-        self.assertIn("Resolve-FirmwareDeleteScope", gate)
-        self.assertIn("Invoke-FirmwareVariableDeletion -Targets", gate)
-        self.assertIn("$script:AuditMode", gate)  # never a write under -Audit
+        # The authority gate only decides; the write is dispatched later, after image preflight.
+        self.assertNotIn("Invoke-FirmwareVariableDeletion", gate)
         for forbidden in ("SetFirmwareEnvironmentVariable", "GetFirmwareEnvironmentVariable", "Mount-", "Remove-"):
             self.assertNotIn(forbidden, gate)
+
+    def test_firmware_write_dispatch_follows_operator_confirmation_and_releases_privilege(self):
+        # Regression (round 7): the dispatch used to sit in the authority gate and read $script:AuditMode,
+        # which is defined only inside the payload template, so every real run threw under StrictMode.
+        self.assertNotIn("$script:AuditMode", PRODUCT[PRODUCT.find("if ($DeleteDeviceLinkFirmware) {"):PRODUCT.find("if ($DeleteDeviceLinkFirmware) {") + 800])
+        self.assertNotIn("if ($script:AuditMode) { throw 'Refused: -DeleteDeviceLinkFirmware", PRODUCT)
+        dispatch = PRODUCT.find("$null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets")
+        confirm = PRODUCT.find("if (-not $PSCmdlet.ShouldProcess(\"source '$ImageFile'")
+        mount = PRODUCT.find("# Choose a unique mount path in memory")
+        self.assertGreater(dispatch, 0)
+        self.assertIn("Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope", PRODUCT[dispatch - 300:dispatch])
+        self.assertGreater(dispatch, confirm, "firmware write must follow operator confirmation")
+        self.assertLess(dispatch, mount, "firmware write must precede the mount, after every preflight")
+        self.assertIn("finally { Disable-NvramPrivilege }", PRODUCT[dispatch - 200:dispatch + 200])
+
+    def test_orphan_authority_switches_are_refused_not_ignored(self):
+        self.assertIn("require -DeleteDeviceLinkFirmware", PRODUCT)
+        refusal = PRODUCT.find("require -DeleteDeviceLinkFirmware (or -KitchenSink")
+        self.assertGreater(refusal, 0)
+        self.assertIn("(-not $KitchenSink)", PRODUCT[refusal - 400:refusal])
+
+    def test_phase_exit_code_fails_closed_on_empty_output(self):
+        self.assertIn("returned no exit code; refusing to treat the phase as successful", PRODUCT)
+        guard = PRODUCT.find("returned no exit code; refusing")
+        self.assertLess(guard, PRODUCT.find("$phaseExit = [int]$phaseOutput[-1]"))
 
     def test_kitchen_sink_includes_component_but_never_supplies_authority(self):
         start = PRODUCT.find("if ($KitchenSink) {")

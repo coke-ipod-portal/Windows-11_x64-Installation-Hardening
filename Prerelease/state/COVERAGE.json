@@ -1,0 +1,350 @@
+{
+  "schema": "coverage/1",
+  "registry": {
+    "path": "catalog/classes.json",
+    "sha256": "AC12C34E3E6D8255E3543945CDDEE5192F8B55D42BE4AFA252C1ABD794A3DF4B",
+    "schema": "classes/1",
+    "rows": 37
+  },
+  "run": {
+    "executed": false,
+    "reason": "no enumeration run exists: this environment cannot mount or service an image (gate:human). Zero-member findings are never recorded without executed locators and queries; every class below therefore carries status not-enumerable with a named reason instead of a member count.",
+    "evidence": "state/PLATFORM.md capability probe; tools/resume_brief.py intake 2026-12-19",
+    "recorded_utc": "2026-12-19T00:00:00Z"
+  },
+  "classes": [
+    {
+      "Id": "C01",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C01 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C02",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C02 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C03",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C03 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C04",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C04 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C05",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C05 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C06",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C06 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C07",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C07 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C08",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C08 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C09",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C09 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C10",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C10 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C11",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C11 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C12",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C12 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C13",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C13 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C14",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C14 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C15",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C15 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C16",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C16 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C17",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C17 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C18",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C18 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C19",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C19 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C20",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C20 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C21",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C21 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C22",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C22 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C23",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C23 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C24",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C24 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C25",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C25 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C26",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C26 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C27",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C27 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C28",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C28 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C29",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C29 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C30",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C30 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C31",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C31 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C32",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C32 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C33",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C33 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C34",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C34 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C35",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C35 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim CLASS-REGISTRY-SCHEMA-115",
+      "residual": null
+    },
+    {
+      "Id": "C36",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): no Windows host, DISM or mounted image exists in this environment, so no enumeration query for this class has executed against a real image; locators and enumeration methods are defined in catalog/classes.json and are unexecuted here",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "locators+queries defined at catalog/classes.json#C36 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim V8-C36-LOCATORS-001",
+      "residual": null
+    },
+    {
+      "Id": "C37",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): the endpoint UEFI variable is observable only on an elevated UEFI host; no such run exists in this environment. Locator and deletion semantics are defined in catalog/classes.json#C37 and are UNEXECUTED here. No Microsoft primary source for FORCED_NETWORK_FLAG; real-hardware deletion and OOBE behaviour unverified.",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "catalog/classes.json#C37; docs/spec-amendment-001.md; claim A001-FORCEDNET-LOCATOR (UNVERIFIED); not executed in this environment",
+      "residual": null
+    }
+  ]
+}
