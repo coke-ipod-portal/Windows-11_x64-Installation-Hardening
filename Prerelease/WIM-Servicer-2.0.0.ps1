@@ -821,6 +821,9 @@ function Invoke-NativeCommand {
         # Capture native stderr (F8): merge into the success stream and tee to a temp file so
         # DISM/reg diagnostics survive into the failure exception; host display is preserved.
         $nativeStderrPath = Join-Path $env:TEMP ('wim-servicer-native-' + [guid]::NewGuid().ToString('N') + '.log')
+        # R-1 (round 9): clear the global exit code so a process that fails to start cannot
+        # leave a stale value from an earlier native call; the null guard below then fires.
+        $global:LASTEXITCODE = $null
         & $FilePath @ArgumentList 2>&1 | Tee-Object -FilePath $nativeStderrPath
         $code = $LASTEXITCODE
     }
