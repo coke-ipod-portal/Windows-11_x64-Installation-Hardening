@@ -229,7 +229,7 @@ class TestV8InvariantsAndAuditZeroWrite(unittest.TestCase):
 
     def test_deep_spec_schemas_rules_classes_goals_signoff(self):
         cls = json.loads((ROOT / "catalog" / "classes.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(cls["classes"]), 36)
+        self.assertEqual(len(cls["classes"]), 37)
         for row in cls["classes"]:
             self.assertIn("AbsenceRequirements", row)
             self.assertIn("RecoveryMethod", row)

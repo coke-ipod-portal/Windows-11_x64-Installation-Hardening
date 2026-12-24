@@ -135,6 +135,31 @@
       ],
       "FrozenAtUtc": "2026-12-23T05:54:53Z",
       "Isolation": "IndependentCI"
+    },
+    {
+      "EvaluatorId": "EVAL-CI-WIN51-4",
+      "Version": "4",
+      "Supersedes": "EVAL-CI-WIN51-3",
+      "ChangeClass": [
+        "ImplementationOnly"
+      ],
+      "Purpose": "Windows PowerShell 5.1 checks in CI (adds tests/FirmwareDeleteGate.Tests.ps1 to the Pester list)",
+      "RequirementIds": [
+        "MERGED-R20"
+      ],
+      "Path": ".github/workflows/windows-powershell51-parse.yml",
+      "Sha256": "D8126856546E0B4BABE7D05F31DDBC2755916A8EE7A48647802283F0A0568129",
+      "ImplementationIdentity": "D8126856546E0B4BABE7D05F31DDBC2755916A8EE7A48647802283F0A0568129",
+      "FixtureIdentity": "tests/",
+      "PopulationIdentity": "synthetic fixtures",
+      "Scope": "R1/R2/R4/R5/R5b on windows-latest + ubuntu-latest",
+      "ExpectedBehavior": "All five jobs succeed",
+      "AcceptanceThreshold": "no failure",
+      "KnownLimitations": [
+        "Windows Server runner and a synthetic WIM; no Windows 11 media, boot or firmware."
+      ],
+      "FrozenAtUtc": "2026-12-23T22:21:34Z",
+      "Isolation": "IndependentCI"
     }
   ]
 }

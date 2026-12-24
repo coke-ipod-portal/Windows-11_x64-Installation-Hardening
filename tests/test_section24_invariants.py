@@ -388,7 +388,7 @@ class Invariant3ClassMatrixCoverage(unittest.TestCase):
             assert_ids_present(mutated, registry_ids(), "mutated goal matrix")
 
     def test_negative_control_unknown_class_is_detected(self):
-        text = WS2_MATRIX.read_text(encoding="utf-8") + "\n| C37 | invented | nowhere |\n"
+        text = WS2_MATRIX.read_text(encoding="utf-8") + "\n| C38 | invented | nowhere |\n"
         with self.assertRaises(AssertionError):
             assert_no_unknown_tokens(text, registry_ids(), "mutated ws2 matrix")
 

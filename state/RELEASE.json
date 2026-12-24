@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-2.0.0.ps1",
     "version": "2.0.0",
-    "sha256": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6"
+    "sha256": "387A4FC13034BBB54C88ED2DC931BAFC95B06A329D7C4729F5C0223144AB67C8"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -12,8 +12,8 @@
   "harness_identity": "1.0.0-v8-adopted",
   "registry_identity": {
     "path": "catalog/classes.json",
-    "sha256": "8A715BE07F5D9DF800B8BB68FC598E8F2FE54F3453BD394C9B48747F7767BE4B",
-    "count": 36
+    "sha256": "AC12C34E3E6D8255E3543945CDDEE5192F8B55D42BE4AFA252C1ABD794A3DF4B",
+    "count": 37
   },
   "catalogue_identity": {
     "path": "WIM-Servicer-Catalogue.json",
@@ -31,7 +31,7 @@
     "ci_b646482": "run-51261590345-5/5-success"
   },
   "fixture_population_identity": "tests/discover+tests/test_v8_firmware_contract.py",
-  "status": "PARTIALLY_VERIFIED",
+  "status": "IMPLEMENTED_UNEXECUTED",
   "goals": [
     "G1",
     "G2",
@@ -426,15 +426,15 @@
       "Mandatory": true,
       "ExpectedCondition": "All portable validators pass",
       "ObservedCondition": "CI jobs state and portable-tests passed on commit b646482",
-      "Outcome": "PASS",
+      "Outcome": "STALE",
       "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
         "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345"
       ],
       "CheckedAtUtc": "2026-12-23T06:08:10Z",
-      "Freshness": "current",
-      "Blocker": ""
+      "Freshness": "stale",
+      "Blocker": "Re-execution on the current artifact pending"
     },
     {
       "GateId": "GATE-WINDOWS-CI",
@@ -453,15 +453,15 @@
       "Mandatory": true,
       "ExpectedCondition": "Windows PowerShell 5.1 parse, PSScriptAnalyzer, Pester, preview and hive checks pass on synthetic fixtures",
       "ObservedCondition": "CI jobs parse, analyzer-pwsh and r5b passed on commit b646482: parser checks, PSScriptAnalyzer, Pester 142/142, preview, WS2 CLI smoke, synthetic-WIM end-to-end and the regipy hive check; no real image or boot",
-      "Outcome": "PASS",
+      "Outcome": "STALE",
       "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
       "VerifierIdentity": "github-actions",
       "EvidenceReferences": [
         "https://github.com/coke-ipod-portal/Windows-11_x64-Installation-Hardening/actions/runs/51261590345"
       ],
       "CheckedAtUtc": "2026-12-23T06:08:10Z",
-      "Freshness": "current",
-      "Blocker": ""
+      "Freshness": "stale",
+      "Blocker": "Re-execution on the current artifact pending"
     },
     {
       "GateId": "GATE-ENGINEERING-SCOPE",
@@ -477,7 +477,7 @@
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
       "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep with conflicting-evidence records, WS2 approval chain (offline working copy only; one commit per reviewed plan), snapshot comparison with reappearance and coverage changes, per-variable recovery records, offline image metadata, delivery records. Not complete: 18 of 93 fixture families have no test and 14 only a partial one; 11 of 20 DELIVER-01 records are partial; two optimizer evolve checks fail",
       "Outcome": "FAIL",
-      "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
+      "ArtifactIdentity": "387A4FC13034BBB54C88ED2DC931BAFC95B06A329D7C4729F5C0223144AB67C8",
       "VerifierIdentity": "engineering-agent-review",
       "EvidenceReferences": [
         "tests/FIXTURES.md",
@@ -502,7 +502,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "95CE39FAE3381C2C004D3DF8D2BB5E3001154F3792B5CDD007E5F162C4550CB6",
+      "ArtifactIdentity": "387A4FC13034BBB54C88ED2DC931BAFC95B06A329D7C4729F5C0223144AB67C8",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"

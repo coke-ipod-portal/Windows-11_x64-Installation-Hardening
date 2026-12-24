@@ -1,7 +1,7 @@
 # STATE
 
 ## Current slice
-- Branch: `arena/379b926c-windows-11-x64-installation-ha` (base `346a53a`; **PR #38 OPEN**, operator merge only).
+- Branch: `arena/379b926c-windows-11-x64-installation-ha` (base `346a53a`; **PR #40 OPEN**, operator merge only; PRs #38 and #39 merged).
 - Active slice: `V200-SERVICING-001`, second round (Turn 47; plan posted in chat and approved with "go"; `state/INTENT.json` unchanged from turn 46; `DELTA CHG-0019`; turn-47 `LEDGER` rows).
 - Product: `WIM-Servicer-2.0.0.ps1`, version 2.0.0. PromptVersion `9.0.1` (merged) recorded in `state/ENVIRONMENT.json`.
 - Delivered this turn: one commit per reviewed Plan; corrected firmware claims in docs; conflicting-attribution evidence; NVRAM reappearance, coverage changes and per-variable recovery records; offline image metadata (recorded, warns outside x64 client 22000+); WS2 refusal tests; `actions/checkout` v7.0.1; `state/DELIVERABLES.json` and `state/DISTRIBUTION.json`.

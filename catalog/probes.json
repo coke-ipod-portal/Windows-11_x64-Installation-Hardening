@@ -174,7 +174,7 @@
       {"Locator": "Windows\\System32\\spool\\drivers", "Probes": [{"Kind": "Files", "Path": "Windows\\System32\\spool\\drivers", "Depth": 6}]}
     ]},
     {"Id": "C32", "Locators": [
-      {"Locator": "UEFI namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}: DeviceLinkId, DeviceLinkJwtCompressed, DeviceLinkJwtLastWrite, DeviceLinkCreationTimeUtc (endpoint NVRAM only)", "Gap": "UEFI NVRAM is not part of image bytes, so offline servicing cannot observe it"}
+      {"Locator": "UEFI namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}: DeviceLinkId, DeviceLinkJwtCompressed, DeviceLinkJwtLastWrite, DeviceLinkCreationTimeUtc, DeviceLinkBlob, DeviceLinkUtc (endpoint NVRAM only; DeviceLinkBlob and DeviceLinkUtc UNVERIFIED)", "Gap": "UEFI NVRAM is not part of image bytes, so offline servicing cannot observe it"}
     ]},
     {"Id": "C33", "Locators": [
       {"Locator": "UEFI namespace {D41C8C24-3F5E-4EF4-8FDD-073E1866CD01} (UEFISettingsCurrent, DfciSettingsCurrent)", "Gap": "UEFI NVRAM is not part of image bytes, so offline servicing cannot observe it"},
@@ -197,6 +197,9 @@
       {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\WindowsUpdate", "Data": ["UseWUServer", "WUServer", "WUStatusServer", "TargetReleaseVersion", "TargetReleaseVersionInfo", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays", "NoAutoUpdate", "AUOptions", "DODownloadMode"], "RedactData": ["WUServer", "WUStatusServer"]}]},
       {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "Data": ["UseWUServer", "WUServer", "WUStatusServer", "TargetReleaseVersion", "TargetReleaseVersionInfo", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays", "NoAutoUpdate", "AUOptions", "DODownloadMode"]}]},
       {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\DeliveryOptimization", "Data": ["UseWUServer", "WUServer", "WUStatusServer", "TargetReleaseVersion", "TargetReleaseVersionInfo", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays", "NoAutoUpdate", "AUOptions", "DODownloadMode"]}]}
+    ]}
+    ,{"Id": "C37", "Locators": [
+      {"Locator": "UEFI namespace {616e2ea6-af89-7eb3-f2ef-4e47368a657b}: FORCED_NETWORK_FLAG (endpoint NVRAM only)", "Gap": "endpoint NVRAM only; the offline sweep cannot read it. Presence is read only by the A-001 pre-read on an elevated UEFI endpoint (docs/spec-amendment-001.md)."}
     ]}
   ]
 }

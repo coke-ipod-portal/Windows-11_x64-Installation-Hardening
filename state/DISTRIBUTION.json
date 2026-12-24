@@ -9,12 +9,12 @@
     {
       "path": "README.md",
       "bytes": 127634,
-      "sha256": "04d8c8c998bc3d57aa0752e5753d49e5250223650b1f4cc2cb94bf3766e7b5cc"
+      "sha256": "392e4d07c00aa5c39e182929be097e3f43c59acf37470158222f89d5c89b83b4"
     },
     {
       "path": "WIM-Servicer-2.0.0.ps1",
-      "bytes": 1011318,
-      "sha256": "95ce39fae3381c2c004d3df8d2bb5e3001154f3792b5cdd007e5f162c4550cb6"
+      "bytes": 1026090,
+      "sha256": "387a4fc13034bbb54c88ed2dc931bafc95b06a329d7c4729f5c0223144ab67c8"
     },
     {
       "path": "WIM-Servicer-Catalogue.json",
@@ -28,8 +28,8 @@
     },
     {
       "path": "catalog/classes.json",
-      "bytes": 134301,
-      "sha256": "8a715be07f5d9df800b8bb68fc598e8f2fe54f3453bd394c9b48747f7767be4b"
+      "bytes": 138670,
+      "sha256": "ac12c34e3e6d8255e3543945cddee5192f8b55d42be4afa252c1abd794a3df4b"
     },
     {
       "path": "catalog/firmware.json",
@@ -38,8 +38,8 @@
     },
     {
       "path": "catalog/probes.json",
-      "bytes": 31568,
-      "sha256": "802a53f3998985e42364993fe706754dfd4af23bca5c307febd288460b4c1e08"
+      "bytes": 31970,
+      "sha256": "171ff4d8de9c4bbcf9329f9ee5c67f7ff78fd0b96a98decdd2c4d469fa3b487c"
     },
     {
       "path": "docs/CHECKLIST.md",
@@ -63,8 +63,8 @@
     },
     {
       "path": "docs/research-and-coverage-matrix.md",
-      "bytes": 69117,
-      "sha256": "df72340ac8bbf785a67fe478fbf2db0baa32dc7ce7d1f26908553813e5c123e0"
+      "bytes": 69377,
+      "sha256": "cdb88eb1abf0d6aba9ed1725df96add20f0ad83c46e2e6e5c28584c3d058a27e"
     },
     {
       "path": "docs/residual-risk.md",
@@ -73,8 +73,8 @@
     },
     {
       "path": "docs/ws2-artifact-matrix.md",
-      "bytes": 45018,
-      "sha256": "11de6eb47cfac73d60ed85f5407f6b750ae2aedb82086be634a09c827cad4111"
+      "bytes": 45186,
+      "sha256": "4d53fe9ad691a6bb3f5f9755bd977f748f80f265dd5907e634d433b0d6c741d3"
     },
     {
       "path": "schemas/actions.schema.json",

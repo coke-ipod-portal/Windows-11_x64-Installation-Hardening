@@ -2,9 +2,9 @@
   "schema": "coverage/1",
   "registry": {
     "path": "catalog/classes.json",
-    "sha256": "8A715BE07F5D9DF800B8BB68FC598E8F2FE54F3453BD394C9B48747F7767BE4B",
+    "sha256": "AC12C34E3E6D8255E3543945CDDEE5192F8B55D42BE4AFA252C1ABD794A3DF4B",
     "schema": "classes/1",
-    "rows": 36
+    "rows": 37
   },
   "run": {
     "executed": false,
@@ -335,6 +335,15 @@
       "member_count": null,
       "disposition_counts": {},
       "evidence": "locators+queries defined at catalog/classes.json#C36 but not executed; capability probe in state/PLATFORM.md (no powershell.exe/pwsh/DISM); claim V8-C36-LOCATORS-001",
+      "residual": null
+    },
+    {
+      "Id": "C37",
+      "status": "not-enumerable",
+      "reason": "no-run (gate:human): the endpoint UEFI variable is observable only on an elevated UEFI host; no such run exists in this environment. Locator and deletion semantics are defined in catalog/classes.json#C37 and are UNEXECUTED here. No Microsoft primary source for FORCED_NETWORK_FLAG; real-hardware deletion and OOBE behaviour unverified.",
+      "member_count": null,
+      "disposition_counts": {},
+      "evidence": "catalog/classes.json#C37; docs/spec-amendment-001.md; claim A001-FORCEDNET-LOCATOR (UNVERIFIED); not executed in this environment",
       "residual": null
     }
   ]

@@ -2416,7 +2416,7 @@
       "Id": "C32",
       "Name": "Device-association firmware state",
       "Locators": [
-        "UEFI namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}: DeviceLinkId, DeviceLinkJwtCompressed, DeviceLinkJwtLastWrite, DeviceLinkCreationTimeUtc (endpoint NVRAM only)"
+        "UEFI namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}: DeviceLinkId, DeviceLinkJwtCompressed, DeviceLinkJwtLastWrite, DeviceLinkCreationTimeUtc, DeviceLinkBlob, DeviceLinkUtc (endpoint NVRAM only; DeviceLinkBlob and DeviceLinkUtc UNVERIFIED)"
       ],
       "Enumeration": "Endpoint NVRAM only (never image bytes): read-only supported provider metadata/presence check (-NvramMode Inventory; DeviceLinkJwtCompressed strictly AuthenticationMaterial/DoNotCollect per DATA-01/FW-09). Undocumented NtEnumerateSystemEnvironmentValuesEx removed; absence unprovable without full-store enumeration.",
       "LinkagePredicate": "Variable presence in verified Device Link namespace {B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}; payload bytes are never dumped or exported.",
@@ -2433,12 +2433,13 @@
         "locator": "NVRAM-DEVICELINK-002",
         "disposition": "APDP-ASSOC-PERSIST-009"
       },
-      "SkipHow": "Default -NvramMode Off performs zero firmware queries. Read-only assessment requires -NvramMode Inventory|RecoveryAssessment|Compare|VerifyLifecycle. Direct firmware deletion is prohibited (SAFE-03); removal routes through Tier C administrative release (FW-16).",
+      "SkipHow": "Default -NvramMode Off performs zero firmware queries. Read-only assessment requires -NvramMode Inventory|RecoveryAssessment|Compare|VerifyLifecycle. Guarded deletion of the Device Link variables is available only through -DeleteDeviceLinkFirmware with both -AuthorizeFirmwareDelete and -FirmwareDeleteScope (docs/spec-amendment-001.md section 3; Tier B, opt-in). Without both switches, -KitchenSink skips the component. Otherwise the removal routes through Tier C administrative release (FW-16).",
       "Limitations": [
         "NVRAM belongs to the endpoint hardware/firmware environment; offline image bytes never prove physical NVRAM state (I42).",
         "DeviceLinkJwtCompressed is AuthenticationMaterial and strictly DoNotCollect (DATA-01, FW-09, I45).",
-        "Removal requires authorized Tier C organization/MDM administrative release followed by -NvramMode VerifyLifecycle; local observation never removes the server-side record or cloud assignment.",
-        "Device association requires TPM 2.0 and is unsupported on VMs (APDP-ASSOC-PERSIST-009)."
+        "Removal of the server-side record or cloud assignment requires an authorized Tier C organization/MDM administrative release. Local A-001 deletion clears only the endpoint firmware variables and never removes the server-side record; recovery is administrative re-association.",
+        "Device association requires TPM 2.0 and is unsupported on VMs (APDP-ASSOC-PERSIST-009).",
+        "A-001 deletion requires elevation, UEFI, no live MDM enrolment, a pre-read, a single delete per variable and a read-back; any refusal changes nothing."
       ],
       "Description": "Device-association firmware state: offline/runtime defensive assessment class (C32).",
       "Goals": [
@@ -2804,6 +2805,83 @@
       "ActionEligibility": "RequiresApprovedPlanEnvelope",
       "VerificationMethod": "Offline hive/file readback in W1 plus authorized runtime verification in W2/W3 where applicable; CI fixtures validate contracts only.",
       "RecoveryMethod": "Restore from untouched source image or verified working-copy backup; inspect backups before discarding."
+    },
+    {
+      "Id": "C37",
+      "Name": "OOBE network-requirement firmware flag (FORCED_NETWORK_FLAG)",
+      "Locators": [
+        "UEFI namespace {616e2ea6-af89-7eb3-f2ef-4e47368a657b}: FORCED_NETWORK_FLAG (endpoint NVRAM only)"
+      ],
+      "Enumeration": "Endpoint NVRAM only (never image bytes): read-only presence and size check through the pre-read of the A-001 delete path. Value bytes are never collected, dumped, logged or stored. No Microsoft primary source for the name, namespace or semantics: UNVERIFIED.",
+      "LinkagePredicate": "Variable presence in namespace {616e2ea6-af89-7eb3-f2ef-4e47368a657b} with the name FORCED_NETWORK_FLAG; the value is never recorded.",
+      "HistoricalDisposition": "Tier B, opt-in",
+      "Disposition": "remove",
+      "Tier": "B",
+      "Window": "W2",
+      "SafetyClass": "functional",
+      "Evidence": {
+        "locator": "UNVERIFIED",
+        "disposition": "UNVERIFIED"
+      },
+      "ClaimsId": {
+        "locator": "A001-FORCEDNET-LOCATOR",
+        "disposition": "A001-FORCEDNET-DISPOSITION"
+      },
+      "SkipHow": "Omitted unless -DeleteDeviceLinkFirmware is given with both -AuthorizeFirmwareDelete and -FirmwareDeleteScope naming FORCED_NETWORK_FLAG. -KitchenSink skips it without both switches.",
+      "Limitations": [
+        "The name, namespace and semantics have no Microsoft primary source; they rest on community sources and Linux efivarfs listings. UNVERIFIED.",
+        "The flag's absence after deletion is not verified on real hardware. Recovery is the TenantLockdown/RequireNetworkInOOBE MDM policy set to true again (Microsoft TenantLockdown CSP).",
+        "Deletion requires elevation, UEFI, no live MDM enrolment, a pre-read, a single delete and a read-back (docs/spec-amendment-001.md section 3)."
+      ],
+      "Description": "OOBE network-requirement firmware flag: guarded-deletion class added by A-001 (docs/spec-amendment-001.md). Presence and deletion only; the value is never recorded.",
+      "Goals": [
+        "G2",
+        "G3",
+        "G7",
+        "G8"
+      ],
+      "CapabilityIds": [
+        "CAP-WS2-ASSESSMENT",
+        "CAP-FW-READONLY",
+        "CAP-TIER-C-RELEASE"
+      ],
+      "EnumerationMethods": [
+        "Endpoint NVRAM only (never image bytes): pre-read of the A-001 delete path (presence, size, attributes, SHA-256). Value bytes are never collected."
+      ],
+      "CoverageBoundary": "Declared locator only; offline image bytes cannot prove live firmware state.",
+      "LinkagePredicates": [
+        "Variable presence in namespace {616e2ea6-af89-7eb3-f2ef-4e47368a657b} named FORCED_NETWORK_FLAG; the value is never recorded."
+      ],
+      "OptIn": true,
+      "ProtectedComponent": true,
+      "Dependencies": [
+        "RuntimeWindows",
+        "AuthorizedReadOnlyProvider"
+      ],
+      "ClaimsIds": [
+        "locator",
+        "disposition"
+      ],
+      "LocatorClaimsIds": [
+        "locator"
+      ],
+      "AttributionClaimsIds": [
+        "locator"
+      ],
+      "DispositionClaimsIds": [
+        "locator"
+      ],
+      "VerificationClaimsIds": [
+        "locator"
+      ],
+      "RecoveryClaimsIds": [
+        "locator"
+      ],
+      "ApplicabilityPredicate": "Applicable on UEFI endpoints; offline WIM cannot prove the flag is present.",
+      "AbsenceRequirements": "Absence is proven only by a successful pre-read or read-back on the endpoint; an unreadable variable never proves absence.",
+      "ActionEligibility": "RequiresApprovedPlanEnvelope",
+      "VerificationMethod": "Pre-read and post-read of the single variable on the endpoint; real-hardware validation is R7 human-gated and UNEXECUTED.",
+      "RecoveryMethod": "Re-set the TenantLockdown/RequireNetworkInOOBE MDM policy to true (Tier C administrative action); no local restore of the value."
     }
   ]
 }

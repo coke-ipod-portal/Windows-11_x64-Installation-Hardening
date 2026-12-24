@@ -6,7 +6,7 @@ Checks:
 - Exact 39 general fixture families (section 19.3) and 46 mandatory firmware fixture
   families (section 19.4) represented;
 - Key section 24.7-24.8 invariants I01..I60 (version agreement, single production file,
-  C01-C36, zero open release markers, §14.4 zero-write -Audit, SAFE-03 read-only
+  C01-C37, zero open release markers, §14.4 zero-write -Audit, SAFE-03 read-only
   firmware surface, UEFI 2.10 namespace/attribute/error contracts, DoNotCollect exclusion,
   RELEASE.json schema 4.0 / prompt 9.0.x, status derived from gates);
 - Active-doc sweep confirming retired V5 destructive modes are not presented as active.
@@ -113,10 +113,10 @@ def validate_all(root: Path = ROOT) -> list[str]:
         elif name != "PROBLEMS.archive.jsonl" and fp.stat().st_size == 0:
             errors.append(f"MEM-01: empty state/{name}")
 
-    # I03: C01-C36
+    # I03: C01-C37
     cls_data = json.loads((root / "catalog" / "classes.json").read_text(encoding="utf-8"))
     ids = [c["Id"] for c in cls_data["classes"]]
-    if ids != [f"C{i:02d}" for i in range(1, 37)]:
+    if ids != [f"C{i:02d}" for i in range(1, 38)]:
         errors.append(f"I03: unexpected class IDs count={len(ids)}")
 
     # I11 / I13: zero unresolved markers in CHECKLIST.md / MARKERS.json (ignore inline backtick doc example)
@@ -181,7 +181,7 @@ def validate_all(root: Path = ROOT) -> list[str]:
         if "lifecycle-verification.json" not in lc_body or "-not $script:AuditMode" not in lc_body:
             errors.append("§15.19/§14.4: Invoke-NvramLifecycleVerifyStep must emit lifecycle-verification.json gated by -not $script:AuditMode")
 
-    # Section 9.2: all 36 component classes carry all 29 required fields
+    # Section 9.2: all 37 component classes carry all 29 required fields
     cls_doc = json.loads((root / "catalog" / "classes.json").read_text(encoding="utf-8"))
     req_cls_fields = (
         "Id", "Name", "Description", "Goals", "CapabilityIds", "Locators",
@@ -192,8 +192,8 @@ def validate_all(root: Path = ROOT) -> list[str]:
         "SkipHow", "Limitations", "ApplicabilityPredicate", "AbsenceRequirements",
         "ActionEligibility", "VerificationMethod", "RecoveryMethod",
     )
-    if len(cls_doc.get("classes", [])) != 36:
-        errors.append("§9.2/I03: expected 36 component classes C01-C36")
+    if len(cls_doc.get("classes", [])) != 37:
+        errors.append("§9.2/I03: expected 37 component classes C01-C37")
     for row in cls_doc.get("classes", []):
         missing_cf = [k for k in req_cls_fields if k not in row]
         if missing_cf:

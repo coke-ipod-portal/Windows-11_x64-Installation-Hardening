@@ -57,6 +57,7 @@ ENABLED = [
     "EnableUnverifiedWorkplaceJoinValue",
     "EnableUnsourcedCatalogueRows",
     "StageFirstBootPayload",
+    "DeleteDeviceLinkFirmware",  # A-001 component: skipped without both authority switches; KitchenSink never supplies them
 ]
 
 # The one string-valued expansion: destructive NVRAM mode, presence-guarded so

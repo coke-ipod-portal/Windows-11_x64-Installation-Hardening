@@ -31,9 +31,9 @@ from tools.validate_state import validate_problems
 # Pin the reviewed registry bytes. Any edit to catalog/classes.json must
 # re-pin here AND in state/COVERAGE.json (asserted below); an accidental
 # content drift fails both directions.
-EXPECTED_REGISTRY_SHA256 = "8A715BE07F5D9DF800B8BB68FC598E8F2FE54F3453BD394C9B48747F7767BE4B"
+EXPECTED_REGISTRY_SHA256 = "AC12C34E3E6D8255E3543945CDDEE5192F8B55D42BE4AFA252C1ABD794A3DF4B"
 EXPECTED_SCHEMA = "classes/1"
-EXPECTED_CLASS_IDS = [f"C{i:02d}" for i in range(1, 37)]
+EXPECTED_CLASS_IDS = [f"C{i:02d}" for i in range(1, 38)]  # C37: A-001 FORCED_NETWORK_FLAG (docs/spec-amendment-001.md)
 EXPECTED_VERSION = "2.0.0"
 
 DISPOSITIONS = {"remove", "set", "retain", "retain-unless-linked", "inventory-only"}

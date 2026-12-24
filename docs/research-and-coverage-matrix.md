@@ -34,7 +34,7 @@ from cited facts. Static code presence is not runtime behavior.
 ### Component-class registry cross-reference (G3, added 2026-12-19)
 
 The normative component-class list for G3 and every other goal is `catalog/classes.json`
-(schema `classes/1`, classes C01..C36): each row fixes `Id`, `Locators`, `Enumeration`,
+(schema `classes/1`, classes C01..C37): each row fixes `Id`, `Locators`, `Enumeration`,
 `LinkagePredicate`, `Disposition`, `Tier`, `Window`, `SafetyClass`, evidence labels and
 `ClaimsId` pointers that resolve into `state/CLAIMS.csv`. `state/COVERAGE.json` pins the
 registry SHA-256 and records that **every class is `not-enumerable` in this environment**
@@ -86,6 +86,7 @@ appear in this goal matrix):
 | C34 | Setup and workflow scripts | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
 | C35 | Work/school account residue | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
 | C36 | Update and maintenance | not-enumerable | no Windows enumeration run in this environment (`gate:human`); member counts and dispositions are claimed nowhere |
+| C37 | OOBE network-requirement firmware flag (FORCED_NETWORK_FLAG) | not-enumerable | no Windows enumeration run in this environment (`gate:human`); name and namespace UNVERIFIED (community sources only); member counts and dispositions are claimed nowhere |
 
 ## Nested WS1/WS2 applicability crosswalk
 

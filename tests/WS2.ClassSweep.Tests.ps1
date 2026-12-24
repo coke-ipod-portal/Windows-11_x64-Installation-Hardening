@@ -138,9 +138,9 @@ Describe 'Offline class sweep' {
         Remove-Variable -Name SweepRegistry, SweepBroken, SweepKeyExists -Scope Global -ErrorAction SilentlyContinue
     }
 
-    It 'covers all 36 classes and keeps unobserved apart from zero' {
-        @($script:sweep.Coverage).Count | Should -Be 36
-        $script:sweep.Summary.RegisteredClasses | Should -Be 36
+    It 'covers all 37 classes and keeps unobserved apart from zero' {
+        @($script:sweep.Coverage).Count | Should -Be 37
+        $script:sweep.Summary.RegisteredClasses | Should -Be 37
         foreach ($id in @('C29', 'C32', 'C33')) {
             $script:byClass[$id].EnumerationStatus | Should -Be 'not-enumerable'
             $script:byClass[$id].MemberCount | Should -BeNullOrEmpty
