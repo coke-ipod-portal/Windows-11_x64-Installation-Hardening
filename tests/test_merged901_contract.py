@@ -270,7 +270,7 @@ class Merged901ContractTests(unittest.TestCase):
         self.assertEqual(counts["ledger_rows"], n_lines("state/LEDGER.jsonl"))
         self.assertEqual(counts["delta_rows"], n_lines("state/DELTA.jsonl"))
         self.assertEqual(counts["problems_rows"], n_lines("state/PROBLEMS.jsonl"))
-        self.assertEqual(counts["ledger_rows"], 197)
+        self.assertEqual(counts["ledger_rows"], 198)
         self.assertEqual(counts["delta_rows"], 19)
         with self.assertRaises(AssertionError):
             self.assertEqual(counts["ledger_rows"] + 1, n_lines("state/LEDGER.jsonl"))
