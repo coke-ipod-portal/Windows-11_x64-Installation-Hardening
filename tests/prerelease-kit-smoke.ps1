@@ -67,7 +67,8 @@ function Get-ChildOutcome {
         if (Test-Path -LiteralPath $f -PathType Leaf) { $text += [System.IO.File]::ReadAllText($f) + "`n" }
     }
     Write-Host ('--- child exit ' + $proc.ExitCode + ': ' + ($ChildArgs -join ' '))
-    return [pscustomobject]@{ ExitCode = [int]$proc.ExitCode; Output = $text }
+    $tail = if ($text.Length -gt 1200) { $text.Substring($text.Length - 1200) } else { $text }
+    return [pscustomobject]@{ ExitCode = [int]$proc.ExitCode; Output = $text; Tail = $tail }
 }
 
 function Get-Sha256 {
@@ -81,8 +82,8 @@ function Get-MountedPaths {
 }
 
 function Assert-True {
-    param([bool]$Condition, [string]$Message)
-    if (-not $Condition) { throw "KIT SMOKE FAILED: $Message" }
+    param([bool]$Condition, [string]$Message, [string]$Detail = '')
+    if (-not $Condition) { throw ("KIT SMOKE FAILED: $Message" + $(if ($Detail) { " || DETAIL: $Detail" } else { '' })) }
     $results.Add("PASS: $Message")
 }
 
@@ -102,7 +103,7 @@ try {
     if ($pwsh) {
         $ps7Wc = Join-Path $work 'ps7-refusal.wim'
         $ps7 = Get-ChildOutcome -Exe $pwsh.Source -ChildArgs @('-NoProfile', '-NonInteractive', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $ps7Wc, '-WhatIf')
-        Assert-True ($ps7.ExitCode -ne 0 -and $ps7.Output.Contains('Windows PowerShell 5.1 Desktop')) 'PowerShell 7 run is refused with the documented message'
+        Assert-True ($ps7.ExitCode -ne 0 -and $ps7.Output.Contains('Windows PowerShell 5.1 Desktop')) 'PowerShell 7 run is refused with the documented message' -Detail ('exit ' + $ps7.ExitCode + ': ' + $ps7.Tail)
         Assert-True (-not (Test-Path -LiteralPath $ps7Wc)) 'PowerShell 7 refusal creates no working copy'
     }
     else { $results.Add('SKIP: pwsh not installed; PowerShell 7 refusal not exercised') }
@@ -110,9 +111,9 @@ try {
     # Step 1: preview. Must succeed, read the KIT's own data files, and write nothing.
     $wc1 = Join-Path $work 'preview.wim'
     $preview = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $wc1, '-WhatIf')
-    Assert-True ($preview.ExitCode -eq 0) 'step 1 preview exits 0'
-    Assert-True ($preview.Output.Contains('WIM-Servicer-Catalogue.json') -and $preview.Output.Contains('classes.json')) 'step 1 reads the catalogue and class registry'
-    Assert-True ($preview.Output.Contains($kit) -or $preview.Output.Contains('Prerelease')) 'step 1 resolves data files inside the kit folder'
+    Assert-True ($preview.ExitCode -eq 0) 'step 1 preview exits 0' -Detail ('exit ' + $preview.ExitCode + ': ' + $preview.Tail)
+    Assert-True ($preview.Output.Contains('WIM-Servicer-Catalogue.json') -and $preview.Output.Contains('classes.json')) 'step 1 reads the catalogue and class registry' -Detail ('exit ' + $preview.ExitCode + ': ' + $preview.Tail)
+    Assert-True ($preview.Output.Contains($kit) -or $preview.Output.Contains('Prerelease')) 'step 1 resolves data files inside the kit folder' -Detail ('exit ' + $preview.ExitCode + ': ' + $preview.Tail)
     Assert-True (-not (Test-Path -LiteralPath $wc1)) 'step 1 preview creates no working copy'
     Assert-True ((Get-Sha256 -Path $wim) -eq $sourceHash) 'step 1 preview leaves the source WIM unchanged'
 
@@ -121,14 +122,14 @@ try {
     $mount2 = Join-Path $work 'mount-discard'
     $discard = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $wc2, '-MountDir', $mount2, '-Discard', '-Confirm:$false')
     Write-Host ('step 2 discard exit code: ' + $discard.ExitCode)
-    Assert-True ((Get-Sha256 -Path $wim) -eq $sourceHash) 'step 2 discard leaves the source WIM byte-identical'
+    Assert-True ((Get-Sha256 -Path $wim) -eq $sourceHash) 'step 2 discard leaves the source WIM byte-identical' -Detail ('exit ' + $discard.ExitCode + ': ' + $discard.Tail)
     Assert-True (-not (Test-Path -LiteralPath ($wc2 + '.bak'))) 'step 2 discard creates no .bak'
     if (Get-MountedPaths | Select-String -SimpleMatch $mount2) { $mountLeftovers += $mount2 }
 
     # Step 3: commit without -Backup must be refused before any working copy exists.
     $wc3 = Join-Path $work 'commit-nobackup.wim'
     $commit = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $wc3, '-Confirm:$false')
-    Assert-True ($commit.ExitCode -ne 0 -and $commit.Output.Contains('requires -Backup')) 'step 3 commit without -Backup is refused with the documented message'
+    Assert-True ($commit.ExitCode -ne 0 -and $commit.Output.Contains('requires -Backup')) 'step 3 commit without -Backup is refused with the documented message' -Detail ('exit ' + $commit.ExitCode + ': ' + $commit.Tail)
     Assert-True (-not (Test-Path -LiteralPath $wc3)) 'step 3 refusal creates no working copy'
 
     # Step 4: commit with -Backup on the synthetic image. Outcome not asserted; invariants are.
@@ -136,7 +137,7 @@ try {
     $mount4 = Join-Path $work 'mount-commit'
     $commit4 = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $wc4, '-MountDir', $mount4, '-Backup', '-Confirm:$false')
     Write-Host ('step 4 commit exit code (not asserted, synthetic image): ' + $commit4.ExitCode)
-    Assert-True ((Get-Sha256 -Path $wim) -eq $sourceHash) 'step 4 commit leaves the source WIM byte-identical'
+    Assert-True ((Get-Sha256 -Path $wim) -eq $sourceHash) 'step 4 commit leaves the source WIM byte-identical' -Detail ('exit ' + $commit4.ExitCode + ': ' + $commit4.Tail)
     if (Test-Path -LiteralPath ($wc4 + '.bak') -PathType Leaf) {
         Assert-True ((Get-Sha256 -Path ($wc4 + '.bak')) -eq $sourceHash) 'step 4 .bak matches the source hash'
     }
