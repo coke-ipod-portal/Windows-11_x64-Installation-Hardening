@@ -1,4 +1,4 @@
-# WIM-Servicer 2.0.0 — Prerelease 0 (physical Windows 11 test kit)
+# WIM-Servicer 2.0.0 — Prerelease 1 (physical Windows 11 test kit)
 
 This folder holds only the files the servicer reads at runtime. Keep the folder layout as it is: the script finds its data files relative to its own location.
 
@@ -13,6 +13,10 @@ This folder holds only the files the servicer reads at runtime. Keep the folder 
 | `state/COVERAGE.json` | Coverage record read when evidence is produced. |
 
 Tests, optimizer, documentation and CI are not included.
+
+## What changed since Prerelease 0
+
+- `Invoke-NativeCommand` clears `$global:LASTEXITCODE` before each native call (round 9, R-1), so a process that fails to start cannot inherit a stale exit code. **Its runtime effect on Windows PowerShell 5.1 is UNEXECUTED**; the Windows CI parse and analyzer jobs only confirm the file parses and passes analysis.
 
 ## Status: UNEXECUTED on hardware
 
@@ -48,7 +52,7 @@ Expect a confirmation prompt on each real run (`ConfirmImpact = High`). Read the
 - **Do not** use `-KitchenSink` on the first run. It turns on every opt-in at once.
 - **Do not** use `-DeleteDeviceLinkFirmware`, `-AuthorizeFirmwareDelete` or `-FirmwareDeleteScope`. They delete UEFI variables, which cannot be restored from the image. This path is UNEXECUTED and needs its own test plan.
 - **Do not** use `-NvramMode` on a machine you are not prepared to change. `Inventory` only reads, but it has not been run on hardware.
-- The OfflineRemediation phases (`-Phase`), the first-boot payload, the optional `-Remove*` groups and the post-setup kit are not part of Prerelease 0.
+- The OfflineRemediation phases (`-Phase`), the first-boot payload, the optional `-Remove*` groups and the post-setup kit are not part of Prerelease 1.
 
 ## What to record after each run
 
