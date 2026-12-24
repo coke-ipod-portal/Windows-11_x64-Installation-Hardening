@@ -35,7 +35,10 @@ Mature, with partial spec coverage (see round 8). Layout gaps closed in this rou
   "did not return an exit code" error): UNEXECUTED. Human/CI gate.
 - Pester run locally: UNEXECUTED (CI only).
 - PSScriptAnalyzer locally: UNEXECUTED (CI only).
-- Windows CI for the pushed commit: see the pull request run; not claimed here until it completes.
+- Windows CI on `dbecbb6` (push run `51512674203`, PR run `51512679734`): all five jobs passed
+  (parse, analyzer-pwsh, portable-tests, state, r5b). This shows the edited file parses and passes the
+  pinned analyzer. No test exercises the new failure-to-start path, so R-1's runtime effect is still
+  UNEXECUTED.
 - DISM/WIM mounting, offline hive edits, firmware observation, OOBE/first boot, reboots: UNEXECUTED,
   human gates (see `docs/CHECKLIST.md`).
 
