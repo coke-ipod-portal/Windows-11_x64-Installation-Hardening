@@ -1,4 +1,4 @@
-"""A-001 firmware-delete authority gate: source contracts (run on any host).
+"""A-001 firmware-delete gate and guarded write: source contracts (run on any host).
 
 These tests read the product text only. They never execute PowerShell and never
 touch firmware. Behavioural checks live in tests/FirmwareDeleteGate.Tests.ps1 (Windows CI).
@@ -25,6 +25,14 @@ def _allow_block():
     return m.group(1)
 
 
+def _fn(name):
+    """Body of a top-level function: from its header to the next top-level 'function ' line."""
+    start = PRODUCT.find("\nfunction " + name + " {")
+    assert start >= 0, name + " missing"
+    ends = [i for i in (PRODUCT.find("\nfunction ", start + 1), PRODUCT.find("\n# Main\n", start + 1)) if i > 0]
+    return PRODUCT[start:min(ends) if ends else len(PRODUCT)]
+
+
 class FirmwareDeleteGateContract(unittest.TestCase):
     def test_allow_list_is_exactly_the_five_a001_variables(self):
         block = _allow_block()
@@ -37,9 +45,7 @@ class FirmwareDeleteGateContract(unittest.TestCase):
         self.assertNotIn("DeviceLinkUtc", block)
 
     def test_resolver_is_exact_case_and_duplicate_safe(self):
-        m = re.search(r"function Resolve-FirmwareDeleteScope \{(.*?)\n\}\n", PRODUCT, re.S)
-        self.assertIsNotNone(m)
-        body = m.group(1)
+        body = _fn("Resolve-FirmwareDeleteScope")
         self.assertIn("-ceq", body)  # case-sensitive match
         self.assertIn("duplicate", body)
         self.assertIn("allow-list", body)
@@ -51,31 +57,97 @@ class FirmwareDeleteGateContract(unittest.TestCase):
         self.assertGreater(gate, 0)
         self.assertGreater(banner, gate, "authority gate must precede any servicing work")
 
-    def test_gate_refuses_without_authorize_and_scope_and_never_executes(self):
+    def test_gate_requires_both_switches_and_dispatches_only_through_the_validated_path(self):
         start = PRODUCT.find("if ($DeleteDeviceLinkFirmware) {")
         end = PRODUCT.find("Write-StatusLog 'WIM-Servicer-2.0.0.ps1 offline WIM servicing starting.'", start)
         gate = PRODUCT[start:end]
         self.assertIn("-AuthorizeFirmwareDelete", gate)
         self.assertIn("-FirmwareDeleteScope", gate)
         self.assertIn("Resolve-FirmwareDeleteScope", gate)
-        self.assertIn("throw 'Refused: firmware-variable deletion execution is not implemented", gate)
+        self.assertIn("Invoke-FirmwareVariableDeletion -Targets", gate)
+        self.assertIn("$script:AuditMode", gate)  # never a write under -Audit
         for forbidden in ("SetFirmwareEnvironmentVariable", "GetFirmwareEnvironmentVariable", "Mount-", "Remove-"):
             self.assertNotIn(forbidden, gate)
 
-    def test_kitchen_sink_never_supplies_delete_authority(self):
+    def test_kitchen_sink_includes_component_but_never_supplies_authority(self):
         start = PRODUCT.find("if ($KitchenSink) {")
         self.assertGreater(start, 0)
         end = PRODUCT.find("if ($DeleteDeviceLinkFirmware) {", start)
         self.assertGreater(end, start)
         window = PRODUCT[start:end]
-        for name in ("DeleteDeviceLinkFirmware", "AuthorizeFirmwareDelete", "FirmwareDeleteScope"):
+        self.assertIn("$DeleteDeviceLinkFirmware = $true", window)  # the component is part of KitchenSink
+        for name in ("AuthorizeFirmwareDelete", "FirmwareDeleteScope"):
             self.assertNotIn(name, window, f"-KitchenSink must not set {name}")
 
-    def test_no_native_firmware_write_in_product(self):
-        # A-001 authorises the write only once its execution step is built and tested;
-        # this slice adds no native call.
-        self.assertNotIn("SetFirmwareEnvironmentVariableEx(", PRODUCT)
+    def test_kitchen_sink_without_authority_is_skipped_not_fatal(self):
+        gate = PRODUCT[PRODUCT.find("if ($DeleteDeviceLinkFirmware) {"):]
+        self.assertIn("$script:FirmwareDeleteFromKitchenSink", gate)
+        self.assertIn("component is skipped", gate)
+        self.assertIn("$DeleteDeviceLinkFirmware = $false", gate)
+
+    def test_explicit_switch_without_authority_refuses(self):
+        gate = PRODUCT[PRODUCT.find("if ($DeleteDeviceLinkFirmware) {"):]
+        self.assertIn("throw 'Refused: -DeleteDeviceLinkFirmware requires -AuthorizeFirmwareDelete", gate)
+        self.assertIn("throw 'Refused: -DeleteDeviceLinkFirmware requires -FirmwareDeleteScope", gate)
+
+    def test_write_function_sits_outside_the_payload_template(self):
+        template_start = PRODUCT.find("$payloadTemplate = @'")
+        template_end = PRODUCT.find("\n'@", template_start)
+        fn = PRODUCT.find("\nfunction Invoke-FirmwareVariableDeletion {")
+        main = PRODUCT.find("\n# Main\n")
+        self.assertGreater(template_start, 0)
+        self.assertGreater(fn, template_end, "delete code must not be inside the emitted payload template")
+        self.assertGreater(main, fn)
+
+    def test_write_preconditions_are_present_in_order(self):
+        fn = _fn("Invoke-FirmwareVariableDeletion")
+        ordered = [
+            "IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)",  # 3.1 elevation
+            "Initialize-NvramApi",                                                     # 3.1 API
+            "Enable-NvramPrivilege",                                                   # 3.1 privilege
+            "Test-FirmwareUefiPresent",                                                # 3.2 UEFI
+            "Test-LiveMdmEnrollmentAbsent",                                            # 3.4 MDM
+            "Get-FirmwareVariableObservation -Guid",                                   # 3.5 pre-read
+            "-band [uint32]0x70",                                                      # 2 no auth/append/time-based
+            "ShouldProcess(",                                                          # 8 ShouldProcess before first write
+            "SetFirmwareEnvironmentVariableEx(",                                       # 6 delete
+            "Get-FirmwareVariableObservation -Guid $obs.Guid",                         # 7 read-back
+        ]
+        positions = [fn.find(token) for token in ordered]
+        for token, pos in zip(ordered, positions):
+            self.assertGreaterEqual(pos, 0, token)
+        self.assertEqual(positions, sorted(positions), "preconditions must run in A-001 order")
+
+    def test_delete_is_size_zero_with_masked_nonauthenticated_attributes(self):
+        fn = _fn("Invoke-FirmwareVariableDeletion")
+        self.assertIn("SetFirmwareEnvironmentVariableEx($obs.Name, $obs.Guid, $null, [uint32]0, $attrs)", fn)
+        self.assertIn("-band [uint32]0x7", fn)
+
+    def test_value_bytes_are_never_logged_or_returned(self):
+        block = _fn("Get-FirmwareVariableObservation") + _fn("Invoke-FirmwareVariableDeletion")
+        for banned in ("ToBase64String", "GetString(", "Write-StatusLog $buf", "return $buf"):
+            self.assertNotIn(banned, block)
+        self.assertIn("[Array]::Clear($buf", block)
+
+    def test_native_firmware_write_is_confined_to_the_two_a001_functions(self):
+        calls = [m.start() for m in re.finditer(r"SetFirmwareEnvironmentVariableEx\(", PRODUCT)]
+        self.assertEqual(len(calls), 2, "one DllImport declaration and one call are expected")
+        owners = {"Initialize-FirmwareDeleteApi", "Invoke-FirmwareVariableDeletion"}
+        for pos in calls:
+            head = PRODUCT.rfind("\nfunction ", 0, pos)
+            name = PRODUCT[head:PRODUCT.find(" {", head)].split()[-1]
+            self.assertIn(name, owners, f"native write found in {name}")
         self.assertNotIn("SetFirmwareEnvironmentVariable(", PRODUCT)
+
+    def test_read_only_api_block_is_unchanged_in_intent(self):
+        body = _fn("Initialize-NvramApi")
+        self.assertNotIn("SetFirmwareEnvironmentVariableEx(", body)
+        self.assertIn("GetFirmwareEnvironmentVariableEx", body)
+
+    def test_ws2_refuses_the_firmware_delete_switches(self):
+        body = _fn("Assert-NotWs1Parameters")
+        for name in ("DeleteDeviceLinkFirmware", "AuthorizeFirmwareDelete", "FirmwareDeleteScope"):
+            self.assertIn("'" + name + "'", body)
 
     def test_product_keeps_bom_and_has_help_for_new_switches(self):
         self.assertTrue(PRODUCT.startswith("\ufeff"))

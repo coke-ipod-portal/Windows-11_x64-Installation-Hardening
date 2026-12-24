@@ -137,7 +137,7 @@ class P2Security(unittest.TestCase):
             "EnableBiometricPolicy", "EnableRemoteManagementWinRM",
             "EnableNoAutoReboot", "EnableUnverifiedWpbtValue",
             "EnableUnverifiedWorkplaceJoinValue", "EnableUnsourcedCatalogueRows",
-            "StageFirstBootPayload",
+            "StageFirstBootPayload", "DeleteDeviceLinkFirmware",
             "DisableRemoteManagementServices",
             "SetOobeUnattendAnswers", "DisableEnrollmentTasks",
             "DisableMdmPlatformServices", "RemoveCompanyPortalAppx",

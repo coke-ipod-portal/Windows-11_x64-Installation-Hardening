@@ -1,7 +1,7 @@
 # Spec amendment A-001: guarded firmware-variable deletion
 
-Status: **proposed by the operator for review; not yet in force** until merged into the
-branch that carries this file. Session date: 2026-12-22. Authority: operator selections
+Status: **approved by the operator (round 6, "approved"); implemented on the working branch.**
+Execution on real firmware is UNEXECUTED (section 5). Session date: 2026-12-22. Authority: operator selections
 recorded in this session (scope: four Device Link variables plus `FORCED_NETWORK_FLAG`;
 authority form: command-line switch only; FBR-01 text not supplied, so this amendment is
 used instead).
@@ -70,6 +70,15 @@ authenticated-write attribute is refused.
 
 Without all eight conditions the operation does nothing and exits non-zero.
 
+## 3A. Implementation decisions (operator-approved, round 6)
+
+- **New class C37** for `FORCED_NETWORK_FLAG` (operator accepted a new class rather than nesting it under C32). C32 keeps its presence checks and now names the guarded delete.
+- **-KitchenSink includes the component.** `-DeleteDeviceLinkFirmware` is armed by `-KitchenSink`. KitchenSink never supplies `-AuthorizeFirmwareDelete` or `-FirmwareDeleteScope`. Without the authority switch, KitchenSink **skips** the component with a warning, and the rest of the run continues. An explicit `-DeleteDeviceLinkFirmware` without authority **refuses** with a non-zero exit. Supplying `-AuthorizeFirmwareDelete` without a scope always refuses.
+- **Live enrolment check (replaces the offline probe in 3.4).** The offline enrolment probe reads mounted hives, so it cannot speak for the running device. The live check refuses if `HKLM:\SOFTWARE\Microsoft\Enrollments` or `HKLM:\SOFTWARE\Microsoft\Provisioning\OMADM\Accounts` contains any entry, or if either key cannot be read.
+- **Refused under -Audit.** Any run with `-Audit` refuses this component, because -Audit is zero-write.
+- **Write path.** One native write (`SetFirmwareEnvironmentVariableExW`, size 0, attributes masked to NON_VOLATILE | BOOTSERVICE | RUNTIME) in `Invoke-FirmwareVariableDeletion`, reached only after preconditions 1 to 5 and `ShouldProcess`. Each named variable is read before any delete. If any delete fails, the run stops and the remaining variables are not attempted. Every named variable is read back afterward.
+- **Logging.** The log records presence, byte count, attributes and SHA-256 only. Value bytes are never logged or stored.
+
 ## 4. Recovery and residual risk
 
 - **Device Link payload:** irrecoverable locally. Recovery is an administrative
@@ -90,5 +99,8 @@ Without all eight conditions the operation does nothing and exits non-zero.
 | Delete on real firmware | **UNEXECUTED.** Not run here, not run in CI. |
 | Read-back on real firmware | **UNEXECUTED.** |
 | Behaviour after `FORCED_NETWORK_FLAG` deletion (OOBE) | **UNEXECUTED.** |
+| Entry point, switch parsing, authority gate, KitchenSink component | Source-contract tests (`tests/test_firmware_delete_gate.py`, 16 tests, run locally) |
+| Pester behavioural checks of the allow-list and resolver | `tests/FirmwareDeleteGate.Tests.ps1`: Windows CI only (child PowerShell probe) |
+| Live refusal paths (elevation, UEFI probe, MDM check) and the write | **UNEXECUTED.** No Windows host, no firmware, no CI path calls the write. |
 
-CI uses mocked native calls only. No CI runner may call the real delete path.
+No CI job calls the real delete path, and no test mocks the native calls. Behaviour on firmware is unverified until a human-gated Windows run.

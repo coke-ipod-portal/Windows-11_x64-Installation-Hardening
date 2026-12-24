@@ -198,5 +198,8 @@
       {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "Data": ["UseWUServer", "WUServer", "WUStatusServer", "TargetReleaseVersion", "TargetReleaseVersionInfo", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays", "NoAutoUpdate", "AUOptions", "DODownloadMode"]}]},
       {"Locator": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "Probes": [{"Kind": "Values", "Hive": "SOFTWARE", "Key": "Policies\\Microsoft\\Windows\\DeliveryOptimization", "Data": ["UseWUServer", "WUServer", "WUStatusServer", "TargetReleaseVersion", "TargetReleaseVersionInfo", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays", "NoAutoUpdate", "AUOptions", "DODownloadMode"]}]}
     ]}
+    ,{"Id": "C37", "Locators": [
+      {"Locator": "UEFI namespace {616e2ea6-af89-7eb3-f2ef-4e47368a657b}: FORCED_NETWORK_FLAG (endpoint NVRAM only)", "Gap": "endpoint NVRAM only; the offline sweep cannot read it. Presence is read only by the A-001 pre-read on an elevated UEFI endpoint (docs/spec-amendment-001.md)."}
+    ]}
   ]
 }

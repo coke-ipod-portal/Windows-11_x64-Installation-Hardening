@@ -37,7 +37,7 @@ foreach (`$case in @(
     @{ Id = 'mixed'; Names = @('DeviceLinkId', 'SecureBoot') }
 )) {
     try {
-        `$r = @(Resolve-FirmwareDeleteScope -Names `$case.Names)
+        `$r = Resolve-FirmwareDeleteScope -Names `$case.Names
         'CASE=' + `$case.Id + '|OK|' + `$r.Count + '|' + `$r[0].Name
     }
     catch { 'CASE=' + `$case.Id + '|ERR|' + `$_.Exception.Message }
