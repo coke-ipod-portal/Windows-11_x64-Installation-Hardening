@@ -15,6 +15,8 @@ ALLOW = [
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkJwtCompressed"),
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkJwtLastWrite"),
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkCreationTimeUtc"),
+    ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkBlob"),
+    ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkUtc"),
     ("{616e2ea6-af89-7eb3-f2ef-4e47368a657b}", "FORCED_NETWORK_FLAG"),
 ]
 
@@ -39,10 +41,24 @@ class FirmwareDeleteGateContract(unittest.TestCase):
         entries = re.findall(r"Namespace = '([^']+)'; Name = '([^']+)'", block)
         self.assertEqual(sorted(entries), sorted(ALLOW))
 
-    def test_older_unverified_names_are_not_in_allow_list(self):
+    def test_blob_and_utc_are_allow_listed_and_flagged_unverified(self):
+        # Operator decision (round 6). Evidence is third-party only; the amendment records UNVERIFIED.
         block = _allow_block()
-        self.assertNotIn("DeviceLinkBlob", block)
-        self.assertNotIn("DeviceLinkUtc", block)
+        self.assertIn("DeviceLinkBlob", block)
+        self.assertIn("DeviceLinkUtc", block)
+        amendment = (ROOT / "docs" / "spec-amendment-001.md").read_text(encoding="utf-8")
+        self.assertIn("DeviceLinkBlob", amendment)
+        self.assertIn("UNVERIFIED", amendment)
+
+    def test_nvram_inventory_probes_new_names_presence_only(self):
+        # Endpoint-only read-only inventory: the offline sweep cannot observe UEFI (catalog/probes.json Gap).
+        m = re.search(r"Name = 'DeviceLinkBlob' \},\n.*?Name = 'DeviceLinkUtc' \},\n.*?Name = 'FORCED_NETWORK_FLAG' \}", PRODUCT, re.S)
+        self.assertIsNotNone(m, "candidate list lacks the new names")
+        cls = PRODUCT[PRODUCT.find("function Get-NvramClassification {"):]
+        cls = cls[:cls.find("\nfunction ", 10)]
+        self.assertIn("'DeviceLinkBlob', 'DeviceLinkUtc') -contains $Name", cls)
+        self.assertIn("'FORCED_NETWORK_FLAG')", cls)
+        self.assertNotIn("DoNotCollect", cls[cls.find("DeviceLinkBlob"):cls.find("DeviceLinkBlob") + 400])
 
     def test_resolver_is_exact_case_and_duplicate_safe(self):
         body = _fn("Resolve-FirmwareDeleteScope")

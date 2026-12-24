@@ -10638,10 +10638,18 @@ function Get-NvramClassification {
         if ($Name -eq 'DeviceLinkId') {
             return [ordered]@{ class = 'device-association'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'RequiresOrganizationAdministrator'; recovery = 'RecoveryRequiresAdministrator' }
         }
+        if (@('DeviceLinkBlob', 'DeviceLinkUtc') -contains $Name) {
+            # A-001 operator decision (round 6). Named only by third-party tooling: UNVERIFIED. Presence and size only.
+            return [ordered]@{ class = 'device-association'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'RequiresOrganizationAdministrator'; recovery = 'RecoveryRequiresAdministrator' }
+        }
         if (@('DeviceLinkJwtLastWrite', 'DeviceLinkCreationTimeUtc') -contains $Name) {
             return [ordered]@{ class = 'device-association'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'MetadataOnly'; removal = 'RequiresOrganizationAdministrator'; recovery = 'RecoveryRequiresAdministrator' }
         }
         return [ordered]@{ class = 'unknown-vendor'; protection = 'retain-default'; sensitivity = 'UnknownSensitivity'; policy = 'MetadataOnly'; removal = 'Unknown'; recovery = 'RecoveryNotEstablished' }
+    }
+    if (($g -eq '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}') -and ($Name -eq 'FORCED_NETWORK_FLAG')) {
+        # Class C37 (A-001). UNVERIFIED: no Microsoft primary source. Presence and size only.
+        return [ordered]@{ class = 'oobe-network-requirement'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'GuardedDeleteA001'; recovery = 'RecoveryRequiresAdministrator' }
     }
     $dfci = @(
         @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Names = @('UEFISettingsCurrent', 'DfciSettingsCurrent'); Sens = 'RestrictedIdentifier'; Pol = 'MetadataOnly' },
@@ -10802,6 +10810,9 @@ function Invoke-NvramInventoryStep {
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
+            @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
+            @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
+            @{ Guid = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
             @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'UEFISettingsCurrent' },
             @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'DfciSettingsCurrent' },
             @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Name = 'DfciPermissionCurrent' },
@@ -11777,6 +11788,8 @@ function Get-FirmwareDeleteAllowList {
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
     @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' }
     )
 }

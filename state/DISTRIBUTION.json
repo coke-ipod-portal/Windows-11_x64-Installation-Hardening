@@ -9,12 +9,12 @@
     {
       "path": "README.md",
       "bytes": 127634,
-      "sha256": "1aa7ecec40add8a0ee322163cb63dbdaf2bbe2b889b7ed3e1cee66d1143fa688"
+      "sha256": "c1c9d105dead199d86035389759d0e7506642a4ad95006cb7ff742a445f6c78a"
     },
     {
       "path": "WIM-Servicer-2.0.0.ps1",
-      "bytes": 1022900,
-      "sha256": "2300123c0cbccfa9434e92d595802cfa4ee7b680968c4dbe95a60c0b4da5e1ab"
+      "bytes": 1024248,
+      "sha256": "805206e82a4aeb7bef6dbcc8be24784107ca5ec23b4f56d55df6a8a372700322"
     },
     {
       "path": "WIM-Servicer-Catalogue.json",
@@ -28,8 +28,8 @@
     },
     {
       "path": "catalog/classes.json",
-      "bytes": 138594,
-      "sha256": "67e7383d4729103a77084ce2faa134ea557b65b2fc253cef74140ae167c14c3d"
+      "bytes": 138670,
+      "sha256": "ac12c34e3e6d8255e3543945cddee5192f8b55d42be4afa252c1abd794a3df4b"
     },
     {
       "path": "catalog/firmware.json",
@@ -38,8 +38,8 @@
     },
     {
       "path": "catalog/probes.json",
-      "bytes": 31894,
-      "sha256": "238eb5eb436e35fd4ca83753c32675f8f7e54295929f3e2f1a0c9d9319d10495"
+      "bytes": 31970,
+      "sha256": "171ff4d8de9c4bbcf9329f9ee5c67f7ff78fd0b96a98decdd2c4d469fa3b487c"
     },
     {
       "path": "docs/CHECKLIST.md",

@@ -28,7 +28,7 @@ replay, and firmware flashing.
 
 ## 2. Scope (exhaustive)
 
-Deletion is permitted for exactly these five variables. No other names may be deleted.
+Deletion is permitted for exactly these seven variables. No other names may be deleted.
 
 | Namespace | Variable | Evidence grade |
 |---|---|---|
@@ -36,11 +36,11 @@ Deletion is permitted for exactly these five variables. No other names may be de
 | `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` | `DeviceLinkJwtCompressed` | same |
 | `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` | `DeviceLinkJwtLastWrite` | same |
 | `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` | `DeviceLinkCreationTimeUtc` | same |
+| `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` | `DeviceLinkBlob` | **UNVERIFIED.** Operator decision (round 6). Not named in the current Microsoft Learn pages (EN 09/11/2026, ES 12/09/2026). Named only by third-party tooling. |
+| `{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}` | `DeviceLinkUtc` | **UNVERIFIED.** Same as `DeviceLinkBlob`. |
 | `{616e2ea6-af89-7eb3-f2ef-4e47368a657b}` | `FORCED_NETWORK_FLAG` | **No Microsoft primary source.** Community sources (TechEvangs 2022; oofhours; OSDCloud script) and Linux `efivarfs` listings show the namespace. Recorded as residual UNVERIFIED. |
 
-`DeviceLinkBlob` and `DeviceLinkUtc` are **not** deletable under this amendment. They appear
-only in an older Microsoft revision and in third-party tooling. They stay presence-only
-research leads until primary evidence exists.
+`DeviceLinkBlob` and `DeviceLinkUtc` were excluded in round 3 and included in round 6 by the operator's decision. The evidence is weaker than for the four Microsoft names: the current Microsoft Learn pages (English, updated 09/11/2026; Spanish, updated 12/09/2026; both fetched 2026-12-22) name only `DeviceLinkId`, `DeviceLinkJwtCompressed`, `DeviceLinkJwtLastWrite` and `DeviceLinkCreationTimeUtc`. Third-party tooling names the two extra variables. An earlier Microsoft revision naming them was not found, so an earlier draft of this amendment was wrong to rely on one. The grade is UNVERIFIED (section 5).
 
 Microsoft's API semantics (`SetFirmwareEnvironmentVariableExW`, Learn): a write needs
 `SE_SYSTEM_ENVIRONMENT_NAME`; a size of zero deletes the variable, except for variables
@@ -72,6 +72,8 @@ Without all eight conditions the operation does nothing and exits non-zero.
 
 ## 3A. Implementation decisions (operator-approved, round 6)
 
+- **Scope.** The round 6 decision adds `DeviceLinkBlob` and `DeviceLinkUtc` (section 2). Both are UNVERIFIED.
+- **Offline sweep.** The operator asked for `FORCED_NETWORK_FLAG` in the offline sweep. That cannot be done honestly: UEFI variables are not in image hives, so an offline probe would invent an observation. `catalog/probes.json` records the offline Gap for C32 and C37. The probe runs on the endpoint instead, through the read-only `-NvramMode Inventory` candidate list, and records presence and size only.
 - **New class C37** for `FORCED_NETWORK_FLAG` (operator accepted a new class rather than nesting it under C32). C32 keeps its presence checks and now names the guarded delete.
 - **-KitchenSink includes the component.** `-DeleteDeviceLinkFirmware` is armed by `-KitchenSink`. KitchenSink never supplies `-AuthorizeFirmwareDelete` or `-FirmwareDeleteScope`. Without the authority switch, KitchenSink **skips** the component with a warning, and the rest of the run continues. An explicit `-DeleteDeviceLinkFirmware` without authority **refuses** with a non-zero exit. Supplying `-AuthorizeFirmwareDelete` without a scope always refuses.
 - **Live enrolment check (replaces the offline probe in 3.4).** The offline enrolment probe reads mounted hives, so it cannot speak for the running device. The live check refuses if `HKLM:\SOFTWARE\Microsoft\Enrollments` or `HKLM:\SOFTWARE\Microsoft\Provisioning\OMADM\Accounts` contains any entry, or if either key cannot be read.
@@ -96,6 +98,7 @@ Without all eight conditions the operation does nothing and exits non-zero.
 | Microsoft variable names and namespace for the four Device Link variables | Sourced (Learn, EN 09/11/2026 and ES 12/09/2026 revisions) |
 | `SetFirmwareEnvironmentVariableExW` semantics | Sourced (Learn) |
 | `FORCED_NETWORK_FLAG` name and namespace | Community-corroborated, UNVERIFIED |
+| `DeviceLinkBlob` / `DeviceLinkUtc` name and namespace | **UNVERIFIED.** Third-party only; not in the current Microsoft pages. Claim `A001-DLBLOB-LOCATOR`. |
 | Delete on real firmware | **UNEXECUTED.** Not run here, not run in CI. |
 | Read-back on real firmware | **UNEXECUTED.** |
 | Behaviour after `FORCED_NETWORK_FLAG` deletion (OOBE) | **UNEXECUTED.** |

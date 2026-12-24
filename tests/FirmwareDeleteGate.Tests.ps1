@@ -29,8 +29,9 @@ function global:Invoke-FwDeleteProbe {
 Get-FirmwareDeleteAllowList | ForEach-Object { 'ALLOW=' + `$_.Namespace + ':' + `$_.Name }
 foreach (`$case in @(
     @{ Id = 'exact'; Names = @('DeviceLinkId') },
-    @{ Id = 'older-blob'; Names = @('DeviceLinkBlob') },
-    @{ Id = 'older-utc'; Names = @('DeviceLinkUtc') },
+    @{ Id = 'blob'; Names = @('DeviceLinkBlob') },
+    @{ Id = 'utc'; Names = @('DeviceLinkUtc') },
+    @{ Id = 'forced'; Names = @('FORCED_NETWORK_FLAG') },
     @{ Id = 'case'; Names = @('deviceLinkId') },
     @{ Id = 'empty'; Names = @() },
     @{ Id = 'dup'; Names = @('DeviceLinkId', 'DeviceLinkId') },
@@ -65,9 +66,11 @@ Describe 'A-001 firmware-delete allow-list and scope validator' {
         @($global:FwDeleteProbe.Lines | Where-Object { $_ -eq 'PROBE_DONE' }).Count | Should -Be 1
     }
 
-    It 'allow-list contains exactly the five authorised variables with their namespaces' {
+    It 'allow-list contains exactly the seven authorised variables with their namespaces' {
         $allow = @($global:FwDeleteProbe.Lines | Where-Object { $_ -like 'ALLOW=*' } | ForEach-Object { $_.Substring(6) } | Sort-Object)
-        $allow.Count | Should -Be 5
+        $allow.Count | Should -Be 7
+        $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkBlob'
+        $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkUtc'
         $allow | Should -Contain '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}:FORCED_NETWORK_FLAG'
         $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkId'
         $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkJwtCompressed'
@@ -80,9 +83,10 @@ Describe 'A-001 firmware-delete allow-list and scope validator' {
         $line | Should -Be 'CASE=exact|OK|1|DeviceLinkId'
     }
 
-    It 'refuses the unverified older names' {
-        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=older-blob|ERR|*allow-list*' } | Should -Not -BeNullOrEmpty
-        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=older-utc|ERR|*allow-list*' } | Should -Not -BeNullOrEmpty
+    It 'accepts the operator-approved Blob and Utc names and FORCED_NETWORK_FLAG' {
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=blob|OK|1|DeviceLinkBlob' } | Should -Not -BeNullOrEmpty
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=utc|OK|1|DeviceLinkUtc' } | Should -Not -BeNullOrEmpty
+        $global:FwDeleteProbe.Lines | Where-Object { $_ -like 'CASE=forced|OK|1|FORCED_NETWORK_FLAG' } | Should -Not -BeNullOrEmpty
     }
 
     It 'refuses a case variant' {

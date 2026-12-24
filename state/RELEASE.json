@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-2.0.0.ps1",
     "version": "2.0.0",
-    "sha256": "2300123C0CBCCFA9434E92D595802CFA4EE7B680968C4DBE95A60C0B4DA5E1AB"
+    "sha256": "805206E82A4AEB7BEF6DBCC8BE24784107CA5EC23B4F56D55DF6A8A372700322"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -12,7 +12,7 @@
   "harness_identity": "1.0.0-v8-adopted",
   "registry_identity": {
     "path": "catalog/classes.json",
-    "sha256": "67E7383D4729103A77084CE2FAA134EA557B65B2FC253CEF74140AE167C14C3D",
+    "sha256": "AC12C34E3E6D8255E3543945CDDEE5192F8B55D42BE4AFA252C1ABD794A3DF4B",
     "count": 37
   },
   "catalogue_identity": {
@@ -477,7 +477,7 @@
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
       "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep with conflicting-evidence records, WS2 approval chain (offline working copy only; one commit per reviewed plan), snapshot comparison with reappearance and coverage changes, per-variable recovery records, offline image metadata, delivery records. Not complete: 18 of 93 fixture families have no test and 14 only a partial one; 11 of 20 DELIVER-01 records are partial; two optimizer evolve checks fail",
       "Outcome": "FAIL",
-      "ArtifactIdentity": "2300123C0CBCCFA9434E92D595802CFA4EE7B680968C4DBE95A60C0B4DA5E1AB",
+      "ArtifactIdentity": "805206E82A4AEB7BEF6DBCC8BE24784107CA5EC23B4F56D55DF6A8A372700322",
       "VerifierIdentity": "engineering-agent-review",
       "EvidenceReferences": [
         "tests/FIXTURES.md",
@@ -502,7 +502,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "2300123C0CBCCFA9434E92D595802CFA4EE7B680968C4DBE95A60C0B4DA5E1AB",
+      "ArtifactIdentity": "805206E82A4AEB7BEF6DBCC8BE24784107CA5EC23B4F56D55DF6A8A372700322",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"
