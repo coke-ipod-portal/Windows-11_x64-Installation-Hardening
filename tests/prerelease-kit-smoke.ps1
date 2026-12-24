@@ -122,7 +122,9 @@ try {
     # Step 2: discard rehearsal. Source must be byte-identical afterwards; no backup may appear.
     $wc2 = Join-Path $work 'discard.wim'
     $mount2 = Join-Path $work 'mount-discard'
-    $discard = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $wc2, '-MountDir', $mount2, '-Discard', '-Confirm:$false')
+    # -Command, not -File: under -File, '-Confirm:$false' is passed as the literal string and fails.
+    $discardCmd = "& '$kitScript' -ImageFile '$wim' -Index 1 -WorkingCopyPath '$wc2' -MountDir '$mount2' -Discard -Confirm:`$false"
+    $discard = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', $discardCmd)
     Write-Host ('step 2 discard exit code: ' + $discard.ExitCode)
     Assert-True ((Get-Sha256 -Path $wim) -eq $sourceHash) 'step 2 discard leaves the source WIM byte-identical' -Detail ('exit ' + $discard.ExitCode + ': ' + $discard.Tail)
     Assert-True (-not (Test-Path -LiteralPath ($wc2 + '.bak'))) 'step 2 discard creates no .bak'
@@ -130,14 +132,15 @@ try {
 
     # Step 3: commit without -Backup must be refused before any working copy exists.
     $wc3 = Join-Path $work 'commit-nobackup.wim'
-    $commit = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $wc3, '-Confirm:$false')
+    $commit = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $wc3)
     Assert-True ($commit.ExitCode -ne 0 -and $commit.Output.Contains('requires -Backup')) 'step 3 commit without -Backup is refused with the documented message' -Detail ('exit ' + $commit.ExitCode + ': ' + $commit.Tail)
     Assert-True (-not (Test-Path -LiteralPath $wc3)) 'step 3 refusal creates no working copy'
 
     # Step 4: commit with -Backup on the synthetic image. Outcome not asserted; invariants are.
     $wc4 = Join-Path $work 'commit-backup.wim'
     $mount4 = Join-Path $work 'mount-commit'
-    $commit4 = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $wc4, '-MountDir', $mount4, '-Backup', '-Confirm:$false')
+    $commit4Cmd = "& '$kitScript' -ImageFile '$wim' -Index 1 -WorkingCopyPath '$wc4' -MountDir '$mount4' -Backup -Confirm:`$false"
+    $commit4 = Get-ChildOutcome -Exe $powershell51 -ChildArgs @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', $commit4Cmd)
     Write-Host ('step 4 commit exit code (not asserted, synthetic image): ' + $commit4.ExitCode)
     Assert-True ((Get-Sha256 -Path $wim) -eq $sourceHash) 'step 4 commit leaves the source WIM byte-identical' -Detail ('exit ' + $commit4.ExitCode + ': ' + $commit4.Tail)
     if (Test-Path -LiteralPath ($wc4 + '.bak') -PathType Leaf) {
