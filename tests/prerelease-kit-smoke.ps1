@@ -103,7 +103,9 @@ try {
     if ($pwsh) {
         $ps7Wc = Join-Path $work 'ps7-refusal.wim'
         $ps7 = Get-ChildOutcome -Exe $pwsh.Source -ChildArgs @('-NoProfile', '-NonInteractive', '-File', $kitScript, '-ImageFile', $wim, '-Index', '1', '-WorkingCopyPath', $ps7Wc, '-WhatIf')
-        Assert-True ($ps7.ExitCode -ne 0 -and $ps7.Output.Contains('Windows PowerShell 5.1 Desktop')) 'PowerShell 7 run is refused with the documented message' -Detail ('exit ' + $ps7.ExitCode + ': ' + $ps7.Tail)
+        # The script's #Requires statement (PSEdition Desktop) refuses PowerShell 7 before any code runs;
+        # the message is PowerShell's own, so accept either the #requires text or the script's text.
+        Assert-True ($ps7.ExitCode -ne 0 -and ($ps7.Output.Contains("'Desktop'") -or $ps7.Output.Contains('Windows PowerShell 5.1 Desktop'))) 'PowerShell 7 run is refused (#Requires Desktop or the documented message)' -Detail ('exit ' + $ps7.ExitCode + ': ' + $ps7.Tail)
         Assert-True (-not (Test-Path -LiteralPath $ps7Wc)) 'PowerShell 7 refusal creates no working copy'
     }
     else { $results.Add('SKIP: pwsh not installed; PowerShell 7 refusal not exercised') }
