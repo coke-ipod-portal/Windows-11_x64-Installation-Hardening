@@ -11816,6 +11816,97 @@ function Resolve-FirmwareDeleteScope {
     return , $resolved
 }
 
+# Product-scope firmware read and privilege helpers. The first-boot payload carries its own
+# copy inside its template; this copy is what Get-FirmwareVariableObservation and the
+# firmware delete gate call. Read-only P/Invoke plus SeSystemEnvironmentPrivilege only.
+$script:NvramApiLoaded = $false
+$script:PrivilegeEnabled = $false
+$script:PrivTokenHandle = [IntPtr]::Zero
+$script:FirmwareDeleteApiLoaded = $false
+
+function Initialize-NvramApi {
+    # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
+    # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
+    # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
+    if ($script:NvramApiLoaded) { return $true }
+    $source = @"
+using System;
+using System.Runtime.InteropServices;
+public static class WimServicerFirmware {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LUID { public uint LowPart; public int HighPart; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID Luid; public uint Attributes; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern uint GetFirmwareEnvironmentVariableEx(string lpName, string lpGuid, byte[] lpBuffer, uint nSize, out uint lpAttributes);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool CloseHandle(IntPtr hObject);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool AdjustTokenPrivileges(IntPtr TokenHandle, bool DisableAllPrivileges, ref TOKEN_PRIVILEGES NewState, uint BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
+}
+"@
+    try {
+        Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop | Out-Null
+        $script:NvramApiLoaded = $true
+        return $true
+    }
+    catch { return $false }
+}
+
+function Enable-NvramPrivilege {
+    if (-not (Initialize-NvramApi)) { return $false }
+    if ($script:PrivilegeEnabled) { return $true }
+    $token = [IntPtr]::Zero
+    $desired = 0x0020 -bor 0x0008
+    if (-not [WimServicerFirmware]::OpenProcessToken([WimServicerFirmware]::GetCurrentProcess(), $desired, [ref]$token)) {
+        return $false
+    }
+    $luid = New-Object WimServicerFirmware+LUID
+    if (-not [WimServicerFirmware]::LookupPrivilegeValue($null, 'SeSystemEnvironmentPrivilege', [ref]$luid)) {
+        [WimServicerFirmware]::CloseHandle($token) | Out-Null
+        return $false
+    }
+    $tp = New-Object WimServicerFirmware+TOKEN_PRIVILEGES
+    $tp.PrivilegeCount = 1
+    $tp.Luid = $luid
+    $tp.Attributes = 0x2
+    $adjusted = [WimServicerFirmware]::AdjustTokenPrivileges($token, $false, [ref]$tp, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+    $lastError = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    if ((-not $adjusted) -or ($lastError -eq 1300)) {
+        [WimServicerFirmware]::CloseHandle($token) | Out-Null
+        return $false
+    }
+    $script:PrivTokenHandle = $token
+    $script:PrivilegeEnabled = $true
+    return $true
+}
+
+function Disable-NvramPrivilege {
+    if ($script:PrivTokenHandle -eq [IntPtr]::Zero) { return }
+    if ($script:PrivilegeEnabled -and $script:NvramApiLoaded) {
+        try {
+            $luid = New-Object WimServicerFirmware+LUID
+            [WimServicerFirmware]::LookupPrivilegeValue($null, 'SeSystemEnvironmentPrivilege', [ref]$luid) | Out-Null
+            $tp = New-Object WimServicerFirmware+TOKEN_PRIVILEGES
+            $tp.PrivilegeCount = 1
+            $tp.Luid = $luid
+            $tp.Attributes = 0
+            [WimServicerFirmware]::AdjustTokenPrivileges($script:PrivTokenHandle, $false, [ref]$tp, 0, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+        }
+        catch { }
+        try { [WimServicerFirmware]::CloseHandle($script:PrivTokenHandle) | Out-Null }
+        catch { }
+    }
+    $script:PrivTokenHandle = [IntPtr]::Zero
+    $script:PrivilegeEnabled = $false
+}
+
 function Initialize-FirmwareDeleteApi {
     # A-001 section 3 only. The one write P/Invoke lives in this type and is reached only
     # from Invoke-FirmwareVariableDeletion. ASCII-only C# source; degrades to $false.
