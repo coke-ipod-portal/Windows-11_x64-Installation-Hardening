@@ -43,7 +43,7 @@ Nothing in this folder has been run on Windows. The repository's Windows PowerSh
    ```powershell
    .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test.wim -Discard
    ```
-3. **Commit, default options only.** A commit requires `-Backup`. The script creates the working copy first, then writes `<working copy>.bak` (a copy of the working copy, hash-checked before any mount). It refuses before creating anything if that `.bak` already exists. Run this only after steps 1 and 2 are clean.
+3. **Commit, default options only.** A commit requires `-Backup`. The script creates the working copy first, then writes `<working copy>.bak` (a copy of the working copy, hash-checked before any mount). If that `.bak` already exists it refuses before creating the working copy, the script log, the journal or any manifest. DISM may still write its own diagnostic logs during the index query. Run this only after steps 1 and 2 are clean.
    ```powershell
    .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\test2.wim -Backup
    ```

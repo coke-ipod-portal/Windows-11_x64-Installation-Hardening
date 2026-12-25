@@ -91,5 +91,21 @@ class BackupTargetConsistency(unittest.TestCase):
         backup = self._line('$backupPath = "$ImageFile.bak"')
         self.assertLess(copy, backup)
 
+class RefusalBeforeOutputs(unittest.TestCase):
+    """README step 3: an existing <working copy>.bak refuses before the working copy, log or journal exists."""
+    @classmethod
+    def setUpClass(cls):
+        cls.lines = SCRIPT.read_text(encoding="utf-8-sig").splitlines()
+
+    def _line(self, needle, start=0):
+        return next(i for i in range(start, len(self.lines)) if needle in self.lines[i])
+
+    def test_precheck_before_log_open_before_working_copy(self):
+        pre = self._line('Test-Path -LiteralPath "$plannedImage.bak"')
+        log = self._line("[System.IO.File]::Open($logFull, [System.IO.FileMode]::CreateNew", pre)
+        copy = self._line("[System.IO.File]::Copy($script:SourceImageFile, $script:WorkingCopyPathResolved, $false)", log)
+        self.assertLess(pre, log)
+        self.assertLess(log, copy)
+
 if __name__ == "__main__":
     unittest.main()
