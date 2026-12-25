@@ -106,8 +106,11 @@ function Get-BareVariableName {
     param([string] $Raw)
     return ($Raw -replace '^(script|global|local|private|env|using|variable):', '')
 }
-foreach ($p in @($functionAsts | ForEach-Object { if ($_.Body.ParamBlock) { $_.Body.ParamBlock.Parameters } })) {
-    $assigned[(Get-BareVariableName ([string]$p.Name.VariablePath.UserPath))] = $true
+# Every param block binds names: the script itself, functions, and scriptblock parameters.
+foreach ($pb in @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ParamBlockAst] }, $true))) {
+    foreach ($p in $pb.Parameters) {
+        $assigned[(Get-BareVariableName ([string]$p.Name.VariablePath.UserPath))] = $true
+    }
 }
 foreach ($a in @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true))) {
     $left = $a.Left
