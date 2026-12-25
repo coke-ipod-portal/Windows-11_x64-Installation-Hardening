@@ -354,3 +354,32 @@ jobs:
             Write-Output "::error title=Prerelease kit smoke failure::$annotation"
             exit 1
           }
+
+  # Report-only AST bug finder (parameter binding, unresolved commands, unassigned variables).
+  # Not a gate yet: the report is emitted as notice annotations so every finding can be triaged.
+  ast-binding:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (pinned; verify tag before bumping)
+      - name: AST binding check (report-only)
+        shell: powershell
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'ast-binding-report.jsonl'
+          try {
+            .\tests\ast-binding-check.ps1 -ReportPath $report
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=AST binding check failure::$annotation"
+            exit 1
+          }
+          $text = [System.IO.File]::ReadAllText($report)
+          $flat = $text.Replace("`r", ' ').Replace("`n", ' | ')
+          $index = 1
+          for ($offset = 0; $offset -lt $flat.Length; $offset += 3000) {
+            $length = [Math]::Min(3000, $flat.Length - $offset)
+            Write-Output ("::notice title=AST findings ({0})::{1}" -f $index, $flat.Substring($offset, $length))
+            $index++
+          }
+          exit 0
