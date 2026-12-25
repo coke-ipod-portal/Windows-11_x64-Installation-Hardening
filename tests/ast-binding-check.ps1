@@ -102,25 +102,30 @@ $automatic = @('_', 'PSItem', 'args', 'input', 'this', 'true', 'false', 'null', 
     'WarningPreference', 'InformationPreference', 'ProgressPreference', 'StackTrace', 'ExecutionContext',
     'HOME', 'PWD', 'PSHOME', 'ShellId', 'Matches', 'ForEach', 'Switch', 'Sender', 'EventArgs', 'OFS', 'Event')
 $assigned = @{}
+function Get-BareVariableName {
+    param([string] $Raw)
+    return ($Raw -replace '^(script|global|local|private|env|using|variable):', '')
+}
 foreach ($p in @($functionAsts | ForEach-Object { if ($_.Body.ParamBlock) { $_.Body.ParamBlock.Parameters } })) {
-    $assigned[[string]$p.Name.VariablePath.UserPath] = $true
+    $assigned[(Get-BareVariableName ([string]$p.Name.VariablePath.UserPath))] = $true
 }
 foreach ($a in @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true))) {
     $left = $a.Left
     if ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) { $left = $left.Child }
-    if ($left -is [System.Management.Automation.Language.VariableExpressionAst]) { $assigned[[string]$left.VariablePath.UserPath] = $true }
+    if ($left -is [System.Management.Automation.Language.VariableExpressionAst]) { $assigned[(Get-BareVariableName ([string]$left.VariablePath.UserPath))] = $true }
 }
 foreach ($f in @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ForEachStatementAst] }, $true))) {
-    $assigned[[string]$f.Variable.VariablePath.UserPath] = $true
+    $assigned[(Get-BareVariableName ([string]$f.Variable.VariablePath.UserPath))] = $true
 }
 foreach ($c in @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CatchClauseAst] }, $true))) {
-    if ($c.Parameter) { $assigned[[string]$c.Parameter.VariablePath.UserPath] = $true }
+    if ($c.Parameter) { $assigned[(Get-BareVariableName ([string]$c.Parameter.VariablePath.UserPath))] = $true }
 }
 $readSeen = @{}
 foreach ($v in @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] }, $true))) {
-    $raw = [string]$v.VariablePath.UserPath
-    if ($raw -match '^(env|global|script|local|private|using):') { $raw = $raw -replace '^[a-z]+:', '' }
-    if ($raw -match '^(env|using)$') { continue }
+    $full = [string]$v.VariablePath.UserPath
+    # Environment and using-scope variables are not script variables.
+    if ($full -match '^(env|using):') { continue }
+    $raw = Get-BareVariableName $full
     # A write target is handled above; this loop only needs reads, but an
     # un-assigned name is reported whichever side it appears on.
     if ($automatic -contains $raw) { continue }
