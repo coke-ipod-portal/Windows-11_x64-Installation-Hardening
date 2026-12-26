@@ -123,9 +123,9 @@ PSScriptInfo
 .PARAMETER DODownloadMode
     Delivery Optimization download-mode value (default 0, HTTP only). The run warns on 99/100 (offline or deprecated bypass) and on 1/2/3 (peer-to-peer).
 .PARAMETER DeferFeatureDays
-    Days to defer feature updates via DeferFeatureUpdatesPeriodInDays (default 30).
+    Days to defer feature updates via DeferFeatureUpdatesPeriodInDays (default 30; valid range 0-365 per vendor/admx).
 .PARAMETER DeferQualityDays
-    Days to defer quality updates via DeferQualityUpdatesPeriodInDays (default 0).
+    Days to defer quality updates via DeferQualityUpdatesPeriodInDays (default 0; valid range 0-30 per vendor/admx).
 .PARAMETER TargetReleaseVersionInfo
     When set, writes the TargetReleaseVersionInfo REG_SZ that pins the Windows Update target release version (catalogue id PARAM-TRV-INFO).
 .PARAMETER LogPath
@@ -325,9 +325,11 @@ param(
 
     [Parameter(Mandatory = $false, HelpMessage = 'Feature-update deferral in days (default 30).', ParameterSetName = 'OfflineImage')]
     [ValidateRange(0, 365)]
+    [ValidateRange(0, 365)]
     [int] $DeferFeatureDays = 30,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Quality-update deferral in days (default 0).', ParameterSetName = 'OfflineImage')]
+    [ValidateRange(0, 30)]
     [ValidateRange(0, 30)]
     [int] $DeferQualityDays = 0,
 

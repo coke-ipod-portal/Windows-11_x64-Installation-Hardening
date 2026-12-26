@@ -40,3 +40,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Repo state note: at the start of this round the local checkout was at the branch base `346a53a` with an uncommitted mix; the working files were byte-identical to the remote tip `d709fc1`. Reset the branch index/HEAD to `origin/<branch>` (no file content changed). Worktree backup: `/tmp/s/worktree_backup_*.tar`.
 - Gate: Python suite 1087 run, 5 skipped, OK. `verify.py` PASS (20 checks, 1 explicitly skipped). README count updated to 1087.
 - UNEXECUTED / Blocked: as before, plus the PowerShell 5.1 runtime for F-R13-02.
+
+## Round 2 (this turn): first pass
+
+- F-R2-01 (FIXED, runtime UNEXECUTED): `-DeferFeatureDays` and `-DeferQualityDays` had no range validation, so an out-of-range value was written silently into the policy. Now `[ValidateRange(0, 365)]` and `[ValidateRange(0, 30)]`, matching `vendor/admx/staging_WindowsUpdate.admx.txt` (`minValue`/`maxValue` on `DeferFeatureUpdatesPeriodInDays` and `DeferQualityUpdatesPeriodInDays`). Help text states the range. Pinned by `tests/test_round13_defer_ranges.py`, which reads the ADMX directly.
+- Reviewed without defect: `Invoke-NativeCommand` (L795–846; all 31 callers pass `$script:DismExe`/`$script:RegExe`, built from `$env:SystemRoot`); the parameter block (parameter-set attributes, `ValidateSet`/`ValidateRange` on telemetry, DO mode, TargetRelease pattern, Index, ReferenceSha256); JSON reads (all `ConvertFrom-Json` inputs are whole-file strings, so the PS 5.1 line-array pitfall does not apply; `-AsHashtable` is absent, correctly, because it is PS 7 only).
+- Sweep: no PS 7-only operators (`??`, `?.`, `-Parallel`, `$using:`, `-AsArray`) in product code. The only `?` ternary hit is inside a C# string literal.
+- Gate: Python suite 1089 run, 5 skipped, OK. `verify.py` PASS. README count 1089.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime (all of the above).
