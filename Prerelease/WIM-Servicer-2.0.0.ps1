@@ -11859,11 +11859,27 @@ $script:PrivilegeEnabled = $false
 $script:PrivTokenHandle = [IntPtr]::Zero
 $script:FirmwareDeleteApiLoaded = $false
 
+function Find-LoadedFirmwareType {
+    # Round 13: Add-Type throws "type name already exists" when a second run in the same
+    # PowerShell session re-declares a type. Reuse an already-loaded type of that name instead.
+    param([string] $TypeName)
+    foreach ($asm in [AppDomain]::CurrentDomain.GetAssemblies()) {
+        $found = $asm.GetType($TypeName, $false)
+        if ($null -ne $found) { return $found }
+    }
+    return $null
+}
+
 function Initialize-NvramApi {
     # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
     # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
     # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
     if ($script:NvramApiLoaded) { return $true }
+    $existingNvram = Find-LoadedFirmwareType -TypeName 'WimServicerFirmware'
+    if ($null -ne $existingNvram -and $null -ne $existingNvram.GetMethod('GetFirmwareEnvironmentVariableEx') -and $null -ne $existingNvram.GetMethod('AdjustTokenPrivileges')) {
+        $script:NvramApiLoaded = $true
+        return $true
+    }
     $source = @"
 using System;
 using System.Runtime.InteropServices;
@@ -11946,6 +11962,11 @@ function Initialize-FirmwareDeleteApi {
     # A-001 section 3 only. The one write P/Invoke lives in this type and is reached only
     # from Invoke-FirmwareVariableDeletion. ASCII-only C# source; degrades to $false.
     if ($script:FirmwareDeleteApiLoaded) { return $true }
+    $existingDelete = Find-LoadedFirmwareType -TypeName 'WimServicerFirmwareDelete'
+    if ($null -ne $existingDelete -and $null -ne $existingDelete.GetMethod('SetFirmwareEnvironmentVariableEx')) {
+        $script:FirmwareDeleteApiLoaded = $true
+        return $true
+    }
     $source = @"
 using System;
 using System.Runtime.InteropServices;
