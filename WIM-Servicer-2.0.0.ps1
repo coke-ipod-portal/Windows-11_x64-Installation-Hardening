@@ -683,7 +683,7 @@ function Assert-WindowsHost {
     }
 
     if (-not $windowsHost) {
-        throw 'Microsoft Windows is required to run Disable-WpbtExecution (DISM.exe and reg.exe are Windows-only).'
+        throw 'Microsoft Windows is required to run WIM-Servicer-2.0.0.ps1 (DISM.exe and reg.exe are Windows-only).'
     }
 }
 
@@ -693,7 +693,7 @@ function Assert-Administrator {
 
     $principal = [System.Security.Principal.WindowsPrincipal][System.Security.Principal.WindowsIdentity]::GetCurrent()
     if (-not $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Elevated (Administrator) permissions are required to run Disable-WpbtExecution. Start PowerShell with "Run as administrator".'
+        throw 'Elevated (Administrator) permissions are required to run WIM-Servicer-2.0.0.ps1. Start PowerShell with "Run as administrator".'
     }
 }
 
@@ -9072,6 +9072,7 @@ function Invoke-WS2ImageTransaction {
     $mountCreated = $false
     $unmountAttempted = $false
     $mountResidue = $false
+    $mountStateUnknown = $false
     $committed = $false
     $phaseExit = 1
     try {
@@ -9179,11 +9180,25 @@ function Invoke-WS2ImageTransaction {
             $mounted = $false
             Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage' -RecordType 'OutcomeObserved' -Observed 'Discarded'
         }
-        if ((Get-DismMountedImageInfoText).IndexOf($mountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        # F-R1-01: a failed post-unmount read must not discard a commit that DISM has
+        # already completed. Record the unknown state, publish the transaction record
+        # below, and then fail with a marker so the operator inspects the mount.
+        $mountStillListed = $false
+        $mountStateError = $null
+        try { $mountStillListed = (Get-DismMountedImageInfoText).IndexOf($mountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 }
+        catch { $mountStateError = $_.Exception.Message }
+        if ($null -ne $mountStateError) {
+            $mountStateUnknown = $true
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'UnmountImage' -RecordType 'OutcomeObserved' -Observed 'MountStateUnknown' -Resources @($mountPath)
+            Write-StatusLog "Could not read DISM mount state after unmount of '$mountPath': $mountStateError" -Level Warning
+        }
+        elseif ($mountStillListed) {
             $mountResidue = $true
             throw "DISM still lists '$mountPath' after unmount; preserving it for manual recovery."
         }
-        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'UnmountImage' -RecordType 'PostconditionVerified' -Observed 'MountReleased' -Resources @($mountPath)
+        else {
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'UnmountImage' -RecordType 'PostconditionVerified' -Observed 'MountReleased' -Resources @($mountPath)
+        }
 
         $finalSha = Get-ServicerFileHash -Path $working
         $finalState = if ($committed) { 'Committed' } else { 'Discarded' }
@@ -9214,6 +9229,10 @@ function Invoke-WS2ImageTransaction {
             Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'PublishTransactionRecord' -RecordType 'PostconditionVerified' -Observed 'Published' -Resources @($recordPath)
         }
         Write-Host "WS2 offline ${phase}: $finalState working copy '$working' (SHA-256 $finalSha). Journal: $($script:ServicingJournal['Path'])"
+        if ($mountStateUnknown) {
+            $unknownMarker = switch ($phase) { 'Rollback' { 'RollbackFailed' } 'Verify' { 'PhaseGate' } default { 'ApplyFailed' } }
+            throw "Offline WS2 ${phase}: the working copy was $($finalState.ToUpperInvariant()) (SHA-256 $finalSha), but the DISM mount state of '$mountPath' could not be verified after unmount. Inspect DISM /Get-MountedImageInfo and the journal '$($script:ServicingJournal['Path'])' before using the working copy. ($unknownMarker)"
+        }
     }
     finally {
         if ($script:SystemHiveLoaded) {
@@ -9247,7 +9266,7 @@ function Invoke-WS2ImageTransaction {
                 catch { Write-StatusLog "Cleanup warning: discard failed; inspect DISM /Get-MountedImageInfo for '$mountPath': $($_.Exception.Message)" -Level Warning }
             }
         }
-        if ($mountCreated -and -not $mounted -and -not $mountResidue -and (Test-Path -LiteralPath $mountPath)) {
+        if ($mountCreated -and -not $mounted -and -not $mountResidue -and -not $mountStateUnknown -and (Test-Path -LiteralPath $mountPath)) {
             try { [System.IO.Directory]::Delete($mountPath, $false) }
             catch { Write-StatusLog "Cleanup warning: could not remove mount dir '$mountPath': $($_.Exception.Message)" -Level Warning }
         }
@@ -11814,6 +11833,97 @@ function Resolve-FirmwareDeleteScope {
         $resolved += $hit[0]
     }
     return , $resolved
+}
+
+# Product-scope firmware read and privilege helpers. The first-boot payload carries its own
+# copy inside its template; this copy is what Get-FirmwareVariableObservation and the
+# firmware delete gate call. Read-only P/Invoke plus SeSystemEnvironmentPrivilege only.
+$script:NvramApiLoaded = $false
+$script:PrivilegeEnabled = $false
+$script:PrivTokenHandle = [IntPtr]::Zero
+$script:FirmwareDeleteApiLoaded = $false
+
+function Initialize-NvramApi {
+    # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
+    # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
+    # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
+    if ($script:NvramApiLoaded) { return $true }
+    $source = @"
+using System;
+using System.Runtime.InteropServices;
+public static class WimServicerFirmware {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LUID { public uint LowPart; public int HighPart; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID Luid; public uint Attributes; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern uint GetFirmwareEnvironmentVariableEx(string lpName, string lpGuid, byte[] lpBuffer, uint nSize, out uint lpAttributes);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool CloseHandle(IntPtr hObject);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool AdjustTokenPrivileges(IntPtr TokenHandle, bool DisableAllPrivileges, ref TOKEN_PRIVILEGES NewState, uint BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
+}
+"@
+    try {
+        Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop | Out-Null
+        $script:NvramApiLoaded = $true
+        return $true
+    }
+    catch { return $false }
+}
+
+function Enable-NvramPrivilege {
+    if (-not (Initialize-NvramApi)) { return $false }
+    if ($script:PrivilegeEnabled) { return $true }
+    $token = [IntPtr]::Zero
+    $desired = 0x0020 -bor 0x0008
+    if (-not [WimServicerFirmware]::OpenProcessToken([WimServicerFirmware]::GetCurrentProcess(), $desired, [ref]$token)) {
+        return $false
+    }
+    $luid = New-Object WimServicerFirmware+LUID
+    if (-not [WimServicerFirmware]::LookupPrivilegeValue($null, 'SeSystemEnvironmentPrivilege', [ref]$luid)) {
+        [WimServicerFirmware]::CloseHandle($token) | Out-Null
+        return $false
+    }
+    $tp = New-Object WimServicerFirmware+TOKEN_PRIVILEGES
+    $tp.PrivilegeCount = 1
+    $tp.Luid = $luid
+    $tp.Attributes = 0x2
+    $adjusted = [WimServicerFirmware]::AdjustTokenPrivileges($token, $false, [ref]$tp, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+    $lastError = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    if ((-not $adjusted) -or ($lastError -eq 1300)) {
+        [WimServicerFirmware]::CloseHandle($token) | Out-Null
+        return $false
+    }
+    $script:PrivTokenHandle = $token
+    $script:PrivilegeEnabled = $true
+    return $true
+}
+
+function Disable-NvramPrivilege {
+    if ($script:PrivTokenHandle -eq [IntPtr]::Zero) { return }
+    if ($script:PrivilegeEnabled -and $script:NvramApiLoaded) {
+        try {
+            $luid = New-Object WimServicerFirmware+LUID
+            [WimServicerFirmware]::LookupPrivilegeValue($null, 'SeSystemEnvironmentPrivilege', [ref]$luid) | Out-Null
+            $tp = New-Object WimServicerFirmware+TOKEN_PRIVILEGES
+            $tp.PrivilegeCount = 1
+            $tp.Luid = $luid
+            $tp.Attributes = 0
+            [WimServicerFirmware]::AdjustTokenPrivileges($script:PrivTokenHandle, $false, [ref]$tp, 0, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+        }
+        catch { }
+        try { [WimServicerFirmware]::CloseHandle($script:PrivTokenHandle) | Out-Null }
+        catch { }
+    }
+    $script:PrivTokenHandle = [IntPtr]::Zero
+    $script:PrivilegeEnabled = $false
 }
 
 function Initialize-FirmwareDeleteApi {

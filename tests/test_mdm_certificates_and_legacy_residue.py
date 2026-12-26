@@ -81,8 +81,8 @@ class ClaimsContract(unittest.TestCase):
         cls.by_id = {r[0]: r for r in cls.rows[1:]}
 
     def test_claims_pin_count(self):
-        # Pin tracks the directive-mandated claim additions (173 -> 198 -> 211 -> 213 with A-001 -> 214 with DeviceLinkBlob/Utc claim).
-        self.assertEqual(len(self.rows) - 1, 214)
+        # Pin tracks the directive-mandated claim additions (173 -> 198 -> 211 -> 213 with A-001 -> 214 with DeviceLinkBlob/Utc claim -> 222 with the round-11 research rows R11-RES-001..008).
+        self.assertEqual(len(self.rows) - 1, 228)
 
     def test_every_25th_claim_present_with_label_and_recheck(self):
         for cid, (label, recheck) in EXPECTED_CLAIMS.items():

@@ -342,7 +342,7 @@ class ClaimsContract(unittest.TestCase):
 
     def test_claims_labels_sources_and_freshness(self):
         rows = self._rows()
-        self.assertEqual(len(rows), 214, "claims row count")
+        self.assertEqual(len(rows), 228, "claims row count")
         for cid, (label, host) in self.EXPECTED.items():
             self.assertIn(cid, rows, cid)
             row = rows[cid]

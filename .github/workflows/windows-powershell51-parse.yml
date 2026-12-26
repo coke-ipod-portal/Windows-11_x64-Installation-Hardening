@@ -334,3 +334,52 @@ jobs:
             exit 1
           }
           exit 0
+
+  # The Prerelease kit folder run on its own, the way an operator will run it: a copy of
+  # Prerelease\ on a fresh path, README steps as child processes under Windows PowerShell 5.1.
+  # Asserts invariants only; the synthetic image is not Windows, so servicing outcome is not claimed.
+  prerelease-kit:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (pinned; verify tag before bumping)
+      - name: Prerelease kit smoke (README steps from a copied kit folder)
+        shell: powershell
+        run: |
+          try {
+            .\tests\prerelease-kit-smoke.ps1
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Prerelease kit smoke failure::$annotation"
+            exit 1
+          }
+
+  # Report-only AST bug finder (parameter binding, unresolved commands, unassigned variables).
+  # Not a gate yet: the report is emitted as notice annotations so every finding can be triaged.
+  ast-binding:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (pinned; verify tag before bumping)
+      - name: AST binding check (report-only)
+        shell: powershell
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'ast-binding-report.jsonl'
+          try {
+            .\tests\ast-binding-check.ps1 -ReportPath $report
+          } catch {
+            $diagnostic = $_ | Out-String
+            $annotation = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=AST binding check failure::$annotation"
+            exit 1
+          }
+          $text = [System.IO.File]::ReadAllText($report)
+          $flat = $text.Replace("`r", ' ').Replace("`n", ' | ')
+          $index = 1
+          for ($offset = 0; $offset -lt $flat.Length; $offset += 3000) {
+            $length = [Math]::Min(3000, $flat.Length - $offset)
+            Write-Output ("::notice title=AST findings ({0})::{1}" -f $index, $flat.Substring($offset, $length))
+            $index++
+          }
+          exit 0
