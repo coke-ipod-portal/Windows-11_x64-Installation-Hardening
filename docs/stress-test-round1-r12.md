@@ -63,3 +63,9 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Strict-mode initialisation confirmed for `WriteSuccess`, `WriteFailed`, `DefaultUserHiveName`, `SystemHiveName`, `SoftwareHiveName`.
 - Coverage note: round 2 is NOT complete. About 150 functions exist; this pass covered the parameter block, native wrapper, JSON inputs, firmware path, WS1 commit/discard, logging, journal, and the policy-write primitives. Still to re-read in round 2: the Get-Offline* inventory functions (L1770–4384), the WS2 transaction (L8946–9306), the sweep (L7216–8199), and the first-boot payload (L10246+).
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (third increment)
+
+- Reviewed without defect: `Invoke-WS2ImageTransaction` L8946–9130 (parameter partition into request vs phase parameters; PS 5.1 and elevation gates; source extension and index checks; Verify/Rollback record matching; Rollback returns before any mount; Apply authorisation chain runs before any copy; evidence-collision refusal runs before any write; mount directory assertion; free-space check; ShouldProcess decline path writes nothing; journal around copy, mount and hive loads; hive presence check before loads).
+- Still open in round 2: WS2 transaction L9130–9306 (hive unload, commit/discard tail), the class sweep (L7216–8199), the `Get-Offline*` inventories (L1770–4384), and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
