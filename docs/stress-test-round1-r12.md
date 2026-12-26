@@ -48,3 +48,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Sweep: no PS 7-only operators (`??`, `?.`, `-Parallel`, `$using:`, `-AsArray`) in product code. The only `?` ternary hit is inside a C# string literal.
 - Gate: Python suite 1089 run, 5 skipped, OK. `verify.py` PASS. README count 1089.
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime (all of the above).
+
+## Round 2, continued
+
+- Reviewed without defect: WS1 Unmount Commit/Discard path (L15715–15745; commit intent recorded before execution, `Committed` set only after DISM success, discard path sets `DiscardCompleted` only after success); `Write-StatusLog` (L615; `$script:LogPathResolved` initialised at L496, before any call); `Add-FileLine` use is guarded by try/catch so logging cannot break servicing.
+- Strict-mode static check across all 98 `$script:` variables: every variable has an assignment. First-read vs first-assignment ordering checked; the single apparent inversion (`PayloadVersion`, L5404) is a regex string, not a variable read. No defect.
+- Still open from round 1 (not changed): F-R1-02 (authorization consumed before commit; fails closed).
+- Gate: unchanged since `461e776` (Python 1089 OK, 5 skipped; verify PASS). This entry is documentation only.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
