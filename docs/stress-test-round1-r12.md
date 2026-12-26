@@ -13,7 +13,7 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Return path (L9260): the function returns the phase exit code. A discard after a failed phase therefore cannot report success.
 
 ## Findings
-- F-R1-01 (OPEN, design decision needed): after a successful `/Unmount-Image /Commit`, the post-check at L9180 calls `Get-DismMountedImageInfoText`. If that call throws, the image is already committed, but the run reports an error, no transaction record is published, and the `OutcomeCommitted` journal row is not written. Candidate fix: record the commit as observed and publish the transaction record before rethrowing. This changes the failure contract, so it is not changed in this round.
+- F-R1-01 (FIXED in source, runtime UNEXECUTED; fix directed by the user): after a successful `/Unmount-Image /Commit`, the post-check at L9180 calls `Get-DismMountedImageInfoText`. If that call throws, the image is already committed, but the run reports an error, no transaction record is published, and the `OutcomeCommitted` journal row is not written. Fix applied: a failed post-unmount read is journaled as `MountStateUnknown`; the transaction record is published; the run then fails with the marker `ApplyFailed` (`RollbackFailed` or `PhaseGate` for other phases). The mount directory is not removed when the state is unknown. Pinned by `tests/test_round12_commit_postcheck.py`.
 - F-R1-02 (QUESTION, not a defect): the authorization is consumed (L9171) before the DISM commit runs. If the commit then fails, the authorization is spent. This fails closed, because an uncertain commit cannot be retried with the same authority. The spec text found by search does not state an ordering for this, so it is recorded for review.
 
 ## Still open in round 1

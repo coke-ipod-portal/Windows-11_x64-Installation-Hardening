@@ -9072,6 +9072,7 @@ function Invoke-WS2ImageTransaction {
     $mountCreated = $false
     $unmountAttempted = $false
     $mountResidue = $false
+    $mountStateUnknown = $false
     $committed = $false
     $phaseExit = 1
     try {
@@ -9179,11 +9180,25 @@ function Invoke-WS2ImageTransaction {
             $mounted = $false
             Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'DiscardImage' -RecordType 'OutcomeObserved' -Observed 'Discarded'
         }
-        if ((Get-DismMountedImageInfoText).IndexOf($mountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        # F-R1-01: a failed post-unmount read must not discard a commit that DISM has
+        # already completed. Record the unknown state, publish the transaction record
+        # below, and then fail with a marker so the operator inspects the mount.
+        $mountStillListed = $false
+        $mountStateError = $null
+        try { $mountStillListed = (Get-DismMountedImageInfoText).IndexOf($mountPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 }
+        catch { $mountStateError = $_.Exception.Message }
+        if ($null -ne $mountStateError) {
+            $mountStateUnknown = $true
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'UnmountImage' -RecordType 'OutcomeObserved' -Observed 'MountStateUnknown' -Resources @($mountPath)
+            Write-StatusLog "Could not read DISM mount state after unmount of '$mountPath': $mountStateError" -Level Warning
+        }
+        elseif ($mountStillListed) {
             $mountResidue = $true
             throw "DISM still lists '$mountPath' after unmount; preserving it for manual recovery."
         }
-        Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'UnmountImage' -RecordType 'PostconditionVerified' -Observed 'MountReleased' -Resources @($mountPath)
+        else {
+            Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'UnmountImage' -RecordType 'PostconditionVerified' -Observed 'MountReleased' -Resources @($mountPath)
+        }
 
         $finalSha = Get-ServicerFileHash -Path $working
         $finalState = if ($committed) { 'Committed' } else { 'Discarded' }
@@ -9214,6 +9229,10 @@ function Invoke-WS2ImageTransaction {
             Add-ServicingJournalRecord -Journal $script:ServicingJournal -Operation 'PublishTransactionRecord' -RecordType 'PostconditionVerified' -Observed 'Published' -Resources @($recordPath)
         }
         Write-Host "WS2 offline ${phase}: $finalState working copy '$working' (SHA-256 $finalSha). Journal: $($script:ServicingJournal['Path'])"
+        if ($mountStateUnknown) {
+            $unknownMarker = switch ($phase) { 'Rollback' { 'RollbackFailed' } 'Verify' { 'PhaseGate' } default { 'ApplyFailed' } }
+            throw "Offline WS2 ${phase}: the working copy was $($finalState.ToUpperInvariant()) (SHA-256 $finalSha), but the DISM mount state of '$mountPath' could not be verified after unmount. Inspect DISM /Get-MountedImageInfo and the journal '$($script:ServicingJournal['Path'])' before using the working copy. ($unknownMarker)"
+        }
     }
     finally {
         if ($script:SystemHiveLoaded) {
@@ -9247,7 +9266,7 @@ function Invoke-WS2ImageTransaction {
                 catch { Write-StatusLog "Cleanup warning: discard failed; inspect DISM /Get-MountedImageInfo for '$mountPath': $($_.Exception.Message)" -Level Warning }
             }
         }
-        if ($mountCreated -and -not $mounted -and -not $mountResidue -and (Test-Path -LiteralPath $mountPath)) {
+        if ($mountCreated -and -not $mounted -and -not $mountResidue -and -not $mountStateUnknown -and (Test-Path -LiteralPath $mountPath)) {
             try { [System.IO.Directory]::Delete($mountPath, $false) }
             catch { Write-StatusLog "Cleanup warning: could not remove mount dir '$mountPath': $($_.Exception.Message)" -Level Warning }
         }
