@@ -8728,8 +8728,15 @@ function Invoke-WS2OfflineRemediation {
         # Egress and task verification against the evidence Apply wrote into this
         # -OutputDirectory; run tags are normalized across separate invocations.
         $auxFailed = 0
+        # Round 13 fail-closed fix: when the reviewed plan expects egress rules or a task action,
+        # a verification that cannot run is an unresolved failure, not a silent pass.
+        $expectAux = $false
+        $planEgressForVerify = $reviewedPlan.PSObject.Properties['EgressBlockRules'] -and $null -ne $reviewedPlan.EgressBlockRules -and @($reviewedPlan.EgressBlockRules).Count -gt 0
+        $planTasksForVerify = $reviewedPlan.PSObject.Properties['TaskActions'] -and $null -ne $reviewedPlan.TaskActions -and @($reviewedPlan.TaskActions).Count -gt 0
+        if ($planEgressForVerify -or $planTasksForVerify) { $expectAux = $true }
         if ([string]::IsNullOrWhiteSpace($resolvedOutput)) {
             Write-Host 'WS2 offline Verify: egress/task verification not run (no -OutputDirectory supplied).'
+            if ($expectAux) { $auxFailed++ ; Write-Host 'WS2 offline Verify: the plan expects egress/task changes, so this is unresolved (VerifyUnresolved).' }
         }
         else {
             $auxApplyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
@@ -8739,6 +8746,7 @@ function Invoke-WS2OfflineRemediation {
                 catch { $auxPayload = $null }
                 if ($null -eq $auxPayload) {
                     Write-Host 'WS2 offline Verify: egress/task verification not run (ws2-offline-apply.json could not be parsed).'
+                    if ($expectAux) { $auxFailed++ ; Write-Host 'WS2 offline Verify: the plan expects egress/task changes, so this is unresolved (VerifyUnresolved).' }
                 }
                 else {
                     $storedEgress = @()
@@ -8776,6 +8784,7 @@ function Invoke-WS2OfflineRemediation {
             }
             else {
                 Write-Host 'WS2 offline Verify: egress/task verification not run (no ws2-offline-apply.json in this -OutputDirectory; Verify must reuse the Apply OutputDirectory).'
+                if ($expectAux) { $auxFailed++ ; Write-Host 'WS2 offline Verify: the plan expects egress/task changes, so this is unresolved (VerifyUnresolved).' }
             }
         }
         $failed = $failed + $auxFailed

@@ -23,3 +23,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 
 ## Gaps
 - All checks above are UNEXECUTED on Windows PowerShell 5.1. No DISM run, no hive load, no commit.
+
+## Status update (round 13)
+
+- F-R1-01: status recorded as FIXED in source (`131a1fc`), runtime UNEXECUTED (PS 5.1 and DISM are human-gated). Pinned by `tests/test_round12_commit_postcheck.py`.
+- F-R13-01 (FIXED in source, runtime UNEXECUTED): in the WS2 offline Verify phase, the egress-rule and device-join-task re-read could be skipped (no `-OutputDirectory`, missing or unparseable `ws2-offline-apply.json`) while Verify still returned success. Now, when the reviewed plan expects egress rules or task actions, each skipped check counts as unresolved (`VerifyUnresolved`). Pinned by `tests/test_round13_verify_failclosed.py`.
+- Round 1 review of `Invoke-WS2OfflineRemediation` (L8318–8785): elevation guard, Apply risk gate, policy/egress/task write loops reviewed. The `$planEgressRules` `.Count` concern is moot: that variable is assigned only inside the Apply branch and Verify no longer reads it. Minor, not fixed: the `-OutputDirectory` is created (L8542) before later refusal checks, which can leave an empty directory after a refused run.
+- Gate at this round: Python suite 1083 run, 5 skipped, OK; `verify.py` PASS (20 checks, 1 explicitly skipped). README count updated to 1083.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime, Pester, PSScriptAnalyzer, DISM, offline hive edits, firmware read/delete, OOBE/first boot, reboots.
