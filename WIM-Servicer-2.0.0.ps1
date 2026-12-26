@@ -4515,6 +4515,9 @@ function Mount-OfflineHive {
         throw "Offline hive file not found: '$HiveFile'. The mounted image may be corrupt or the mount failed."
     }
 
+    # Round 13: validate the script-owned hive name BEFORE reg.exe LOAD. Previously an unknown
+    # name was rejected only after the hive was loaded, leaving a loaded hive with no loaded flag.
+    if ($HiveName -notin @($script:SystemHiveName, $script:SoftwareHiveName, $script:DefaultUserHiveName)) { throw 'Unexpected hive name.' }
     # Pre-check: hive must not already be loaded (stale load from an interrupted run).
     if (Test-OfflineHiveNamePresent -HiveName $HiveName) {
         throw "Registry key 'HKLM\$HiveName' already exists. Do not proceed or unload it automatically: inspect its ownership and state before recovery."

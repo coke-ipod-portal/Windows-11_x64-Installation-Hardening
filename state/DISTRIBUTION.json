@@ -9,12 +9,12 @@
     {
       "path": "README.md",
       "bytes": 127634,
-      "sha256": "eef28708bcf677aaaaab2900ba40366ce442a7028c33c8db5a7c308a19506c57"
+      "sha256": "f29e48e6a42eeb730a61adfc844bbdf92a5d9d61a2505199e4d4b5523c1bdc67"
     },
     {
       "path": "WIM-Servicer-2.0.0.ps1",
-      "bytes": 1034712,
-      "sha256": "9a6fbbc4265611c5155de40cbf7af5ef77e800dcf17ab9f7ed7f03136b030a0b"
+      "bytes": 1035047,
+      "sha256": "1139274e8b95b5cad88c7b29be9dcd51d18b81b7d59c6d05f78fd5de232027bc"
     },
     {
       "path": "WIM-Servicer-Catalogue.json",

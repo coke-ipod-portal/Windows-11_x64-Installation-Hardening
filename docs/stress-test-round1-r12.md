@@ -75,3 +75,12 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Reviewed without defect: `Invoke-WS2ImageTransaction` L9130–9215 (handle construction; phase invocation with empty-output refusal; hive dismount after phase; commit only when `$commits -and $phaseExit -eq 0`; authorisation revalidated immediately before the commit; consumption record written before DISM commit (F-R1-02 ordering open, unchanged); discard path for every non-commit outcome; F-R1-01 post-unmount state handling).
 - Still open in round 2: the WS2 transaction tail after L9215 (catch and cleanup ordering), the class sweep (L7216–8199), the `Get-Offline*` inventories (L1770–4384), and the first-boot payload (L10246+).
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (fifth increment): WS2 tail, hive ordering
+
+- Reviewed without defect: `Invoke-WS2ImageTransaction` tail (L9215–9306): publication of the transaction record with a clear failure message; hive cleanup in `finally` keyed on `SystemHiveLoaded`/`SoftwareHiveLoaded`, which are set only after a successful LOAD (L4529–4530); discard-on-cleanup only when no commit was attempted; directory removal only when no residue and no unknown state.
+- F-R2-02 (FIXED in source, runtime UNEXECUTED): `Mount-OfflineHive` validated the hive name after `reg.exe LOAD`. An unexpected name would leave a loaded hive with no loaded flag, so cleanup would never unload it. The name check now runs before LOAD. Pinned by `tests/test_round13_hive_name_order.py`. Names are script-owned, so this is defensive; no reachable path was found that passes an unexpected name.
+- Test-count note: the README "RUN" figure drives the live CRSI held-out test (`test_crsi_optimizer`) as well as `test_review_fixes`. The earlier "intermittent" failure was this same stale-count cause, not flakiness. Updated to 1091.
+- Gate: Python suite 1091 run, 5 skipped, OK. `verify.py` PASS.
+- Round 2 still open: class sweep (L7216–8199), `Get-Offline*` inventories (L1770–4384), first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
