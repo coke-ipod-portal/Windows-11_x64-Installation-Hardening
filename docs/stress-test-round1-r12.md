@@ -56,3 +56,10 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Still open from round 1 (not changed): F-R1-02 (authorization consumed before commit; fails closed).
 - Gate: unchanged since `461e776` (Python 1089 OK, 5 skipped; verify PASS). This entry is documentation only.
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (second increment)
+
+- Reviewed without defect: servicing journal (`New-ServicingJournal` initialises `Started`; `Add-ServicingJournalRecord` writes append-only UTF-8 without BOM, flushed, handle disposed); policy-write primitives `Add-OfflinePolicyValue`, `Test-PolicyValueData` (ordinal string compare, DWORD kind check), `Test-OfflinePolicyValue` (key disposed on every path, missing key and value reported), `Add-OfflineEgressBlockRule` / `Test-OfflineEgressBlockRule` (refuses any hive other than the script-owned SYSTEM alias; run-tag normalisation is bounded to the run-id pattern).
+- Strict-mode initialisation confirmed for `WriteSuccess`, `WriteFailed`, `DefaultUserHiveName`, `SystemHiveName`, `SoftwareHiveName`.
+- Coverage note: round 2 is NOT complete. About 150 functions exist; this pass covered the parameter block, native wrapper, JSON inputs, firmware path, WS1 commit/discard, logging, journal, and the policy-write primitives. Still to re-read in round 2: the Get-Offline* inventory functions (L1770–4384), the WS2 transaction (L8946–9306), the sweep (L7216–8199), and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
