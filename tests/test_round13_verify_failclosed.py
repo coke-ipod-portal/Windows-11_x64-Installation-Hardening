@@ -19,6 +19,7 @@ class VerifyFailClosed(unittest.TestCase):
     def test_expectation_is_derived_from_the_reviewed_plan(self):
         block = _verify_block()
         self.assertIn("$expectAux = $true", block)
+        self.assertIn("if ($null -ne $reviewedPlan) {", block)
         self.assertIn("$reviewedPlan.PSObject.Properties['EgressBlockRules']", block)
         self.assertIn("$reviewedPlan.PSObject.Properties['TaskActions']", block)
 

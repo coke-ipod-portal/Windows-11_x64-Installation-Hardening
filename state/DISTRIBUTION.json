@@ -13,8 +13,8 @@
     },
     {
       "path": "WIM-Servicer-2.0.0.ps1",
-      "bytes": 1033297,
-      "sha256": "bc9cf4d61353a099a93130d42f5a90e782dc0f81509ef4344879caaea501eeb5"
+      "bytes": 1033555,
+      "sha256": "e402ac2814a922783c3055f04b43cf3e15cba8f098a65c8cd7b91dd5f5c76eaa"
     },
     {
       "path": "WIM-Servicer-Catalogue.json",

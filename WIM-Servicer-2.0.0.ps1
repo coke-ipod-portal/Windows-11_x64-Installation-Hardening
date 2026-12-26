@@ -8731,8 +8731,13 @@ function Invoke-WS2OfflineRemediation {
         # Round 13 fail-closed fix: when the reviewed plan expects egress rules or a task action,
         # a verification that cannot run is an unresolved failure, not a silent pass.
         $expectAux = $false
-        $planEgressForVerify = $reviewedPlan.PSObject.Properties['EgressBlockRules'] -and $null -ne $reviewedPlan.EgressBlockRules -and @($reviewedPlan.EgressBlockRules).Count -gt 0
-        $planTasksForVerify = $reviewedPlan.PSObject.Properties['TaskActions'] -and $null -ne $reviewedPlan.TaskActions -and @($reviewedPlan.TaskActions).Count -gt 0
+        # Verify runs without a reviewed plan ($reviewedPlan is $null): read members only when a plan exists.
+        $planEgressForVerify = $false
+        $planTasksForVerify = $false
+        if ($null -ne $reviewedPlan) {
+            $planEgressForVerify = [bool]($reviewedPlan.PSObject.Properties['EgressBlockRules'] -and $null -ne $reviewedPlan.EgressBlockRules -and @($reviewedPlan.EgressBlockRules).Count -gt 0)
+            $planTasksForVerify = [bool]($reviewedPlan.PSObject.Properties['TaskActions'] -and $null -ne $reviewedPlan.TaskActions -and @($reviewedPlan.TaskActions).Count -gt 0)
+        }
         if ($planEgressForVerify -or $planTasksForVerify) { $expectAux = $true }
         if ([string]::IsNullOrWhiteSpace($resolvedOutput)) {
             Write-Host 'WS2 offline Verify: egress/task verification not run (no -OutputDirectory supplied).'
