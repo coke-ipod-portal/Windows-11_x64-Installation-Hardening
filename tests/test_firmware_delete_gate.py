@@ -18,6 +18,7 @@ ALLOW = [
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkBlob"),
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkUtc"),
     ("{616e2ea6-af89-7eb3-f2ef-4e47368a657b}", "FORCED_NETWORK_FLAG"),
+    ("{8be4df61-93ca-11d2-aa0d-00e098032b8c}", "FORCED_NETWORK_FLAG"),  # EFI-global copy (G-FNF-1, operator approval)
 ]
 
 
@@ -36,7 +37,7 @@ def _fn(name):
 
 
 class FirmwareDeleteGateContract(unittest.TestCase):
-    def test_allow_list_is_exactly_the_five_a001_variables(self):
+    def test_allow_list_is_exactly_the_a001_entries(self):
         block = _allow_block()
         entries = re.findall(r"Namespace = '([^']+)'; Name = '([^']+)'", block)
         self.assertEqual(sorted(entries), sorted(ALLOW))

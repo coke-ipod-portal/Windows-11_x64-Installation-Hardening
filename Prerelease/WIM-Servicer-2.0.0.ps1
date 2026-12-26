@@ -8728,8 +8728,20 @@ function Invoke-WS2OfflineRemediation {
         # Egress and task verification against the evidence Apply wrote into this
         # -OutputDirectory; run tags are normalized across separate invocations.
         $auxFailed = 0
+        # Round 13 fail-closed fix: when the reviewed plan expects egress rules or a task action,
+        # a verification that cannot run is an unresolved failure, not a silent pass.
+        $expectAux = $false
+        # Verify runs without a reviewed plan ($reviewedPlan is $null): read members only when a plan exists.
+        $planEgressForVerify = $false
+        $planTasksForVerify = $false
+        if ($null -ne $reviewedPlan) {
+            $planEgressForVerify = [bool]($reviewedPlan.PSObject.Properties['EgressBlockRules'] -and $null -ne $reviewedPlan.EgressBlockRules -and @($reviewedPlan.EgressBlockRules).Count -gt 0)
+            $planTasksForVerify = [bool]($reviewedPlan.PSObject.Properties['TaskActions'] -and $null -ne $reviewedPlan.TaskActions -and @($reviewedPlan.TaskActions).Count -gt 0)
+        }
+        if ($planEgressForVerify -or $planTasksForVerify) { $expectAux = $true }
         if ([string]::IsNullOrWhiteSpace($resolvedOutput)) {
             Write-Host 'WS2 offline Verify: egress/task verification not run (no -OutputDirectory supplied).'
+            if ($expectAux) { $auxFailed++ ; Write-Host 'WS2 offline Verify: the plan expects egress/task changes, so this is unresolved (VerifyUnresolved).' }
         }
         else {
             $auxApplyPath = Join-Path $resolvedOutput 'ws2-offline-apply.json'
@@ -8739,6 +8751,7 @@ function Invoke-WS2OfflineRemediation {
                 catch { $auxPayload = $null }
                 if ($null -eq $auxPayload) {
                     Write-Host 'WS2 offline Verify: egress/task verification not run (ws2-offline-apply.json could not be parsed).'
+                    if ($expectAux) { $auxFailed++ ; Write-Host 'WS2 offline Verify: the plan expects egress/task changes, so this is unresolved (VerifyUnresolved).' }
                 }
                 else {
                     $storedEgress = @()
@@ -8776,6 +8789,7 @@ function Invoke-WS2OfflineRemediation {
             }
             else {
                 Write-Host 'WS2 offline Verify: egress/task verification not run (no ws2-offline-apply.json in this -OutputDirectory; Verify must reuse the Apply OutputDirectory).'
+                if ($expectAux) { $auxFailed++ ; Write-Host 'WS2 offline Verify: the plan expects egress/task changes, so this is unresolved (VerifyUnresolved).' }
             }
         }
         $failed = $failed + $auxFailed
@@ -10670,7 +10684,7 @@ function Get-NvramClassification {
         }
         return [ordered]@{ class = 'unknown-vendor'; protection = 'retain-default'; sensitivity = 'UnknownSensitivity'; policy = 'MetadataOnly'; removal = 'Unknown'; recovery = 'RecoveryNotEstablished' }
     }
-    if (($g -eq '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}') -and ($Name -eq 'FORCED_NETWORK_FLAG')) {
+    if ((@('{616e2ea6-af89-7eb3-f2ef-4e47368a657b}', '{8be4df61-93ca-11d2-aa0d-00e098032b8c}') -contains $g) -and ($Name -eq 'FORCED_NETWORK_FLAG')) {
         # Class C37 (A-001). UNVERIFIED: no Microsoft primary source. Presence and size only.
         return [ordered]@{ class = 'oobe-network-requirement'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'GuardedDeleteA001'; recovery = 'RecoveryRequiresAdministrator' }
     }
@@ -10836,6 +10850,7 @@ function Invoke-NvramInventoryStep {
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
             @{ Guid = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+            @{ Guid = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' },
             @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'UEFISettingsCurrent' },
             @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'DfciSettingsCurrent' },
             @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Name = 'DfciPermissionCurrent' },
@@ -11813,7 +11828,8 @@ function Get-FirmwareDeleteAllowList {
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
-    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' }
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+    @{ Namespace = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' }
     )
 }
 
@@ -11827,10 +11843,10 @@ function Resolve-FirmwareDeleteScope {
     $seen = @{}
     foreach ($n in $requested) {
         $hit = @(Get-FirmwareDeleteAllowList | Where-Object { $_.Name -ceq $n })
-        if ($hit.Count -ne 1) { throw ('Refused: firmware variable not in the A-001 allow-list: ' + $n) }
+        if ($hit.Count -lt 1) { throw ('Refused: firmware variable not in the A-001 allow-list: ' + $n) }
         if ($seen.ContainsKey($n)) { throw ('Refused: duplicate firmware variable in -FirmwareDeleteScope: ' + $n) }
         $seen[$n] = $true
-        $resolved += $hit[0]
+        $resolved += @($hit)
     }
     return , $resolved
 }
@@ -11843,11 +11859,27 @@ $script:PrivilegeEnabled = $false
 $script:PrivTokenHandle = [IntPtr]::Zero
 $script:FirmwareDeleteApiLoaded = $false
 
+function Find-LoadedFirmwareType {
+    # Round 13: Add-Type throws "type name already exists" when a second run in the same
+    # PowerShell session re-declares a type. Reuse an already-loaded type of that name instead.
+    param([string] $TypeName)
+    foreach ($asm in [AppDomain]::CurrentDomain.GetAssemblies()) {
+        $found = $asm.GetType($TypeName, $false)
+        if ($null -ne $found) { return $found }
+    }
+    return $null
+}
+
 function Initialize-NvramApi {
     # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
     # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
     # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
     if ($script:NvramApiLoaded) { return $true }
+    $existingNvram = Find-LoadedFirmwareType -TypeName 'WimServicerFirmware'
+    if ($null -ne $existingNvram -and $null -ne $existingNvram.GetMethod('GetFirmwareEnvironmentVariableEx') -and $null -ne $existingNvram.GetMethod('AdjustTokenPrivileges')) {
+        $script:NvramApiLoaded = $true
+        return $true
+    }
     $source = @"
 using System;
 using System.Runtime.InteropServices;
@@ -11930,6 +11962,11 @@ function Initialize-FirmwareDeleteApi {
     # A-001 section 3 only. The one write P/Invoke lives in this type and is reached only
     # from Invoke-FirmwareVariableDeletion. ASCII-only C# source; degrades to $false.
     if ($script:FirmwareDeleteApiLoaded) { return $true }
+    $existingDelete = Find-LoadedFirmwareType -TypeName 'WimServicerFirmwareDelete'
+    if ($null -ne $existingDelete -and $null -ne $existingDelete.GetMethod('SetFirmwareEnvironmentVariableEx')) {
+        $script:FirmwareDeleteApiLoaded = $true
+        return $true
+    }
     $source = @"
 using System;
 using System.Runtime.InteropServices;

@@ -23,3 +23,20 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 
 ## Gaps
 - All checks above are UNEXECUTED on Windows PowerShell 5.1. No DISM run, no hive load, no commit.
+
+## Status update (round 13)
+
+- F-R1-01: status recorded as FIXED in source (`131a1fc`), runtime UNEXECUTED (PS 5.1 and DISM are human-gated). Pinned by `tests/test_round12_commit_postcheck.py`.
+- F-R13-01 (FIXED in source, runtime UNEXECUTED): in the WS2 offline Verify phase, the egress-rule and device-join-task re-read could be skipped (no `-OutputDirectory`, missing or unparseable `ws2-offline-apply.json`) while Verify still returned success. Now, when the reviewed plan expects egress rules or task actions, each skipped check counts as unresolved (`VerifyUnresolved`). Pinned by `tests/test_round13_verify_failclosed.py`.
+- Round 1 review of `Invoke-WS2OfflineRemediation` (L8318–8785): elevation guard, Apply risk gate, policy/egress/task write loops reviewed. The `$planEgressRules` `.Count` concern is moot: that variable is assigned only inside the Apply branch and Verify no longer reads it. Minor, not fixed: the `-OutputDirectory` is created (L8542) before later refusal checks, which can leave an empty directory after a refused run.
+- Gate at this round: Python suite 1083 run, 5 skipped, OK; `verify.py` PASS (20 checks, 1 explicitly skipped). README count updated to 1083.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime, Pester, PSScriptAnalyzer, DISM, offline hive edits, firmware read/delete, OOBE/first boot, reboots.
+- CI regression found and fixed in this round: `0ae0378` made the Verify phase read `$reviewedPlan` members while it is `$null` (Verify runs without a plan). Under `Set-StrictMode -Version Latest`, the `parse` job's end-to-end test then failed at "Verify the committed image exits 0 (got 1)" (run `52013546135`). `fb234c0` null-guards those reads. CI on `fb234c0`: runs `52014335556` and `52014329625`, all jobs success. The PowerShell runtime itself is still UNEXECUTED locally; the CI result is the only PS 5.1 evidence for this change.
+
+## Round 13, continued: firmware path review
+
+- F-R13-02 (FIXED in source, runtime UNEXECUTED): `Initialize-NvramApi` and `Initialize-FirmwareDeleteApi` called `Add-Type` unconditionally guarded only by per-run `$script:` flags. A second run in the same PowerShell session re-declares `WimServicerFirmware` / `WimServicerFirmwareDelete`, `Add-Type` throws "type name already exists", and the function returns `$false`, which refuses firmware read or delete. Fixed with `Find-LoadedFirmwareType`, which reuses an already-loaded type after checking for the required methods. Pinned by `tests/test_round13_firmware_typeguard.py`. The payload template copy is deliberately unchanged (its hash is pinned and it runs in its own process).
+- Reviewed without defect: `Resolve-FirmwareDeleteScope`, `Enable-NvramPrivilege` / `Disable-NvramPrivilege` (token access mask, LUID handling, handle close on every failure path), `Test-FirmwareUefiPresent` (ret 0 plus error 203 logic), `Get-FirmwareVariableObservation`, `Invoke-FirmwareVariableDeletion` (eight preconditions before the first write; attribute mask 0x70 refusal; delete attrs masked to 0x7; read-back required).
+- Repo state note: at the start of this round the local checkout was at the branch base `346a53a` with an uncommitted mix; the working files were byte-identical to the remote tip `d709fc1`. Reset the branch index/HEAD to `origin/<branch>` (no file content changed). Worktree backup: `/tmp/s/worktree_backup_*.tar`.
+- Gate: Python suite 1087 run, 5 skipped, OK. `verify.py` PASS (20 checks, 1 explicitly skipped). README count updated to 1087.
+- UNEXECUTED / Blocked: as before, plus the PowerShell 5.1 runtime for F-R13-02.
