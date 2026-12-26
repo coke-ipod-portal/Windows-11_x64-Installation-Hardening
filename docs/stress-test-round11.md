@@ -46,3 +46,17 @@ not a second round, and not an end-to-end switch-combination pass. Those remain 
 | Exit codes | grep of `exit` and `ws2FailureCode` values against README "Exit codes" | Codes 1, 2, 10–15, 17, 18 are referenced; the README documents WS1 as a binary 0/1 contract and the WS2 codes in its tables. Full table-to-code reconciliation (including code 16) is not finished |
 
 Round 1 is therefore still partial. Round 2 is not started.
+
+## Round 1 — offline transaction area (this turn)
+Scope: mount, scratch and free-space preflight; hive unload before commit; commit and discard; cleanup in `finally`.
+| Check | Method | Result |
+|---|---|---|
+| Path quoting for DISM | read mount and scratch argument construction | Paths are trimmed of trailing separators before quoting, so a trailing `\` cannot escape the closing quote. No defect |
+| Mount ownership | read `$script:Mounted` / `MountAttempted` sequencing | `Mounted` is set only after DISM returns, so a failed mount cannot trigger a discard. No defect |
+| Hive unload before commit (R04) | read `Dismount-OfflineHive` and the commit branch | An unload failure throws after three attempts, and the commit is not reached. No defect |
+| Commit failure | read the `finally` cleanup | `CommitAttempted` blocks any automatic discard; the mount is left for manual inspection. No defect |
+| Discard failure | read the `finally` cleanup | `DiscardAttempted` blocks retry; manual recovery is documented. No defect |
+| WhatIf and Discard | read `$doCommit` and the preview early return | Preview never reaches mount; `-Discard` uses the discard path. No defect |
+
+Result: no defect found in this area. Not run on Windows: every DISM, `reg.exe` and mount behaviour in this section is UNEXECUTED.
+Next areas (not started): nested WS2 phases, firmware-delete path, first-boot payload integration.
