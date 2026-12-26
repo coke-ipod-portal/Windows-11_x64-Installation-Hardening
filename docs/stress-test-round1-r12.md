@@ -69,3 +69,9 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Reviewed without defect: `Invoke-WS2ImageTransaction` L8946–9130 (parameter partition into request vs phase parameters; PS 5.1 and elevation gates; source extension and index checks; Verify/Rollback record matching; Rollback returns before any mount; Apply authorisation chain runs before any copy; evidence-collision refusal runs before any write; mount directory assertion; free-space check; ShouldProcess decline path writes nothing; journal around copy, mount and hive loads; hive presence check before loads).
 - Still open in round 2: WS2 transaction L9130–9306 (hive unload, commit/discard tail), the class sweep (L7216–8199), the `Get-Offline*` inventories (L1770–4384), and the first-boot payload (L10246+).
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (fourth increment)
+
+- Reviewed without defect: `Invoke-WS2ImageTransaction` L9130–9215 (handle construction; phase invocation with empty-output refusal; hive dismount after phase; commit only when `$commits -and $phaseExit -eq 0`; authorisation revalidated immediately before the commit; consumption record written before DISM commit (F-R1-02 ordering open, unchanged); discard path for every non-commit outcome; F-R1-01 post-unmount state handling).
+- Still open in round 2: the WS2 transaction tail after L9215 (catch and cleanup ordering), the class sweep (L7216–8199), the `Get-Offline*` inventories (L1770–4384), and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
