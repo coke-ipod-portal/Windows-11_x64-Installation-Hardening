@@ -36,3 +36,13 @@ not a second round, and not an end-to-end switch-combination pass. Those remain 
 - All PowerShell 5.1 runtime behaviour, including the firmware fix and the `.bak` ordering test
   (static only here).
 - DISM, hive, registry, firmware, first-boot and reboot behaviour on real Windows hardware.
+
+## Round 1 additions (this turn)
+| Check | Method | Result |
+|---|---|---|
+| Parameter sets | parsed the main `param(` block (82 parameters; sets `OfflineImage`, `OfflineRemediation`, `SnapshotComparison`, `VerificationEvidence`) | Every set-bound parameter carries an explicit `ParameterSetName`; the default set is `OfflineImage`. The binder rejects cross-set combinations. The parser's merged-attribute view is not authoritative, so per-set mandatory flags were not re-derived |
+| Set dispatch | read the `# Main` branches (L12030–12140) | Each branch exits with a documented code; no defect found |
+| Uncaptured return values | swept every `.Add(`, `.Remove(`, `.Insert(` call; traced all `ArrayList`/`HashSet` variables (`$script:EvidenceRows`, `$script:NestedWs2PhaseResults`, `$script:CatalogueUnverifiedRows`, `$script:NestedWs2Phases`, `$catalog`, `$keys`, `$lines`, `$problems`, `$results`) | No defect. `$lines` in the class-sweep report is a `List[string]` (void `Add`); the `ArrayList` calls are all `$null =`-captured. This matters because an uncaptured `ArrayList.Add` would make the `[int]` exit-code cast in the WS2 branch fail |
+| Exit codes | grep of `exit` and `ws2FailureCode` values against README "Exit codes" | Codes 1, 2, 10–15, 17, 18 are referenced; the README documents WS1 as a binary 0/1 contract and the WS2 codes in its tables. Full table-to-code reconciliation (including code 16) is not finished |
+
+Round 1 is therefore still partial. Round 2 is not started.
