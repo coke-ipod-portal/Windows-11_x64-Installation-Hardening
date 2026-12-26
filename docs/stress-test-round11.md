@@ -60,3 +60,12 @@ Scope: mount, scratch and free-space preflight; hive unload before commit; commi
 
 Result: no defect found in this area. Not run on Windows: every DISM, `reg.exe` and mount behaviour in this section is UNEXECUTED.
 Next areas (not started): nested WS2 phases, firmware-delete path, first-boot payload integration.
+
+## Research pass (this turn)
+Scope was bounded to the claims that drive writes or firmware behaviour. "Everything" is not achievable in one pass; the remaining open claims are listed below.
+Rows appended to `state/CLAIMS.csv` (IDs R11-RES-001..008, recheck by 2027-03-22). All eight are labelled UNVERIFIED because they rest on search snippets, not fetched pages. Several source URLs were not retained and are left blank rather than guessed. A first draft of these rows contained invented URLs and verbatim quotes; those were removed before commit.
+- DISM mount, commit and discard options (R11-RES-001, -002): search-snippet level, UNVERIFIED. Consistent with the transaction code reviewed earlier in this round.
+- Service `Start=4` means Disabled (R11-RES-003): search-snippet level, UNVERIFIED. This defines the value only. Which services may be disabled (C-0024..C-0027) remains UNVERIFIED.
+- Provisioned-package removal scope (R11-RES-004, -005): search-snippet level, UNVERIFIED. Confirms that provisioning removal does not touch existing profiles. The Company Portal name prefix (C-0039) remains UNVERIFIED.
+- FORCED_NETWORK_FLAG (R11-RES-006, -007, -008): the name is confirmed only in Dell vendor documentation and a 2022 third-party blog. The namespace GUID stays UNVERIFIED (A001-FORCEDNET-LOCATOR). No primary Microsoft source for the PC variable was found.
+Open after this pass: DeviceLinkBlob/DeviceLinkUtc namespace (A001-DLBLOB-LOCATOR), DisableWpbtExecution (C-0012), autoWorkplaceJoin (C-0018), the Company Portal prefix (C-0039), and the full class-by-class research list.
