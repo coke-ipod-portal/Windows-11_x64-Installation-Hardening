@@ -153,3 +153,13 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Round 2 status: product inventories complete (L2009–4390). Payload body reviewed. Round 2 is not finished until the first-boot payload's remaining global helpers and the main dispatch are cross-checked, and the switch-combination pass is done.
 - Gate: 1097 tests run, 5 skipped, OK. `verify.py` PASS. README count unchanged at 1097.
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-04 and F-R2-05.
+
+## Round 2, fourteenth increment: F-R2-06 applied under spec amendment 003
+
+- Operator approved amendment 003 (question "F-R2-06", answer "Approve amendment and apply fix"). Record: `docs/spec-amendment-003.md`.
+- Applied the bounded wait in the payload's `Invoke-BcdEditEnumStep` non-audit path: `WaitForExit(60000)`, kill on timeout, exit state `timeout`. Now equal to the audit path's bound.
+- The round-11 template pin still uses the same baseline hash. Its revert step now also reverts the amendment-003 edit, so the approved edits are the only template differences.
+- `tests/test_first_boot_payload.py` used a fixed 2,600-character window for the bcdedit function, which broke once the comment grew. It now runs to the next function boundary.
+- New pin: `tests/test_amendment003_bcdedit_bounded.py` (3 tests). README count 1100.
+- Gate: 1100 tests run, 5 skipped, OK. `verify.py` PASS. Prerelease copy re-synced. `state/` identities re-pinned.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-04, F-R2-05 and F-R2-06.

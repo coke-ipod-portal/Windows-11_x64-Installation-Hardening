@@ -11274,8 +11274,13 @@ function Invoke-BcdEditEnumStep {
         else {
             $base = Join-Path $env:TEMP ('wimservicer-bcdedit-' + [Guid]::NewGuid().ToString('N'))
             $outFile = $base + '.txt'; $errFile = $base + '.err'
-            $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
-            $exitCode = $proc.ExitCode
+            # Bounded wait (spec amendment 003, F-R2-06): -Wait has no timeout and would block first boot.
+            $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -ErrorAction Stop
+            if ($proc.WaitForExit(60000)) { $exitCode = $proc.ExitCode }
+            else {
+                try { $proc.Kill() } catch { }
+                $exitCode = 'timeout'
+            }
             if (Test-Path -LiteralPath $outFile -PathType Leaf) { $raw = [System.IO.File]::ReadAllText($outFile) }
             if (Test-Path -LiteralPath $errFile -PathType Leaf) { $errRaw = [System.IO.File]::ReadAllText($errFile) }
         }

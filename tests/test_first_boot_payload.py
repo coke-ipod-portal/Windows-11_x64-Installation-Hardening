@@ -260,7 +260,8 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         bcdedit_start = full_src.find("function Invoke-BcdEditEnumStep")
         self.assertGreater(bcdedit_start, -1)
         self.assertEqual(full_src.find("function Invoke-BootRepairStep"), -1)
-        bcdedit_blk = full_src[bcdedit_start:bcdedit_start + 2600]
+        bcdedit_end = full_src.find("\nfunction ", bcdedit_start + 10)
+        bcdedit_blk = full_src[bcdedit_start:bcdedit_end]
         self.assertIn("$argList = [string[]]@('/enum', 'firmware')", bcdedit_blk)
         self.assertIn("$errRaw = [System.IO.File]::ReadAllText($errFile)", bcdedit_blk)
         self.assertIn("stderr = $errText", bcdedit_blk)

@@ -53,7 +53,7 @@ class ProductScopeFirmwareHelpers(unittest.TestCase):
         # also works on a shallow CI checkout. Round 13 (G-FNF-1, docs/spec-amendment-002.md,
         # operator-approved) permits exactly two edits to the template: the EFI-global
         # FORCED_NETWORK_FLAG classifier condition and one presence-only candidate. Reverting
-        # those two edits must reproduce the pre-change template (sha256 pinned below).
+        # those two edits (and spec amendment 003, bcdedit bounded wait) must reproduce the pre-change template (sha256 pinned below).
         import hashlib
         PRE_G_FNF1_TEMPLATE_SHA256 = "6501043327a6c508f7f78225a266238a4fb44436b6af6f0de3c741a47215269a"
         def template(text):
@@ -66,6 +66,18 @@ class ProductScopeFirmwareHelpers(unittest.TestCase):
         new_cls = "    if ((@('{616e2ea6-af89-7eb3-f2ef-4e47368a657b}', '{8be4df61-93ca-11d2-aa0d-00e098032b8c}') -contains $g) -and"
         old_cls = "    if (($g -eq '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}') -and"
         reverted = cur.replace(cand, "", 1).replace(new_cls, old_cls, 1)
+        # Spec amendment 003 (F-R2-06, operator-approved): the bounded bcdedit wait is also reverted.
+        bcd_new = ("            # Bounded wait (spec amendment 003, F-R2-06): -Wait has no timeout and would block first boot.\n"
+                   "            $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -ErrorAction Stop\n"
+                   "            if ($proc.WaitForExit(60000)) { $exitCode = $proc.ExitCode }\n"
+                   "            else {\n"
+                   "                try { $proc.Kill() } catch { }\n"
+                   "                $exitCode = 'timeout'\n"
+                   "            }\n")
+        bcd_old = ("            $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop\n"
+                   "            $exitCode = $proc.ExitCode\n")
+        self.assertEqual(reverted.count(bcd_new), 1)
+        reverted = reverted.replace(bcd_new, bcd_old, 1)
         self.assertEqual(hashlib.sha256(reverted.encode("utf-8")).hexdigest(), PRE_G_FNF1_TEMPLATE_SHA256)
 
 
