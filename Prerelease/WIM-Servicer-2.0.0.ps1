@@ -3615,7 +3615,13 @@ function Get-OfflineHostsFileInventory {
         $buffer = New-Object byte[] 524288
         $stream = New-Object System.IO.FileStream($hostsPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
         try {
-            $read = $stream.Read($buffer, 0, 524288)
+            # FileStream.Read may return fewer bytes than requested; loop until the buffer is full or EOF.
+            $read = 0
+            while ($read -lt 524288) {
+                $chunk = $stream.Read($buffer, $read, (524288 - $read))
+                if ($chunk -le 0) { break }
+                $read += $chunk
+            }
             if ($stream.Length -gt 524288) { $truncated = $true }
             $text = [System.Text.Encoding]::ASCII.GetString($buffer, 0, $read)
         }

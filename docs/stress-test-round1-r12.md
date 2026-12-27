@@ -122,3 +122,14 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Observation, not changed (cosmetic): when a root has no child keys, `Get-OfflineRegistryPathInventory` adds a row with `Status = KeyEmpty` (the root-level read skips `KeyEmpty`). Every consumer's review filter (L12904, L12925, L12960) allows `KeyEmpty`, so no false finding results.
 - Round 2 still open: `Get-Offline*` inventories from L2522 (certificates, enrollment, Autopilot, AutoLogon, Winlogon, LSA, print monitor, time provider, Run keys, firewall, MDM policy, hosts, group policy files, provisioning, token broker, event log, startup folder) and the first-boot payload body (L10246+).
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, eleventh increment: inventories L2522–3640 and the hosts reader
+
+- Reviewed without defect: `Get-MdmEnrollmentCertificateFromBlob`, `Get-OfflineCertificateInventory` (name regex verified by code point: `[\\/\x00-\x1f]`, thumbprints pass), `Get-OfflineEnrollmentInventory`, `Get-OfflineAutopilotInventory`, `Get-OfflineAutoLogonInventory` (password value never projected), `Get-OfflineWinlogonPersistenceInventory`, `Get-OfflineLsaPersistenceInventory`, `Get-OfflinePrintMonitorInventory`, `Get-OfflineTimeProviderInventory`, `Get-OfflineRunKeyInventory`, `Get-OfflineFirewallRuleInventory`, `Get-OfflineMdmPolicyValueInventory`, `Get-OfflineEnrollmentStateInventory`, `Get-OfflineAutopilotDiagnosticsInventory`.
+- Contract checks (all callers): every `-MaximumSubKeys` / `-MaximumValues` argument is accepted by the scriptblock it reaches. Two-parameter readers are only passed to inventories that never send `-MaximumValues`. Every `Get-SweepSubKeyName` caller either guards `$null` or runs inside a `try` in `Invoke-SweepProbe`'s caller.
+- Separator literals verified by code point, not by escaped display: `'\'` for single-backslash checks; `'\\'` as a regex or C# char literal is correct; the `\\?\` long-path prefix is four characters.
+- **Defect fixed (F-R2-04):** `Get-OfflineHostsFileInventory` made one `FileStream.Read` call. A short read could hide a watched hostname and report it unflagged. The read now loops until the 512 KiB buffer is full or EOF. Pinned by `tests/test_round2_hosts_full_read.py`.
+- Gate after the change: 1095 tests run, 5 skipped, OK. `verify.py` PASS. README count set to 1095. `Prerelease/WIM-Servicer-2.0.0.ps1` re-synced. `state/` identities re-pinned with `tools/release_status.py --repin`.
+- Lesson recorded: the edit tool strips the UTF-8 BOM. After any edit, restore the BOM and confirm `head -c 3` shows `357 273 277`.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for the hosts-reader change.
+- Round 2 still open: inventories from L3640 (group-policy files, default-hive candidate, provisioning, ProgramData provisioning, token broker, event log, startup folder) and the first-boot payload body (L10246+).
