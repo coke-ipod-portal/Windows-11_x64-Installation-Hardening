@@ -163,3 +163,13 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - New pin: `tests/test_amendment003_bcdedit_bounded.py` (3 tests). README count 1100.
 - Gate: 1100 tests run, 5 skipped, OK. `verify.py` PASS. Prerelease copy re-synced. `state/` identities re-pinned.
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-04, F-R2-05 and F-R2-06.
+
+## Round 2 status: sync and end-to-end switch pass, first increment
+
+- Found the checkout stale again (HEAD 346a53a, 168 paths). Backed up the worktree to `/tmp/s/worktree_backup_*.tar`. Verified every file byte-identical to `origin/arena/379b926c-windows-11-x64-installation-ha` (3233029). Ran `git reset --mixed` to that commit. Working tree clean.
+- Switch-combination review, offline-apply gate (L12212–12600): the orphaned-authority check, the KitchenSink expansion (presence-guarded), the explicit-switch `-DeleteDeviceLinkFirmware` gate, and the commit/backup gate were traced for every combination of KitchenSink, DeleteDeviceLinkFirmware, AuthorizeFirmwareDelete, FirmwareDeleteScope and Discard.
+- **Defect fixed (F-R2-08):** a `-Discard` run promises nothing persists (the commit-consequence text says "discard: nothing persists"), yet the firmware component ran after `ShouldProcess`, so a discard rehearsal could perform an irreversible firmware write. Now: explicit firmware authority or scope with `-Discard` is refused before any action; `-KitchenSink` alone is disarmed for a discard run with a warning. Pinned by `tests/test_round2_discard_firmware_gate.py` (2 tests). `tests/test_firmware_delete_gate.py` window now ends at the new gate marker, with the same assertion.
+- Noted, not changed: KitchenSink forces `Backup` on, so `-Discard -KitchenSink` also creates a `.bak` copy. Harmless, but it means a discard run writes a backup file. Operator-decision candidate.
+- Gate: 1102 tests run, 5 skipped, OK. `verify.py` PASS. README count 1102. Prerelease copy re-synced. `state/` identities re-pinned.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-08, and every other change in this round.
+- Remaining for "all": the rest of the switch matrix (parameter-set combinations not yet traced: WS1 vs WS2 phases, verification and evidence switches, NvramMode with StageFirstBootPayload, and the Skip* family), round 2 closure, the whole of round 1 end-to-end pass, and the prerelease.

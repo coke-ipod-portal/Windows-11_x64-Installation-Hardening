@@ -113,7 +113,8 @@ class FirmwareDeleteGateContract(unittest.TestCase):
     def test_kitchen_sink_includes_component_but_never_supplies_authority(self):
         start = PRODUCT.find("if ($KitchenSink) {")
         self.assertGreater(start, 0)
-        end = PRODUCT.find("if ($DeleteDeviceLinkFirmware) {", start)
+        # Window ends at the F-R2-08 discard gate, which sits between the KitchenSink block and the authority gate.
+        end = PRODUCT.find("# Round 2 (F-R2-08)", start)
         self.assertGreater(end, start)
         window = PRODUCT[start:end]
         self.assertIn("$DeleteDeviceLinkFirmware = $true", window)  # the component is part of KitchenSink

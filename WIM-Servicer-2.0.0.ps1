@@ -12274,6 +12274,18 @@ try {
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Inventory' }
         Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, NvramMode=Inventory (read-only v8.0.0 assessment; destructive firmware modes removed per SAFE-03; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
+    # Round 2 (F-R2-08): a -Discard run promises that nothing persists, and the firmware component
+    # is irreversible host state. Explicit firmware authority with -Discard is refused. KitchenSink
+    # alone does not arm the component for a discard run; it is disarmed with a warning.
+    if ($Discard -and $DeleteDeviceLinkFirmware) {
+        if ($AuthorizeFirmwareDelete -or ($null -ne $FirmwareDeleteScope -and @($FirmwareDeleteScope | Where-Object { $_ }).Count -gt 0)) {
+            throw 'Refused: -Discard cannot be combined with -DeleteDeviceLinkFirmware. Firmware changes persist and a discard run promises nothing persists. Nothing was changed.'
+        }
+        if ($script:FirmwareDeleteFromKitchenSink) {
+            Write-StatusLog 'A-001: -Discard is a non-committing run; -KitchenSink does not arm the firmware-delete component for it. No firmware was read or written.' -Level Warning
+            $DeleteDeviceLinkFirmware = $false
+        }
+    }
     if ($DeleteDeviceLinkFirmware) {
         # A-001 section 3, authority and scope. Both switches are required on the command line.
         if ((-not $AuthorizeFirmwareDelete) -and $script:FirmwareDeleteFromKitchenSink) {
