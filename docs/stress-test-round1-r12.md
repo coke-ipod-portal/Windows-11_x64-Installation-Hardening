@@ -133,3 +133,13 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Lesson recorded: the edit tool strips the UTF-8 BOM. After any edit, restore the BOM and confirm `head -c 3` shows `357 273 277`.
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime for the hosts-reader change.
 - Round 2 still open: inventories from L3640 (group-policy files, default-hive candidate, provisioning, ProgramData provisioning, token broker, event log, startup folder) and the first-boot payload body (L10246+).
+
+## Round 2, twelfth increment: inventories L3640–4390
+
+- Reviewed without defect: `Get-OfflineGroupPolicyFileInventory`, `Get-OfflineDefaultHiveCandidate` (last component must be a file; the walk expects directories before it), `Get-RedactedIdentifierValue`, `Get-OfflineProvisioningPackageInventory`, `Get-OfflineProgramDataProvisioningInventory` (limit is raised only when a child beyond the cap exists), `Get-OfflineEventLogInventory`.
+- Reviewed, noted, not changed: `Get-OfflineTokenBrokerInventory` breaks only the surface loop at the `.tbres` limit; the profile loop then stops at its next iteration, so the result still reports LimitReached. Also, `-replace '/', '\\'` in that function can never match, because the surface paths already use backslashes. Harmless.
+- **Defect fixed (F-R2-05):** `Get-OfflineStartupFolderInventory` returned raw profile names in `Profile` and `Path`. Those records are written in full to the status log, and the spec requires restricted identifiers to be redacted in shareable artifacts. The function now redacts the profile segment at exit, using the same `Get-RedactedIdentifierValue` as the provisioning and token-broker inventories. `Common` is not redacted. Shortcut file names are kept, because an operator has to judge them. No caller acts on `Path`; the only consumer filters on `Status`. Pinned by `tests/test_round2_startup_profile_redaction.py`.
+- Gate after the change: 1097 tests run, 5 skipped, OK. `verify.py` PASS. README count 1097. Prerelease copy re-synced. `state/` identities re-pinned.
+- Process note: the edit tool strips the UTF-8 BOM. Restore it after every edit (`head -c 3` must show `357 273 277`).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-04 and F-R2-05.
+- Round 2 status: the `Get-Offline*` inventories are complete. Still open: the first-boot payload body (L10246+) and the end-to-end pass over every switch combination.

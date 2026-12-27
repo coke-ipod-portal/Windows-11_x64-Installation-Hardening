@@ -4387,7 +4387,22 @@ function Get-OfflineStartupFolderInventory {
         }
     }
 
-    return $results.ToArray()
+    # Profile names are restricted identifiers (spec: redact in shareable artifacts). The records are
+    # written to the status log, and no caller acts on Path, so redact the profile segment at exit.
+    $redactedRecords = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($record in $results) {
+        $profileName = [string]$record.Profile
+        $recordPath = [string]$record.Path
+        if (-not [string]::IsNullOrEmpty($profileName) -and $profileName -ne 'Common') {
+            $redactedProfile = Get-RedactedIdentifierValue -Value $profileName -Kind 'Id'
+            $recordPath = $recordPath.Replace(('\Users\' + $profileName + '\'), ('\Users\' + $redactedProfile + '\'))
+            $recordPath = $recordPath.Replace(('\Users\' + $profileName), ('\Users\' + $redactedProfile))
+            $record.Profile = $redactedProfile
+        }
+        $record.Path = $recordPath
+        $redactedRecords.Add($record)
+    }
+    return $redactedRecords.ToArray()
 }
 
 function Test-OfflineHiveNamePresent {
