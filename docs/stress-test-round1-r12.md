@@ -99,3 +99,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gate: Python suite 1093 run, 5 skipped, OK. `verify.py` PASS. README count 1093.
 - Round 2 still open: `Get-Offline*` inventories (other than those reviewed), and the first-boot payload (L10246+).
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (eighth increment): destructive-call audit
+
+- Audited every destructive call in the product code (`Remove-Item`, `Directory::Delete`, `File::Delete`, `reg.exe DELETE`, `DeleteValue`, `DeleteSubKey`). Lines 12480–15896 and the earlier helpers.
+- Recursive directory deletes (IME, L14858; token cache, L15605) are both preceded by `Get-ImageTreeDeleteBlocker` (L14753, L15538, L15575). It lists every directory and refuses on any link or on an incomplete walk, because Windows PowerShell 5.1 can delete through a junction. Both also write a pre-state snapshot first. No defect.
+- Single-file deletes take paths from already-enumerated, link-checked lists. Registry deletes take catalogue targets and are followed by read-back. No defect.
+- Round 2 still open: the remaining `Get-Offline*` inventories and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
