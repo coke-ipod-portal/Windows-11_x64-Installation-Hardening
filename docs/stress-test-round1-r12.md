@@ -115,3 +115,10 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Round 2 still open: the rest of the `Get-Offline*` inventories (L2230–4384) and the first-boot payload body (L10246+).
 - Environment note: this sandbox has been re-provisioned at turn start several times; each time the local branch ref reset to the base commit while the working tree matched the remote tip. Re-synced with `git reset --mixed origin/<branch>` after a byte-level comparison of all tracked and untracked files (464 of 464 identical). No content lost.
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (tenth increment): offline inventories L2009–2522
+
+- Reviewed without defect: `Get-OfflineRegistrySubKeySnapshot` (empty key returns `KeyEmpty`, not `Read`; missing key returns `MissingOrInaccessible`; limit adds an explicit `LimitReached` record); `Get-OfflineServiceInventory` (rest of the function); `Get-OfflineRegistryPathInventory` (root and child reads each guarded; invalid child names rejected; limit recorded); `Get-OfflineRegistryValueInventory`; `Get-OfflineShellFolderInventory` (UNVERIFIED target layout, raw reads only, paths not followed).
+- Observation, not changed (cosmetic): when a root has no child keys, `Get-OfflineRegistryPathInventory` adds a row with `Status = KeyEmpty` (the root-level read skips `KeyEmpty`). Every consumer's review filter (L12904, L12925, L12960) allows `KeyEmpty`, so no false finding results.
+- Round 2 still open: `Get-Offline*` inventories from L2522 (certificates, enrollment, Autopilot, AutoLogon, Winlogon, LSA, print monitor, time provider, Run keys, firewall, MDM policy, hosts, group policy files, provisioning, token broker, event log, startup folder) and the first-boot payload body (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
