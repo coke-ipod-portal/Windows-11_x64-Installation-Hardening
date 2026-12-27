@@ -1,6 +1,6 @@
 # FORCED_NETWORK_FLAG: focused research and open gap (round 13)
 
-Status: research recorded; NO code change made. One gap needs a decision (G-FNF-1).
+Status: G-FNF-1 RESOLVED IN SOURCE (operator approved all destructive writes for this gap; see docs/spec-amendment-002.md). Physical-machine behaviour is UNEXECUTED and remains a human gate.
 Method: web search (snippets). No firmware was read; execution on a physical Windows 11 machine is UNEXECUTED.
 
 ## What is established (by the sources cited in state/CLAIMS.csv)
@@ -29,3 +29,8 @@ If a copy existed under {8be4df61-…}, the run would delete nothing there and s
 ## Still needed (human gate)
 - Raw inventory from one device that has the flag set (namespace, size, attributes, no payload), obtained with the read-only probe on a test machine.
 - A Microsoft primary source for the namespace GUID, or an OEM document.
+
+## Applied (after operator approval)
+- Options 1 and 2 applied: read-only inventory of the EFI-global copy; the allow-list, resolver and read-back cover both namespaces. Details in docs/spec-amendment-002.md.
+- Tests: tests/test_round12_commit_postcheck.py (FnfBothNamespacesContract), tests/test_firmware_delete_gate.py, tests/FirmwareDeleteGate.Tests.ps1 (CI Windows job; UNEXECUTED locally), tests/test_round11_firmware_scope.py (payload guard now allows exactly the approved two-line change).
+- Not changed: the payload is re-hashed at stage time; no pinned payload hash exists.

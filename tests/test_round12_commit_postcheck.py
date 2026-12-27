@@ -53,3 +53,34 @@ class CommitPostcheckContract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FnfBothNamespacesContract(unittest.TestCase):
+    """G-FNF-1 (operator-approved): FORCED_NETWORK_FLAG handled in both namespaces.
+
+    Source contract only. Behaviour (delete, read-back) is UNEXECUTED here and is a
+    physical-machine human gate.
+    """
+    G_EFI_CLASSIFIED = "'{616e2ea6-af89-7eb3-f2ef-4e47368a657b}', '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'"
+    G_EFI = "'{8be4df61-93ca-11d2-aa0d-00e098032b8c}'"
+
+    def test_classifier_covers_both_namespaces(self):
+        self.assertIn(self.G_EFI_CLASSIFIED, SRC)
+
+    def test_inventory_candidate_probes_efi_global_copy(self):
+        self.assertIn("@{ Guid = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' }", SRC)
+
+    def test_allow_list_has_both_entries(self):
+        self.assertIn("Namespace = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG'", SRC)
+
+    def test_resolver_permits_multiple_namespace_entries_but_still_refuses_duplicates(self):
+        body = _block("function Resolve-FirmwareDeleteScope {", "\n# Product-scope firmware read")
+        self.assertIn("$hit.Count -lt 1", body)
+        self.assertNotIn("$hit.Count -ne 1", body)
+        self.assertIn("duplicate firmware variable", body)
+        self.assertIn("$resolved += @($hit)", body)
+
+    def test_read_back_covers_every_planned_target(self):
+        body = _block("function Invoke-FirmwareVariableDeletion {", "\n# Main\n")
+        self.assertIn("foreach ($obs in $plan)", body)
+        self.assertIn("if ($post.State -ne 'Absent')", body)

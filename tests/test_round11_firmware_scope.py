@@ -49,16 +49,24 @@ class ProductScopeFirmwareHelpers(unittest.TestCase):
         self.assertLess(init, use)
 
     def test_payload_template_text_unchanged_from_head(self):
-        # The payload is hashed into the first-boot identity; this fix must not edit its text.
-        import subprocess
-        head = subprocess.run(["git", "-C", str(ROOT), "show", "HEAD:WIM-Servicer-2.0.0.ps1"],
-                              capture_output=True, check=True).stdout.decode("utf-8-sig")
+        # Name kept for history. The baseline is pinned by hash, not by git history, so the test
+        # also works on a shallow CI checkout. Round 13 (G-FNF-1, docs/spec-amendment-002.md,
+        # operator-approved) permits exactly two edits to the template: the EFI-global
+        # FORCED_NETWORK_FLAG classifier condition and one presence-only candidate. Reverting
+        # those two edits must reproduce the pre-change template (sha256 pinned below).
+        import hashlib
+        PRE_G_FNF1_TEMPLATE_SHA256 = "6501043327a6c508f7f78225a266238a4fb44436b6af6f0de3c741a47215269a"
         def template(text):
             ls = text.replace("\r\n", "\n").split("\n")
             s = next(i for i, l in enumerate(ls) if l.strip() == "$payloadTemplate = @'")
             e = next(i for i in range(s + 1, len(ls)) if ls[i] == "'@")
             return "\n".join(ls[s:e + 1])
-        self.assertEqual(template(head), template("\n".join(self.lines)))
+        cur = template("\n".join(self.lines))
+        cand = "            @{ Guid = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' },\n"
+        new_cls = "    if ((@('{616e2ea6-af89-7eb3-f2ef-4e47368a657b}', '{8be4df61-93ca-11d2-aa0d-00e098032b8c}') -contains $g) -and"
+        old_cls = "    if (($g -eq '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}') -and"
+        reverted = cur.replace(cand, "", 1).replace(new_cls, old_cls, 1)
+        self.assertEqual(hashlib.sha256(reverted.encode("utf-8")).hexdigest(), PRE_G_FNF1_TEMPLATE_SHA256)
 
 
 class BackupTargetConsistency(unittest.TestCase):
