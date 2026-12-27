@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 class SourceImageImmutabilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.script = (ROOT / "WIM-Servicer-1.0.0.ps1").read_text(encoding="utf-8-sig")
+        cls.script = (ROOT / "WIM-Servicer-2.0.0.ps1").read_text(encoding="utf-8-sig")
         cls.readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
     def test_commit_requires_distinct_working_copy_before_side_effect_gate(self):

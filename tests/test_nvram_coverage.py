@@ -1,7 +1,7 @@
 """Read-only UEFI/NVRAM firmware evidence contracts (v8.0.0 SAFE-03/FW-01..FW-25).
 
 Replaces the superseded V5 dump/delete/restore contract tests. Static checks on
-WIM-Servicer-1.0.0.ps1 (no PowerShell execution in this Linux sandbox; runtime
+WIM-Servicer-2.0.0.ps1 (no PowerShell execution in this Linux sandbox; runtime
 Pester coverage lives in tests/FirstBootPayload.Tests.ps1 for Windows CI).
 """
 import re
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 
 
 def read_payload():
@@ -119,6 +119,8 @@ class TestV8ReadOnlyNvramContract(unittest.TestCase):
         self.assertIn("RemovalVerifiedWithinScope", lc_fn)
         self.assertIn("ResidualStateObserved", lc_fn)
         self.assertIn("StateReappeared", lc_fn)
+        # A string "false" casts to $true, so only a JSON boolean may count.
+        self.assertIn("$ev.authorized_operation_completed -is [bool]", lc_fn)
 
 
 if __name__ == "__main__":

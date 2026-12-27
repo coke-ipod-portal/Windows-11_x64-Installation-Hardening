@@ -26,6 +26,7 @@
     "cross_platform_comparison": { "type": "boolean" },
     "baseline_snapshot_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
     "current_snapshot_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+    "prior_snapshot_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
     "baseline_firmware_target_id": { "type": "string", "minLength": 1 },
     "current_firmware_target_id": { "type": "string", "minLength": 1 },
     "baseline_epoch": { "type": "string", "minLength": 1 },

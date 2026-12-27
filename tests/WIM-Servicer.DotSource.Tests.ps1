@@ -27,7 +27,7 @@ function global:Invoke-WimPesterChild {
 
 Describe 'WIM-Servicer dot-source is definitions-only' {
     It 'loads without dispatching an operation or writing into the isolated directory' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         if (-not (Test-Path -LiteralPath $productPath -PathType Leaf)) { throw 'WIM product script missing.' }
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
@@ -63,7 +63,7 @@ Describe 'WIM-Servicer dot-source is definitions-only' {
     }
 
     It 'accepts every real catalogue path and rejects traversal/provider/unauthorized paths without a hive' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'catalogue-path-guard.ps1'
@@ -98,7 +98,7 @@ foreach ($path in $bad) {
     }
 
     It 'rejects crossing OfflineImage and mounted-WIM parameter sets, and permits only a valid mounted-WIM preview' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         if (-not (Test-Path -LiteralPath $productPath -PathType Leaf)) { throw 'WIM product script missing.' }
         if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell executable missing.' }
@@ -113,25 +113,24 @@ foreach ($path in $bad) {
             $text | Should -Match 'Parameter set cannot be resolved'
             $text | Should -Not -Match 'WS2 offline preview'
         }
-        Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-ImageFile', $productPath)
-        Assert-OfflineContextMixRejected -ContextArguments @('-Index', '1', '-OutputDirectory', $global:WimDotSourceRepoRoot)
+        Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-ImageFile', $productPath, '-Index', '1', '-Backup')
+        Assert-OfflineContextMixRejected -ContextArguments @('-SkipEdge', '-OutputDirectory', $global:WimDotSourceRepoRoot)
         Assert-OfflineContextMixRejected -ContextArguments @('-Phase', 'Inventory', '-CataloguePath', $cataloguePath)
 
-        # Negative control: a valid mounted-WIM parameter set reaches only the no-write preview.
-        # The product validates that the supplied mount has offline SYSTEM/SOFTWARE hive paths,
-        # so give the child a synthetic image-shaped fixture; WhatIf must leave it byte-identical.
-        $previewRoot = Join-Path $TestDrive 'mounted-wim-preview-fixture'
-        $configRoot = Join-Path $previewRoot 'Windows\System32\config'
-        New-Item -ItemType Directory -Path $configRoot -Force -ErrorAction Stop | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $configRoot 'SYSTEM'), 'synthetic SYSTEM fixture', [System.Text.Encoding]::ASCII)
-        [System.IO.File]::WriteAllText((Join-Path $configRoot 'SOFTWARE'), 'synthetic SOFTWARE fixture', [System.Text.Encoding]::ASCII)
+        # Negative control: a valid WS2 parameter set reaches only the no-write preview.
+        # WhatIf never reads the image, so a synthetic .wim is enough; it and its
+        # folder must be byte-identical afterwards.
+        $previewRoot = Join-Path $TestDrive 'ws2-preview-fixture'
+        New-Item -ItemType Directory -Path $previewRoot -Force -ErrorAction Stop | Out-Null
+        $previewImage = Join-Path $previewRoot 'install.wim'
+        [System.IO.File]::WriteAllText($previewImage, 'synthetic image fixture', [System.Text.Encoding]::ASCII)
         $beforePreview = @(Get-ChildItem -LiteralPath $previewRoot -Recurse -Force | Sort-Object FullName | ForEach-Object {
             $relative = $_.FullName.Substring($previewRoot.Length).TrimStart('\\')
             if ($_.PSIsContainer) { $relative + '|directory' }
             else { $relative + '|file|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
         })
         $global:LASTEXITCODE = 0
-        $valid = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageRoot', $previewRoot, '-Phase', 'Inventory', '-WhatIf'))
+        $valid = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageFile', $previewImage, '-Index', '1', '-WorkingCopyPath', (Join-Path $previewRoot 'whim.wim'), '-Phase', 'Inventory', '-WhatIf'))
         $validText = ($valid -join ' ') -replace '\s+', ' '
         $validText | Should -Match 'WS2 offline preview'
         $validText | Should -Match 'No hives loaded, no writes performed'
@@ -143,22 +142,72 @@ foreach ($path in $bad) {
         })
         ($afterPreview -join "`n") | Should -Be ($beforePreview -join "`n")
 
-        # A valid phase still requires ImageRoot; removed live-only phase names fail validation.
+        # A phase still requires an image; removed live-only names fail validation.
         $global:LASTEXITCODE = 0
-        $withoutRoot = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-WhatIf'))
+        $withoutImage = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-Phase', 'Inventory', '-Index', '1', '-WhatIf'))
         $global:LASTEXITCODE | Should -BeGreaterThan 0
-        ($withoutRoot -join ' ') | Should -Not -Match 'WS2 offline preview'
-        $global:LASTEXITCODE = 0
-        $retired = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath, '-ImageRoot', 'C:\offline-test-mount', '-Phase', 'ReEnrollmentReduction'))
-        $global:LASTEXITCODE | Should -BeGreaterThan 0
-        ($retired -join ' ') | Should -Not -Match 'WS2 offline Apply'
+        ($withoutImage -join ' ') | Should -Not -Match 'WS2 offline preview'
+        foreach ($retiredArguments in @(
+                @('-ImageRoot', 'C:\offline-test-mount', '-Phase', 'Inventory', '-WhatIf'),
+                @('-ImageFile', $previewImage, '-Index', '1', '-Phase', 'ReEnrollmentReduction', '-WhatIf'))) {
+            $global:LASTEXITCODE = 0
+            $retired = @(Invoke-WimPesterChild -Executable $powershell -Arguments (@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $productPath) + $retiredArguments))
+            $global:LASTEXITCODE | Should -BeGreaterThan 0
+            ($retired -join ' ') | Should -Not -Match 'WS2 offline preview'
+        }
     }
 }
 
 
+Describe 'In-file call signatures' {
+    It 'passes only declared parameters to every function the script defines' {
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
+        $tokens = $null
+        $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($productPath, [ref] $tokens, [ref] $errors)
+        @($errors).Count | Should -Be 0
+        $declared = @{}
+        foreach ($definition in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            $parameters = @()
+            if ($definition.Parameters) { $parameters += $definition.Parameters }
+            if ($definition.Body.ParamBlock) { $parameters += $definition.Body.ParamBlock.Parameters }
+            $declared[$definition.Name] = @($parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+        }
+        $common = @('Verbose', 'Debug', 'ErrorAction', 'WarningAction', 'InformationAction', 'ErrorVariable', 'WarningVariable', 'InformationVariable', 'OutVariable', 'OutBuffer', 'PipelineVariable', 'WhatIf', 'Confirm')
+        $problems = @()
+        foreach ($command in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+            $name = $command.GetCommandName()
+            if (-not $name -or -not $declared.ContainsKey($name)) { continue }
+            foreach ($element in $command.CommandElements) {
+                if ($element -isnot [System.Management.Automation.Language.CommandParameterAst]) { continue }
+                if ($declared[$name] -contains $element.ParameterName -or $common -contains $element.ParameterName) { continue }
+                $problems += 'line {0}: {1} -{2}' -f $element.Extent.StartLineNumber, $name, $element.ParameterName
+            }
+        }
+        ($problems -join '; ') | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'offline hive aliases' {
+    It 'accepts the SYSTEM, SOFTWARE and Default-User aliases and refuses any other key' {
+        . (Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1')
+        foreach ($name in @($script:SystemHiveName, $script:SoftwareHiveName, $script:DefaultUserHiveName)) {
+            Test-OfflineHiveNamePresent -HiveName $name | Should -BeFalse
+        }
+        { Test-OfflineHiveNamePresent -HiveName 'SOFTWARE' } | Should -Throw '*Unexpected hive name*'
+    }
+
+    It 'records the first WS1 nested phase into an empty sink' {
+        . (Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1')
+        $sink = New-Object System.Collections.ArrayList
+        Add-Ws1NestedPhaseRecord -Sink $sink -Phase 'Inventory' -Result 'Inventoried' -Reason 'fixture'
+        $sink.Count | Should -Be 1
+    }
+}
+
 Describe 'WS1 offline risk manifest and phase outcomes' {
     It 'writes reserved manifests from ordered and ordinary run dictionaries' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'ws1-manifest-dictionary'
         New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
@@ -181,6 +230,18 @@ if ($orderedEnvelope.run_id -ne 'ordered-fixture' -or $orderedEnvelope.schema -n
 Write-EvidenceManifest -ManifestPath $ordinaryPath -Run @{ run_id = 'ordinary-fixture' } -Confirm:$false
 $ordinary = @(Get-Content -LiteralPath $ordinaryPath -Encoding UTF8)
 if ($ordinary.Count -ne 1 -or ($ordinary[0] | ConvertFrom-Json).run_id -ne 'ordinary-fixture') { throw 'Ordinary hashtable manifest envelope was not written.' }
+# Rows exactly as the servicing loop builds them (hashtables without BlockedReason).
+$null = $script:EvidenceRows.Add(@{ Hive = 'SOFTWARE'; Path = 'P'; Name = 'N'; Type = 'REG_DWORD'; Desired = 1; Before = $null; BeforeKind = $null; After = 1; AfterKind = 'DWord'; Passed = $true; CatalogueId = 'c'; Claims = @(); Label = 'l'; Goal = 'g'; RuntimeValidation = 'r'; Applicability = 'a' })
+$rowPath = Join-Path '__OUT__' 'rows.jsonl'
+Write-EvidenceManifest -ManifestPath $rowPath -Run @{ run_id = 'rows-fixture' } -Confirm:$false
+$rowRecords = @(Get-Content -LiteralPath $rowPath -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json })
+if ($rowRecords.Count -ne 2 -or $rowRecords[1].kind -ne 'setting' -or $rowRecords[1].blocked_reason -ne '') { throw 'Setting row was not serialized.' }
+# A NotApplicable enrollment record carries no before/after hashes.
+$script:EnrollmentTaskResults = @([pscustomobject]@{ task = 'Microsoft\Windows\EnterpriseMgmt'; claim = 'C-0030'; result = 'NotApplicable'; reason = 'none'; passed = $true })
+$enrollPath = Join-Path '__OUT__' 'enroll.jsonl'
+Write-EvidenceManifest -ManifestPath $enrollPath -Run @{ run_id = 'enroll-fixture' } -Confirm:$false
+$enrollRecords = @(Get-Content -LiteralPath $enrollPath -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json })
+if ($enrollRecords.Count -ne 3 -or $enrollRecords[2].result -ne 'NotApplicable' -or $null -ne $enrollRecords[2].before) { throw 'NotApplicable enrollment record was not serialized.' }
 [Console]::WriteLine('MANIFEST_DICTIONARY_OK')
 '@
         $wrapperText = $wrapperText.Replace('__PRODUCT__', $productPath.Replace("'", "''")).Replace('__OUT__', $isolated.Replace("'", "''"))
@@ -192,7 +253,7 @@ if ($ordinary.Count -ne 1 -or ($ordinary[0] | ConvertFrom-Json).run_id -ne 'ordi
     }
 
     It 'serializes passing and failing risk checks and distinguishes discard, commit and empty selection' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'ws1-phase-contract'
         New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
@@ -205,7 +266,7 @@ $script:NestedWs2PhaseResults = [System.Collections.ArrayList]::new()
 $base = @{ RunCompleted = $true; Committed = $true; Discarded = $false; VerificationEnabled = $true; VerificationPassed = $true; SourceHashRecorded = $true; WorkingCopyHashVerified = $true; HivesUnloaded = $true; MountClean = $true; RecoverySourceAvailable = $true; ReductionAttempted = $true; ValuesSelected = $true }
 $pass = @(Get-OfflineNestedWs2PhaseResults @base)
 $risk = @($pass | Where-Object { $_.phase -eq 'RiskGate' })[0]
-if ($risk.status -ne 'Planned' -or $risk.checks.Count -ne 9 -or @($risk.checks.Values | Where-Object { -not $_ }).Count -ne 0) { throw 'Passing offline risk checks were not exact.' }
+if ($risk.status -ne 'Eligible' -or $risk.checks.Count -ne 9 -or @($risk.checks.Values | Where-Object { -not $_ }).Count -ne 0) { throw 'Passing offline risk checks were not exact.' }
 $verify = @($pass | Where-Object { $_.phase -eq 'Verify' })[0]
 $rollback = @($pass | Where-Object { $_.phase -eq 'Rollback' })[0]
 if ($verify.status -ne 'Applied' -or $rollback.status -ne 'NotApplicable') { throw 'Commit/verify phase results were wrong.' }
@@ -249,7 +310,7 @@ if ($verify.status -ne 'Blocked') { throw 'Interrupted verification was not bloc
 
 Describe 'WS1 strict preview suppresses native DISM index inspection' {
     It 'does not invoke native index functions during preview and retains real validation' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'strict-preview.ps1'
         $wrapperText = @'
@@ -280,7 +341,7 @@ if ($index -ne 1 -or $global:Ws1IndexMockCalls -ne 2) { throw 'Real servicing di
 
 Describe 'WS1 catalogue snapshot binds planning and apply evidence' {
     It 'uses one explicit file snapshot and refuses invalid paths without native operations' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'catalogue-snapshot'
@@ -406,7 +467,7 @@ if (-not $registryArray) { throw 'A top-level array was accepted as a class regi
 
 Describe 'WS1 default-user catalogue rows and hive/scope contract' {
     It 'selects HKCU rows as default-user and refuses hive/scope mismatches' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $cataloguePath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-Catalogue.json'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $isolated = Join-Path $TestDrive 'default-user-catalogue'
@@ -465,8 +526,8 @@ if (-not $threw) { throw 'HKCU row with machine scope was not refused by hive/sc
 
 
 Describe 'WS2 mounted-image incident-response warning' {
-    It 'prints the required IR caution and states that WS2 only targets a mounted image' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+    It 'prints the required IR caution and states that WS2 only services a mounted image copy it makes itself' {
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $wrapper = Join-Path $TestDrive 'ir-warning.ps1'
         $wrapperText = @'
@@ -474,7 +535,7 @@ $ErrorActionPreference = 'Stop'
 . '__PRODUCT__'
 $captured = @(& { Show-IrWarning } 6>&1 | ForEach-Object { $_.ToString() })
 $text = [regex]::Replace(($captured -join ' '), '\s+', ' ')
-foreach ($required in @('This is not a complete APT response.', 'authorized incident-response plan', 'qualified forensic preservation', 'out-of-band communications', 'credential/secret rotation', 'professional IR escalation', 'reimaging from trusted media', 'only targets an already-mounted image', 'NEVER contacts,')) {
+foreach ($required in @('This is not a complete APT response.', 'authorized incident-response plan', 'qualified forensic preservation', 'out-of-band communications', 'credential/secret rotation', 'professional IR escalation', 'reimaging from trusted media', 'only services an offline image copy that it mounts itself', 'NEVER contacts,')) {
     if ($text -notlike "*$required*") { throw "Required IR warning text missing: $required" }
 }
 if ($text -match 'This tool only targets a live endpoint') { throw 'Negative control: incorrect live scope accepted.' }
@@ -492,7 +553,7 @@ if ($text -match 'This tool only targets a live endpoint') { throw 'Negative con
 
 Describe 'WS1 offline provisioning package metadata inventory' {
     It 'bounds immediate package metadata, redacts names and never opens contents or follows links' {
-        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-1.0.0.ps1'
+        $productPath = Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1'
         $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $root = Join-Path $TestDrive 'provisioning-inventory'
         New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
@@ -555,5 +616,39 @@ if (@($ancestor | Where-Object { $_.Status -eq 'SkippedReparsePoint' -and $_.Loc
         $output = @(Invoke-WimPesterChild -Executable $powershell -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $wrapper))
         $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
         @($output | Where-Object { $_ -eq 'PROVISIONING_INVENTORY_OK' }).Count | Should -Be 1
+    }
+}
+
+Describe 'DISM provisioned-package listing' {
+    It 'reads the PackageName lines of DISM /English output' {
+        . (Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1')
+        $lines = @(
+            'Deployment Image Servicing and Management tool',
+            '',
+            'DisplayName : Microsoft.CompanyPortal',
+            'Version : 11.2.1551.0',
+            'Architecture : neutral',
+            'ResourceId : ~',
+            'PackageName : Microsoft.CompanyPortal_11.2.1551.0_neutral_~_8wekyb3d8bbwe',
+            'Regions :',
+            '',
+            'DisplayName : Microsoft.GetHelp',
+            'PackageName : Microsoft.GetHelp_10.1706.13331.0_neutral_~_8wekyb3d8bbwe',
+            '',
+            'The operation completed successfully.')
+        $names = @(Get-DismAppxPackageName -Lines $lines)
+        $names.Count | Should -Be 2
+        @($names | Where-Object { $_ -like 'Microsoft.CompanyPortal_*' }).Count | Should -Be 1
+    }
+
+    It 'matches the live DISM listing of this host' {
+        . (Join-Path $global:WimDotSourceRepoRoot 'WIM-Servicer-2.0.0.ps1')
+        $lines = @(& $script:DismExe /English /Online /Get-ProvisionedAppxPackages 2>&1 | ForEach-Object { [string]$_ })
+        $labelled = @($lines | Where-Object { $_ -match '^\s*DisplayName\s*:' })
+        if ($LASTEXITCODE -ne 0 -or $labelled.Count -eq 0) {
+            Set-ItResult -Skipped -Because "this host lists no provisioned packages (DISM exit $LASTEXITCODE)"
+            return
+        }
+        @(Get-DismAppxPackageName -Lines $lines).Count | Should -Be $labelled.Count
     }
 }

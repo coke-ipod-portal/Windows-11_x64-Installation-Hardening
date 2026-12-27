@@ -12,7 +12,7 @@ import unittest
 import test_ws2_source_contract as ws2_contract
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 TOKEN = "__WIM_SERVICER_SHA256__"
 
 
@@ -112,8 +112,6 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
             "transcript.log",
             "payload_version",
             "self_hash",
-            # self-cleanup limited to payload + config; logs and markers stay
-            "Invoke-PayloadSelfCleanup",
             # terminal behavior
             "exit 0",
         )
@@ -121,39 +119,23 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.template)
 
-    def test_setupcomplete_chain_preserves_original_and_exits_zero(self):
-        self.assertIn("WimServicer first-boot entry", self.fn_text)
-        self.assertIn("SetupComplete.cmd.oem.", self.fn_text)
-        self.assertIn('call "%SystemRoot%\\Setup\\Scripts\\', self.fn_text)
-        self.assertIn("exit /b 0", self.fn_text)
-        # The unconditional exit /b 0 must be the last chain line emitted.
-        chain_region = self.fn_text[self.fn_text.find("$chainLines = @("):]
-        last_exit = chain_region.rfind("'exit /b 0'")
-        self.assertGreater(last_exit, 0)
+    def test_no_first_boot_window_is_wired_to_auto_run(self):
+        # R06/EXEC-01: the payload is unsigned and no policy override is used,
+        # so nothing is registered in specialize, SetupComplete or first logon.
+        for token in ("-ExecutionPolicy Bypass", "'-ExecutionPolicy'", "$chainLines",
+                      "New-SpecializeRunSynchronousEntry", "Register-ScheduledTask",
+                      "<LogonTrigger>", "w3TaskLines"):
+            with self.subTest(token=token):
+                self.assertNotIn(token, self.fn_text)
+        self.assertNotIn("-ExecutionPolicy Bypass", self.product)
+        for window in ("specialize     = 'DeferredBlocked'", "setup_complete = 'DeferredBlocked'",
+                       "first_logon    = 'DeferredBlocked'"):
+            self.assertIn(window, self.fn_text)
 
-    def test_deferred_windows_are_recorded_not_guessed(self):
-        self.assertIn("w3_first_logon", self.fn_text)
-        # W3 is an opt-in: default state records no task (no guessing), the opt-in
-        # path carries the UNVERIFIED registration label. The specialize window
-        # (spec section 12 second window) is staged only through the validated
-        # create-or-merge helper; every refusal records DeferredBlocked and the
-        # emission body itself never embeds an answer-file path.
-        self.assertIn("$w3Result = 'NotApplicable'", self.fn_text)
-        self.assertIn("operator did not request first-logon task staging", self.fn_text)
-        self.assertIn("OFFLINE-TASK-REGISTRATION-UNVERIFIED", self.fn_text)
-        self.assertIn("$actions += 'w3-staged'", self.fn_text)
-        self.assertIn("$actions += 'w3-not-requested'", self.fn_text)
-        self.assertIn("$preOobeResult = 'DeferredBlocked'", self.fn_text)
-        self.assertIn("specialize_run_synchronous", self.fn_text)
-        # No first-logon task is fabricated while unproven:
-        # W3 stages a plain task XML file (never Register-ScheduledTask).
-        self.assertNotIn("Register-ScheduledTask", self.fn_text)
-        # Staging goes through the helper; its validation/refusal contract is
-        # asserted in test_specialize_unattend.py.
-        self.assertNotIn("unattend.xml", self.fn_text)
-        self.assertNotIn("merge validation is not implemented", self.fn_text)
-        self.assertIn("New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir", self.fn_text)
-        self.assertIn("$configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus", self.fn_text)
+    def test_legacy_auto_run_entries_are_reported_not_edited(self):
+        self.assertIn("$legacyAutoRun += 'Windows\\Setup\\Scripts\\SetupComplete.cmd'", self.fn_text)
+        self.assertIn("were not changed", self.fn_text)
+        self.assertNotIn("Remove-Item", self.fn_text.split("$legacyAutoRun = @()")[1])
 
     def test_whatif_returns_before_any_write(self):
         # Scope the ordering check to the emission-side code (after the payload
@@ -169,6 +151,7 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
             "[System.IO.File]::WriteAllBytes",
             "[System.IO.File]::WriteAllText",
             "Copy-Item -LiteralPath",
+            "Write-StagedFile -Path",
         )]
         writes = [w for w in writes if w >= 0]
         self.assertGreaterEqual(whatif, 0, "WhatIf plan branch missing")
@@ -249,6 +232,29 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         # Negative control: poisoned payload snippet triggers detector.
         self.assertTrue(ws2_contract.find_banned(extracted + "\n$z = $a ?? $b\n"))
 
+    def test_completion_marker_is_bound_to_identity_and_one_run(self):
+        # Behaviour is exercised by tests/FirstBootPayload.Tests.ps1.
+        for marker in ("Get-PayloadIdentity", "Get-PayloadTextHash", "Test-StateMarkerCurrent",
+                       "Enter-PayloadRunLock", "self_hash      =", "config_sha256  =", "nvram_mode     =",
+                       "network_verify =", "machine_sha256 =", "Global\\WimServicerAssessment",
+                       "Write-StateMarker -Status 'in_progress'", "completed_with_blocked"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.template)
+        main = self.template[self.template.index("function Invoke-PayloadMain"):]
+        lock = main.index("$lock = Enter-PayloadRunLock")
+        self.assertLess(lock, main.index("$marker = Read-StateMarker"))
+        self.assertLess(main.index("$marker = Read-StateMarker"), main.index("-Status 'in_progress'"))
+        self.assertLess(main.index("-Status 'in_progress'"), main.index("foreach ($stepDef in $steps)"))
+
+    def test_audit_mode_captures_child_output_in_memory(self):
+        child = self.template[self.template.index("function Invoke-StepChildProcess"):self.template.index("function Invoke-PayloadMain")]
+        self.assertIn("Invoke-CapturedProcess", child)
+        self.assertIn("if (-not $script:AuditMode) {\n        $workDir", child)
+        evidence = self.template[self.template.index("function Write-PayloadEvidence"):]
+        evidence = evidence[:evidence.index("\n    }\n", evidence.index("if ($script:AuditMode)"))]
+        self.assertIn("[Console]::Out.WriteLine", evidence)
+        self.assertNotIn("Write-Output", evidence)
+
     def test_bcdedit_argument_array_and_no_bcdboot_repair(self):
         full_src = PRODUCT.read_text(encoding="utf-8-sig")
         bcdedit_start = full_src.find("function Invoke-BcdEditEnumStep")
@@ -258,15 +264,6 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         self.assertIn("$argList = [string[]]@('/enum', 'firmware')", bcdedit_blk)
         self.assertIn("$errRaw = [System.IO.File]::ReadAllText($errFile)", bcdedit_blk)
         self.assertIn("stderr = $errText", bcdedit_blk)
-
-    def test_setupcomplete_chaining_exact_invocation_contract(self):
-        full_src = PRODUCT.read_text(encoding="utf-8-sig")
-        self.assertIn("'call \"%SystemRoot%\\Setup\\Scripts\\' + $preservedName + '\"'", full_src)
-        self.assertIn(
-            'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%SystemRoot%\\Setup\\Scripts\\WimServicer\\WimServicer-FirstBoot.ps1" -RunId "',
-            full_src,
-        )
-        self.assertIn("$chainLines += 'exit /b 0'", full_src)
 
 
 if __name__ == "__main__":

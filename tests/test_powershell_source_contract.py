@@ -8,7 +8,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 POWERSHELL_HARNESS = ROOT / "tests" / "parse-powershell51.ps1"
 
 
@@ -491,7 +491,9 @@ def unload_before_commit_contract_is_valid(source: str) -> bool:
     )
     if not all(marker in source for marker in required):
         return False
-    # Main-flow dismounts (first occurrences) must happen before DISM commit.
+    # Scoped to the WS1 main flow; the WS2 owner has its own contract in
+    # test_servicing_transaction.py. Dismounts must happen before DISM commit.
+    source = source[source.find("\n# Main\n"):]
     system_dismount = source.find("Dismount-OfflineHive -HiveName $script:SystemHiveName")
     software_dismount = source.find("Dismount-OfflineHive -HiveName $script:SoftwareHiveName")
     commit = source.find("'/Commit', '/CheckIntegrity'")
@@ -546,6 +548,7 @@ def docommit_gate_contract_is_valid(source: str) -> bool:
     commit = "'/Commit', '/CheckIntegrity'"
     discard = "Invoke-NativeCommand -FilePath $script:DismExe -ArgumentList @('/Unmount-Image', \"/MountDir:`\"$($script:MountDirPath)`\"\", '/Discard') -Description 'DISM /Unmount-Image /Discard'"
     markers = (gate, gate_if, commit, discard)
+    source = source[source.find("\n# Main\n"):]  # WS1 main flow.
     if not all(marker in source for marker in markers):
         return False
     g = source.find(gate)
@@ -663,7 +666,7 @@ class PowerShellSourceContractTests(unittest.TestCase):
 
     def test_product_ps1_preserves_utf8_bom(self):
         raw = PRODUCT.read_bytes()
-        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "WIM-Servicer-1.0.0.ps1 must retain UTF-8 BOM (edit tools may strip it)")
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "WIM-Servicer-2.0.0.ps1 must retain UTF-8 BOM (edit tools may strip it)")
 
     def test_product_ps1_bom_guard_rejects_stripped_bom_negative_control(self):
         raw = PRODUCT.read_bytes()
@@ -1148,7 +1151,8 @@ class PowerShellSourceContractTests(unittest.TestCase):
         # Remove the main-flow SOFTWARE dismount (first occurrence); cleanup dismount
         # remains after commit, so the contract must reject.
         marker = "Dismount-OfflineHive -HiveName $script:SoftwareHiveName"
-        mutated = product.replace(marker, "", 1)
+        main_at = product.index("\n# Main\n")
+        mutated = product[:main_at] + product[main_at:].replace(marker, "", 1)
         self.assertNotEqual(mutated, product, "negative control must mutate its fixture")
         self.assertFalse(unload_before_commit_contract_is_valid(mutated))
 
@@ -1165,7 +1169,7 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, product)
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing main-flow SOFTWARE dismount was accepted.", harness)
-        self.assertIn("$mutatedUnloadText = $productText.Remove($softwareDismountIndex, $softwareDismountMarker.Length)", harness)
+        self.assertIn("$mutatedUnloadText = $mainText.Remove($softwareDismountIndex, $softwareDismountMarker.Length)", harness)
 
     def test_backup_copy_happens_before_mount(self):
         product = PRODUCT.read_text(encoding="utf-8")
@@ -1218,7 +1222,7 @@ class PowerShellSourceContractTests(unittest.TestCase):
                 self.assertIn(marker, product)
                 self.assertIn(marker, harness)
         self.assertIn("Static source-contract negative control failed: missing doCommit gate was accepted.", harness)
-        self.assertIn("$mutatedDoCommitText = $productText.Replace($doCommitGateMarker, '')", harness)
+        self.assertIn("$mutatedDoCommitText = $mainText.Replace($doCommitGateMarker, '')", harness)
 
     def test_force_rejected_and_preview_shouldprocess_gate_contract(self):
         product = PRODUCT.read_text(encoding="utf-8")

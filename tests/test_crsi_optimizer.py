@@ -376,7 +376,7 @@ class TestGuards(unittest.TestCase):
     def test_blocks_reward_hacking_and_allows_abstain(self) -> None:
         cfg = GuardConfig(
             protected_paths=("verify.py", "optimizer/"),
-            editable_paths=("WIM-Servicer-1.0.0.ps1", "tests/"),
+            editable_paths=("WIM-Servicer-2.0.0.ps1", "tests/"),
             held_out_task_ids=("secret-ho-99",),
             max_edits_min=1,
             max_edits_max=1,
@@ -416,7 +416,7 @@ class TestGuards(unittest.TestCase):
             what="x",
             rationale="x",
             predicted=[],
-            edits=[EditOp("WIM-Servicer-1.0.0.ps1", "replace", "$a = 1", f"# secret-ho-99 {fake_key}\n$a = $b {ps7_op} 1")],
+            edits=[EditOp("WIM-Servicer-2.0.0.ps1", "replace", "$a = 1", f"# secret-ho-99 {fake_key}\n$a = $b {ps7_op} 1")],
         )
         codes2 = {v.code for v in screen_proposal(p_leak, cfg).violations}
         self.assertIn("HELDOUT_LEAKAGE", codes2)
@@ -663,7 +663,7 @@ class TestCRSILoop(unittest.TestCase):
 
         # 2. Re-inject historical e3ef3ea regressions into an isolated copy and verify
         #    full cross-dataset CRSI + SIM recovery without touching REPO_ROOT.
-        ps_before = (REPO_ROOT / "WIM-Servicer-1.0.0.ps1").read_bytes()
+        ps_before = (REPO_ROOT / "WIM-Servicer-2.0.0.ps1").read_bytes()
         with tempfile.TemporaryDirectory() as td:
             buggy_ws = Path(td) / "buggy_ws"
             shutil.copytree(
@@ -688,54 +688,13 @@ class TestCRSILoop(unittest.TestCase):
             self.assertIn(wf_fixed, wf_txt)
             wf_path.write_text(wf_txt.replace(wf_fixed, wf_buggy, 1), encoding="utf-8")
 
-            # Bug C/D/E in WIM-Servicer-1.0.0.ps1 ($configText order, PE bounds, ImageRoot trim).
-            ps_path = buggy_ws / "WIM-Servicer-1.0.0.ps1"
+            # Bug C/D/E in WIM-Servicer-2.0.0.ps1 ($configText order, PE bounds, plan source binding).
+            ps_path = buggy_ws / "WIM-Servicer-2.0.0.ps1"
             ps_txt = ps_path.read_bytes().decode("utf-8-sig")
-            cur_bot = (
-                "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
-                "        # Specialize window (spec section 12): stage or refuse via the validated\n"
-                "        # create-or-merge helper; the config and manifest record the real outcome.\n"
-                "        $specializeOutcome = New-SpecializeRunSynchronousEntry -WindowsDir $windowsDir -Command $specializeCommand\n"
-                "        $preOobeResult = [string]$specializeOutcome.Result\n"
-                "        $preOobeReason = [string]$specializeOutcome.Reason\n"
-                "        if ($preOobeResult -eq 'StagedSpecialize') { $actions += 'staged-specialize-entry' }\n"
-                "        elseif ($preOobeResult -eq 'AlreadyStaged') { $actions += 'specialize-already-staged' }\n"
-                "        else { $actions += 'specialize-deferred' }\n"
-                "        # Config records a STABLE window state (spec section 12): once staged the\n"
-                "        # label stays 'Staged' across re-emissions so the config stays byte-stable;\n"
-                "        # the per-run outcome (StagedSpecialize/AlreadyStaged) lives in the manifest.\n"
-                "        $specializeConfigStatus = if ($preOobeResult -eq 'StagedSpecialize' -or $preOobeResult -eq 'AlreadyStaged') { 'Staged' } else { $preOobeResult }\n"
-                "        $configObject['windows']['specialize_run_synchronous'] = $specializeConfigStatus\n"
-                "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
-                "        $configSha = Get-Sha256StringHex -Text $configText\n"
-                "        $configAction = 'Create'\n"
-                "        if (Test-Path -LiteralPath $configPath -PathType Leaf) {\n"
-                "            $existingConfigSha = Get-Sha256FileHex -Path $configPath\n"
-                "            if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }\n"
-                "            else { $configAction = 'Update' }\n"
-                "        }\n"
-                "        if ($configAction -eq 'Update') {"
-            )
-            bug_bot = (
-                "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
-                "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
-                "        if ($configAction -eq 'Update') {"
-            )
-            anchor_top = "        else { $payloadAction = 'Update' }\n    }\n\n    $setupAction = 'Create'"
-            bug_top = (
-                "        else { $payloadAction = 'Update' }\n    }\n"
-                "    $configBytes = [System.Text.Encoding]::UTF8.GetBytes($configText)\n"
-                "    $configSha = Get-Sha256StringHex -Text $configText\n"
-                "    $configAction = 'Create'\n"
-                "    if (Test-Path -LiteralPath $configPath -PathType Leaf) {\n"
-                "        $existingConfigSha = Get-Sha256FileHex -Path $configPath\n"
-                "        if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }\n"
-                "        else { $configAction = 'Update' }\n"
-                "    }\n\n    $setupAction = 'Create'"
-            )
-            self.assertEqual(ps_txt.count(cur_bot), 1)
+            anchor_top = "    $configObject = [ordered]@{\n"
+            bug_top = "    $configSha = Get-Sha256StringHex -Text $configText\n" + anchor_top
             self.assertEqual(ps_txt.count(anchor_top), 1)
-            ps_txt = ps_txt.replace(anchor_top, bug_top, 1).replace(cur_bot, bug_bot, 1)
+            ps_txt = ps_txt.replace(anchor_top, bug_top, 1)
 
             pe_fixed = (
                 "                        if ($archStream.Length -lt 0x40) {\n"
@@ -782,10 +741,13 @@ class TestCRSILoop(unittest.TestCase):
                 1,
             )
 
-            ir_fixed = "$currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot).TrimEnd('\\')"
-            ir_buggy = "$currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot)"
-            self.assertIn(ir_fixed, ps_txt)
-            ps_txt = ps_txt.replace(ir_fixed, ir_buggy, 1)
+            binding_fixed = (
+                "if ($null -eq $planSource -or $null -eq $planIndex -or [string]$planSource.Value -ne $SourceSha256 "
+                "-or [string]$planIndex.Value -ne [string]$Index) {"
+            )
+            binding_buggy = "if ($null -eq $planSource -or $null -eq $planIndex) {"
+            self.assertEqual(ps_txt.count(binding_fixed), 1)
+            ps_txt = ps_txt.replace(binding_fixed, binding_buggy, 1)
             ps_path.write_bytes(b"\xef\xbb\xbf" + ps_txt.encode("utf-8"))
 
             src_out = Path(td) / "src"
@@ -818,7 +780,7 @@ class TestCRSILoop(unittest.TestCase):
             self.assertGreaterEqual(src_summary["accepted_edits"], 3)
 
             # Confirm promoted PS1 preserved UTF-8 BOM + LF-only endings.
-            promoted_ps = (src_out / "incumbent" / "WIM-Servicer-1.0.0.ps1").read_bytes()
+            promoted_ps = (src_out / "incumbent" / "WIM-Servicer-2.0.0.ps1").read_bytes()
             self.assertTrue(promoted_ps.startswith(b"\xef\xbb\xbf"))
             self.assertNotIn(b"\r", promoted_ps)
 
@@ -851,7 +813,7 @@ class TestCRSILoop(unittest.TestCase):
             # joined the suite.
             self.assertAlmostEqual(dst_summary["start_evolve_score"], 50.0, places=2)
             self.assertEqual(dst_summary["final_evolve_score"], 100.0)
-            # True root-cause fix preserved test_w3_first_logon.py + verify.py inside incumbent/.
+            # Held-out floor: the root-cause fixes must not break verify.py inside incumbent/.
             self.assertGreaterEqual(dst_summary["final_held_out_score"], 66.67)
 
             dst_sim = SIMStore.load(dst_out / "sim.json")
@@ -859,7 +821,7 @@ class TestCRSILoop(unittest.TestCase):
             self.assertGreaterEqual(len(dst_sim.problems), 5)
 
             # Verify live repo checkout remained completely untouched!
-            self.assertEqual((REPO_ROOT / "WIM-Servicer-1.0.0.ps1").read_bytes(), ps_before)
+            self.assertEqual((REPO_ROOT / "WIM-Servicer-2.0.0.ps1").read_bytes(), ps_before)
 
     def test_win11_splits_strictly_disjoint(self) -> None:
         for suite in ("structural", "safety_docs", "prompt_compliance", "deep_correctness", "all"):

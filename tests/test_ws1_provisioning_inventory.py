@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / 'WIM-Servicer-1.0.0.ps1'
+PRODUCT = ROOT / 'WIM-Servicer-2.0.0.ps1'
 
 
 def read(path):
@@ -31,7 +31,7 @@ def inventory_contract_issues(source):
     for marker in (
         '[CmdletBinding()]',
         "@('Windows', 'Provisioning', 'Packages')",
-        '[System.IO.FileAttributes]::ReparsePoint',
+        'Test-LinkReparsePoint -Item',
         "Status = 'SkippedReparsePoint'",
         '[ValidateRange(1, 4096)]',
         'Select-Object -First ($MaximumEntries + 1)',
@@ -77,10 +77,10 @@ class OfflineProvisioningInventoryContract(unittest.TestCase):
     def test_reparse_guard_negative_control(self):
         source = read(PRODUCT)
         body = helper_body(source)
-        damaged_body = body.replace('[System.IO.FileAttributes]::ReparsePoint', '[System.IO.FileAttributes]::Hidden')
+        damaged_body = body.replace('Test-LinkReparsePoint -Item', 'Test-Path -LiteralPath')
         damaged = source.replace(body, damaged_body, 1)
         self.assertTrue(damaged_body != body)
-        self.assertIn('missing contract: [System.IO.FileAttributes]::ReparsePoint', inventory_contract_issues(damaged))
+        self.assertIn('missing contract: Test-LinkReparsePoint -Item', inventory_contract_issues(damaged))
 
     def test_limit_negative_control(self):
         source = read(PRODUCT)

@@ -1,0 +1,93 @@
+# Stress test, round 1 (section by section), commit/discard ordering and orchestration
+
+Scope: the offline servicing transaction path in `WIM-Servicer-2.0.0.ps1`.
+Status: round 1 is PARTIAL. Parameter block, mount step, and the commit/discard path are reviewed. The remaining orchestration sections are listed as open.
+Execution: UNEXECUTED. All checks below are static reads of the source. No PowerShell 5.1 or DISM run happened in this sandbox.
+
+## Reviewed, no defect found
+- Variable initialisation (L9070–L9075): `$mountAttempted`, `$mounted`, `$mountCreated`, `$unmountAttempted`, `$mountResidue` and `$committed` are all set before the `try`, so the `finally` block cannot read an unset value.
+- Hive ordering (L9159–L9160): the SOFTWARE and SYSTEM hives are unloaded before DISM commits or discards.
+- Commit gate (L9164): a commit runs only when `$commits` is true and the phase exit code is 0. `Verify` and `Rollback` never commit (`$commits` is false for them).
+- Discard path (L9176–L9179): `$unmountAttempted` is set before the DISM call. A failed discard therefore reaches the "state uncertain" branch in `finally` and is not retried blindly.
+- Hive helper (`Dismount-OfflineHive`, L4538): loaded flags are cleared only after a successful `reg.exe UNLOAD`. A failed unload keeps the flag set, so the `finally` cleanup retries it.
+- Return path (L9260): the function returns the phase exit code. A discard after a failed phase therefore cannot report success.
+
+## Findings
+- F-R1-01 (FIXED in source, runtime UNEXECUTED; fix directed by the user): after a successful `/Unmount-Image /Commit`, the post-check at L9180 calls `Get-DismMountedImageInfoText`. If that call throws, the image is already committed, but the run reports an error, no transaction record is published, and the `OutcomeCommitted` journal row is not written. Fix applied: a failed post-unmount read is journaled as `MountStateUnknown`; the transaction record is published; the run then fails with the marker `ApplyFailed` (`RollbackFailed` or `PhaseGate` for other phases). The mount directory is not removed when the state is unknown. Pinned by `tests/test_round12_commit_postcheck.py`.
+- F-R1-02 (QUESTION, not a defect): the authorization is consumed (L9171) before the DISM commit runs. If the commit then fails, the authorization is spent. This fails closed, because an uncertain commit cannot be retried with the same authority. The spec text found by search does not state an ordering for this, so it is recorded for review.
+
+## Still open in round 1
+- Orchestration in `Invoke-WS2OfflineRemediation` (L8318–L8789), beyond the commit/discard path.
+- The end-to-end `try`/`catch` mapping of failure classes (around L12091).
+- The `-WhatIf` path through the transaction (ShouldProcess gate, L12404).
+
+## Gaps
+- All checks above are UNEXECUTED on Windows PowerShell 5.1. No DISM run, no hive load, no commit.
+
+## Status update (round 13)
+
+- F-R1-01: status recorded as FIXED in source (`131a1fc`), runtime UNEXECUTED (PS 5.1 and DISM are human-gated). Pinned by `tests/test_round12_commit_postcheck.py`.
+- F-R13-01 (FIXED in source, runtime UNEXECUTED): in the WS2 offline Verify phase, the egress-rule and device-join-task re-read could be skipped (no `-OutputDirectory`, missing or unparseable `ws2-offline-apply.json`) while Verify still returned success. Now, when the reviewed plan expects egress rules or task actions, each skipped check counts as unresolved (`VerifyUnresolved`). Pinned by `tests/test_round13_verify_failclosed.py`.
+- Round 1 review of `Invoke-WS2OfflineRemediation` (L8318–8785): elevation guard, Apply risk gate, policy/egress/task write loops reviewed. The `$planEgressRules` `.Count` concern is moot: that variable is assigned only inside the Apply branch and Verify no longer reads it. Minor, not fixed: the `-OutputDirectory` is created (L8542) before later refusal checks, which can leave an empty directory after a refused run.
+- Gate at this round: Python suite 1083 run, 5 skipped, OK; `verify.py` PASS (20 checks, 1 explicitly skipped). README count updated to 1083.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime, Pester, PSScriptAnalyzer, DISM, offline hive edits, firmware read/delete, OOBE/first boot, reboots.
+- CI regression found and fixed in this round: `0ae0378` made the Verify phase read `$reviewedPlan` members while it is `$null` (Verify runs without a plan). Under `Set-StrictMode -Version Latest`, the `parse` job's end-to-end test then failed at "Verify the committed image exits 0 (got 1)" (run `52013546135`). `fb234c0` null-guards those reads. CI on `fb234c0`: runs `52014335556` and `52014329625`, all jobs success. The PowerShell runtime itself is still UNEXECUTED locally; the CI result is the only PS 5.1 evidence for this change.
+
+## Round 13, continued: firmware path review
+
+- F-R13-02 (FIXED in source, runtime UNEXECUTED): `Initialize-NvramApi` and `Initialize-FirmwareDeleteApi` called `Add-Type` unconditionally guarded only by per-run `$script:` flags. A second run in the same PowerShell session re-declares `WimServicerFirmware` / `WimServicerFirmwareDelete`, `Add-Type` throws "type name already exists", and the function returns `$false`, which refuses firmware read or delete. Fixed with `Find-LoadedFirmwareType`, which reuses an already-loaded type after checking for the required methods. Pinned by `tests/test_round13_firmware_typeguard.py`. The payload template copy is deliberately unchanged (its hash is pinned and it runs in its own process).
+- Reviewed without defect: `Resolve-FirmwareDeleteScope`, `Enable-NvramPrivilege` / `Disable-NvramPrivilege` (token access mask, LUID handling, handle close on every failure path), `Test-FirmwareUefiPresent` (ret 0 plus error 203 logic), `Get-FirmwareVariableObservation`, `Invoke-FirmwareVariableDeletion` (eight preconditions before the first write; attribute mask 0x70 refusal; delete attrs masked to 0x7; read-back required).
+- Repo state note: at the start of this round the local checkout was at the branch base `346a53a` with an uncommitted mix; the working files were byte-identical to the remote tip `d709fc1`. Reset the branch index/HEAD to `origin/<branch>` (no file content changed). Worktree backup: `/tmp/s/worktree_backup_*.tar`.
+- Gate: Python suite 1087 run, 5 skipped, OK. `verify.py` PASS (20 checks, 1 explicitly skipped). README count updated to 1087.
+- UNEXECUTED / Blocked: as before, plus the PowerShell 5.1 runtime for F-R13-02.
+
+## Round 2 (this turn): first pass
+
+- F-R2-01 (FIXED, runtime UNEXECUTED): `-DeferFeatureDays` and `-DeferQualityDays` had no range validation, so an out-of-range value was written silently into the policy. Now `[ValidateRange(0, 365)]` and `[ValidateRange(0, 30)]`, matching `vendor/admx/staging_WindowsUpdate.admx.txt` (`minValue`/`maxValue` on `DeferFeatureUpdatesPeriodInDays` and `DeferQualityUpdatesPeriodInDays`). Help text states the range. Pinned by `tests/test_round13_defer_ranges.py`, which reads the ADMX directly.
+- Reviewed without defect: `Invoke-NativeCommand` (L795–846; all 31 callers pass `$script:DismExe`/`$script:RegExe`, built from `$env:SystemRoot`); the parameter block (parameter-set attributes, `ValidateSet`/`ValidateRange` on telemetry, DO mode, TargetRelease pattern, Index, ReferenceSha256); JSON reads (all `ConvertFrom-Json` inputs are whole-file strings, so the PS 5.1 line-array pitfall does not apply; `-AsHashtable` is absent, correctly, because it is PS 7 only).
+- Sweep: no PS 7-only operators (`??`, `?.`, `-Parallel`, `$using:`, `-AsArray`) in product code. The only `?` ternary hit is inside a C# string literal.
+- Gate: Python suite 1089 run, 5 skipped, OK. `verify.py` PASS. README count 1089.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime (all of the above).
+
+## Round 2, continued
+
+- Reviewed without defect: WS1 Unmount Commit/Discard path (L15715–15745; commit intent recorded before execution, `Committed` set only after DISM success, discard path sets `DiscardCompleted` only after success); `Write-StatusLog` (L615; `$script:LogPathResolved` initialised at L496, before any call); `Add-FileLine` use is guarded by try/catch so logging cannot break servicing.
+- Strict-mode static check across all 98 `$script:` variables: every variable has an assignment. First-read vs first-assignment ordering checked; the single apparent inversion (`PayloadVersion`, L5404) is a regex string, not a variable read. No defect.
+- Still open from round 1 (not changed): F-R1-02 (authorization consumed before commit; fails closed).
+- Gate: unchanged since `461e776` (Python 1089 OK, 5 skipped; verify PASS). This entry is documentation only.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (second increment)
+
+- Reviewed without defect: servicing journal (`New-ServicingJournal` initialises `Started`; `Add-ServicingJournalRecord` writes append-only UTF-8 without BOM, flushed, handle disposed); policy-write primitives `Add-OfflinePolicyValue`, `Test-PolicyValueData` (ordinal string compare, DWORD kind check), `Test-OfflinePolicyValue` (key disposed on every path, missing key and value reported), `Add-OfflineEgressBlockRule` / `Test-OfflineEgressBlockRule` (refuses any hive other than the script-owned SYSTEM alias; run-tag normalisation is bounded to the run-id pattern).
+- Strict-mode initialisation confirmed for `WriteSuccess`, `WriteFailed`, `DefaultUserHiveName`, `SystemHiveName`, `SoftwareHiveName`.
+- Coverage note: round 2 is NOT complete. About 150 functions exist; this pass covered the parameter block, native wrapper, JSON inputs, firmware path, WS1 commit/discard, logging, journal, and the policy-write primitives. Still to re-read in round 2: the Get-Offline* inventory functions (L1770–4384), the WS2 transaction (L8946–9306), the sweep (L7216–8199), and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (third increment)
+
+- Reviewed without defect: `Invoke-WS2ImageTransaction` L8946–9130 (parameter partition into request vs phase parameters; PS 5.1 and elevation gates; source extension and index checks; Verify/Rollback record matching; Rollback returns before any mount; Apply authorisation chain runs before any copy; evidence-collision refusal runs before any write; mount directory assertion; free-space check; ShouldProcess decline path writes nothing; journal around copy, mount and hive loads; hive presence check before loads).
+- Still open in round 2: WS2 transaction L9130–9306 (hive unload, commit/discard tail), the class sweep (L7216–8199), the `Get-Offline*` inventories (L1770–4384), and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (fourth increment)
+
+- Reviewed without defect: `Invoke-WS2ImageTransaction` L9130–9215 (handle construction; phase invocation with empty-output refusal; hive dismount after phase; commit only when `$commits -and $phaseExit -eq 0`; authorisation revalidated immediately before the commit; consumption record written before DISM commit (F-R1-02 ordering open, unchanged); discard path for every non-commit outcome; F-R1-01 post-unmount state handling).
+- Still open in round 2: the WS2 transaction tail after L9215 (catch and cleanup ordering), the class sweep (L7216–8199), the `Get-Offline*` inventories (L1770–4384), and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (fifth increment): WS2 tail, hive ordering
+
+- Reviewed without defect: `Invoke-WS2ImageTransaction` tail (L9215–9306): publication of the transaction record with a clear failure message; hive cleanup in `finally` keyed on `SystemHiveLoaded`/`SoftwareHiveLoaded`, which are set only after a successful LOAD (L4529–4530); discard-on-cleanup only when no commit was attempted; directory removal only when no residue and no unknown state.
+- F-R2-02 (FIXED in source, runtime UNEXECUTED): `Mount-OfflineHive` validated the hive name after `reg.exe LOAD`. An unexpected name would leave a loaded hive with no loaded flag, so cleanup would never unload it. The name check now runs before LOAD. Pinned by `tests/test_round13_hive_name_order.py`. Names are script-owned, so this is defensive; no reachable path was found that passes an unexpected name.
+- Test-count note: the README "RUN" figure drives the live CRSI held-out test (`test_crsi_optimizer`) as well as `test_review_fixes`. The earlier "intermittent" failure was this same stale-count cause, not flakiness. Updated to 1091.
+- Gate: Python suite 1091 run, 5 skipped, OK. `verify.py` PASS.
+- Round 2 still open: class sweep (L7216–8199), `Get-Offline*` inventories (L1770–4384), first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (sixth increment): class sweep
+
+- Reviewed without defect: `Invoke-OfflineClassSweep` (L7921–8100): hive-readability guard before any probe (a not-loaded hive reads as empty, so it fails instead); per-locator probe loop with exception capture (probe errors become reason codes, not silent successes); residual and non-enumerable accounting; dedup merge (`Identifiers`, `Tenants`, `Anchor`, `WeakAnchor`, `Metadata` merged without overwrite; `Metadata` is always an ordered dictionary, created at L7425); deterministic `MemberId` from SHA-256 of the class and key; breadth-first linkage bounded by `MaximumDepth` (termination recorded as `complete` or `depth-cap`); weak-anchor path marks `possibly-linked` only.
+- Helper signatures checked: `Get-Sha256StringHex -Text` and `Get-RedactedIdentifierValue` exist with the names used.
+- Round 2 still open: `Get-Offline*` inventories (L1770–4384) and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.

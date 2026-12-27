@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/actions.schema.json",
+  "title": "WIM-Servicer action registry (MAP-02, R13)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "actions_version",
+    "normative_contract",
+    "actions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "actions/1.0"
+    },
+    "actions_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "normative_contract": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ActionId",
+          "Phase",
+          "CapabilityIds",
+          "GoalIds",
+          "ClassIds",
+          "Tier",
+          "Window",
+          "OfflineMechanism",
+          "RuntimeMechanism",
+          "SharedHelpers",
+          "InputArtifacts",
+          "OutputArtifacts",
+          "Prerequisites",
+          "Dependencies",
+          "SupportedResultCodes",
+          "VerificationContract",
+          "RecoveryContract",
+          "FailurePolicy",
+          "RemainingLimitations"
+        ],
+        "properties": {
+          "ActionId": {
+            "type": "string",
+            "pattern": "^ACT-\\d{2}$"
+          },
+          "Phase": {
+            "type": "string",
+            "minLength": 1
+          },
+          "CapabilityIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "GoalIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^G[1-9]$"
+            }
+          },
+          "ClassIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^C\\d{2}$"
+            }
+          },
+          "Tier": {
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ]
+          },
+          "Window": {
+            "enum": [
+              "W1",
+              "W2",
+              "W3",
+              "External",
+              "n/a"
+            ]
+          },
+          "OfflineMechanism": {
+            "type": "string",
+            "minLength": 1
+          },
+          "RuntimeMechanism": {
+            "type": "string",
+            "minLength": 1
+          },
+          "SharedHelpers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "InputArtifacts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "OutputArtifacts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "Prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "Dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^ACT-\\d{2}$"
+            }
+          },
+          "SupportedResultCodes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "Inventoried",
+                "Planned",
+                "Eligible",
+                "Blocked",
+                "AppliedOffline",
+                "NotApplicable",
+                "Failed",
+                "StagedFirstBoot",
+                "Verified",
+                "DeferredBlocked",
+                "RolledBack"
+              ]
+            },
+            "minItems": 1
+          },
+          "VerificationContract": {
+            "type": "string",
+            "minLength": 1
+          },
+          "RecoveryContract": {
+            "type": "string",
+            "minLength": 1
+          },
+          "FailurePolicy": {
+            "type": "string",
+            "minLength": 1
+          },
+          "RemainingLimitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        }
+      }
+    }
+  }
+}

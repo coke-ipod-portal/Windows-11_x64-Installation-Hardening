@@ -2,7 +2,7 @@
 .SYNOPSIS
     Windows PowerShell 5.1 parse + source-contract checks for the single-file product.
 .DESCRIPTION
-    R1 (parse) and R0-equivalent static contract checks for WIM-Servicer-1.0.0.ps1, the only
+    R1 (parse) and R0-equivalent static contract checks for WIM-Servicer-2.0.0.ps1, the only
     permitted production script (the first-boot payload is emitted from an in-file here-string).
     Runs in CI on windows-latest. Does NOT execute the script or prove runtime/registry/DISM
     behavior. Includes a malformed-syntax negative control.
@@ -10,9 +10,9 @@
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
-# Single-file architecture: all production logic lives in WIM-Servicer-1.0.0.ps1.
+# Single-file architecture: all production logic lives in WIM-Servicer-2.0.0.ps1.
 $files = @(
-    (Join-Path $repoRoot 'WIM-Servicer-1.0.0.ps1')
+    (Join-Path $repoRoot 'WIM-Servicer-2.0.0.ps1')
 )
 
 function Test-BomPresent {
@@ -57,7 +57,9 @@ $canonicalMarkers = @(
     'function Invoke-WS2OfflineRemediation'
     'Get-OfflineEnrollmentInventory'
     'Offline WS2 Apply requires both -PlanPath and -PlanHash'
-    'Dismount-OfflineHive -HiveName $offlineSysHive'
+    'function Invoke-WS2ImageTransaction'
+    'Dismount-OfflineHive -HiveName $script:SystemHiveName -AllowMissing'
+    'Dismount-OfflineHive -HiveName $script:SoftwareHiveName -AllowMissing'
     'New-WimServicerFirstBootPayload'
 )
 

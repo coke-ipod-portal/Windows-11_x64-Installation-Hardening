@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/probes.schema.json",
+  "title": "WIM-Servicer class sweep probe map (probes/1)",
+  "description": "Read-ClassProbeCatalog additionally requires one entry per declared classes.json locator, in order, with probes or a gap reason.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "description",
+    "classes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "probes/1"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classes": {
+      "type": "array",
+      "minItems": 36,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "Id",
+          "Locators"
+        ],
+        "properties": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^C[0-9]{2}$"
+          },
+          "Residuals": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "Notes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "Locators": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "Locator"
+              ],
+              "properties": {
+                "Locator": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "Probes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "Kind"
+                    ],
+                    "properties": {
+                      "Kind": {
+                        "enum": [
+                          "SubKeys",
+                          "Values",
+                          "ValueTree",
+                          "ClassKeys",
+                          "File",
+                          "Files",
+                          "Directories",
+                          "ProfileFiles",
+                          "ProfileDirectories",
+                          "Hosts",
+                          "Tasks",
+                          "Appx",
+                          "AppxTypes",
+                          "Features",
+                          "InstallDirectories",
+                          "Unattend"
+                        ]
+                      },
+                      "Hive": {
+                        "enum": [
+                          "SOFTWARE",
+                          "SYSTEM"
+                        ]
+                      },
+                      "Key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "Path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "Paths": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "Filter": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "ChildPath": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "Under": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "NotUnder": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "NamePattern": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "Require": {
+                        "enum": [
+                          "URL Protocol",
+                          "shell\\open\\command",
+                          "OpenWithProgids"
+                        ]
+                      },
+                      "Element": {
+                        "enum": [
+                          "RunSynchronous",
+                          "FirstLogonCommands"
+                        ]
+                      },
+                      "Depth": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "Names": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "Values": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "Present": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "Data": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "RedactData": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "IdentifyData": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "AnchorValues": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "Anchor": {
+                        "type": "boolean"
+                      },
+                      "Redact": {
+                        "type": "boolean"
+                      },
+                      "Timestamp": {
+                        "type": "boolean"
+                      },
+                      "FirewallRule": {
+                        "type": "boolean"
+                      },
+                      "ProtectBootStart": {
+                        "type": "boolean"
+                      },
+                      "ValueNames": {
+                        "type": "boolean"
+                      },
+                      "SkipWithCertificates": {
+                        "type": "boolean"
+                      },
+                      "AnchorName": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "AnchorEquals": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [],
+                        "properties": {
+                          "ProviderID": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "WeakAnchor": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "Value",
+                          "Is",
+                          "Present"
+                        ],
+                        "properties": {
+                          "Value": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "Is": {
+                            "type": "integer"
+                          },
+                          "Present": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "Where": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "Value"
+                        ],
+                        "properties": {
+                          "Value": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "In": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "integer"
+                            }
+                          },
+                          "NotIn": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "integer"
+                            }
+                          },
+                          "Prefix": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "Child": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "Key",
+                          "Value",
+                          "As"
+                        ],
+                        "properties": {
+                          "Key": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "Value": {
+                            "type": "string"
+                          },
+                          "As": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "Program": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "Gap": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

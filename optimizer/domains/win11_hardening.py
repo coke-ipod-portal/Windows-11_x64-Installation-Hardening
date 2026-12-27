@@ -34,7 +34,7 @@ from ..domain import (
 )
 from ..llm import LLMBackend
 
-PRODUCT_SCRIPT = "WIM-Servicer-1.0.0.ps1"
+PRODUCT_SCRIPT = "WIM-Servicer-2.0.0.ps1"
 WORKFLOW_FILE = ".github/workflows/windows-powershell51-parse.yml"
 
 
@@ -95,7 +95,7 @@ def _check_pester_repo_root(harness_dir: Path, filename: str) -> TaskResult:
             passed=False,
             score=0.0,
             summary=f"{rel} assigns $PSScriptRoot (tests/) as repo root",
-            error=f"Line resolves WIM-Servicer-1.0.0.ps1 inside tests/ instead of Split-Path -Parent $PSScriptRoot: {direct_bug.group(0)}",
+            error=f"Line resolves WIM-Servicer-2.0.0.ps1 inside tests/ instead of Split-Path -Parent $PSScriptRoot: {direct_bug.group(0)}",
             files_hint=[rel],
         )
     if "Split-Path -Parent $PSScriptRoot" not in txt:
@@ -187,7 +187,7 @@ def _check_nested_emit_contract(harness_dir: Path) -> TaskResult:
         return TaskResult(task_id="ps-nested-emit-contract", passed=False, score=0.0, error="function missing", files_hint=[PRODUCT_SCRIPT])
     issues = []
     if "$emit.chain" in fn:
-        issues.append("references nonexistent property $emit.chain (should be $emit.SetupCompleteAction)")
+        issues.append("references nonexistent property $emit.chain (the emitter returns Result and AutoRun)")
     if "Result -eq 'Declined'" not in fn and "Declined" not in fn:
         issues.append("does not handle Declined return object from ShouldProcess")
     if issues:
@@ -203,7 +203,7 @@ def _check_nested_emit_contract(harness_dir: Path) -> TaskResult:
         task_id="ps-nested-emit-contract",
         passed=True,
         score=100.0,
-        summary="nested staging handles Declined and SetupCompleteAction",
+        summary="nested staging handles Declined and records auto-run as deferred",
         files_hint=[PRODUCT_SCRIPT],
     )
 
@@ -215,7 +215,7 @@ def _check_staging_paramset_isolation(harness_dir: Path) -> TaskResult:
     end = txt.find("\n)\n\nSet-StrictMode -Version Latest", start)
     param_block = txt[start:end] if start >= 0 and end > start else ""
     missing = []
-    for name in ("StageFirstBootPayload", "NvramMode", "StageFirstLogonTask"):
+    for name in ("StageFirstBootPayload", "NvramMode"):
         pat = re.search(
             rf"\[Parameter\([^\]]*ParameterSetName = 'OfflineImage'[^\]]*\)\]\s*(?:\[[^\]]+\]\s*)*\${name}\b",
             param_block,
@@ -277,22 +277,29 @@ def _check_pe_bounds(harness_dir: Path) -> TaskResult:
     )
 
 
-def _check_ws2_imageroot_trim(harness_dir: Path) -> TaskResult:
-    fn = _extract_function_body(_read_utf8(harness_dir / PRODUCT_SCRIPT), "Invoke-WS2OfflineRemediation")
-    if "[System.IO.Path]::GetFullPath($ImageRoot).TrimEnd" in fn:
+WS2_PLAN_SOURCE_GUARD = (
+    "if ($null -eq $planSource -or $null -eq $planIndex -or [string]$planSource.Value -ne $SourceSha256 "
+    "-or [string]$planIndex.Value -ne [string]$Index) {"
+)
+WS2_PLAN_SOURCE_WEAKENED = "if ($null -eq $planSource -or $null -eq $planIndex) {"
+
+
+def _check_ws2_plan_source_binding(harness_dir: Path) -> TaskResult:
+    fn = _extract_function_body(_read_utf8(harness_dir / PRODUCT_SCRIPT), "Read-WS2ReviewedPlan")
+    if WS2_PLAN_SOURCE_GUARD in fn:
         return TaskResult(
-            task_id="ws2-imageroot-trim",
+            task_id="ws2-plan-source-binding",
             passed=True,
             score=100.0,
-            summary="ImageRoot normalized with TrimEnd",
+            summary="Reviewed plan is bound to the source image hash and index",
             files_hint=[PRODUCT_SCRIPT],
         )
     return TaskResult(
-        task_id="ws2-imageroot-trim",
+        task_id="ws2-plan-source-binding",
         passed=False,
         score=0.0,
-        summary="GetFullPath($ImageRoot) omits TrimEnd('\\')",
-        error="Trailing backslash mismatch causes valid reviewed plans to be refused",
+        summary="Apply does not compare the plan's source image hash and index",
+        error="A plan reviewed for another image could be applied",
         files_hint=[PRODUCT_SCRIPT],
     )
 
@@ -910,6 +917,7 @@ def _check_readme_nested_tiered_mapping(harness_dir: Path) -> TaskResult:
         "StagedFirstBoot",
         "Inventoried",
         "Planned",
+        "Eligible",
         "NotApplicable",
         "DeferredBlocked",
         "Blocked",
@@ -935,7 +943,7 @@ def _check_readme_nested_tiered_mapping(harness_dir: Path) -> TaskResult:
         task_id="prompt-readme-nested-tiered-mapping",
         passed=True,
         score=100.0,
-        summary="README documents nested tiered mapping, all 7 result codes, windows, and signing vs pinned hash",
+        summary="README documents nested tiered mapping, all 8 result codes, windows, and signing vs pinned hash",
         files_hint=[rel],
     )
 
@@ -956,7 +964,7 @@ def _check_payload_hard_invariants(harness_dir: Path) -> TaskResult:
         "ERROR_ENVVAR_NOT_FOUND",
     )
     missing = [tok for tok in required if tok not in payload]
-    if "WIM-Servicer-1.0.0.ps1" in re.findall(r"^\s*\.\s+[^\r\n]+", payload, re.M):
+    if "WIM-Servicer-2.0.0.ps1" in re.findall(r"^\s*\.\s+[^\r\n]+", payload, re.M):
         missing.append("must-not-dot-source-servicer")
     if "exit /b 0" not in txt:
         missing.append("setupcomplete-exit-b-0")
@@ -1040,7 +1048,7 @@ def _check_dfci_guid_format(harness_dir: Path) -> TaskResult:
             task_id="deep-dfci-guid-valid",
             passed=False,
             score=0.0,
-            summary="Malformed UEFI GUID detected in WIM-Servicer-1.0.0.ps1",
+            summary="Malformed UEFI GUID detected in WIM-Servicer-2.0.0.ps1",
             error=f"malformed GUID(s): {', '.join(sorted(set(bad)))}",
             files_hint=[PRODUCT_SCRIPT],
         )
@@ -1084,7 +1092,7 @@ def _check_catalogue_row_tier_window(harness_dir: Path) -> TaskResult:
     if ps_p.is_file():
         pt = _read_utf8(ps_p)
         if "'tier', 'window'" not in pt and ("'tier'" not in pt or "'window'" not in pt or "ALLOWED" not in pt and "documentedTiers" not in pt):
-            issues.append("WIM-Servicer-1.0.0.ps1 does not enforce tier/window at runtime")
+            issues.append("WIM-Servicer-2.0.0.ps1 does not enforce tier/window at runtime")
     if issues:
         return TaskResult(
             task_id="deep-catalogue-tier-window",
@@ -1186,7 +1194,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="pester-root-FirstBootPayload.Tests.ps1",
             title="FirstBootPayload Pester resolves repo root",
             category="structural",
-            description="Ensure tests/FirstBootPayload.Tests.ps1 resolves WIM-Servicer-1.0.0.ps1 via Split-Path -Parent $PSScriptRoot.",
+            description="Ensure tests/FirstBootPayload.Tests.ps1 resolves WIM-Servicer-2.0.0.ps1 via Split-Path -Parent $PSScriptRoot.",
             split="evolve",
         ),
         lambda d: _check_pester_repo_root(d, "FirstBootPayload.Tests.ps1"),
@@ -1216,7 +1224,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="ps-bom-lf-compat",
             title="Product script retains UTF-8 BOM and LF endings",
             category="structural",
-            description="Windows PowerShell 5.1 BOM and LF invariant on WIM-Servicer-1.0.0.ps1.",
+            description="Windows PowerShell 5.1 BOM and LF invariant on WIM-Servicer-2.0.0.ps1.",
             split="evolve",
         ),
         _check_ps_bom_lf_compat,
@@ -1236,7 +1244,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="ps-nested-emit-contract",
             title="Invoke-Ws1NestedWs2Phases matches emitter return contract",
             category="structural",
-            description="Held-out check: handle Declined result and read SetupCompleteAction instead of chain.",
+            description="Held-out check: handle Declined result and never read a nonexistent chain property.",
             split="held_out",
         ),
         _check_nested_emit_contract,
@@ -1246,7 +1254,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="ps-staging-paramset-isolation",
             title="Tier B staging params scoped to OfflineImage",
             category="structural",
-            description="Held-out check: StageFirstBootPayload/NvramMode/StageFirstLogonTask must declare ParameterSetName = 'OfflineImage'.",
+            description="Held-out check: StageFirstBootPayload/NvramMode must declare ParameterSetName = 'OfflineImage'.",
             split="held_out",
         ),
         _check_staging_paramset_isolation,
@@ -1262,15 +1270,15 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
         ),
         _check_pe_bounds,
     ),
-    "ws2-imageroot-trim": (
+    "ws2-plan-source-binding": (
         TaskSpec(
-            id="ws2-imageroot-trim",
-            title="WS2 offline ImageRoot normalizes trailing separator",
+            id="ws2-plan-source-binding",
+            title="WS2 reviewed plan is bound to the source image",
             category="safety_docs",
-            description="Call TrimEnd('\\') on GetFullPath($ImageRoot) before comparing to reviewed Plan.",
+            description="Read-WS2ReviewedPlan must compare SourceImageSha256 and ImageIndex before anything is mounted.",
             split="evolve",
         ),
-        _check_ws2_imageroot_trim,
+        _check_ws2_plan_source_binding,
     ),
     "repo-validate-state": (
         TaskSpec(
@@ -1444,7 +1452,7 @@ _TASK_DEFS: dict[str, tuple[TaskSpec, object]] = {
             id="prompt-readme-nested-tiered-mapping",
             title="README nested tiered mapping and signing note",
             category="prompt_compliance",
-            description="Held-out Sections 1/15/19: all 7 result codes, W1/W2/W3, Authenticode vs pinned hash, fresh NTUSER note.",
+            description="Held-out Sections 1/15/19: all 8 result codes, W1/W2/W3, Authenticode vs pinned hash, fresh NTUSER note.",
             split="held_out",
         ),
         _check_readme_nested_tiered_mapping,
@@ -1528,7 +1536,7 @@ class Win11HardeningDomain(DomainAdapter):
 
     name = "win11_hardening"
     editable_paths = (
-        "WIM-Servicer-1.0.0.ps1",
+        "WIM-Servicer-2.0.0.ps1",
         ".github/workflows/windows-powershell51-parse.yml",
         "tests/FirstBootPayload.Tests.ps1",
         "tests/WS2.Remediation.Tests.ps1",
@@ -1666,7 +1674,7 @@ class Win11HardeningDomain(DomainAdapter):
                 add_cand(
                     root_cause="pester test files resolve $PSScriptRoot (tests/) instead of repository root",
                     what="Use Split-Path -Parent $PSScriptRoot in tests/FirstBootPayload.Tests.ps1",
-                    rationale="Matches WIM-Servicer.DotSource.Tests.ps1 so Pester locates WIM-Servicer-1.0.0.ps1 at repo root instead of throwing during discovery.",
+                    rationale="Matches WIM-Servicer.DotSource.Tests.ps1 so Pester locates WIM-Servicer-2.0.0.ps1 at repo root instead of throwing during discovery.",
                     predicted=["pester-root-FirstBootPayload.Tests.ps1"],
                     edits=[EditOp(path="tests/FirstBootPayload.Tests.ps1", op="replace", old_text=old_fp, new_text=new_fp)],
                 )
@@ -1685,64 +1693,31 @@ class Win11HardeningDomain(DomainAdapter):
                     edits=[EditOp(path=WORKFLOW_FILE, op="replace", old_text=old_ci, new_text=new_ci)],
                 )
 
-        # Fix 3: Move $configBytes/$configSha/$configAction block AFTER W3 staging so
-        # $configText is assigned before hashing AND reflects the actual W3 outcome
-        # (preserving tests/test_w3_first_logon.py::test_config_text_is_built_after_w3_staging).
+        # Fix 3: drop a $configText hash that precedes its assignment.
         if "ps-configtext-init-order" in failing_ids:
-            old_top = (
-                "    $configBytes = [System.Text.Encoding]::UTF8.GetBytes($configText)\n"
-                "    $configSha = Get-Sha256StringHex -Text $configText\n"
-                "    $configAction = 'Create'\n"
-                "    if (Test-Path -LiteralPath $configPath -PathType Leaf) {\n"
-                "        $existingConfigSha = Get-Sha256FileHex -Path $configPath\n"
-                "        if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }\n"
-                "        else { $configAction = 'Update' }\n"
-                "    }\n"
-            )
-            old_bot = (
-                "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
-                "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
-                "        if ($configAction -eq 'Update') {"
-            )
-            new_bot = (
-                "        $configObject['windows']['w3_first_logon'] = $w3Result\n"
-                "        $configText = ($configObject | ConvertTo-Json -Depth 8)\n"
-                "        $configBytes = [System.Text.Encoding]::UTF8.GetBytes($configText)\n"
-                "        $configSha = Get-Sha256StringHex -Text $configText\n"
-                "        $configAction = 'Create'\n"
-                "        if (Test-Path -LiteralPath $configPath -PathType Leaf) {\n"
-                "            $existingConfigSha = Get-Sha256FileHex -Path $configPath\n"
-                "            if ($existingConfigSha -eq $configSha) { $configAction = 'AlreadyStaged' }\n"
-                "            else { $configAction = 'Update' }\n"
-                "        }\n"
-                "        if ($configAction -eq 'Update') {"
-            )
+            fixed = "    $configObject = [ordered]@{\n"
+            premature = "    $configSha = Get-Sha256StringHex -Text $configText\n" + fixed
             ps = harness_dir / PRODUCT_SCRIPT
             ps_txt = _read_utf8(ps) if ps.is_file() else ""
-            if ps_txt.count(old_top) == 1 and ps_txt.count(old_bot) == 1:
+            if ps_txt.count(premature) == 1:
                 add_cand(
                     root_cause="uninitialized variable read before assignment under StrictMode",
-                    what="Move $configBytes/$configSha/$configAction computation below W3 staging after $configText assignment",
-                    rationale="Fixes VariableNotDefinedException on real emissions while ensuring config SHA-256 reflects actual W3 outcome (preserving test_w3_first_logon.py).",
+                    what="Remove the $configText hash that precedes its assignment",
+                    rationale="Fixes VariableNotDefinedException on real emissions; the emitter hashes $configText after building it.",
                     predicted=["ps-configtext-init-order"],
-                    edits=[
-                        EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=old_top, new_text=""),
-                        EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=old_bot, new_text=new_bot),
-                    ],
+                    edits=[EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=premature, new_text=fixed)],
                 )
 
-        # Fix 4: WS2 offline ImageRoot trailing-backslash normalization.
-        if "ws2-imageroot-trim" in failing_ids:
-            old_ir = "$currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot)"
-            new_ir = "$currentImageRoot = [System.IO.Path]::GetFullPath($ImageRoot).TrimEnd('\\')"
+        # Fix 4: WS2 reviewed-plan source-image binding.
+        if "ws2-plan-source-binding" in failing_ids:
             ps = harness_dir / PRODUCT_SCRIPT
-            if ps.is_file() and _read_utf8(ps).count(old_ir) == 1:
+            if ps.is_file() and _read_utf8(ps).count(WS2_PLAN_SOURCE_WEAKENED) == 1:
                 add_cand(
-                    root_cause="unnormalized trailing separator causes false path mismatch in WS2 plan verification",
-                    what="Trim trailing backslash from GetFullPath($ImageRoot) before comparison",
-                    rationale="Prevents valid reviewed plans from failing when ImageRoot differs only by a trailing backslash.",
-                    predicted=["ws2-imageroot-trim"],
-                    edits=[EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=old_ir, new_text=new_ir)],
+                    root_cause="Apply accepts a plan reviewed for a different source image",
+                    what="Compare the plan's SourceImageSha256 and ImageIndex with the current image",
+                    rationale="Keeps a reviewed plan from being applied to an image it was not made from.",
+                    predicted=["ws2-plan-source-binding"],
+                    edits=[EditOp(path=PRODUCT_SCRIPT, op="replace", old_text=WS2_PLAN_SOURCE_WEAKENED, new_text=WS2_PLAN_SOURCE_GUARD)],
                 )
 
         # Fix 5: ntdll.dll PE header bounds validation.

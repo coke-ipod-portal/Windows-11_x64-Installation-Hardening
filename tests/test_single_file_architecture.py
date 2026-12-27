@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT / "WIM-Servicer-1.0.0.ps1"
+PRODUCT = ROOT / "WIM-Servicer-2.0.0.ps1"
 # Single-file architecture: no separate production entry points or modules.
 # These paths must NOT exist; all production logic lives in PRODUCT.
 RETIRED_SHIMS = (ROOT / "Invoke-EnrollmentRemediation.ps1", ROOT / "src/HardeningHelpers.psm1", ROOT / "src/RegistryStateAdapter.psm1")
@@ -55,30 +55,33 @@ class TestSingleFileArchitecture(unittest.TestCase):
     def test_parameter_sets_are_offline_image_or_mounted_wim_only(self):
         self.assertIn("DefaultParameterSetName = 'OfflineImage'", self.product)
         offline_image = ("ImageFile", "WorkingCopyPath", "CataloguePath", "Index", "MountDir", "ScratchDir", "Backup", "Discard", "SkipEdge", "SkipWindowsAI", "SkipPrivacy", "SkipAntiMDM", "EnableUnverifiedWorkplaceJoinValue", "EnableUnverifiedWpbtValue", "SkipHardening", "SkipWindowsUpdate", "SkipStoreAutoUpdate", "EnableUnsourcedCatalogueRows", "EnableStoreAutoUpdateRestriction", "EnableNetworkProtection", "AllowTelemetryValue", "DODownloadMode", "DeferFeatureDays", "DeferQualityDays", "TargetReleaseVersionInfo", "ReferenceSha256", "EvidenceManifestPath", "SkipVerification", "Force")
-        offline_ws2 = ("Phase", "OutputDirectory", "PlanPath", "PlanHash", "OfflineRecoverySourceAvailable", "RiskGateOverride", "RiskGateOverrideReason", "InventoryPath", "SkipCertificateInventory", "ImageRoot", "SystemHiveName", "SoftwareHiveName", "AuthorizeOfflineApply", "AuthorizeOfflinePolicyWrite")
+        offline_ws2 = ("Phase", "OutputDirectory", "PlanPath", "PlanHash", "OfflineRecoverySourceAvailable", "RiskGateOverride", "RiskGateOverrideReason", "InventoryPath", "SkipCertificateInventory", "AuthorizeOfflineApply", "AuthorizeOfflinePolicyWrite", "ImageFile", "WorkingCopyPath", "Index", "MountDir", "Discard", "ReferenceSha256")
         for name in offline_image:
             with self.subTest(context="OfflineImage", parameter=name):
                 self.assertIn("ParameterSetName = 'OfflineImage'", parameter_stanza(self.product, name))
         for name in offline_ws2:
             with self.subTest(context="OfflineRemediation", parameter=name):
                 self.assertIn("ParameterSetName = 'OfflineRemediation'", parameter_stanza(self.product, name))
-        self.assertIn("Mandatory = $true, ParameterSetName = 'OfflineRemediation'", parameter_stanza(self.product, "ImageRoot"))
+        for name in ("ImageFile", "Index", "Phase"):
+            self.assertIn("Mandatory = $true, ParameterSetName = 'OfflineRemediation'", parameter_stanza(self.product, name))
+        # WS2 takes no mounted path or hive alias: the run mounts its own copy.
+        for name in ("ImageRoot", "SystemHiveName", "SoftwareHiveName"):
+            self.assertEqual("", parameter_stanza(self.product, name))
         self.assertNotIn("ParameterSetName =", parameter_stanza(self.product, "LogPath"))
         self.assertNotIn("ParameterSetName = 'OfflineImage'", parameter_stanza(self.product, "Phase"))
-        self.assertNotIn("ParameterSetName = 'OfflineRemediation'", parameter_stanza(self.product, "ImageFile"))
-        # Negative control: a mounted-image-only parameter cannot be mistaken for WS1.
-        image_stanza = parameter_stanza(self.product, "ImageRoot")
-        self.assertNotIn("ParameterSetName = 'OfflineImage'", image_stanza)
+        # Negative control: WS1-only options never join the WS2 set.
+        for name in ("Backup", "ScratchDir", "KitchenSink", "SkipVerification", "Force"):
+            self.assertNotIn("ParameterSetName = 'OfflineRemediation'", parameter_stanza(self.product, name))
 
     def test_main_dispatch_has_only_offline_ws2_adapter(self):
         main = self.product.find("# Main\n")
         self.assertGreaterEqual(main, 0)
         dispatch = self.product[main:]
         self.assertIn("if ($PSCmdlet.ParameterSetName -eq 'OfflineRemediation') {", dispatch)
-        self.assertIn("Invoke-WS2OfflineRemediation -BoundParameters $offlineParameters @offlineParameters", dispatch)
+        self.assertIn("Invoke-WS2ImageTransaction -BoundParameters $offlineParameters", dispatch)
         self.assertNotIn("Invoke-WS2Live", dispatch)
         self.assertNotIn("live preview", dispatch.lower())
-        damaged = dispatch.replace("Invoke-WS2OfflineRemediation -BoundParameters $offlineParameters @offlineParameters", "Invoke-WS2LiveRemediation", 1)
+        damaged = dispatch.replace("Invoke-WS2ImageTransaction -BoundParameters $offlineParameters", "Invoke-WS2LiveRemediation", 1)
         self.assertIn("Invoke-WS2LiveRemediation", damaged)
 
     def test_offline_ws2_adapter_uses_offline_helpers_and_no_live_calls(self):
@@ -109,14 +112,14 @@ class TestSingleFileArchitecture(unittest.TestCase):
         self.assertRegex(damaged, r"(?im)^\s*(?:&\s*)?dsregcmd(?:\.exe)?\b")
 
     def test_offline_apply_requires_explicit_authorization_before_writes(self):
-        start = self.product.find("function Invoke-WS2OfflineRemediation {")
-        end = self.product.find("# Main\n", start)
-        body = self.product[start:end]
         guard = "Offline WS2 Apply refused: -AuthorizeOfflineApply and -AuthorizeOfflinePolicyWrite are both required."
-        self.assertIn(guard, body)
-        self.assertLess(body.find(guard), body.find("Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName"))
-        damaged = body.replace(guard, "authorization guard removed", 1)
-        self.assertNotIn(guard, damaged)
+        for name, first_write in (("Invoke-WS2ImageTransaction", "[System.IO.File]::Copy($source, $working, $false)"),
+                                  ("Invoke-WS2OfflineRemediation", "Add-OfflinePolicyValue -HiveName $script:SoftwareHiveName")):
+            start = self.product.find("function %s {" % name)
+            body = self.product[start:self.product.find("\n}\n", start)]
+            self.assertIn(guard, body)
+            self.assertLess(body.find(guard), body.find(first_write))
+            self.assertNotIn(guard, body.replace(guard, "authorization guard removed", 1))
 
     def test_reenrollment_rows_converge_with_ws1_catalogue_subset(self):
         start = self.product.find("function Get-WS2ReEnrollmentPolicyRows {")
@@ -139,6 +142,6 @@ class TestSingleFileArchitecture(unittest.TestCase):
                 self.assertFalse(path.exists(), "single-file architecture: retired shim must not be reintroduced")
 
     def test_offline_whim_adapter_is_part_of_the_outer_workstream(self):
-        self.assertIn("# --- OfflineRemediation parameter set (WS2 against an already-mounted WIM image", self.product)
+        self.assertIn("# --- OfflineRemediation parameter set (WS2 against a mounted working copy", self.product)
         self.assertIn("Invoke-WS2OfflineRemediation", self.product)
         self.assertIn("Nested WS2 offline phase", self.product)

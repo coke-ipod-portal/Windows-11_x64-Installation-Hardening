@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/settings.schema.json",
+  "title": "WIM-Servicer settings catalogue (CAT-02)",
+  "x-cat02-field-map": {
+    "Id": "row:id",
+    "Goals": "row:goal",
+    "CapabilityIds": "constant:[CAP-WS1-APPLY]",
+    "Name": "row:name",
+    "Category": "row:category",
+    "Scope": "row:scope",
+    "Tier": "row:tier",
+    "Window": "row:window",
+    "TargetType": "constant:offline registry value",
+    "Hive": "row:hive",
+    "Path": "row:path",
+    "ValueName": "row:name",
+    "ValueType": "row:type",
+    "DesiredData": "row:data",
+    "PolicyOrPreference": "row:role",
+    "Purpose": "row:purpose",
+    "Mechanism": "row:mechanism",
+    "ThreatAddressed": "row:purpose",
+    "Applicability": "row:applicability",
+    "RequiredBuildEvidence": "gap:not recorded per row; row:applicability states the exact build is UNVERIFIED until a lab run",
+    "RequiredEditionEvidence": "gap:not recorded per row; row:applicability states the exact edition is UNVERIFIED until a lab run",
+    "PreFirstBootRequired": "row:requires_before_first_boot",
+    "PreFirstBootReason": "gap:only the boolean is recorded",
+    "Sources": "row:claims (state/CLAIMS.csv holds the source URL) and row:source_mapping",
+    "ClaimsIds": "row:claims",
+    "EvidenceLabels": "row:label",
+    "DefaultState": "row:default_state",
+    "OptIn": "row:opt_in_switch",
+    "Prerequisites": "gap:no row-level prerequisites are recorded",
+    "Dependencies": "gap:no row-level dependencies are recorded",
+    "Limitations": "row:uncovered and row:applicability",
+    "UncoveredPaths": "row:uncovered",
+    "FunctionalityImpact": "row:impact",
+    "SkipHow": "row:skip_switch",
+    "BackupMethod": "constant:the whole working copy is the backup; -Backup adds a verified .bak",
+    "RecoveryMethod": "constant:discard the mount or restore the working copy",
+    "OfflineValidation": "row:offline_validation",
+    "RuntimeValidation": "row:runtime_validation",
+    "ResearchStatus": "row:label",
+    "ActionEligibility": "constant:written only when the row's category switch and opt-in allow it; blocked_reason rows are never written"
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "name",
+    "description",
+    "settings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "settings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "position",
+          "hive",
+          "path",
+          "name",
+          "type",
+          "data",
+          "category",
+          "label",
+          "claims",
+          "goal",
+          "scope",
+          "role",
+          "purpose",
+          "mechanism",
+          "skip_switch",
+          "default_state",
+          "impact",
+          "uncovered",
+          "offline_validation",
+          "runtime_validation",
+          "requires_before_first_boot",
+          "applicability",
+          "tier",
+          "window"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^W1-\\d{4}$"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hive": {
+            "enum": [
+              "SOFTWARE",
+              "HKCU"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "enum": [
+              "REG_DWORD",
+              "REG_SZ"
+            ]
+          },
+          "data": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "category": {
+            "enum": [
+              "Hardening",
+              "Privacy",
+              "Edge",
+              "WindowsAI",
+              "WindowsUpdate",
+              "AntiMDM",
+              "Compatibility",
+              "RemoteManagement"
+            ]
+          },
+          "original_line": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "label": {
+            "enum": [
+              "SOURCED",
+              "VERIFIED-LOCAL",
+              "UNVERIFIED"
+            ]
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal": {
+            "type": "string",
+            "pattern": "^G[1-9]$"
+          },
+          "scope": {
+            "enum": [
+              "machine",
+              "default-user"
+            ]
+          },
+          "role": {
+            "enum": [
+              "policy",
+              "preference"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mechanism": {
+            "type": "string",
+            "minLength": 1
+          },
+          "skip_switch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default_state": {
+            "enum": [
+              "on",
+              "off",
+              "opt-in"
+            ]
+          },
+          "impact": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uncovered": {
+            "type": "string",
+            "minLength": 1
+          },
+          "offline_validation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "runtime_validation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requires_before_first_boot": {
+            "type": "boolean"
+          },
+          "source_mapping": {
+            "type": "object"
+          },
+          "applicability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "policy_state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tier": {
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ]
+          },
+          "window": {
+            "enum": [
+              "W1",
+              "W2",
+              "W3",
+              "External",
+              "n/a"
+            ]
+          },
+          "opt_in_switch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blocked_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

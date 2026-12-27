@@ -379,7 +379,7 @@
         }
         @{
             Id = 'S35'
-            Glob = 'WIM-Servicer-1.0.0.ps1'
+            Glob = 'WIM-Servicer-2.0.0.ps1'
             Kind = 'code'
             Consumes = @('version-bump', 'parameter-change', 'exit-code', 'class-change', 'tier-change', 'guard', 'test', 'schema', 'evidence-label', 'doc-new', 'doc-superseded')
             Applicability = 'always'
@@ -749,6 +749,50 @@
             Authority = 'evidence'
             UpdateMode = 'edit'
             Verifier = 'tests/test_merged901_contract.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S69'
+            Glob = 'catalog/probes.json'
+            Kind = 'registry'
+            Consumes = @('class-change', 'schema')
+            Applicability = 'always'
+            Authority = 'normative'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_class_sweep_contract.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S70'
+            Glob = 'state/DELIVERABLES.json'
+            Kind = 'state'
+            Consumes = @('version-bump', 'test', 'doc-new', 'evidence-label')
+            Applicability = 'always'
+            Authority = 'evidence'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_deliverables.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S71'
+            Glob = 'state/DISTRIBUTION.json'
+            Kind = 'state'
+            Consumes = @('version-bump', 'doc-new', 'test')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'regenerate'
+            Verifier = 'tests/test_deliverables.py'
+            CoverageStatus = 'enumerated'
+        }
+        @{
+            Id = 'S72'
+            Glob = 'tools/deliverables.py'
+            Kind = 'tool'
+            Consumes = @('schema', 'test')
+            Applicability = 'always'
+            Authority = 'derived'
+            UpdateMode = 'edit'
+            Verifier = 'tests/test_deliverables.py'
             CoverageStatus = 'enumerated'
         }
     )

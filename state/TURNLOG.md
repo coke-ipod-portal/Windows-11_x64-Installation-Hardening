@@ -508,3 +508,22 @@ PROBLEMS P1-P13 read in full at SELECT before any state mutation (P8 has 5 attem
 - next: push turn-45 content, watch BOTH CI runs (push + pull_request) green 5/5, closeout-repoint pins (README R-rungs/HANDOFF/BLOCKERS/STATE/TURNLOG/VERIFICATION/test_review_fixes), then `V9-AUTH-RECORD-001`.
 - turn-45 closeout: content commit `74904a9` push run `51086457424` + pull_request run `51086479379` green 5/5 each (parse, analyzer-pwsh, portable-tests, r5b, state). Repoint moved README R1/R2/R4/R5/R5b/R6 + HANDOFF CI-at-head + BLOCKERS header + `tests/test_review_fixes.py` pins to `74904a9`/`51086457424` (`9434091`/`50653909799` added to the stale list; branch pins moved `arena/6f5ac4d1-…` -> `arena/53ba76d3-…`); `state/VERIFICATION.json` evaluated pair updated.
 - turn-45 PR: **#36 OPEN** `arena/53ba76d3-windows-11-x64-installation-ha` -> `main` (operator merge only).
+
+## Turn 46 — 46th increment (2026-12-22/23): version 2.0.0
+- intake: baseline `346a53a` (959 tests OK, CI `51103148897`); plan approved by the operator ("Go").
+- change: product renamed to 2.0.0; operator-run first-boot kit; gate-derived release status; schemas and offline snapshot comparison; WS2-owned servicing transaction; link guards; hive/mount ownership journal; opt-in removal fixes; 36-class sweep; approval chain from a deterministic PlanCore; review fixes to the snapshot diff, NVRAM decoding, payload, sweep and plan binding.
+- fixtures: `tests/FIXTURES.md` maps the 93 required families (39 product, 14 partial, 9 source only, 9 repository, 22 none).
+- CI: head `542a875` push `51250482414` + pull_request `51250674533` green 5/5; Pester 130/130. Several earlier pushes failed CI and were fixed forward.
+- battery: **1007 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; `git diff --check` clean.
+- not run: PowerShell locally (no runtime in this Linux sandbox — CI only); real Windows 11 media, boot, firmware, lab tenant.
+- PR: **#38 OPEN** `arena/379b926c-windows-11-x64-installation-ha` -> `main` (operator merge only).
+
+## Turn 47 — 47th increment (2026-12-22/23): 2.0.0, second round
+- intake: PR #38 open with no review comments; plan posted and approved with "go".
+- fixed: a copy of a used plan could commit again; documents still credited retired firmware writes; a variable reported not found was classed `AccessChanged`; a claim ID dropped by the docs fix (caught by the `evolve` suite, which CI does not run).
+- added: conflicting-attribution evidence; prior-snapshot `Reappeared` and `CoverageChanged`; per-variable recovery records; offline image metadata in handle, inventory hash, plan and report; WS2 refusal tests; delivery records with checked identities; `actions/checkout` v7.0.1.
+- CI: head `b646482` push `51261590345` + pull_request `51261600796` green 5/5; Pester 142/142.
+- battery: **1015 tests OK(5)**; validate OK; turn_check --mutate 4/4; verify 20+1; validate_v8 OK; regen --check OK; `git diff --check` clean.
+- not run: PowerShell locally (no runtime in this Linux sandbox — CI only); real Windows 11 media, boot, firmware, lab tenant.
+- not done: ntdll label note (a repository test forbids the name); `FBR-01.1-9` text not supplied.
+- after close-out: `tests/FIXTURES.md` kept pre-`51ab22f` reasons; corrected to 45 product, 14 partial, 7 source only, 9 repository, 18 none.

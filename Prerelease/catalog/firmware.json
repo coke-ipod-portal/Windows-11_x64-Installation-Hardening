@@ -1,0 +1,2696 @@
+{
+  "schema_version": "firmware-catalogue/1.0",
+  "catalogue_version": "1.0.0",
+  "normative_contract": "Defensive Windows Engineering Agent v8.0.0 \u00a715 (FW-01..FW-25), SAFE-03, DATA-01",
+  "spec_references": [
+    "UEFI-210-ATTRS-001",
+    "UEFI-210-GLOBALVARS-001",
+    "UEFI-210-SECDB-GUID-001",
+    "MS-WIN32-GETFWVAREX-001",
+    "MS-PS-GETSECUREBOOTUEFI-001",
+    "MS-PS-CONFIRMSBPOWER-001",
+    "MS-WINERR-FW-001",
+    "MS-WINERR-FW-1300-001"
+  ],
+  "attributes": [
+    {
+      "AttributeName": "NON_VOLATILE",
+      "SpecificationRevision": "UEFI 2.10 \u00a78.2.1",
+      "DocumentedMeaning": "Variable persists in nonvolatile firmware storage across resets and power cycles.",
+      "NumericRepresentation": "0x00000001",
+      "ObservationSupport": "Supported",
+      "ApplicableVariableClasses": [
+        "boot-platform",
+        "secure-boot-database",
+        "device-association",
+        "dfci-management",
+        "unknown-vendor"
+      ],
+      "InterpretationLimitations": [
+        "Presence of NV bit does not prove writability or ownership."
+      ],
+      "EvidenceReferences": [
+        "UEFI-210-ATTRS-001"
+      ]
+    },
+    {
+      "AttributeName": "BOOTSERVICE_ACCESS",
+      "SpecificationRevision": "UEFI 2.10 \u00a78.2.1",
+      "DocumentedMeaning": "Variable is accessible before ExitBootServices().",
+      "NumericRepresentation": "0x00000002",
+      "ObservationSupport": "Supported",
+      "ApplicableVariableClasses": [
+        "boot-platform",
+        "secure-boot-state",
+        "secure-boot-database",
+        "device-association",
+        "dfci-management",
+        "unknown-vendor"
+      ],
+      "InterpretationLimitations": [
+        "BS-only variables (no RT) are invisible to Windows after ExitBootServices()."
+      ],
+      "EvidenceReferences": [
+        "UEFI-210-ATTRS-001"
+      ]
+    },
+    {
+      "AttributeName": "RUNTIME_ACCESS",
+      "SpecificationRevision": "UEFI 2.10 \u00a78.2.1",
+      "DocumentedMeaning": "Variable is accessible before and after ExitBootServices() (OS runtime).",
+      "NumericRepresentation": "0x00000004",
+      "ObservationSupport": "Supported",
+      "ApplicableVariableClasses": [
+        "boot-platform",
+        "secure-boot-state",
+        "secure-boot-database",
+        "device-association",
+        "dfci-management",
+        "unknown-vendor"
+      ],
+      "InterpretationLimitations": [
+        "Runtime visibility does not guarantee OS write permission or supported administration."
+      ],
+      "EvidenceReferences": [
+        "UEFI-210-ATTRS-001"
+      ]
+    },
+    {
+      "AttributeName": "HARDWARE_ERROR_RECORD",
+      "SpecificationRevision": "UEFI 2.10 \u00a78.2.1",
+      "DocumentedMeaning": "Mnemonic HR: hardware error record persistence variable (requires NV, BS, RT).",
+      "NumericRepresentation": "0x00000008",
+      "ObservationSupport": "Supported",
+      "ApplicableVariableClasses": [
+        "unknown-vendor"
+      ],
+      "InterpretationLimitations": [
+        "Separate quota rules apply; unrelated to enrollment state."
+      ],
+      "EvidenceReferences": [
+        "UEFI-210-ATTRS-001"
+      ]
+    },
+    {
+      "AttributeName": "AUTHENTICATED_WRITE_ACCESS",
+      "SpecificationRevision": "UEFI 2.10 \u00a78.2.1",
+      "DocumentedMeaning": "Legacy counter-based authenticated write attribute \u2014 deprecated and reserved in UEFI 2.10.",
+      "NumericRepresentation": "0x00000010",
+      "ObservationSupport": "DeprecatedReserved",
+      "ApplicableVariableClasses": [
+        "secure-boot-database"
+      ],
+      "InterpretationLimitations": [
+        "May still appear alongside 0x20; does not prove recoverability or authorization."
+      ],
+      "EvidenceReferences": [
+        "UEFI-210-ATTRS-001"
+      ]
+    },
+    {
+      "AttributeName": "TIME_BASED_AUTHENTICATED_WRITE_ACCESS",
+      "SpecificationRevision": "UEFI 2.10 \u00a78.2.1",
+      "DocumentedMeaning": "Updates require time-based EFI_VARIABLE_AUTHENTICATION_2 signed descriptor.",
+      "NumericRepresentation": "0x00000020",
+      "ObservationSupport": "Supported",
+      "ApplicableVariableClasses": [
+        "secure-boot-database"
+      ],
+      "InterpretationLimitations": [
+        "Indicates authenticated update policy, not read-only immutability or recovery support."
+      ],
+      "EvidenceReferences": [
+        "UEFI-210-ATTRS-001"
+      ]
+    },
+    {
+      "AttributeName": "APPEND_WRITE",
+      "SpecificationRevision": "UEFI 2.10 \u00a78.2.1",
+      "DocumentedMeaning": "Write-only modifier appending to an existing variable; never set in GetVariable() returned Attributes.",
+      "NumericRepresentation": "0x00000040",
+      "ObservationSupport": "WriteOnlyNeverReturned",
+      "ApplicableVariableClasses": [
+        "secure-boot-database"
+      ],
+      "InterpretationLimitations": [
+        "Never returned by GetVariable(); absence in bitmask means nothing about write support."
+      ],
+      "EvidenceReferences": [
+        "UEFI-210-ATTRS-001"
+      ]
+    },
+    {
+      "AttributeName": "ENHANCED_AUTHENTICATED_ACCESS",
+      "SpecificationRevision": "UEFI 2.10 \u00a78.2.1",
+      "DocumentedMeaning": "Variable payload begins with EFI_VARIABLE_AUTHENTICATION_3 metadata header (timestamp/nonce + CertId).",
+      "NumericRepresentation": "0x00000080",
+      "ObservationSupport": "EnhancedHeaderRequired",
+      "ApplicableVariableClasses": [
+        "secure-boot-database",
+        "unknown-vendor"
+      ],
+      "InterpretationLimitations": [
+        "Raw length includes metadata headers; do not parse without header decoding."
+      ],
+      "EvidenceReferences": [
+        "UEFI-210-ATTRS-001"
+      ]
+    }
+  ],
+  "native_errors": [
+    {
+      "NativeErrorNumber": 1,
+      "NativeErrorSymbol": "ERROR_INVALID_FUNCTION",
+      "HexCode": "0x0001",
+      "Interpretation": "Incorrect function; documented return on legacy BIOS or legacy-mode install for GetFirmwareEnvironmentVariableExW.",
+      "Classification": "InterfaceUnsupported",
+      "RetryEligibility": "No",
+      "CoverageEffect": "Marks provider interface unsupported; single ambiguous code does not prove legacy BIOS alone.",
+      "EvidenceReferences": [
+        "MS-WIN32-GETFWVAREX-001",
+        "MS-WINERR-FW-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 5,
+      "NativeErrorSymbol": "ERROR_ACCESS_DENIED",
+      "HexCode": "0x0005",
+      "Interpretation": "Access denied by OS security boundary, elevation, or firmware policy.",
+      "Classification": "AccessDenied",
+      "RetryEligibility": "No (never bypass)",
+      "CoverageEffect": "Places variable in InaccessibleScope; never interpreted as absence.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 50,
+      "NativeErrorSymbol": "ERROR_NOT_SUPPORTED",
+      "HexCode": "0x0032",
+      "Interpretation": "Request not supported by platform or provider.",
+      "Classification": "InterfaceUnsupported",
+      "RetryEligibility": "No",
+      "CoverageEffect": "Places variable/query in UnobservableScope.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 87,
+      "NativeErrorSymbol": "ERROR_INVALID_PARAMETER",
+      "HexCode": "0x0057",
+      "Interpretation": "Invalid parameter supplied to firmware query.",
+      "Classification": "InvalidRequest",
+      "RetryEligibility": "No",
+      "CoverageEffect": "Query fault; never counted as absent.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 122,
+      "NativeErrorSymbol": "ERROR_INSUFFICIENT_BUFFER",
+      "HexCode": "0x007A",
+      "Interpretation": "Caller read buffer too small for variable value.",
+      "Classification": "ResourceFailure",
+      "RetryEligibility": "Once with bounded larger buffer",
+      "CoverageEffect": "If still insufficient, record MetadataOnly/InaccessibleScope.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 203,
+      "NativeErrorSymbol": "ERROR_ENVVAR_NOT_FOUND",
+      "HexCode": "0x00CB",
+      "Interpretation": "Requested environment variable name/GUID pair not found.",
+      "Classification": "VariableNotObserved",
+      "RetryEligibility": "No",
+      "CoverageEffect": "Establishes not-observed for exact (NamespaceId, ExactVariableName) within provider scope only.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 1300,
+      "NativeErrorSymbol": "ERROR_NOT_ALL_ASSIGNED",
+      "HexCode": "0x0514",
+      "Interpretation": "Not all requested privileges (e.g. SeSystemEnvironmentPrivilege) assigned to token.",
+      "Classification": "PrivilegeUnavailable",
+      "RetryEligibility": "No",
+      "CoverageEffect": "Blocks firmware reads; places scope in InaccessibleScope.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-1300-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 1314,
+      "NativeErrorSymbol": "ERROR_PRIVILEGE_NOT_HELD",
+      "HexCode": "0x0522",
+      "Interpretation": "Required SE_SYSTEM_ENVIRONMENT_NAME privilege not held by client.",
+      "Classification": "PrivilegeUnavailable",
+      "RetryEligibility": "No",
+      "CoverageEffect": "Blocks read-only observation; never proves absence.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-1300-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 1450,
+      "NativeErrorSymbol": "ERROR_NO_SYSTEM_RESOURCES",
+      "HexCode": "0x05AA",
+      "Interpretation": "Insufficient system resources to complete service.",
+      "Classification": "ResourceFailure",
+      "RetryEligibility": "Bounded retry once if transient",
+      "CoverageEffect": "Places entry in InaccessibleScope; never interpreted as absence.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-1300-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 1460,
+      "NativeErrorSymbol": "ERROR_TIMEOUT",
+      "HexCode": "0x05B4",
+      "Interpretation": "Operation returned because timeout expired.",
+      "Classification": "Timeout",
+      "RetryEligibility": "No automatic retry inside bounded setup window",
+      "CoverageEffect": "Marks query incomplete/partial.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-1300-001"
+      ]
+    },
+    {
+      "NativeErrorNumber": 1470,
+      "NativeErrorSymbol": "ERROR_NO_NVRAM_RESOURCES",
+      "HexCode": "0x05BE",
+      "Interpretation": "Insufficient NVRAM resources exist to complete the requested service; a reboot might be required.",
+      "Classification": "ResourceFailure",
+      "RetryEligibility": "No",
+      "CoverageEffect": "Records firmware resource exhaustion explicitly.",
+      "EvidenceReferences": [
+        "MS-WINERR-FW-1300-001"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "FirmwareEntryId": "FW-BOOT-ORDER",
+      "Name": "BootOrder",
+      "NamePattern": "^BootOrder$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "boot-order",
+      "AssociatedComponentClasses": [
+        "C34"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Ordered list of Boot#### options.",
+      "DocumentedMeaning": "UINT16[] little-endian boot option numbers.",
+      "ValueType": "OrderedIdentifierList",
+      "ValueEncoding": "UINT16[] LE",
+      "ExpectedLength": "2*N bytes",
+      "ExpectedValueDomain": "0x0000..0xFFFF per element",
+      "DocumentedDefault": "Platform-defined",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Typical on UEFI",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "bcdedit.exe /enum firmware + optional GetFirmwareEnvironmentVariableExW",
+      "ObservationLimitations": [
+        "bcdedit formats entries rather than raw bytes."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform boot manager"
+      ],
+      "AdministrativeLifecycle": "Protected boot configuration.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Compare ordered IDs across epochs.",
+      "PersistenceVerificationMethod": "PostRestart/PostColdBoot",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001",
+        "MS-WIN32-GETFWVAREX-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Read-only (SAFE-03)."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-BOOT-OPTION",
+      "Name": "Boot####",
+      "NamePattern": "^Boot[0-9A-F]{4}$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "boot-entry",
+      "AssociatedComponentClasses": [
+        "C34"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Indexed boot load option family.",
+      "DocumentedMeaning": "EFI_LOAD_OPTION descriptor.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_LOAD_OPTION",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Structured descriptor",
+      "DocumentedDefault": "Platform-defined",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "1+ typical",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "bcdedit.exe /enum firmware",
+      "ObservationLimitations": [
+        "Not exhaustively enumerable without BootOrder indices."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "RestrictedIdentifier",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform boot manager"
+      ],
+      "AdministrativeLifecycle": "Protected boot entry.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Recovery media/setup"
+      ],
+      "VerificationMethod": "Compare entry metadata only.",
+      "PersistenceVerificationMethod": "PostRestart",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Load-option bytes may carry paths."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-BOOT-NEXT",
+      "Name": "BootNext",
+      "NamePattern": "^BootNext$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "boot-transient",
+      "AssociatedComponentClasses": [
+        "C34"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "One-shot next-boot override.",
+      "DocumentedMeaning": "Single UINT16 Boot#### index; firmware clears on boot.",
+      "ValueType": "UnsignedInteger",
+      "ValueEncoding": "UINT16 LE",
+      "ExpectedLength": "2 bytes",
+      "ExpectedValueDomain": "0x0000..0xFFFF",
+      "DocumentedDefault": "Absent steady-state",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional/transient",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW",
+      "ObservationLimitations": [
+        "Transient by specification."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "PermittedValue",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform boot manager"
+      ],
+      "AdministrativeLifecycle": "Protected transient variable.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "N/A"
+      ],
+      "VerificationMethod": "Validate length==2 if present.",
+      "PersistenceVerificationMethod": "PostRestart (expected clear)",
+      "ReappearanceRisk": "Expected transient clear.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Absence is normal."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-BOOT-CURRENT",
+      "Name": "BootCurrent",
+      "NamePattern": "^BootCurrent$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "boot-state",
+      "AssociatedComponentClasses": [
+        "C34"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Boot option index used for current boot.",
+      "DocumentedMeaning": "Volatile UINT16 set by firmware.",
+      "ValueType": "UnsignedInteger",
+      "ValueEncoding": "UINT16 LE",
+      "ExpectedLength": "2 bytes",
+      "ExpectedValueDomain": "0x0000..0xFFFF",
+      "DocumentedDefault": "Dynamic per boot",
+      "AttributeExpectations": [
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Volatile per boot",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW",
+      "ObservationLimitations": [
+        "Volatile; not NV."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "PermittedValue",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Volatile firmware state.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "EvidenceSnapshotOnly",
+      "RecoveryAuthority": "Platform firmware",
+      "RecoveryPrerequisites": [
+        "N/A"
+      ],
+      "VerificationMethod": "Validate length==2.",
+      "PersistenceVerificationMethod": "PostRestart",
+      "ReappearanceRisk": "Changes with boot choice.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Not nonvolatile."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-KEY-OPTION",
+      "Name": "Key####",
+      "NamePattern": "^Key[0-9A-F]{4}$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "hotkey-option",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Indexed hotkey-to-boot binding family.",
+      "DocumentedMeaning": "EFI_KEY_OPTION descriptor.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_KEY_OPTION",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Structured descriptor",
+      "DocumentedDefault": "OEM-defined",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Metadata-only (no full Windows enumerator)",
+      "ObservationLimitations": [
+        "Unobservable across 0000-FFFF without store enumeration."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "UnknownSensitivity",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Protected OEM setting.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Record gap unless vendor export provided.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "No full documented Windows enumerator (FW-11)."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-DRIVER-OPTION",
+      "Name": "Driver####",
+      "NamePattern": "^Driver[0-9A-F]{4}$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "driver-option",
+      "AssociatedComponentClasses": [
+        "C09"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Indexed pre-boot UEFI driver option family.",
+      "DocumentedMeaning": "EFI_LOAD_OPTION descriptor.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_LOAD_OPTION",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Structured descriptor",
+      "DocumentedDefault": "OEM-defined",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Metadata-only (no full Windows enumerator)",
+      "ObservationLimitations": [
+        "Not exhaustively enumerable in Windows APIs."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "UnknownSensitivity",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Protected pre-boot driver entry.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Record capability gap.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Unobservable without store-wide enumeration."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SYSPREP-OPTION",
+      "Name": "SysPrep####",
+      "NamePattern": "^SysPrep[0-9A-F]{4}$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "sysprep-option",
+      "AssociatedComponentClasses": [
+        "C34"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Indexed pre-boot SysPrep option family.",
+      "DocumentedMeaning": "EFI_LOAD_OPTION descriptor.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_LOAD_OPTION",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Structured descriptor",
+      "DocumentedDefault": "Optional",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Metadata-only (no full Windows enumerator)",
+      "ObservationLimitations": [
+        "No full store enumerator."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "UnknownSensitivity",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Protected firmware load option.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Record capability gap.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Unobservable without full enumerator."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-PLATFORM-RECOVERY",
+      "Name": "PlatformRecovery####",
+      "NamePattern": "^PlatformRecovery[0-9A-F]{4}$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "recovery-option",
+      "AssociatedComponentClasses": [
+        "C34"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Platform-defined recovery load option family (read-only to OS).",
+      "DocumentedMeaning": "Firmware-created EFI_LOAD_OPTION.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_LOAD_OPTION",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Structured descriptor",
+      "DocumentedDefault": "Firmware-created",
+      "AttributeExpectations": [
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Firmware-managed",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Metadata-only (no full Windows enumerator)",
+      "ObservationLimitations": [
+        "Read-only to OS; firmware-managed."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Protected recovery option (SAFE-02).",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "OEM",
+      "RecoveryPrerequisites": [
+        "Firmware recovery image"
+      ],
+      "VerificationMethod": "Record metadata only where vendor tool exposes it.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Read-only to OS."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-CON-OUT",
+      "Name": "ConOut",
+      "NamePattern": "^ConOut$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "console",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Default output console device path.",
+      "DocumentedMeaning": "EFI_DEVICE_PATH_PROTOCOL.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_DEVICE_PATH_PROTOCOL",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Device path bytes",
+      "DocumentedDefault": "Platform-defined",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Typical",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "Hardware-specific device path."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Protected console config.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Presence and length only.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Never modified."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-CON-IN",
+      "Name": "ConIn",
+      "NamePattern": "^ConIn$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "console",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Default input console device path.",
+      "DocumentedMeaning": "EFI_DEVICE_PATH_PROTOCOL.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_DEVICE_PATH_PROTOCOL",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Device path bytes",
+      "DocumentedDefault": "Platform-defined",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Typical",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "Hardware-specific device path."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Protected console config.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Presence and length only.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Never modified."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-ERR-OUT",
+      "Name": "ErrOut",
+      "NamePattern": "^ErrOut$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "console",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Default error console device path.",
+      "DocumentedMeaning": "EFI_DEVICE_PATH_PROTOCOL.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_DEVICE_PATH_PROTOCOL",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Device path bytes",
+      "DocumentedDefault": "Platform-defined",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional/typical",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "Hardware-specific device path."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Protected console config.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Presence and length only.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Never modified."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-TIMEOUT",
+      "Name": "Timeout",
+      "NamePattern": "^Timeout$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "boot-timer",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Boot manager timeout in seconds.",
+      "DocumentedMeaning": "Binary UINT16 (0=immediate; 0xFFFF/absent=wait).",
+      "ValueType": "UnsignedInteger",
+      "ValueEncoding": "UINT16 LE",
+      "ExpectedLength": "2 bytes",
+      "ExpectedValueDomain": "0x0000..0xFFFF",
+      "DocumentedDefault": "Absent/OEM default",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW",
+      "ObservationLimitations": [
+        "Only valid when length==2."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "PermittedValue",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform owner"
+      ],
+      "AdministrativeLifecycle": "Protected boot timer.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Validate length==2 before decoding.",
+      "PersistenceVerificationMethod": "PostRestart",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Malformed lengths flagged."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-LANG",
+      "Name": "Lang",
+      "NamePattern": "^Lang$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "locale-deprecated",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Deprecated ISO 639-2 firmware language code.",
+      "DocumentedMeaning": "Deprecated in UEFI 2.10 \u00a73.3; superseded by PlatformLang.",
+      "ValueType": "LanguageIdentifier",
+      "ValueEncoding": "ASCII null-terminated",
+      "ExpectedLength": "4 bytes typical",
+      "ExpectedValueDomain": "Deprecated tag",
+      "DocumentedDefault": "OEM default/absent",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional (deprecated)",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "Deprecated by UEFI 2.10."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform owner"
+      ],
+      "AdministrativeLifecycle": "Deprecated variable \u2014 retained.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Presence and length only.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Deprecated in favor of PlatformLang."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-PLATFORM-LANG",
+      "Name": "PlatformLang",
+      "NamePattern": "^PlatformLang$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "locale",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Active RFC 4646 firmware language code.",
+      "DocumentedMeaning": "Null-terminated ASCII RFC 4646 tag.",
+      "ValueType": "LanguageIdentifier",
+      "ValueEncoding": "ASCII null-terminated",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "RFC 4646 tag",
+      "DocumentedDefault": "OEM default",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Typical",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW",
+      "ObservationLimitations": [
+        "Read-only."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "PermittedValue",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform owner"
+      ],
+      "AdministrativeLifecycle": "Protected locale config.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Validate ASCII null-terminated tag.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Never written."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-BOOT-OPTION-SUPPORT",
+      "Name": "BootOptionSupport",
+      "NamePattern": "^BootOptionSupport$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "boot-platform",
+      "SubClass": "capability-bitmask",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Boot manager supported option-type bitmask.",
+      "DocumentedMeaning": "Read-only UINT32 bitmask.",
+      "ValueType": "Bitmask",
+      "ValueEncoding": "UINT32 LE",
+      "ExpectedLength": "4 bytes",
+      "ExpectedValueDomain": "Bitmask",
+      "DocumentedDefault": "Firmware-initialized",
+      "AttributeExpectations": [
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Typical",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW",
+      "ObservationLimitations": [
+        "Read-only firmware capability."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "PublicState",
+      "CollectionPolicy": "PermittedValue",
+      "ProtectionClass": "boot-critical",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Read-only firmware flag.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "EvidenceSnapshotOnly",
+      "RecoveryAuthority": "Platform firmware",
+      "RecoveryPrerequisites": [
+        "N/A"
+      ],
+      "VerificationMethod": "Validate length==4.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Read-only to OS."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-STATE",
+      "Name": "SecureBoot",
+      "NamePattern": "^SecureBoot$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "secure-boot-state",
+      "SubClass": "state-indicator",
+      "AssociatedComponentClasses": [
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G1",
+        "G8"
+      ],
+      "Purpose": "Secure Boot enforcement active (1) or inactive (0).",
+      "DocumentedMeaning": "UINT8 0/1; all other values reserved.",
+      "ValueType": "BooleanState",
+      "ValueEncoding": "UINT8",
+      "ExpectedLength": "1 byte",
+      "ExpectedValueDomain": "0 or 1",
+      "DocumentedDefault": "Platform policy",
+      "AttributeExpectations": [
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Secure Boot-capable UEFI",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Confirm-SecureBootUEFI / Get-SecureBootUEFI -Name SecureBoot",
+      "ObservationLimitations": [
+        "Does not certify all boot components."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "PublicState",
+      "CollectionPolicy": "PermittedValue",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Read-only security indicator.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "EvidenceSnapshotOnly",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Validate length==1 and value in {0,1}.",
+      "PersistenceVerificationMethod": "PostRestart/PostColdBoot/PostFirmwareUpdate",
+      "ReappearanceRisk": "1->0 is critical drift.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001",
+        "MS-PS-CONFIRMSBPOWER-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Read-only."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-SETUPMODE",
+      "Name": "SetupMode",
+      "NamePattern": "^SetupMode$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "secure-boot-state",
+      "SubClass": "state-indicator",
+      "AssociatedComponentClasses": [
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Authentication required (0) or bypassed (1) for SB updates.",
+      "DocumentedMeaning": "UINT8 0/1.",
+      "ValueType": "BooleanState",
+      "ValueEncoding": "UINT8",
+      "ExpectedLength": "1 byte",
+      "ExpectedValueDomain": "0 or 1",
+      "DocumentedDefault": "0 in production",
+      "AttributeExpectations": [
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Secure Boot-capable UEFI",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Get-SecureBootUEFI -Name SetupMode",
+      "ObservationLimitations": [
+        "Read-only indicator."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "PublicState",
+      "CollectionPolicy": "PermittedValue",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "Platform firmware"
+      ],
+      "AdministrativeLifecycle": "Read-only security indicator.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresPhysicalAccess",
+      "RecoveryAuthority": "Platform owner",
+      "RecoveryPrerequisites": [
+        "Firmware setup"
+      ],
+      "VerificationMethod": "Validate length==1 and value in {0,1}.",
+      "PersistenceVerificationMethod": "PostRestart/PostFirmwareUpdate",
+      "ReappearanceRisk": "0->1 is unexpected drift.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Read-only."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-PK",
+      "Name": "PK",
+      "NamePattern": "^PK$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "secure-boot-database",
+      "SubClass": "platform-key",
+      "AssociatedComponentClasses": [
+        "C23",
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Public Platform Key establishing SB ownership.",
+      "DocumentedMeaning": "EFI_SIGNATURE_LIST (time-based auth write).",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_SIGNATURE_LIST",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Signature list",
+      "DocumentedDefault": "OEM PK",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS",
+        "TIME_BASED_AUTHENTICATED_WRITE_ACCESS"
+      ],
+      "PresenceRequirements": "When SB configured",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Get-SecureBootUEFI -Name PK (MetadataOnly)",
+      "ObservationLimitations": [
+        "No raw export."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "Platform owner (PKpriv)"
+      ],
+      "AdministrativeLifecycle": "Protected trust anchor (SAFE-02/03).",
+      "RemovalSupportStatus": "RequiresPhysicalAccess",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Platform owner/OEM",
+      "RecoveryPrerequisites": [
+        "Physical setup"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Change invalidates trust baseline.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Protected."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-KEK",
+      "Name": "KEK",
+      "NamePattern": "^KEK$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "secure-boot-database",
+      "SubClass": "key-exchange-key",
+      "AssociatedComponentClasses": [
+        "C23",
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Key Exchange Key authorizing db/dbx/dbt/dbr updates.",
+      "DocumentedMeaning": "EFI_SIGNATURE_LIST (signed by PK).",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_SIGNATURE_LIST",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Signature list",
+      "DocumentedDefault": "OEM/Microsoft KEK",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS",
+        "TIME_BASED_AUTHENTICATED_WRITE_ACCESS"
+      ],
+      "PresenceRequirements": "When SB configured",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Get-SecureBootUEFI -Name KEK (MetadataOnly)",
+      "ObservationLimitations": [
+        "No raw export."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "PK holder"
+      ],
+      "AdministrativeLifecycle": "Protected trust database.",
+      "RemovalSupportStatus": "RequiresPhysicalAccess",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Platform owner/OEM",
+      "RecoveryPrerequisites": [
+        "Physical setup/signed update"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Unexpected change is defect.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Protected."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-DB",
+      "Name": "db",
+      "NamePattern": "^db$",
+      "NamespaceId": "{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}",
+      "NamespaceName": "EFI_IMAGE_SECURITY_DATABASE_GUID",
+      "NamespaceEvidence": [
+        "UEFI-210-SECDB-GUID-001"
+      ],
+      "VariableClass": "secure-boot-database",
+      "SubClass": "authorized-db",
+      "AssociatedComponentClasses": [
+        "C23",
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Authorized UEFI image signature database.",
+      "DocumentedMeaning": "EFI_SIGNATURE_LIST under EFI_IMAGE_SECURITY_DATABASE_GUID (NOT EFI_GLOBAL_VARIABLE).",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_SIGNATURE_LIST",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Signature list",
+      "DocumentedDefault": "OEM/MS DB",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS",
+        "TIME_BASED_AUTHENTICATED_WRITE_ACCESS"
+      ],
+      "PresenceRequirements": "When SB configured",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Get-SecureBootUEFI -Name db (MetadataOnly)",
+      "ObservationLimitations": [
+        "Namespace corrected to D719B2CB-3D3A-4596-A3BC-DAD00E67656F."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "KEK/PK holder"
+      ],
+      "AdministrativeLifecycle": "Protected trust database.",
+      "RemovalSupportStatus": "RequiresPhysicalAccess",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Platform owner/OEM",
+      "RecoveryPrerequisites": [
+        "Signed DB update"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostOSUpdate/PostFirmwareUpdate",
+      "ReappearanceRisk": "Legitimate signed updates may update db.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-SECDB-GUID-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Namespace fixed vs prior V5 code."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-DBX",
+      "Name": "dbx",
+      "NamePattern": "^dbx$",
+      "NamespaceId": "{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}",
+      "NamespaceName": "EFI_IMAGE_SECURITY_DATABASE_GUID",
+      "NamespaceEvidence": [
+        "UEFI-210-SECDB-GUID-001"
+      ],
+      "VariableClass": "secure-boot-database",
+      "SubClass": "revocation-db",
+      "AssociatedComponentClasses": [
+        "C23",
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Forbidden (revoked) UEFI image signature database.",
+      "DocumentedMeaning": "EFI_SIGNATURE_LIST under EFI_IMAGE_SECURITY_DATABASE_GUID.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_SIGNATURE_LIST",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Signature list",
+      "DocumentedDefault": "OEM/MS DBX",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS",
+        "TIME_BASED_AUTHENTICATED_WRITE_ACCESS"
+      ],
+      "PresenceRequirements": "When SB configured",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Get-SecureBootUEFI -Name dbx (MetadataOnly)",
+      "ObservationLimitations": [
+        "Namespace is D719B2CB-3D3A-4596-A3BC-DAD00E67656F."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "KEK/PK holder"
+      ],
+      "AdministrativeLifecycle": "Protected revocation database.",
+      "RemovalSupportStatus": "RequiresPhysicalAccess",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Platform owner/OEM",
+      "RecoveryPrerequisites": [
+        "Signed DBX update"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostOSUpdate/PostFirmwareUpdate",
+      "ReappearanceRisk": "Growth normal on OS DBX update; shrinkage unexpected.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-SECDB-GUID-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Namespace fixed vs prior V5 code."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-DBDEFAULT",
+      "Name": "dbDefault",
+      "NamePattern": "^dbDefault$",
+      "NamespaceId": "{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}",
+      "NamespaceName": "EFI_GLOBAL_VARIABLE",
+      "NamespaceEvidence": [
+        "UEFI-210-GLOBALVARS-001"
+      ],
+      "VariableClass": "secure-boot-database",
+      "SubClass": "factory-default-db",
+      "AssociatedComponentClasses": [
+        "C23",
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "OEM factory-default authorized signature database.",
+      "DocumentedMeaning": "EFI_SIGNATURE_LIST under EFI_GLOBAL_VARIABLE.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_SIGNATURE_LIST",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Signature list",
+      "DocumentedDefault": "OEM default",
+      "AttributeExpectations": [
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional OEM",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Get-SecureBootUEFI -Name dbDefault (MetadataOnly)",
+      "ObservationLimitations": [
+        "Lives under EFI_GLOBAL_VARIABLE (unlike db)."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "OEM firmware"
+      ],
+      "AdministrativeLifecycle": "Read-only OEM default DB.",
+      "RemovalSupportStatus": "NoSupportedMethodEstablished",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "OEM",
+      "RecoveryPrerequisites": [
+        "Firmware factory key reset"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "May change on firmware update.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-GLOBALVARS-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Read-only to OS."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-DBT",
+      "Name": "dbt",
+      "NamePattern": "^dbt$",
+      "NamespaceId": "{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}",
+      "NamespaceName": "EFI_IMAGE_SECURITY_DATABASE_GUID",
+      "NamespaceEvidence": [
+        "UEFI-210-SECDB-GUID-001"
+      ],
+      "VariableClass": "secure-boot-database",
+      "SubClass": "timestamp-db",
+      "AssociatedComponentClasses": [
+        "C23",
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Authorized Secure Boot timestamp signature database.",
+      "DocumentedMeaning": "EFI_SIGNATURE_LIST under EFI_IMAGE_SECURITY_DATABASE_GUID.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_SIGNATURE_LIST",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Signature list",
+      "DocumentedDefault": "Optional",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS",
+        "TIME_BASED_AUTHENTICATED_WRITE_ACCESS"
+      ],
+      "PresenceRequirements": "Optional",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Get-SecureBootUEFI -Name dbt (MetadataOnly)",
+      "ObservationLimitations": [
+        "May be absent on platforms without timestamp DB."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "KEK/PK holder"
+      ],
+      "AdministrativeLifecycle": "Protected timestamp database.",
+      "RemovalSupportStatus": "RequiresPhysicalAccess",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Platform owner/OEM",
+      "RecoveryPrerequisites": [
+        "Signed update"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-SECDB-GUID-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Namespace fixed vs prior V5 code."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-SB-DBR",
+      "Name": "dbr",
+      "NamePattern": "^dbr$",
+      "NamespaceId": "{D719B2CB-3D3A-4596-A3BC-DAD00E67656F}",
+      "NamespaceName": "EFI_IMAGE_SECURITY_DATABASE_GUID",
+      "NamespaceEvidence": [
+        "UEFI-210-SECDB-GUID-001"
+      ],
+      "VariableClass": "secure-boot-database",
+      "SubClass": "recovery-db",
+      "AssociatedComponentClasses": [
+        "C23",
+        "C26"
+      ],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Authorized Secure Boot OS recovery signature database.",
+      "DocumentedMeaning": "EFI_SIGNATURE_LIST under EFI_IMAGE_SECURITY_DATABASE_GUID.",
+      "ValueType": "StructuredBinary",
+      "ValueEncoding": "EFI_SIGNATURE_LIST",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Signature list",
+      "DocumentedDefault": "Optional",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS",
+        "TIME_BASED_AUTHENTICATED_WRITE_ACCESS"
+      ],
+      "PresenceRequirements": "Optional",
+      "PlatformApplicability": "UEFI 2.10 x64",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly; omitted by Get-SecureBootUEFI)",
+      "ObservationLimitations": [
+        "Get-SecureBootUEFI docs omit dbr from accepted -Name values."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "NonSensitiveMetadata",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "secure-boot-protected",
+      "OwnershipEvidenceRequirements": [
+        "KEK/PK holder"
+      ],
+      "AdministrativeLifecycle": "Protected recovery DB.",
+      "RemovalSupportStatus": "RequiresPhysicalAccess",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Platform owner/OEM",
+      "RecoveryPrerequisites": [
+        "Signed update"
+      ],
+      "VerificationMethod": "Presence/length/attributes only; mark Unsupported if provider lacks dbr.",
+      "PersistenceVerificationMethod": "PostFirmwareUpdate",
+      "ReappearanceRisk": "Low.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "UEFI-210-SECDB-GUID-001",
+        "MS-PS-GETSECUREBOOTUEFI-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Namespace fixed; Get-SecureBootUEFI omits dbr."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-C32-DEVICELINK-ID",
+      "Name": "DeviceLinkId",
+      "NamePattern": "^DeviceLinkId$",
+      "NamespaceId": "{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}",
+      "NamespaceName": "AUTOPILOT_DEVICE_LINK",
+      "NamespaceEvidence": [
+        "NVRAM-DEVICELINK-002",
+        "APDP-ASSOC-PERSIST-009"
+      ],
+      "VariableClass": "device-association",
+      "SubClass": "apdp-devicelink",
+      "AssociatedComponentClasses": [
+        "C04",
+        "C32"
+      ],
+      "AssociatedGoals": [
+        "G2",
+        "G8"
+      ],
+      "Purpose": "Autopilot Device Preparation local correlation ID.",
+      "DocumentedMeaning": "Vendor-defined identifier.",
+      "ValueType": "SensitiveIdentifier",
+      "ValueEncoding": "Opaque/vendor-defined",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Not publicly bounded",
+      "DocumentedDefault": "Absent when unassociated",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "TPM 2.0 APDP hardware only",
+      "PlatformApplicability": "UEFI + TPM 2.0 physical hardware (unsupported on VMs)",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (PresenceOnly)",
+      "ObservationLimitations": [
+        "Unsupported on VMs without TPM 2.0 attestation."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "RestrictedIdentifier",
+      "CollectionPolicy": "PresenceOnly",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org MDM/Intune tenant"
+      ],
+      "AdministrativeLifecycle": "Tier C admin removal; read-only presence verification only.",
+      "RemovalSupportStatus": "RequiresOrganizationAdministrator",
+      "RecoverySupportStatus": "RecoveryRequiresAdministrator",
+      "RecoveryAuthority": "Org MDM/Intune admin",
+      "RecoveryPrerequisites": [
+        "Authorized tenant + TPM 2.0"
+      ],
+      "VerificationMethod": "Pre/post matching-target presence check.",
+      "PersistenceVerificationMethod": "PostAdminChange/PostRestart/PostColdBoot/PostSync",
+      "ReappearanceRisk": "High if still enrolled.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DEVICELINK-002",
+        "APDP-ASSOC-PERSIST-009",
+        "V8-FW-SAFE03-MIGRATION-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "No raw ID exported; direct deletion forbidden."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-C32-DEVICELINK-JWT",
+      "Name": "DeviceLinkJwtCompressed",
+      "NamePattern": "^DeviceLinkJwtCompressed$",
+      "NamespaceId": "{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}",
+      "NamespaceName": "AUTOPILOT_DEVICE_LINK",
+      "NamespaceEvidence": [
+        "NVRAM-DEVICELINK-002",
+        "APDP-ASSOC-PERSIST-009"
+      ],
+      "VariableClass": "device-association",
+      "SubClass": "apdp-devicelink-auth",
+      "AssociatedComponentClasses": [
+        "C04",
+        "C28",
+        "C32"
+      ],
+      "AssociatedGoals": [
+        "G2",
+        "G8"
+      ],
+      "Purpose": "Compressed JWT device-association token.",
+      "DocumentedMeaning": "AuthenticationMaterial \u2014 MUST NEVER be collected or exported.",
+      "ValueType": "AuthenticationMaterial",
+      "ValueEncoding": "Compressed JWT (DO NOT COLLECT)",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Excluded by DATA-01/FW-09",
+      "DocumentedDefault": "Absent when unassociated",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "TPM 2.0 APDP hardware only",
+      "PlatformApplicability": "UEFI + TPM 2.0 physical hardware (unsupported on VMs)",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Presence/error check only \u2014 payload never read or exported",
+      "ObservationLimitations": [
+        "DoNotCollect enforced by DATA-01, FW-09, I45."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "AuthenticationMaterial",
+      "CollectionPolicy": "DoNotCollect",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org MDM/Intune tenant"
+      ],
+      "AdministrativeLifecycle": "Tier C admin removal only; never read, export, hash, or delete JWT payload.",
+      "RemovalSupportStatus": "RequiresOrganizationAdministrator",
+      "RecoverySupportStatus": "RecoveryRequiresAdministrator",
+      "RecoveryAuthority": "Org MDM/Intune admin",
+      "RecoveryPrerequisites": [
+        "Authorized tenant"
+      ],
+      "VerificationMethod": "Confirm ExcludedSensitive; admin evidence + presence check only.",
+      "PersistenceVerificationMethod": "PostAdminChange/PostColdBoot",
+      "ReappearanceRisk": "High if tenant association persists.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DEVICELINK-002",
+        "APDP-ASSOC-PERSIST-009",
+        "V8-FW-SAFE03-MIGRATION-001"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "CRITICAL: strictly DoNotCollect."
+      ],
+      "SkipHow": "Never collected in any mode."
+    },
+    {
+      "FirmwareEntryId": "FW-C32-DEVICELINK-LASTWRITE",
+      "Name": "DeviceLinkJwtLastWrite",
+      "NamePattern": "^DeviceLinkJwtLastWrite$",
+      "NamespaceId": "{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}",
+      "NamespaceName": "AUTOPILOT_DEVICE_LINK",
+      "NamespaceEvidence": [
+        "NVRAM-DEVICELINK-002",
+        "APDP-ASSOC-PERSIST-009"
+      ],
+      "VariableClass": "device-association",
+      "SubClass": "apdp-devicelink-meta",
+      "AssociatedComponentClasses": [
+        "C04",
+        "C32"
+      ],
+      "AssociatedGoals": [
+        "G2",
+        "G8"
+      ],
+      "Purpose": "Last-write timestamp metadata for DeviceLink JWT.",
+      "DocumentedMeaning": "Vendor-defined timestamp format (unverified).",
+      "ValueType": "UnknownFormat",
+      "ValueEncoding": "Vendor-defined",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Unverified",
+      "DocumentedDefault": "Absent when unassociated",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional when APDP associated",
+      "PlatformApplicability": "UEFI + TPM 2.0 physical hardware (unsupported on VMs)",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "Encoding not publicly specified."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "RestrictedIdentifier",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org MDM/Intune tenant"
+      ],
+      "AdministrativeLifecycle": "Tier C admin lifecycle; metadata only.",
+      "RemovalSupportStatus": "RequiresOrganizationAdministrator",
+      "RecoverySupportStatus": "RecoveryRequiresAdministrator",
+      "RecoveryAuthority": "Org MDM/Intune admin",
+      "RecoveryPrerequisites": [
+        "Authorized tenant"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostAdminChange/PostSync",
+      "ReappearanceRisk": "High if re-associated.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DEVICELINK-002",
+        "APDP-ASSOC-PERSIST-009"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Metadata only."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-C32-DEVICELINK-CREATED",
+      "Name": "DeviceLinkCreationTimeUtc",
+      "NamePattern": "^DeviceLinkCreationTimeUtc$",
+      "NamespaceId": "{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}",
+      "NamespaceName": "AUTOPILOT_DEVICE_LINK",
+      "NamespaceEvidence": [
+        "NVRAM-DEVICELINK-002",
+        "APDP-ASSOC-PERSIST-009"
+      ],
+      "VariableClass": "device-association",
+      "SubClass": "apdp-devicelink-meta",
+      "AssociatedComponentClasses": [
+        "C04",
+        "C32"
+      ],
+      "AssociatedGoals": [
+        "G2",
+        "G8"
+      ],
+      "Purpose": "Creation timestamp metadata for APDP DeviceLink.",
+      "DocumentedMeaning": "Vendor-defined timestamp format (unverified).",
+      "ValueType": "UnknownFormat",
+      "ValueEncoding": "Vendor-defined",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Unverified",
+      "DocumentedDefault": "Absent when unassociated",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "Optional when APDP associated",
+      "PlatformApplicability": "UEFI + TPM 2.0 physical hardware (unsupported on VMs)",
+      "VendorApplicability": "Standard UEFI",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "Encoding not publicly specified."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "RestrictedIdentifier",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org MDM/Intune tenant"
+      ],
+      "AdministrativeLifecycle": "Tier C admin lifecycle; metadata only.",
+      "RemovalSupportStatus": "RequiresOrganizationAdministrator",
+      "RecoverySupportStatus": "RecoveryRequiresAdministrator",
+      "RecoveryAuthority": "Org MDM/Intune admin",
+      "RecoveryPrerequisites": [
+        "Authorized tenant"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostAdminChange/PostColdBoot",
+      "ReappearanceRisk": "High if re-associated.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DEVICELINK-002",
+        "APDP-ASSOC-PERSIST-009"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Metadata only."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-C33-UEFI-SETTINGS",
+      "Name": "UEFISettingsCurrent",
+      "NamePattern": "^UEFISettingsCurrent$",
+      "NamespaceId": "{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}",
+      "NamespaceName": "DFCI_SETTINGS_CURRENT",
+      "NamespaceEvidence": [
+        "NVRAM-DFCI-VARS-006"
+      ],
+      "VariableClass": "dfci-management",
+      "SubClass": "dfci-settings",
+      "AssociatedComponentClasses": [
+        "C33"
+      ],
+      "AssociatedGoals": [
+        "G1",
+        "G2",
+        "G8"
+      ],
+      "Purpose": "DFCI current UEFI settings state.",
+      "DocumentedMeaning": "Project Mu DfciPkg variable (OEM-specific payload).",
+      "ValueType": "OpaqueBinary",
+      "ValueEncoding": "Vendor XML/binary",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "OEM-specific",
+      "DocumentedDefault": "Absent if DFCI unused",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "DFCI-capable OEMs only",
+      "PlatformApplicability": "DFCI-capable OEM UEFI only",
+      "VendorApplicability": "Microsoft Project Mu / participating OEMs",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "DFCI support not universal across OEMs."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "RestrictedIdentifier",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org admin + OEM DFCI"
+      ],
+      "AdministrativeLifecycle": "Tier C admin + OEM lifecycle.",
+      "RemovalSupportStatus": "RequiresManufacturer",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Org admin + OEM",
+      "RecoveryPrerequisites": [
+        "DFCI unenrollment/OEM unlock"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostAdminChange/PostRestart/PostColdBoot",
+      "ReappearanceRisk": "Field reports: DFCI change may trigger Autopilot re-reg (UNVERIFIED).",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DFCI-VARS-006",
+        "NVRAM-DFCI-VARS-003"
+      ],
+      "EvidenceLabels": [
+        "SOURCED",
+        "SOURCED-THIRD-PARTY"
+      ],
+      "Limitations": [
+        "No DFCI_* wildcarding."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-C33-DFCI-SETTINGS",
+      "Name": "DfciSettingsCurrent",
+      "NamePattern": "^DfciSettingsCurrent$",
+      "NamespaceId": "{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}",
+      "NamespaceName": "DFCI_SETTINGS_CURRENT",
+      "NamespaceEvidence": [
+        "NVRAM-DFCI-VARS-006"
+      ],
+      "VariableClass": "dfci-management",
+      "SubClass": "dfci-settings",
+      "AssociatedComponentClasses": [
+        "C33"
+      ],
+      "AssociatedGoals": [
+        "G1",
+        "G2",
+        "G8"
+      ],
+      "Purpose": "DFCI current managed settings variable.",
+      "DocumentedMeaning": "Project Mu DfciPkg settings state.",
+      "ValueType": "OpaqueBinary",
+      "ValueEncoding": "Vendor XML/binary",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "OEM-specific",
+      "DocumentedDefault": "Absent if DFCI unused",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "DFCI-capable OEMs only",
+      "PlatformApplicability": "DFCI-capable OEM UEFI only",
+      "VendorApplicability": "Microsoft Project Mu / participating OEMs",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "Vendor locking varies by OEM/firmware revision."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "RestrictedIdentifier",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org admin + OEM"
+      ],
+      "AdministrativeLifecycle": "Tier C admin + OEM lifecycle.",
+      "RemovalSupportStatus": "RequiresManufacturer",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Org admin + OEM",
+      "RecoveryPrerequisites": [
+        "DFCI unenrollment/OEM recovery"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostAdminChange/PostColdBoot",
+      "ReappearanceRisk": "Uncertain re-reg risk.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DFCI-VARS-006",
+        "NVRAM-DFCI-VARS-003"
+      ],
+      "EvidenceLabels": [
+        "SOURCED",
+        "SOURCED-THIRD-PARTY"
+      ],
+      "Limitations": [
+        "Metadata only."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-C33-DFCI-PERM",
+      "Name": "DfciPermissionCurrent",
+      "NamePattern": "^DfciPermissionCurrent$",
+      "NamespaceId": "{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}",
+      "NamespaceName": "DFCI_PERMISSION_CURRENT",
+      "NamespaceEvidence": [
+        "NVRAM-DFCI-VARS-006"
+      ],
+      "VariableClass": "dfci-management",
+      "SubClass": "dfci-permission",
+      "AssociatedComponentClasses": [
+        "C33"
+      ],
+      "AssociatedGoals": [
+        "G1",
+        "G2",
+        "G8"
+      ],
+      "Purpose": "DFCI current permission policy variable.",
+      "DocumentedMeaning": "Project Mu DfciPkg permissions state.",
+      "ValueType": "OpaqueBinary",
+      "ValueEncoding": "Vendor XML/binary",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "OEM-specific",
+      "DocumentedDefault": "Absent if DFCI unused",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "DFCI-capable OEMs only",
+      "PlatformApplicability": "DFCI-capable OEM UEFI only",
+      "VendorApplicability": "Microsoft Project Mu / participating OEMs",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (MetadataOnly)",
+      "ObservationLimitations": [
+        "GUID typo in prior classes.json fixed."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "RestrictedIdentifier",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org admin + OEM"
+      ],
+      "AdministrativeLifecycle": "Tier C admin + OEM lifecycle.",
+      "RemovalSupportStatus": "RequiresManufacturer",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Org admin + OEM",
+      "RecoveryPrerequisites": [
+        "DFCI unenrollment/OEM unlock"
+      ],
+      "VerificationMethod": "Presence/length/attributes only.",
+      "PersistenceVerificationMethod": "PostAdminChange/PostColdBoot",
+      "ReappearanceRisk": "Uncertain.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DFCI-VARS-006"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "Metadata only."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-C33-DFCI-IDENTITY",
+      "Name": "DfciIdentityCurrent",
+      "NamePattern": "^DfciIdentityCurrent$",
+      "NamespaceId": "{DE6A8726-05DF-43CE-B600-92BD5D286CFD}",
+      "NamespaceName": "DFCI_IDENTITY_CURRENT",
+      "NamespaceEvidence": [
+        "NVRAM-DFCI-VARS-006"
+      ],
+      "VariableClass": "dfci-management",
+      "SubClass": "dfci-identity",
+      "AssociatedComponentClasses": [
+        "C23",
+        "C33"
+      ],
+      "AssociatedGoals": [
+        "G1",
+        "G2",
+        "G8"
+      ],
+      "Purpose": "DFCI owner identity/certificate variable.",
+      "DocumentedMeaning": "Project Mu DfciPkg identity binding (may hold cert/owner material).",
+      "ValueType": "SensitiveIdentifier",
+      "ValueEncoding": "Vendor binary/cert",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Sensitive \u2014 never export raw payload",
+      "DocumentedDefault": "Absent if DFCI unused",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "DFCI-capable OEMs only",
+      "PlatformApplicability": "DFCI-capable OEM UEFI only",
+      "VendorApplicability": "Microsoft Project Mu / participating OEMs",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "Presence/error check only \u2014 payload excluded",
+      "ObservationLimitations": [
+        "SensitivePayload/DoNotCollect."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "SensitivePayload",
+      "CollectionPolicy": "DoNotCollect",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org admin + OEM"
+      ],
+      "AdministrativeLifecycle": "Tier C admin + OEM lifecycle.",
+      "RemovalSupportStatus": "RequiresManufacturer",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Org admin + OEM",
+      "RecoveryPrerequisites": [
+        "DFCI unenrollment/OEM unlock"
+      ],
+      "VerificationMethod": "Presence/error check only.",
+      "PersistenceVerificationMethod": "PostAdminChange",
+      "ReappearanceRisk": "Uncertain.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DFCI-VARS-006"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "DoNotCollect enforced."
+      ],
+      "SkipHow": "Never collected in any mode."
+    },
+    {
+      "FirmwareEntryId": "FW-C33-DFCI-DEVICEID",
+      "Name": "DfciDeviceIdentifier",
+      "NamePattern": "^DfciDeviceIdentifier$",
+      "NamespaceId": "{4123A1A9-6F50-4B58-9C3D-56FC24C6C89E}",
+      "NamespaceName": "DFCI_DEVICE_IDENTIFIER",
+      "NamespaceEvidence": [
+        "NVRAM-DFCI-VARS-006"
+      ],
+      "VariableClass": "dfci-management",
+      "SubClass": "dfci-deviceid",
+      "AssociatedComponentClasses": [
+        "C33"
+      ],
+      "AssociatedGoals": [
+        "G1",
+        "G2",
+        "G8"
+      ],
+      "Purpose": "DFCI device correlation identifier.",
+      "DocumentedMeaning": "Project Mu DfciPkg device identifier.",
+      "ValueType": "SensitiveIdentifier",
+      "ValueEncoding": "Vendor string/binary",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Restricted identifier",
+      "DocumentedDefault": "Absent if DFCI unused",
+      "AttributeExpectations": [
+        "NON_VOLATILE",
+        "BOOTSERVICE_ACCESS",
+        "RUNTIME_ACCESS"
+      ],
+      "PresenceRequirements": "DFCI-capable OEMs only",
+      "PlatformApplicability": "DFCI-capable OEM UEFI only",
+      "VendorApplicability": "Microsoft Project Mu / participating OEMs",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "GetFirmwareEnvironmentVariableExW (PresenceOnly)",
+      "ObservationLimitations": [
+        "Never publish raw device IDs (DATA-01)."
+      ],
+      "AccessRequirements": [
+        "Administrator",
+        "SeSystemEnvironmentPrivilege"
+      ],
+      "SensitivityClass": "RestrictedIdentifier",
+      "CollectionPolicy": "PresenceOnly",
+      "ProtectionClass": "managed-platform-retain",
+      "OwnershipEvidenceRequirements": [
+        "Org admin + OEM"
+      ],
+      "AdministrativeLifecycle": "Tier C admin + OEM lifecycle.",
+      "RemovalSupportStatus": "RequiresManufacturer",
+      "RecoverySupportStatus": "RecoveryRequiresVendor",
+      "RecoveryAuthority": "Org admin + OEM",
+      "RecoveryPrerequisites": [
+        "DFCI unenrollment/OEM unlock"
+      ],
+      "VerificationMethod": "Presence/length only.",
+      "PersistenceVerificationMethod": "PostAdminChange",
+      "ReappearanceRisk": "Uncertain.",
+      "ResearchStatus": "SupportedAndApplicable",
+      "ClaimsIds": [
+        "NVRAM-DFCI-VARS-006"
+      ],
+      "EvidenceLabels": [
+        "SOURCED"
+      ],
+      "Limitations": [
+        "RestrictedIdentifier."
+      ],
+      "SkipHow": "-NvramMode Off skips."
+    },
+    {
+      "FirmwareEntryId": "FW-UNKNOWN-VENDOR",
+      "Name": "UnknownOrVendorVariable",
+      "NamePattern": "^.*$",
+      "NamespaceId": "UNKNOWN_NAMESPACE",
+      "NamespaceName": "Unclassified/Vendor-specific namespace",
+      "NamespaceEvidence": [],
+      "VariableClass": "unknown-vendor",
+      "SubClass": "unclassified",
+      "AssociatedComponentClasses": [],
+      "AssociatedGoals": [
+        "G8"
+      ],
+      "Purpose": "Default catch-all for uncatalogued variables/namespaces.",
+      "DocumentedMeaning": "Format, ownership, and sensitivity unknown.",
+      "ValueType": "UnknownFormat",
+      "ValueEncoding": "Unknown",
+      "ExpectedLength": "Variable",
+      "ExpectedValueDomain": "Unknown \u2014 do not guess",
+      "DocumentedDefault": "N/A",
+      "AttributeExpectations": [],
+      "PresenceRequirements": "Any non-catalogued variable",
+      "PlatformApplicability": "All UEFI platforms",
+      "VendorApplicability": "Any/Unknown",
+      "FirmwareRevisionApplicability": "All UEFI 2.x",
+      "BuildApplicability": "Windows 11 x64 (26100.x target assumption)",
+      "ObservationMethod": "MetadataOnly if surfaced by approved provider",
+      "ObservationLimitations": [
+        "UnknownSensitivity defaults to no raw payload (FW-09/I44/I45)."
+      ],
+      "AccessRequirements": [
+        "Administrator"
+      ],
+      "SensitivityClass": "UnknownSensitivity",
+      "CollectionPolicy": "MetadataOnly",
+      "ProtectionClass": "retain-default",
+      "OwnershipEvidenceRequirements": [
+        "Unknown \u2014 retain mandatory"
+      ],
+      "AdministrativeLifecycle": "No supported removal established; default retain.",
+      "RemovalSupportStatus": "Unknown",
+      "RecoverySupportStatus": "RecoveryNotEstablished",
+      "RecoveryAuthority": "Unknown/vendor",
+      "RecoveryPrerequisites": [
+        "Vendor spec required"
+      ],
+      "VerificationMethod": "Preserve exact (NamespaceId, ExactVariableName); exclude raw value.",
+      "PersistenceVerificationMethod": "Vendor tool if available",
+      "ReappearanceRisk": "Unknown.",
+      "ResearchStatus": "InsufficientEvidence",
+      "ClaimsIds": [
+        "V8-FW-SAFE03-MIGRATION-001"
+      ],
+      "EvidenceLabels": [
+        "VERIFIED-LOCAL"
+      ],
+      "Limitations": [
+        "Retain default (I44), no raw dump (I45), never merge namespaces (I43)."
+      ],
+      "SkipHow": "Retained unconditionally."
+    }
+  ]
+}

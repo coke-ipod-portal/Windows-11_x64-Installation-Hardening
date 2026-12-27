@@ -33,7 +33,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'WIM-Servicer-1.0.0.ps1').read_text(encoding='utf-8')
+SRC = (ROOT / 'WIM-Servicer-2.0.0.ps1').read_text(encoding='utf-8')
 CLAIMS = ROOT / 'state' / 'CLAIMS.csv'
 README = ROOT / 'README.md'
 DOSSIER_JSON = ROOT / 'docs' / 'antimdm-artifact-dossier.json'
@@ -249,15 +249,17 @@ class ApplyBlockContract(unittest.TestCase):
         block = _tk_block()
         self.assertIn('path component is a reparse point; refusing to delete through a link',
                       block)
-        self.assertIn('subtree contains a reparse point; refusing to delete through a link',
-                      block)
+        # Directory targets pass the shared whole-tree link check first.
+        for target in ('$tkAbs', '$tkAcToken'):
+            self.assertIn('Get-ImageTreeDeleteBlocker -Path ' + target, block)
+        self.assertIn('is a link; nothing is deleted through a link', SRC)
         self.assertIn('Users : path component is a reparse point', block)
 
     def test_bounded_caps(self):
         block = _tk_block()
         self.assertIn('more than 64 profile directories; completeness unprovable', block)
         self.assertIn('file cap reached; completeness unprovable', block)
-        self.assertIn('visited-cap reached', block)
+        self.assertIn('cannot prove it holds no link', SRC)
         self.assertIn('Select-Object -First 17', block)
 
     def test_evidence_dir_gate_before_any_write(self):

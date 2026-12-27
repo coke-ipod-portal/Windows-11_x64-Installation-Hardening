@@ -17,7 +17,7 @@
     },
     {
       "RecoveryObjectId": "REC-OFFLINE-WIM",
-      "SupportedRecoveryMethod": "Verified source WIM backup (.bak), working-copy replacement, DISM discard, SetupComplete.cmd.oem.<sha256-12> de-chaining",
+      "SupportedRecoveryMethod": "Verified source WIM backup (.bak), working-copy replacement, DISM discard; images staged by 1.0.0 only: SetupComplete.cmd.oem.<sha256-12> de-chaining",
       "RecoveryAuthority": "OfflineWorkingCopy",
       "RestorationSupport": "ReversibleWithVerifiedBackup",
       "RecoveryAttemptStatus": "SyntheticOnlyInCI",
