@@ -107,3 +107,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Single-file deletes take paths from already-enumerated, link-checked lists. Registry deletes take catalogue targets and are followed by read-back. No defect.
 - Round 2 still open: the remaining `Get-Offline*` inventories and the first-boot payload (L10246+).
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (ninth increment): inventories and payload parity
+
+- Payload parity: the first-boot payload's NVRAM helper copy differs from the product copy only by the round 13 type-reuse guard. The payload runs in its own process at first boot, so the guard is not needed there and the template hash pin is intentionally unchanged. `Enable-NvramPrivilege` is identical in both copies.
+- Reviewed without defect: `Get-OfflineServiceInventory` (L2147–2230): control-set validation, read-error and no-snapshot paths, limit handling (`LimitReached` is recorded, not silently truncated), invalid service-name rejection (empty or separator), strictly read-only.
+- Round 2 still open: the rest of the `Get-Offline*` inventories (L2230–4384) and the first-boot payload body (L10246+).
+- Environment note: this sandbox has been re-provisioned at turn start several times; each time the local branch ref reset to the base commit while the working tree matched the remote tip. Re-synced with `git reset --mixed origin/<branch>` after a byte-level comparison of all tracked and untracked files (464 of 464 identical). No content lost.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
