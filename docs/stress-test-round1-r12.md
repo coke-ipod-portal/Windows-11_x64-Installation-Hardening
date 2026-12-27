@@ -91,3 +91,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Helper signatures checked: `Get-Sha256StringHex -Text` and `Get-RedactedIdentifierValue` exist with the names used.
 - Round 2 still open: `Get-Offline*` inventories (L1770–4384) and the first-boot payload (L10246+).
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (seventh increment): registry subtree deleter
+
+- F-R2-03 (FIXED in source, runtime UNEXECUTED): `Remove-OfflineRegistrySubtree` built its path as `"$HiveName\$KeyPath"` with no check on `KeyPath`. An empty, leading-separator, trailing-separator or doubled-separator value resolves to the hive root, and the recursive delete would then remove the whole loaded hive. Now refused before ShouldProcess. The one caller (TaskCache target key, enrollment cleanup) passes a catalogue key, so no current path reaches this; the guard is defensive. Pinned by `tests/test_round13_registry_delete_guard.py`.
+- Reviewed without defect: the C# deleter (`WimServicerHiveDelete`): ancestors are opened with query rights and checked before the delete; `OPEN_LINK` is used and registry links are refused (type 6, never followed); children are enumerated before deletion; `DELETE`-only rights; buffer overflow (`ERROR_MORE_DATA`) fails closed; the type is reused on a second run.
+- Gate: Python suite 1093 run, 5 skipped, OK. `verify.py` PASS. README count 1093.
+- Round 2 still open: `Get-Offline*` inventories (other than those reviewed), and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.

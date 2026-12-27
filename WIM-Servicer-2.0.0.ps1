@@ -2075,6 +2075,9 @@ function Remove-OfflineRegistrySubtree {
         [Parameter(Mandatory = $true)][string] $Description
     )
     if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName) { throw "Refusing to delete outside a hive this run loaded: '$HiveName'." }
+    # Round 13 (F-R2-03): an empty or separator-anchored KeyPath resolves to the hive root, and a
+    # recursive delete there would remove the whole hive. Refuse every such path.
+    if ([string]::IsNullOrWhiteSpace($KeyPath) -or $KeyPath.StartsWith('\') -or $KeyPath.EndsWith('\') -or $KeyPath.Contains('\\')) { throw "Refusing to delete: KeyPath '$KeyPath' must name a subkey below the hive root." }
     if (-not $PSCmdlet.ShouldProcess("HKLM\$HiveName\$KeyPath", 'Delete offline registry subtree')) { return }
     Write-StatusLog "$Description (HKLM\$HiveName\$KeyPath)"
     if (-not ('WimServicerHiveDelete' -as [type])) {
