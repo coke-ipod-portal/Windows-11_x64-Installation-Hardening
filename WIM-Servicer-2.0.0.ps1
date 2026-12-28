@@ -16095,7 +16095,7 @@ finally {
                     $catSchema = $script:CatalogueSnapshot.SchemaVersion
                 }
                 $dismVer = '<unknown>'
-                try { $dismVer = (Get-Item $script:DismExe).VersionInfo.FileVersion } catch { }
+                try { $dismVer = (Get-Item -LiteralPath $script:DismExe).VersionInfo.FileVersion } catch { }
                 $scriptHash = '<unknown>'
                 try { $scriptHash = (Get-ServicerFileHash -Path $PSCommandPath) } catch { }
                 $refSha = if ([string]::IsNullOrEmpty($ReferenceSha256)) { $null } else { $ReferenceSha256.ToUpperInvariant() }

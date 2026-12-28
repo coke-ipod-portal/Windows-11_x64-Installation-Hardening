@@ -413,3 +413,9 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - `ConvertTo-Json` depth: 103 of 106 calls name `-Depth`. The two log lines at the task-inventory and default-profile candidate records (L12934, L13040) did not; both now pass `-Depth 4`. Pinned by `tests/test_round14_json_depth.py`.
 - Still open in round 1: section-by-section review of the function groups (about 214 functions), with runtime confirmation only via CI.
 - UNEXECUTED: all runtime behaviour on Windows PowerShell 5.1.
+
+## Round 7: literal-path sweep (round 1, continued)
+
+- Path cmdlets: every `Test-Path`, `Get-ChildItem`, `Get-Content`, `Resolve-Path`, `Get-Acl`, and every `Remove-Item` call uses `-LiteralPath`. The only hit outside that was `Get-Item $script:DismExe` (version probe, L16098). Now `-LiteralPath`.
+- Pin: `tests/test_round15_literal_paths.py` ignores cmdlet names inside single-quoted messages (log text such as the one at L12648 that describes `Remove-Item`).
+- UNEXECUTED: runtime path behaviour on Windows.
