@@ -461,3 +461,15 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Pins updated: claims row count 228 to 229 (test_enrollment_residue, test_mdm_certificates_and_legacy_residue, state/MEMORY_INDEX.json).
 - Verification: unittest 1165 OK (5 skipped); turn_check --mutate; verify.py PASS (20 checks, 1 skipped); validate_state; git diff --check. Optimizer evolve and held-out 100.0 (see run log).
 - UNEXECUTED: every new PowerShell deletion path (no PowerShell here; CI parse job checks syntax only). Runtime effects are R7 physical-test gates.
+
+## Round 13: spec amendment 007 implementation (operator-approved 2026-12-22)
+
+- Item 1, Autopilot policy-cache subtrees (`AutopilotPolicyCache`, `AutopilotPolicy`, `AutopilotSettings`): whole-subtree removal under `-RemoveAutopilotProfileResidue`. New `Get-OfflineRegistrySubtreeRecords` walk; snapshot before delete; readback. Claim C-0073.
+- Item 2, `Windows\IMECache`: added to the IME directory set under `-RemoveIntuneManagementExtension`. Claim C-0074.
+- Items 3 and 5, Entra device-identity and Device Management CA certificates: issuer families extended (MS-Organization-Access, MS-Organization-P2P-Access, Microsoft Device Management Device CA); machine `AAD Token Issuer` store added; CA-store intermediates matched by subject. Stub line removed from the readback loop. Claim C-0072.
+- Item 4, DeviceLinkBlob and DeviceLinkUtc: already in the A-001 allow-list since round 6. No code change; the earlier audit wording was corrected.
+- Gap kept open: per-user CurrentUser My certificate stores; IME MSI uninstall; runtime-only TPM/KSP and NGC removal; event-log clearing declined.
+- Pins updated to the approved scope: IME service/IMECache test, certificate roots/issuers test, manifest claims list, claims row count 229 to 232 (test_enrollment_residue, test_mdm_certificates_and_legacy_residue, state/MEMORY_INDEX.json).
+- New tests: `tests/test_round20_amendment007.py` (13 tests).
+- Verification: unittest 1178 OK (5 skipped); turn_check --mutate; verify.py PASS (20 checks, 1 skipped); validate_state; git diff --check; optimizer evolve and held-out 100.0.
+- UNEXECUTED: every new PowerShell path (no PowerShell 5.1 here). CI parse job checks syntax only. Runtime effects are R7 physical-test gates.
