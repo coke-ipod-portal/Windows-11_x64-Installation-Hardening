@@ -263,3 +263,13 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - `-Phase Rollback` mounts nothing. It requires the recorded Apply evidence (L9035–9040), refuses a changed source, and returns 0 after printing the manual procedure (L9044). Consistent with the documented contract. Rollback does not undo registry writes automatically; that is documented as a manual step.
 - No defect in this group. Traced by reading code; no PowerShell execution here.
 - Still open: the remaining switch groups (WS2 approval and risk-gate parameters, the certificate-inventory skip, the WS1 evidence switches), round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: switch matrix, group 3 (WS2 authorizations and risk gate)
+
+- Checkout clean at `487de2d`.
+- Apply authorization: `-AuthorizeOfflineApply` and `-AuthorizeOfflinePolicyWrite` are both required for a non-WhatIf Apply, checked at two layers (L8415 and L9061). A WhatIf Apply returns at L9016–9025 before the second check, so the preview is never refused. Consistent.
+- **F-R2-13 (fixed, message only):** the `-RiskGateOverride` refusal said the reason must come from "the supported reason categories". No such list exists in the code or in the spec. The reason is accepted as any non-empty text and recorded verbatim (as `override_reason_category`). The refusal text now says so. Pinned by `tests/test_round2_risk_override_message.py`.
+- **OPEN DECISION for the operator:** should `-RiskGateOverrideReason` be restricted to a fixed category list? If yes, the list must come from the operator; the spec does not define one. Until then the field is free text and its name overstates what it holds.
+- Gate: 1112 tests run, 5 skipped, OK expected after repin; `verify.py` PASS expected. Identities re-pinned.
+- UNEXECUTED: PowerShell 5.1 runtime for this change.
+- Still open: the WS1 evidence switches, the certificate-inventory skip, round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.

@@ -6008,7 +6008,7 @@ function Get-WS2OfflineRiskGateSummary {
         [switch] $Enforce
     )
     if ($RiskGateOverride -and [string]::IsNullOrWhiteSpace($RiskGateOverrideReason)) {
-        throw 'RiskGateOverride requires -RiskGateOverrideReason from the supported reason categories.'
+        throw 'RiskGateOverride requires a non-empty -RiskGateOverrideReason. The reason is recorded verbatim; no reason category list is enforced (open decision, see stress-test log).'
     }
     $overrideAcknowledged = [bool]$RiskGateOverride -and -not [string]::IsNullOrWhiteSpace($RiskGateOverrideReason)
     if ($Enforce -and -not ($OfflineRecoverySourceAvailable -or $overrideAcknowledged)) {
