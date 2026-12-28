@@ -326,11 +326,9 @@ param(
 
     [Parameter(Mandatory = $false, HelpMessage = 'Feature-update deferral in days (default 30).', ParameterSetName = 'OfflineImage')]
     [ValidateRange(0, 365)]
-    [ValidateRange(0, 365)]
     [int] $DeferFeatureDays = 30,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Quality-update deferral in days (default 0).', ParameterSetName = 'OfflineImage')]
-    [ValidateRange(0, 30)]
     [ValidateRange(0, 30)]
     [int] $DeferQualityDays = 0,
 

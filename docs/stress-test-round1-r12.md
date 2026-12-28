@@ -247,3 +247,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - `-KitchenSink` turns on both. This is the documented maximum-opt-in behaviour and is a deliberate operator-visible effect: it disables the WinRM service on the image. Recorded as a behaviour to confirm before physical testing, not as a defect.
 - No code change. Gate: 1108 tests, OK; `verify.py` PASS.
 - Still open: round 1 end-to-end, the second full section-by-section round, the rest of the switch matrix, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: duplicate validation attributes removed (F-R2-12)
+
+- CI for `51d6836` (run `52228364794`): was in progress at the time of this increment; check the run before relying on it.
+- Found: `DeferFeatureDays` and `DeferQualityDays` each carried their `[ValidateRange]` attribute twice (L328–329 and L333–334). PowerShell applies both, so the behaviour was harmless, but it indicated a bad edit. Removed the duplicates; the ranges (0–365 and 0–30) are unchanged. Pinned by `tests/test_round2_duplicate_validate_attributes.py`.
+- Gate: 1110 tests run, 5 skipped, OK. `verify.py` PASS. README count 1110. Prerelease copy re-synced. Identities re-pinned.
+- UNEXECUTED: PowerShell 5.1 binding for this change. The CI `parse` job is the only PowerShell evidence.
+- Still open: round 1 end-to-end, the second full section-by-section round, the rest of the switch matrix, round-2 helpers beyond L12212, and the prerelease.
