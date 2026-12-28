@@ -11259,10 +11259,126 @@ function Invoke-NvramLifecycleVerifyStep {
     return 0
 }
 
+function Get-FirmwareDeleteAllowListPayload {
+    # Mirrors Get-FirmwareDeleteAllowList in the servicer (spec amendment 004). Pinned by a source test.
+    return @(
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkId' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+    @{ Namespace = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' }
+    )
+}
+
+function Get-FirmwareVariableStatePayload {
+    # Read-only probe. Absent = ERROR_ENVVAR_NOT_FOUND (203). Values are never returned, only size and attributes.
+    param([string] $Namespace, [string] $Name)
+    $buf = New-Object byte[] 16384
+    $attrs = [uint32]0
+    $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx($Name, $Namespace, $buf, [uint32]16384, [ref]$attrs)
+    $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    if ($read -gt 0 -and $read -lt 16384) { return [ordered]@{ State = 'Present'; Size = [int]$read; Attributes = [uint32]$attrs; Error = 0 } }
+    if ($read -eq 0 -and $err -eq 203) { return [ordered]@{ State = 'Absent'; Size = 0; Attributes = [uint32]0; Error = 203 } }
+    return [ordered]@{ State = 'Unreadable'; Size = 0; Attributes = [uint32]0; Error = [int]$err }
+}
+
+function Initialize-FirmwareWriteApi {
+    # Amendment 004: the only write P/Invoke in the payload. Called only by Invoke-FirmwareDeviceLinkDeleteStep.
+    if ($script:FirmwareWriteApiLoaded) { return $true }
+    if ('WimServicerFirmwareWrite' -as [type]) { $script:FirmwareWriteApiLoaded = $true; return $true }
+    $source = @"
+using System;
+using System.Runtime.InteropServices;
+public static class WimServicerFirmwareWrite {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool SetFirmwareEnvironmentVariableEx(string lpName, string lpGuid, byte[] pValue, uint nSize, uint dwAttributes);
+}
+"@
+    try {
+        Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop | Out-Null
+        $script:FirmwareWriteApiLoaded = $true
+        return $true
+    }
+    catch { return $false }
+}
+
+function Test-PayloadFirmwareUefi {
+    # Legacy BIOS or an unreadable global namespace fails here, before any write.
+    $probe = Get-FirmwareVariableStatePayload -Namespace '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}' -Name 'Timeout'
+    return (($probe.State -eq 'Present') -or ($probe.State -eq 'Absent'))
+}
+
+function Test-TargetMdmEnrollmentAbsent {
+    # Conservative (amendment 004): any enrolment subkey, or an unreadable key, means enrolment cannot be ruled out.
+    try {
+        $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Enrollments')
+        if ($null -eq $key) { return $true }
+        try { return ($key.SubKeyCount -eq 0) }
+        finally { $key.Close() }
+    }
+    catch { return $false }
+}
+
 function Invoke-FirmwareDeviceLinkDeleteStep {
-    # Amendment 004: the on-target executor is not implemented yet. Nothing is read or written here.
-    # Recorded as blocked so the run reports the gap instead of claiming a deletion.
-    return [ordered]@{ status = 'blocked'; detail = 'executor-not-implemented-amendment-004'; data = @{ targets = @($script:ConfigObject.firmware_delete.targets).Count } }
+    # Amendment 004 (operator-approved). Runs only when the operator runs Verify-AfterSetup.cmd; auto_run stays deferred.
+    # Every refusal happens before the first write. Evidence records names, sizes and attributes, never value bytes.
+    $fd = $null
+    if ($null -ne $script:ConfigObject -and $script:ConfigObject.PSObject.Properties['firmware_delete']) { $fd = $script:ConfigObject.firmware_delete }
+    if ($null -eq $fd) { return [ordered]@{ status = 'blocked'; detail = 'no-firmware-delete-config' } }
+    $principal = New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        return [ordered]@{ status = 'blocked'; detail = 'elevation-required' }
+    }
+    $allow = @(Get-FirmwareDeleteAllowListPayload)
+    $fwPlanTargets = @()
+    foreach ($t in @($fd.targets)) {
+        $tNs = [string]$t.namespace
+        $tName = [string]$t.name
+        $matchCount = @($allow | Where-Object { ($_.Namespace -ceq $tNs) -and ($_.Name -ceq $tName) }).Count
+        if ($matchCount -ne 1) { return [ordered]@{ status = 'failed'; detail = ('target-not-in-allow-list:' + $tName) } }
+        $fwPlanTargets += [ordered]@{ Namespace = $tNs; Name = $tName }
+    }
+    if ($fwPlanTargets.Count -eq 0) { return [ordered]@{ status = 'ok'; detail = 'no-targets' } }
+    if (-not (Initialize-NvramApi)) { return [ordered]@{ status = 'blocked'; detail = 'nvram-api-unavailable' } }
+    if (-not (Enable-NvramPrivilege)) { return [ordered]@{ status = 'blocked'; detail = 'privilege-unavailable' } }
+    try {
+        if (-not (Test-PayloadFirmwareUefi)) { return [ordered]@{ status = 'blocked'; detail = 'firmware-not-uefi-or-unreadable' } }
+        if (-not (Test-TargetMdmEnrollmentAbsent)) { return [ordered]@{ status = 'blocked'; detail = 'mdm-enrolment-present-or-unknown' } }
+        $pre = @()
+        foreach ($t in $fwPlanTargets) {
+            $s = Get-FirmwareVariableStatePayload -Namespace $t.Namespace -Name $t.Name
+            if ($s.State -eq 'Unreadable') { return [ordered]@{ status = 'failed'; detail = ('unreadable-before-write:' + $t.Name + ':' + $s.Error) } }
+            if (($s.State -eq 'Present') -and (([uint32]$s.Attributes -band [uint32]0x70) -ne 0)) {
+                return [ordered]@{ status = 'failed'; detail = ('authenticated-append-or-time-attribute:' + $t.Name) }
+            }
+            $pre += [ordered]@{ Namespace = $t.Namespace; Name = $t.Name; State = $s.State; Size = $s.Size; Attributes = $s.Attributes }
+        }
+        $plan = @($pre | Where-Object { $_.State -eq 'Present' })
+        if ($plan.Count -eq 0) { return [ordered]@{ status = 'ok'; detail = 'nothing-to-delete'; data = @{ pre = $pre } } }
+        if (-not (Initialize-FirmwareWriteApi)) { return [ordered]@{ status = 'blocked'; detail = 'firmware-write-api-unavailable' } }
+        $issued = @()
+        foreach ($p in $plan) {
+            # Size 0 with the non-authenticated bits (NON_VOLATILE, BOOTSERVICE, RUNTIME) deletes the value.
+            $attrs = [uint32]([uint32]$p.Attributes -band [uint32]0x7)
+            $wrote = [WimServicerFirmwareWrite]::SetFirmwareEnvironmentVariableEx($p.Name, $p.Namespace, $null, [uint32]0, $attrs)
+            $writeErr = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+            if (-not $wrote) {
+                return [ordered]@{ status = 'failed'; detail = ('delete-failed:' + $p.Name + ':' + $writeErr); data = @{ issued = $issued } }
+            }
+            $issued += $p.Name
+        }
+        $post = @()
+        foreach ($p in $plan) {
+            $s = Get-FirmwareVariableStatePayload -Namespace $p.Namespace -Name $p.Name
+            if ($s.State -ne 'Absent') { return [ordered]@{ status = 'failed'; detail = ('read-back-not-absent:' + $p.Name); data = @{ pre = $pre; post = $post } } }
+            $post += [ordered]@{ Name = $p.Name; State = $s.State }
+        }
+        return [ordered]@{ status = 'ok'; detail = ('deleted=' + $plan.Count); data = @{ pre = $pre; post = $post } }
+    }
+    finally { Disable-NvramPrivilege }
 }
 
 function Invoke-BcdEditEnumStep {

@@ -2,8 +2,18 @@
 
 Status: operator-approved (2026-12, operator message: "spec amendment to widen firmware approved";
 "deletion goes INTO -StageFirstBootPayload"; "enable removal" for DeviceLinkBlob and DeviceLinkUtc).
-Implementation status: staging only in this increment. The on-target executor is NOT implemented yet
-and is UNEXECUTED/Blocked (human gate: physical hardware validation).
+Implementation status: the on-target executor (`Invoke-FirmwareDeviceLinkDeleteStep`, payload) is implemented
+in source. Its runtime behaviour is UNEXECUTED/Blocked (human gate: physical hardware validation). Source pins:
+`tests/test_amendment004_executor.py`, `tests/test_amendment004_firmware_staging.py`.
+
+Unverified against a primary source (recorded as gaps, not assumed):
+- Namespace `{616e2ea6-af89-7eb3-f2ef-4e47368a657b}` for FORCED_NETWORK_FLAG: no primary source in this repo. The
+  scope notes (`docs/nvram-autopilot-scope-review.md`) cite it as the endpoint OOBE flag. A wrong GUID finds nothing
+  (the probe reports Absent), so it cannot delete another variable.
+- Delete by `SetFirmwareEnvironmentVariableEx` with size 0 and non-authenticated attributes: the same semantics as
+  the existing A-001 host helper. Confirm on the physical machine (read-back is the check).
+- MDM-absence check: conservative. It reads `SOFTWARE\Microsoft\Enrollments` and blocks when any subkey exists, or when
+  the key cannot be read. Unenrol first (Microsoft Learn), then confirm the check passes on the target.
 
 ## Amended rule
 
@@ -36,7 +46,7 @@ It is refused unless `-StageFirstBootPayload` is also set. The refusal happens b
 ## Not in this amendment
 
 - Widening the allow-list beyond the names above. Further Autopilot v2 names need primary-source research.
-- Any firmware write outside the staged first-boot step.
+- Any firmware write outside the staged first-boot step (the write is confined to `Invoke-FirmwareDeviceLinkDeleteStep`).
 - Auto-run of the payload, or any firmware write during servicing.
 
 ## Gates

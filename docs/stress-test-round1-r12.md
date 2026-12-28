@@ -361,3 +361,12 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - **PR #43 conflict resolved (no content change).** `origin/main` (`38e6ca6`, PR #42 merge) is a parentless snapshot. Its `WIM-Servicer-2.0.0.ps1` is byte-identical to commit `6a04e0c`, an ancestor of this branch. Merge `4b3ef6e` uses `-s ours --allow-unrelated-histories`, so the tree is unchanged. PR #43 is now MERGEABLE; CI `52311884313` on `4b3ef6e`: all seven success.
 - **Observation:** `test_win11_hardening_isolated_end_to_end_and_cli_continue` (CRSI) failed once earlier (93.75 != 100.0) and passed on the full local run. Cause not established; recorded as an open item, not fixed.
 - Prerelease `state/CLAIMS.csv` and `state/COVERAGE.json` stay: the script reads them for offline-policy rows.
+
+## Round 2 status: amendment 004 executor implemented (source), runtime UNEXECUTED
+
+- The on-target executor replaces the placeholder: elevation, allow-list match (namespace and name, exact case), UEFI probe, MDM-absence check, pre-read (absent = `ERROR_ENVVAR_NOT_FOUND` 203), refusal of authenticated/append/time-based variables, delete, read-back. Every refusal happens before the first write. Evidence records names, sizes and attributes only, never value bytes.
+- The payload write API is confined to `Initialize-FirmwareWriteApi` and `Invoke-FirmwareDeviceLinkDeleteStep`. Guards were narrowed to those owners with explicit counts. Nothing else was relaxed.
+- Allow-list unchanged (already holds all six Device Link names and FORCED_NETWORK_FLAG in two namespaces, per operator answers 1 to 3).
+- Gaps: FORCED_NETWORK_FLAG namespace `{616e2ea6-…}` has no primary source here; size-zero delete semantics and MDM check need physical confirmation. See `docs/spec-amendment-004.md`.
+- CRSI `test_win11_hardening_isolated_end_to_end_and_cli_continue` failed on two of the last runs and passed on others. Treated as intermittent; cause not established.
+- Gate: 1140 tests OK (5 skipped). `verify.py` PASS. `turn_check --fast` exit 0. Identities repinned (`tools/release_status.py --repin`).

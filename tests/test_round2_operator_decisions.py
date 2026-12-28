@@ -21,8 +21,22 @@ class OperatorDecisions(unittest.TestCase):
         e = SRC.index("\n'@", s)
         payload = SRC[s:e]
         self.assertIn("NO SetFirmwareEnvironmentVariableEx", payload)
+        # Amendment 004: the only payload write call sits in the executor; everything else stays read-only.
+        outside = payload
+        for name in ("Invoke-FirmwareDeviceLinkDeleteStep", "Initialize-FirmwareWriteApi"):
+            start = outside.find("function " + name + " {")
+            self.assertGreater(start, 0, name)
+            nxt = outside.find("\nfunction ", start + 1)
+            body = outside[start:nxt] if nxt > 0 else outside[start:]
+            if name == "Invoke-FirmwareDeviceLinkDeleteStep":
+                self.assertEqual(body.count("SetFirmwareEnvironmentVariableEx($p.Name"), 1, "executor must hold the single payload write")
+            else:
+                # Declaration only (the C# DllImport), never a call.
+                self.assertEqual(body.count("SetFirmwareEnvironmentVariableEx(string"), 1)
+                self.assertNotIn("SetFirmwareEnvironmentVariableEx($", body)
+            outside = outside[:start] + (outside[nxt:] if nxt > 0 else "")
         self.assertNotIn("SetFirmwareEnvironmentVariable(", payload)
-        self.assertNotIn("SetFirmwareEnvironmentVariableEx(", payload.replace("NO SetFirmwareEnvironmentVariableEx", ""))
+        self.assertNotIn("SetFirmwareEnvironmentVariableEx(", outside.replace("NO SetFirmwareEnvironmentVariableEx", ""))
 
 
 if __name__ == "__main__":

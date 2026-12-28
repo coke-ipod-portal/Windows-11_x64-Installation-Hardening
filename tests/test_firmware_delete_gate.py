@@ -168,8 +168,10 @@ class FirmwareDeleteGateContract(unittest.TestCase):
 
     def test_native_firmware_write_is_confined_to_the_two_a001_functions(self):
         calls = [m.start() for m in re.finditer(r"SetFirmwareEnvironmentVariableEx\(", PRODUCT)]
-        self.assertEqual(len(calls), 2, "one DllImport declaration and one call are expected")
-        owners = {"Initialize-FirmwareDeleteApi", "Invoke-FirmwareVariableDeletion"}
+        # Host A-001 pair (declaration + call) plus amendment 004 payload pair (declaration + call).
+        self.assertEqual(len(calls), 4, "two DllImport declarations and two calls are expected")
+        owners = {"Initialize-FirmwareDeleteApi", "Invoke-FirmwareVariableDeletion",
+                  "Initialize-FirmwareWriteApi", "Invoke-FirmwareDeviceLinkDeleteStep"}
         for pos in calls:
             head = PRODUCT.rfind("\nfunction ", 0, pos)
             name = PRODUCT[head:PRODUCT.find(" {", head)].split()[-1]

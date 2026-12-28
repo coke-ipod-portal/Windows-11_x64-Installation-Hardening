@@ -1,7 +1,7 @@
 """Spec amendment 004 pins: firmware deletion is staged into the first-boot payload, never run on the host.
 
-Source contracts only. The on-target executor is a placeholder that reports 'blocked'; its real
-behaviour is UNEXECUTED here and is a human gate (physical hardware, recorded pre/post observation).
+Source contracts only. The on-target executor is implemented but its runtime behaviour is UNEXECUTED here
+and is a human gate (physical hardware, recorded pre/post observation).
 """
 import json
 import unittest
@@ -32,11 +32,28 @@ class Amendment004Staging(unittest.TestCase):
         self.assertIn("id = 'firmware_device_link_delete'; type = 'firmware_device_link_delete'", SRC)
         self.assertIn("authority = 'operator-spec-amendment-004'", SRC)
 
-    def test_on_target_executor_is_a_blocked_placeholder(self):
+    def test_on_target_executor_contract(self):
+        # Source contract only. Runtime behaviour is UNEXECUTED (physical-machine human gate).
         i = SRC.index("function Invoke-FirmwareDeviceLinkDeleteStep {")
-        body = SRC[i:i + 500]
-        self.assertIn("status = 'blocked'; detail = 'executor-not-implemented-amendment-004'", body)
-        self.assertNotIn("SetFirmwareEnvironmentVariable", body)
+        body = SRC[i:SRC.index("\nfunction ", i + 1)]
+        self.assertNotIn("executor-not-implemented-amendment-004", SRC)
+        order = [
+            "elevation-required",
+            "target-not-in-allow-list:",
+            "Enable-NvramPrivilege",
+            "Test-PayloadFirmwareUefi",
+            "Test-TargetMdmEnrollmentAbsent",
+            "unreadable-before-write:",
+            "authenticated-append-or-time-attribute:",
+            "Initialize-FirmwareWriteApi",
+            "SetFirmwareEnvironmentVariableEx($p.Name",
+            "read-back-not-absent:",
+        ]
+        pos = [body.index(x) for x in order]
+        self.assertEqual(pos, sorted(pos), "refusals must precede the first write, read-back last")
+        self.assertIn("finally { Disable-NvramPrivilege }", body)
+        self.assertIn("$attrs = [uint32]([uint32]$p.Attributes -band [uint32]0x7)", body)
+        self.assertNotIn("Convert]::ToBase64", body)  # value bytes are never recorded
 
     def test_auto_run_stays_deferred(self):
         self.assertIn("specialize     = 'DeferredBlocked'", SRC)

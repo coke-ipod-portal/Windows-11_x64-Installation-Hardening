@@ -127,7 +127,9 @@ class TestAuditFixes(unittest.TestCase):
         self.assertIn("function Invoke-NvramInventoryStep {", fn)
         self.assertIn("CandidateListOnly", fn)
         self.assertIn("DoNotCollect", fn)
-        self.assertNotIn("SetFirmwareEnvironmentVariableEx(", fn)
+        inv = fn[fn.index("function Invoke-NvramInventoryStep {"):]
+        inv = inv[:inv.find("\nfunction ", 10)] if inv.find("\nfunction ", 10) > 0 else inv
+        self.assertNotIn("SetFirmwareEnvironmentVariableEx(", inv)
         self.assertNotIn("NtEnumerateSystemEnvironmentValuesEx(", fn)
         # Operator-run payload: it never deletes itself or the config the collector needs.
         self.assertNotIn("Invoke-PayloadSelfCleanup", fn)
