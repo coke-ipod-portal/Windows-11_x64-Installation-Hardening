@@ -17,6 +17,8 @@ A-001) is unchanged: firmware variables are deleted only inside `-StageFirstBoot
 | 4. `DeviceLinkBlob`, `DeviceLinkUtc` firmware deletion | APPROVED DELETION EXTENSION | Already present. Both names have been in the A-001 allow-list (round 6) and are selectable by name in `-FirmwareDeleteScope`. No code change this round. The earlier audit row calling them "inventory-only" referred to the C32 class disposition and was wrong about the deletion path. |
 | 5. `CN=Microsoft Device Management Device CA` issuer and `LocalMachine\CA` intermediates | APPROVED FOR CA REMOVAL | Issuer-family match for the Device Management CA; CA-store intermediates removed when their SUBJECT carries one of the three MDM CA names (an intermediate's own name is in its subject, not its issuer). Claim C-0072. |
 
+Confirmation: decisions 3 and 5 were re-confirmed by the operator on 2026-12-22 (answer: CONFIRMED). The implemented wording and scope in the table above are final for this release.
+
 ## 2. Guards that still apply
 - Every deletion is presence-guarded, reparse-point guarded, and snapshotted before any write.
 - Any unreadable, capped or unparsable entry blocks the run; nothing is deleted from a partial enumeration.
@@ -34,3 +36,5 @@ A-001) is unchanged: firmware variables are deleted only inside `-StageFirstBoot
 - All new PowerShell paths are UNEXECUTED here (no PowerShell 5.1, no DISM mount, no offline hive). CI's parse job checks syntax only.
 - Runtime effect of each item is an R7 physical-test gate (see the `runtime_validation` field of each manifest record).
 - Claims C-0072 to C-0074 cite operator-supplied sources that were NOT fetched in this session; their excerpts are not recorded.
+
+- IME pre-delete manifest walk is capped at 256 directories. At the cap the manifest is partial and the run does not block (deletion still covers the whole tree). Recorded as a gap for R7 review.

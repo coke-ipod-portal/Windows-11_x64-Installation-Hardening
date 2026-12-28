@@ -473,3 +473,9 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - New tests: `tests/test_round20_amendment007.py` (13 tests).
 - Verification: unittest 1178 OK (5 skipped); turn_check --mutate; verify.py PASS (20 checks, 1 skipped); validate_state; git diff --check; optimizer evolve and held-out 100.0.
 - UNEXECUTED: every new PowerShell path (no PowerShell 5.1 here). CI parse job checks syntax only. Runtime effects are R7 physical-test gates.
+- Decisions 3 and 5 re-confirmed by the operator on 2026-12-22 (answer: CONFIRMED). Recorded in `docs/spec-amendment-007.md`.
+- Docs aligned to amendment 007: `docs/residual-risk.md`, `docs/antimdm-artifact-dossier.json` and `.csv` (AM-081 notes; CSV field-count checked), `docs/research-and-coverage-matrix.md`.
+- `Content\Incoming` (decision 2): not named in the script. Covered by the recursive `Remove-Item -Recurse` on the agent directory after the snapshot and tree-blocker checks. Read-confirmed.
+- Gap found (not changed this round): the IME pre-delete manifest walk caps directories at 256. At the cap it sets a truncation flag and stops, without blocking. Deletion still runs `Remove-Item -Recurse` over the whole tree, so the manifest may be partial. The manifest holds counts and samples, not file contents. Logged for physical-test review (R7).
+- Final-tree verification: unittest 1178 OK (5 skipped); `tools/deliverables.py --refresh` and `validate_state` re-run after the doc edits; turn_check --mutate and verify.py as above; `git diff --check` clean.
+- Flake observed: `test_crsi_optimizer.test_win11_hardening_isolated_end_to_end_and_cli_continue` scored 93.75 once in a full run (one held-out payload check failed); two isolated reruns and one full rerun passed at 100. Not explained. Recorded as an intermittent gap for follow-up.

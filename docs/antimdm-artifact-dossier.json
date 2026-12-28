@@ -1546,7 +1546,7 @@
       "date": "2026-12-17",
       "build_scope": "offline machine (SOFTWARE hive)",
       "status": "implemented",
-      "notes": "Community-reverse-engineered AutopilotSettings/PolicyCache surfaces are research negatives - never deleted; IsAutopilotDisabled retained by construction."
+      "notes": "Amendment 007 (2026-12-22): AutopilotSettings, AutopilotPolicyCache and AutopilotPolicy key subtrees are removed under -RemoveAutopilotProfileResidue (snapshot, delete, readback; claim C-0073). IsAutopilotDisabled retained by construction."
     },
     {
       "id": "AM-082",

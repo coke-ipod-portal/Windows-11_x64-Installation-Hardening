@@ -63,13 +63,13 @@
     },
     {
       "path": "docs/research-and-coverage-matrix.md",
-      "bytes": 69377,
-      "sha256": "cdb88eb1abf0d6aba9ed1725df96add20f0ad83c46e2e6e5c28584c3d058a27e"
+      "bytes": 69551,
+      "sha256": "6d2bf6f8f4fd16b0b0b69518cf96bafff1d9af35ab6455261ce9333321fe09b2"
     },
     {
       "path": "docs/residual-risk.md",
-      "bytes": 29637,
-      "sha256": "ff65847860c1fd6e6a785132b7afd897b1071ea03c11db569103b50acf78646f"
+      "bytes": 29703,
+      "sha256": "a81ed4cc1a5fa903750cf8de54d9a2b14d2e74dbb3b81361251b72e06c9b802b"
     },
     {
       "path": "docs/ws2-artifact-matrix.md",

@@ -305,10 +305,11 @@ the runbook, and the research matrix. It does not certify production readiness.
   cleared on a booted image is an R7 gate (the script itself never runs `dsregcmd`).
 - **Autopilot profile residue removal (`-RemoveAutopilotProfileResidue`, dossier `AM-081`).**
   Default off; values-only delete of exactly the five documented names; the key and
-  `IsAutopilotDisabled` are retained by construction. Residual risk: community-reverse-engineered
-  `AutopilotSettings`/`PolicyCache` surfaces are never deleted (no primary-source writer
-  documentation - research negative), so residual assignment material outside the documented
-  value list can persist (inventory-only); Autopilot registration/assignment itself is
+  `IsAutopilotDisabled` are retained by construction. Under amendment 007 (operator-approved
+  2026-12-22) the `AutopilotSettings`, `AutopilotPolicyCache` and `AutopilotPolicy` key
+  subtrees are also removed, with a value-level snapshot and readback (claim C-0073). Residual
+  risk: assignment material stored outside these subtrees, and outside the documented value
+  list, can persist; Autopilot registration/assignment itself is
   unchanged by design (Tier C). Runtime confirmation on a booted image is an R7 gate.
 - **Intune Management Extension removal (`-RemoveIntuneManagementExtension`, dossier `AM-082`).**
   Default off; per-target presence guards with a component reparse-point walk; the
