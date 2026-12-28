@@ -4,7 +4,7 @@
   "implementation_identity": {
     "file": "WIM-Servicer-2.0.0.ps1",
     "version": "2.0.0",
-    "sha256": "99F77DA6FA4833093CB81D82431B12E03473942EF077C67D20A216DCABD9E5E4"
+    "sha256": "DA24E099270CE0994EA6EBE56550E3132A82EBFCB514FF2742353EED04571090"
   },
   "environment_identity": "ENV-LINUX-PY311-2026-12-20",
   "target_identity": "Windows-11-x64-IoT-LTSC-2024-assumption-uninspected",
@@ -477,7 +477,7 @@
       "ExpectedCondition": "All applicable automatable engineering in the governing prompt is implemented and verified",
       "ObservedCondition": "Implemented: schemas, servicing journal, 36-class sweep with conflicting-evidence records, WS2 approval chain (offline working copy only; one commit per reviewed plan), snapshot comparison with reappearance and coverage changes, per-variable recovery records, offline image metadata, delivery records. Not complete: 18 of 93 fixture families have no test and 14 only a partial one; 11 of 20 DELIVER-01 records are partial; two optimizer evolve checks fail",
       "Outcome": "FAIL",
-      "ArtifactIdentity": "99F77DA6FA4833093CB81D82431B12E03473942EF077C67D20A216DCABD9E5E4",
+      "ArtifactIdentity": "DA24E099270CE0994EA6EBE56550E3132A82EBFCB514FF2742353EED04571090",
       "VerifierIdentity": "engineering-agent-review",
       "EvidenceReferences": [
         "tests/FIXTURES.md",
@@ -502,7 +502,7 @@
       "ExpectedCondition": "Real WIM, VM, UEFI hardware, and lab-tenant lifecycle evidence",
       "ObservedCondition": "Not executed in Linux sandbox/CI",
       "Outcome": "UNEXECUTED",
-      "ArtifactIdentity": "99F77DA6FA4833093CB81D82431B12E03473942EF077C67D20A216DCABD9E5E4",
+      "ArtifactIdentity": "DA24E099270CE0994EA6EBE56550E3132A82EBFCB514FF2742353EED04571090",
       "VerifierIdentity": "human-operator",
       "EvidenceReferences": [
         "docs/CHECKLIST.md"

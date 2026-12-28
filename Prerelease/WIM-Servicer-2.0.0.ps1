@@ -243,7 +243,7 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Omit the Store automatic app-update restriction; existing policy is not cleared.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipStoreAutoUpdate,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to catalogue rows whose exact value has no primary-source mapping; excluded rows remain blocked.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to the off-by-default catalogue rows labelled VERIFIED-LOCAL (local observation; no primary-source label on the row). Rows excluded by policy remain blocked.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableUnsourcedCatalogueRows,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to Store AutoDownload=2; this may prevent Store app security updates.', ParameterSetName = 'OfflineImage')]

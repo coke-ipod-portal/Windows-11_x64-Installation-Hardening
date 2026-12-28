@@ -348,7 +348,7 @@ Positional: `-ImageFile` (position 0), `-Index` (position 1).
 | `-EnableWorkplacePageHide` | switch | Opt in to writing `hide:ms-settings:workplace` into the machine `SettingsPageVisibility` policy, and only when no such value exists yet. Existing content is never merged or overwritten; a conflict is recorded instead. UI-only page hide, `SOURCED-THIRD-PARTY` (C-0023). |
 | `-EgressBlockListPath <path>` | string, none | JSON list of outbound egress block rules (bare IPv4/IPv6 targets plus a required `evidence` field per rule). Absent means zero firewall writes. Each accepted rule becomes one run-tagged `v2.30` outbound `Block` value under `FirewallPolicy\FirewallRules`, written only with `-EvidenceManifestPath` or `-LogPath` set so the pre-write snapshot has somewhere to land. BFE parsing stays an R7 check (C-0022). Also accepted on the `OfflineRemediation` set. |
 | `-EnableUnverifiedWpbtValue` | switch | Opt in to writing the `UNVERIFIED` `DisableWpbtExecution` DWORD. Presence does not prove WPBT suppression. The value is not in the catalogue file; it gets written only when this switch is supplied. |
-| `-EnableUnsourcedCatalogueRows` | switch | Opt in to catalogue rows whose exact value has no primary-source mapping. Excluded rows remain blocked. |
+| `-EnableUnsourcedCatalogueRows` | switch | Opt in to the off-by-default rows labelled `VERIFIED-LOCAL` (local observation, no primary-source label on the row). Rows excluded by policy remain blocked. |
 | `-EnableStoreAutoUpdateRestriction` | switch | Opt in to Store `AutoDownload=2`. May prevent Store app security updates. |
 | `-EnableNetworkProtection` | switch | Opt in to Defender Network Protection block mode (`EnableNetworkProtection=1`). May block legitimate destinations; requires Defender active with real-time protection. Default off; `-SkipHardening` still omits it. |
 | `-EnableBlockNtlm` | switch | Opt in to `BlockNTLM=1` (`W1-0095`, category `Compatibility`). **Default off** since the repository review: blocks NTLM on the workstation; confirm nothing you need still uses NTLM. |
@@ -523,7 +523,7 @@ Get-Help .\WIM-Servicer-2.0.0.ps1 -Detailed
 .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnverifiedWpbtValue
 # Opt in to the UNVERIFIED autoWorkplaceJoin row (W1-0157):
 .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnverifiedWorkplaceJoinValue
-# Opt in to rows with no primary-source mapping (excluded rows remain blocked):
+# Opt in to the off-by-default VERIFIED-LOCAL rows (policy-excluded rows remain blocked):
 .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableUnsourcedCatalogueRows
 # Opt in to Store AutoDownload=2 (may prevent Store app security updates):
 .\WIM-Servicer-2.0.0.ps1 -ImageFile C:\images\install.wim -Index 1 -WorkingCopyPath C:\work\serviced.wim -Backup -EnableStoreAutoUpdateRestriction

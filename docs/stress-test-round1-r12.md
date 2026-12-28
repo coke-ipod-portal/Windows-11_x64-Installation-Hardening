@@ -326,3 +326,9 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - `test_log_path_remains_shared_by_design` (tautological) now asserts that `LogPath` has at least one `[Parameter]` attribute and that none carries `ParameterSetName`. Source contract.
 - New `tests/test_round2_harness_negative_control.py`: the product refusal text and the harness fragment `'always creates the .bak backup'` match, and the harness drives `-KitchenSink -Backup:$false` with `-WhatIf`. Harness runtime remains CI-only (UNEXECUTED locally).
 - Gate: see commit. README 1123.
+
+## Round 2 status: -EnableUnsourcedCatalogueRows help wording (no behaviour change)
+
+- The gate (`Get-...` catalogue selection, L5253) enables `off`+`VERIFIED-LOCAL` rows only when the switch is set. The behaviour is unchanged.
+- The HelpMessage and README row said "no primary-source mapping". The spec defines `VERIFIED-LOCAL` as direct local execution or observation (spec L5961), not as the absence of a source. The wording now names the label. Closes the open wording mismatch.
+- No test pins the old wording (checked by search).
