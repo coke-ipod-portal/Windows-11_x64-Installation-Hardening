@@ -434,3 +434,10 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Checked `FileStream.Flush($true)` (four call sites): Microsoft Learn lists `Flush(Boolean)` under the `netframework-4.8` overloads. Windows 11 ships .NET Framework 4.8.1, which PowerShell 5.1 uses. Not a defect; not changed.
 - Non-finding noted for the record: tool output in this environment is JSON-escaped, so backslash counts read from display output are unreliable. Count with code.
 - UNEXECUTED: any registry read or write on Windows.
+
+## Round 10: WS2 output-path safety, drive-root image (round 1, continued)
+
+- Defect: `Assert-NotMountedImagePath` broke out of its ancestor loop at the drive root before testing it. An output path directly under a non-system drive root whose root holds `Windows\System32` (an image mounted at a drive root) was not refused. The loop's comment says the root check must not be evadable.
+- Fix: test the root for `Windows\System32` too. Exempt only the live system drive (`GetFolderPath('Windows')` root). Refusal of paths under the live drive is unchanged, so the default output locations on the system drive keep working.
+- Pin: `tests/test_round17_mount_root.py`. No existing test pinned the old behaviour.
+- UNEXECUTED: the runtime path check on Windows, and a real drive-root image mount.

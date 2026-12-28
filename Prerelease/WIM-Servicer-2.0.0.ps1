@@ -5974,10 +5974,13 @@ function Assert-NotMountedImagePath {
     # must not evade the root check. Refusing paths under a live Windows root is conservative.
     $cursor = if (Test-Path -LiteralPath $full -PathType Container) { $full } else { Split-Path -Parent $full }
     $pathRoot = [System.IO.Path]::GetPathRoot($full)
+    # The live system drive is not an image, so its root is exempt. Any other root that holds
+    # Windows\System32 (an image mounted at a drive root) is refused, including a path directly under it.
+    $liveRoot = [System.IO.Path]::GetPathRoot([Environment]::GetFolderPath('Windows'))
     while (-not [string]::IsNullOrWhiteSpace($cursor)) {
-        if ([string]::Equals($cursor, $pathRoot, [System.StringComparison]::OrdinalIgnoreCase) -and -not [string]::Equals($full, $pathRoot, [System.StringComparison]::OrdinalIgnoreCase)) { break }
         if (Test-Path -LiteralPath (Join-Path $cursor 'Windows\System32') -ErrorAction SilentlyContinue) {
-            throw "WS2 refuses to operate on a path that looks like a mounted Windows image: $full"
+            $isLiveSystemRoot = [string]::Equals($cursor, $pathRoot, [System.StringComparison]::OrdinalIgnoreCase) -and [string]::Equals($pathRoot, $liveRoot, [System.StringComparison]::OrdinalIgnoreCase)
+            if (-not $isLiveSystemRoot) { throw "WS2 refuses to operate on a path that looks like a mounted Windows image: $full" }
         }
         $parent = Split-Path -Parent $cursor
         if ([string]::Equals($parent, $cursor, [System.StringComparison]::OrdinalIgnoreCase)) { break }
