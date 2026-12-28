@@ -306,3 +306,14 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
   - Fixing it means adding a new top-level opt-in and a target list. That adds outbound TCP connections from the device at first boot, so it is a policy decision. Options: (a) add `-AllowNetworkVerify` and `-NetworkVerifyTarget` to the servicer with explicit per-target evidence; (b) remove the feature and record it as not implemented. Needs an operator decision.
 - Gate for this entry: no code change, no re-pin needed.
 - Still open: the network-verify decision, round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: network verify removed (F-R2-15, operator decision option b)
+
+- **Decision (operator):** drop the network-verify feature and record it as not implemented.
+- **Spec deviation (recorded):** the merged spec (L3165) requires an "Explicit `-AllowNetworkVerify` opt-in". The operator chose removal instead, so no outbound connection exists in the first-boot payload. The spec is not edited; this entry is the deviation record.
+- **Removed:** the `-AllowNetworkVerify` and `-NetworkVerifyTargets` parameters, the `Invoke-NetworkVerifyStep` function, its dispatch case, the child argument, the target block, the `network_verify_targets` key, the `network_verify` header key, and the `network_verify` step (the payload now has four steps). `catalog/actions.json` (SharedHelpers), the optimizer required-token list, and the README wording updated.
+- **Pinned:** `tests/test_round2_network_verify_removed.py`. Older pins (`test_first_boot_payload.py`, `test_function_coverage_and_edges.py`, `test_quicknote_coverage.py`, `FirstBootPayload.Tests.ps1`) updated to match.
+- Brace balance of the `.ps1`: 28 opens and 28 closes removed; diff limited to the intended lines.
+- Gate: see the commit message and the gate run record. UNEXECUTED: PowerShell 5.1 and Pester runtime for this change.
+- Still open: round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+- Template baseline: `tests/test_round11_firmware_scope.py` pins the payload template after reverting the approved G-FNF-1 and amendment-003 edits. F-R2-15 is a third approved edit, so the baseline moved to `c33facb3…` (post-F-R2-15). The original pre-G-FNF-1 hash (`6501043…`) is kept as history; equivalence to it is not re-proven (UNEXECUTED gap).

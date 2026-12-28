@@ -104,9 +104,6 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
             "Disable-NvramPrivilege",
             # graceful event-log fallback
             "New-EventLog",
-            # no network by default; opt-in and failure-tolerant
-            "network-verify-not-opted-in",
-            "no-targets-configured",
             # JSONL + transcript evidence with run id/version/self-hash
             "events.jsonl",
             "transcript.log",
@@ -236,7 +233,7 @@ class TestFirstBootPayloadContracts(unittest.TestCase):
         # Behaviour is exercised by tests/FirstBootPayload.Tests.ps1.
         for marker in ("Get-PayloadIdentity", "Get-PayloadTextHash", "Test-StateMarkerCurrent",
                        "Enter-PayloadRunLock", "self_hash      =", "config_sha256  =", "nvram_mode     =",
-                       "network_verify =", "machine_sha256 =", "Global\\WimServicerAssessment",
+                       "machine_sha256 =", "Global\\WimServicerAssessment",
                        "Write-StateMarker -Status 'in_progress'", "completed_with_blocked"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.template)

@@ -298,7 +298,7 @@ class QuickNoteConflictSkipTests(unittest.TestCase):
     def test_payload_step_set_unchanged_by_quicknote_pass(self):
         # Config emission lives in the servicer, not the template: the five-step
         # set stands and no device_leave step was appended.
-        self.assertEqual(self.src.count("[ordered]@{ id = 'network_verify'; type = 'network_verify' }"), 1)
+        self.assertNotIn("id = 'network_verify'", self.src)
         self.assertNotIn("id = 'device_leave'", self.src)
         self.assertNotIn("Invoke-DeviceLeaveStep", self.src)
 

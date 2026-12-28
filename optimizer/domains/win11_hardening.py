@@ -960,7 +960,6 @@ def _check_payload_hard_invariants(harness_dir: Path) -> TaskResult:
         "SeSystemEnvironmentPrivilege",
         "EvidenceSnapshotOnly",
         "DoNotCollect",
-        "AllowNetworkVerify",
         "ERROR_ENVVAR_NOT_FOUND",
     )
     missing = [tok for tok in required if tok not in payload]

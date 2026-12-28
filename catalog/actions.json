@@ -356,8 +356,7 @@
       "OfflineMechanism": "n/a",
       "RuntimeMechanism": "Operator-run Verify-AfterSetup.cmd, evaluated by -VerificationEvidencePath; optional WimServicer-FirstBoot.ps1 where policy permits",
       "SharedHelpers": [
-        "Invoke-PolicyVerifyStep",
-        "Invoke-NetworkVerifyStep"
+        "Invoke-PolicyVerifyStep"
       ],
       "InputArtifacts": [
         "Staged payload+config"

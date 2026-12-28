@@ -10285,8 +10285,6 @@ function New-WimServicerFirstBootPayload {
 
         [object[]] $VerifyValues = @(),
 
-        [string[]] $NetworkVerifyTargets = @(),
-
         [ValidateRange(60, 7200)]
         [int] $BudgetSeconds = 900,
 
@@ -10330,7 +10328,6 @@ param(
     [string] $RunId = '',
     [string] $Config = '',
     [switch] $Audit,
-    [switch] $AllowNetworkVerify,
     [ValidateSet('Off', 'Inventory', 'RecoveryAssessment', 'Compare', 'VerifyLifecycle')]
     [string] $NvramMode = 'Off',
     [string] $BaselineObservation = '',
@@ -10492,7 +10489,6 @@ function Get-PayloadIdentity {
         self_hash      = [string]$script:SelfHash
         config_sha256  = $configSha
         nvram_mode     = [string]$script:NvramModeEffective
-        network_verify = [string][bool]$AllowNetworkVerify
         machine_sha256 = $machineSha
     }
 }
@@ -11346,52 +11342,6 @@ function Invoke-PolicyVerifyStep {
     return [ordered]@{ status = $status; detail = ('verified=' + ($values.Count - $mismatch) + '; mismatched=' + $mismatch); data = @{ values = $results } }
 }
 
-function Invoke-NetworkVerifyStep {
-    # Opt-in and failure-tolerant: no default targets, no dependency, never gates the run.
-    if (-not $AllowNetworkVerify) { return [ordered]@{ status = 'skipped'; detail = 'network-verify-not-opted-in' } }
-    $targets = @()
-    if ($null -ne $script:ConfigObject -and $script:ConfigObject.PSObject.Properties['network_verify_targets']) {
-        $targets = @($script:ConfigObject.network_verify_targets)
-    }
-    $targets = @($targets | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
-    if ($targets.Count -eq 0) { return [ordered]@{ status = 'skipped'; detail = 'no-targets-configured' } }
-    $results = @()
-    foreach ($target in $targets) {
-        $text = [string]$target
-        $hostName = $text
-        $port = 443
-        $idx = $text.LastIndexOf(':')
-        $parsed = $false
-        if ($idx -gt 0) {
-            $portCandidate = 0
-            if ([int]::TryParse($text.Substring($idx + 1), [ref]$portCandidate) -and $portCandidate -gt 0 -and $portCandidate -le 65535) {
-                $hostName = $text.Substring(0, $idx)
-                $port = $portCandidate
-                $parsed = $true
-            }
-        }
-        $reachable = $false
-        $note = ''
-        if (-not $parsed) { $note = 'invalid-target-format' }
-        elseif ([string]::IsNullOrWhiteSpace($hostName)) { $note = 'invalid-host' }
-        else {
-            $client = New-Object System.Net.Sockets.TcpClient
-            try {
-                $async = $client.BeginConnect($hostName, $port, $null, $null)
-                $done = $async.AsyncWaitHandle.WaitOne(3000, $false)
-                if ($done -and $client.Connected) { $reachable = $true }
-                else { $note = 'connect-timeout-or-refused' }
-                try { $client.EndConnect($async) } catch { }
-            }
-            catch { $note = 'connect-error' }
-            finally { $client.Close() }
-        }
-        $results += [ordered]@{ target = $text; reachable = $reachable; note = $note }
-    }
-    # Failure-tolerant: per-target reachability is reported, the step itself succeeds.
-    return [ordered]@{ status = 'ok'; detail = ('targets=' + $results.Count); data = @{ results = $results } }
-}
-
 
 function Load-PayloadConfig {
     if ([string]::IsNullOrEmpty($Config)) { throw 'Config path is required.' }
@@ -11432,7 +11382,6 @@ function Invoke-ChildStep {
         'nvram_recovery_assessment' { $result = Invoke-NvramRecoveryAssessmentStep; break }
         'bcdedit_enum' { $result = Invoke-BcdEditEnumStep; break }
         'verify_policy' { $result = Invoke-PolicyVerifyStep; break }
-        'network_verify' { $result = Invoke-NetworkVerifyStep; break }
         default { $result = [ordered]@{ status = 'blocked'; detail = ('unknown-step:' + $Step) }; break }
     }
     $line = [ordered]@{
@@ -11493,7 +11442,6 @@ function Invoke-StepChildProcess {
         '-ObservationEpoch', $ObservationEpoch
     )
     if ($script:AuditMode) { $argList += '-Audit' }
-    if ($AllowNetworkVerify) { $argList += '-AllowNetworkVerify' }
     $timeoutMs = $script:StepTimeoutSeconds * 1000
     $attempt = 0
     $lastOutcome = $null
@@ -11698,11 +11646,6 @@ exit 0
 
     $verifyRows = @(ConvertTo-VerificationRows -Values $VerifyValues)
     $collectionKeys = @(Get-VerificationCollectionKeys -Rows $verifyRows)
-    $targets = @()
-    foreach ($t in @($NetworkVerifyTargets)) {
-        if (-not [string]::IsNullOrWhiteSpace([string]$t)) { $targets += [string]$t }
-    }
-
     $fwCatFile = Join-Path $PSScriptRoot 'catalog\firmware.json'
     $fwCatSha = ''
     if (Test-Path -LiteralPath $fwCatFile -PathType Leaf) {
@@ -11725,13 +11668,11 @@ exit 0
         step_timeout_seconds      = $StepTimeoutSeconds
         verify_values             = @($verifyRows)
         collection_keys           = @($collectionKeys)
-        network_verify_targets    = @($targets)
         steps                     = @(
             [ordered]@{ id = 'nvram_inventory'; type = 'nvram_inventory' },
             [ordered]@{ id = 'nvram_recovery_assessment'; type = 'nvram_recovery_assessment' },
             [ordered]@{ id = 'bcdedit_enum'; type = 'bcdedit_enum' },
-            [ordered]@{ id = 'verify_policy'; type = 'verify_policy' },
-            [ordered]@{ id = 'network_verify'; type = 'network_verify' }
+            [ordered]@{ id = 'verify_policy'; type = 'verify_policy' }
         )
         auto_run                  = [ordered]@{
             specialize     = 'DeferredBlocked'
