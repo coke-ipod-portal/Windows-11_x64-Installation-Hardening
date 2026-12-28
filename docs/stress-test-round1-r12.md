@@ -185,3 +185,13 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gate: 1106 tests run, 5 skipped, OK. `verify.py` PASS. README count 1106. Prerelease copy re-synced. `state/` identities re-pinned.
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-09, F-R2-10 and all other changes this round. CI `parse` is the only PowerShell evidence.
 - Still open: the rest of the switch matrix (the `Skip*` family and the catalogue-gated opt-ins were not traced combination by combination), round-2 review of the global helpers beyond L12212, round 1 end-to-end, the `dbDefault` namespace note (needs a UEFI 2.10 primary-source check), and the prerelease.
+
+## Round 2 status: switch-combination pass, third increment
+
+- Head `a684133` on CI: all seven jobs success (run `52197218700`).
+- **Operator decision recorded:** `-KitchenSink` always forces the `.bak` backup, including with `-Discard`. No change to the discard path itself.
+- **F-R2-11 (fixed):** the KitchenSink expansion honoured an explicit `-Backup:$false` silently, while its banner still claimed the backup. It now refuses that combination before any action and forces `Backup` unconditionally. Pinned by `tests/test_round2_kitchensink_backup.py`. `tests/test_kitchen_sink.py` updated: `Backup` is the one documented exception to the presence-guard rule.
+- **Traced, no defect:** `-KitchenSink` never sets or overrides any `-Skip*` switch (the documented exclusion). The KitchenSink-expanded `EnableUnverified*` switches are documented as intentional opt-ins that keep their UNVERIFIED labels.
+- Gate: 1108 tests run, 5 skipped, OK. `verify.py` PASS. README count 1108. Prerelease copy re-synced. `state/` identities re-pinned.
+- UNEXECUTED / Blocked: the PowerShell 5.1 runtime for F-R2-11 and every other change this round.
+- Still open: the `Skip*` family outside KitchenSink, the catalogue-gated opt-ins beyond the switches traced so far, round-2 review of helpers beyond L12212, round 1 end-to-end, the `dbDefault` namespace note, the second full round of section-by-section review, and the prerelease.

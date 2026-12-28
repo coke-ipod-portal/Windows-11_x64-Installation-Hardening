@@ -12239,7 +12239,10 @@ try {
     # A-001: set only when -KitchenSink is the reason the delete component is armed (no explicit switch).
     $script:FirmwareDeleteFromKitchenSink = $false
     if ($KitchenSink) {
-        if (-not $PSBoundParameters.ContainsKey('Backup')) { $Backup = $true }
+        # Round 2 (F-R2-11, operator decision): -KitchenSink always forces the backup, including with
+        # -Discard. An explicit -Backup:$false would contradict that, so it is refused rather than honoured silently.
+        if ($PSBoundParameters.ContainsKey('Backup') -and -not $Backup) { throw 'Refused: -KitchenSink always creates the .bak backup; remove -Backup:$false or drop -KitchenSink. Nothing was changed.' }
+        $Backup = $true
         $script:FirmwareDeleteFromKitchenSink = (-not $PSBoundParameters.ContainsKey('DeleteDeviceLinkFirmware'))
         if (-not $PSBoundParameters.ContainsKey('DeleteDeviceLinkFirmware')) { $DeleteDeviceLinkFirmware = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableWorkplacePageHide')) { $EnableWorkplacePageHide = $true }
