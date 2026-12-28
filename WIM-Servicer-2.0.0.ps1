@@ -333,7 +333,6 @@ param(
     [int] $DeferQualityDays = 0,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional feature-update pin, e.g. 24H2.', ParameterSetName = 'OfflineImage')]
-    [ValidateScript({ [string]::IsNullOrEmpty($_) -or $_ -match '^\d{2}H[12]$' })]
     [string] $TargetReleaseVersionInfo,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional log file path.')]

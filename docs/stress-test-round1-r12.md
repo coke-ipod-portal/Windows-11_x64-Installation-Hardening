@@ -332,3 +332,14 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - The gate (`Get-...` catalogue selection, L5253) enables `off`+`VERIFIED-LOCAL` rows only when the switch is set. The behaviour is unchanged.
 - The HelpMessage and README row said "no primary-source mapping". The spec defines `VERIFIED-LOCAL` as direct local execution or observation (spec L5961), not as the absence of a source. The wording now names the label. Closes the open wording mismatch.
 - No test pins the old wording (checked by search).
+
+## Round 2 status: operator decisions applied; firmware scope review (no firmware code changed)
+
+- **Operator decision: `-TargetReleaseVersionInfo` format check removed.** The `ValidateScript('^\d{2}H[12]$')` attribute is gone. The value is written as given when non-empty. Pinned by `tests/test_round2_target_release_no_format_check.py`. README row updated.
+- **Operator decision: `-KitchenSink` disables WinRM (`Start=4`) — intended.** Pinned by `tests/test_round2_operator_decisions.py`.
+- **Firmware and Autopilot scope review (`docs/nvram-autopilot-scope-review.md`):**
+  - Premise correction: `-StageFirstBootPayload` does not delete firmware. The staged payload is read-only. Deletion is the separate, authority-gated `-DeleteDeviceLinkFirmware` component on the commit path.
+  - Primary source (Microsoft Learn remove-association page) lists four Device Link variables. All four are in the allow-list.
+  - `DeviceLinkBlob` and `DeviceLinkUtc` are on the deletable allow-list with only third-party support. Recommended: observation-only until a primary source is found. Operator decision open.
+  - A holistic rewrite that adds deletion to first-boot staging conflicts with SAFE-03. It needs an operator-approved spec amendment first. Not implemented in this increment.
+- UNEXECUTED: all firmware observation and deletion. No firmware was read or written here.
