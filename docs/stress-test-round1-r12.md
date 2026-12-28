@@ -273,3 +273,15 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gate: 1112 tests run, 5 skipped, OK expected after repin; `verify.py` PASS expected. Identities re-pinned.
 - UNEXECUTED: PowerShell 5.1 runtime for this change.
 - Still open: the WS1 evidence switches, the certificate-inventory skip, round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: decision recorded; switch matrix group 4 (WS1 evidence and report paths)
+
+- **Operator decision (recorded):** `-RiskGateOverrideReason` stays free text. No category list will be introduced. The recorded field name `override_reason_category` still overstates its content; a rename would change the emitted schema, so it is left for a later schema round rather than changed here.
+- CI for `78ef0fc` (run `52231147257`): all seven jobs success.
+- Group traced: `-EvidenceManifestPath`, `-LogPath`, `-VerificationReportPath`, `-ComparisonReportPath`.
+  - The WhatIf preview returns at L12573, before the log and manifest reservation (L12645+). `-WhatIf` writes nothing.
+  - The manifest path is refused if it equals the image, its backup, the working copy, or the log file. It is reserved with `CreateNew` at start and written at the end. A later failure leaves the empty reservation in place, which is documented as a reservation.
+  - Report writers (`Write-NewReportFile`) are create-new only and skipped under WhatIf.
+- Minor, not changed: a manifest path that is an existing directory is reported as "already exists" rather than "is a directory", because `Test-Path` is true for both. The refusal is still correct.
+- No defect found in this group. Traced by reading code; no PowerShell execution here.
+- Still open: the certificate-inventory skip (`-SkipCertificateInventory`), round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
