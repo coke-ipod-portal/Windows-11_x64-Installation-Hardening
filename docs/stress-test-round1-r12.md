@@ -202,3 +202,9 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Fix: the opt-out preview now keeps only `-EnableUnverifiedWpbtValue:$false` and expects `backup=True`. Added a negative control that an explicit `-Backup:$false` with `-KitchenSink` is refused with the expected message. Both are UNEXECUTED here; the next CI `parse` run is the evidence.
 - Lesson recorded: a behaviour change to a switch needs its harness and preview assertions updated in the same commit, not only the source-contract pins.
 - Checkout drifted again to `346a53a` (172 changed paths). Backed up to `/tmp/s/worktree_backup_*.tar`, then reset to `origin/arena/379b926c-windows-11-x64-installation-ha`.
+
+## Round 2 status: CI green on the harness fix; dead-switch check
+
+- CI for `8d89064` (run `52218877739`): all seven jobs success. The `parse` job runs `tests/preview-powershell51.ps1` on Windows PowerShell 5.1, so the corrected KitchenSink opt-out preview and the `-Backup:$false` negative control executed there. This is the first real PS 5.1 evidence for F-R2-11.
+- Static check: all 83 top-level parameters are read in the script body. No declared-but-unread switch exists. Checked with a regex over the param block, so it does not prove each read is correct.
+- Still open: the second full section-by-section round, round 1 end-to-end, the switch matrix beyond the traced groups, the `dbDefault` namespace note (needs UEFI 2.10 primary source), and the prerelease.
