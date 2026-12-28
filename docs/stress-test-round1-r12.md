@@ -294,3 +294,15 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gate: 1114 tests run, 5 skipped, OK. `verify.py` PASS. README count 1114. Identities re-pinned. Prerelease copy re-synced.
 - UNEXECUTED: PowerShell 5.1 runtime for F-R2-14.
 - Still open: round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease. The switch matrix has covered WS2 phases, authorizations, evidence paths and the certificate skip; the WS1 policy, catalogue and anti-MDM groups were traced in earlier increments and are not re-traced here.
+
+## Round 2 status: switch matrix group 6 (network verify) and CI confirmations
+
+- CI confirmed green: `5dd232e` (run `52232705729`) and `a2518eb` (run `52233277872`), all seven jobs each.
+- **FINDING, OPEN DECISION (not changed):** the network-verify step cannot be reached from the product command line.
+  - The spec requires "Explicit `-AllowNetworkVerify` opt-in" (spec L3165).
+  - `-AllowNetworkVerify` and `-NetworkVerifyTargets` exist only on the staged payload (L10288, L10333). The servicer's own parameter block has neither.
+  - The servicer's emit call (L6754–6763) never passes `NetworkVerifyTargets`, so the staged config always records an empty target list.
+  - Result: the step always reports `no-targets-configured`, or `network-verify-not-opted-in` when run without the payload switch. Not silent as a false pass, but the feature cannot be used.
+  - Fixing it means adding a new top-level opt-in and a target list. That adds outbound TCP connections from the device at first boot, so it is a policy decision. Options: (a) add `-AllowNetworkVerify` and `-NetworkVerifyTarget` to the servicer with explicit per-target evidence; (b) remove the feature and record it as not implemented. Needs an operator decision.
+- Gate for this entry: no code change, no re-pin needed.
+- Still open: the network-verify decision, round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
