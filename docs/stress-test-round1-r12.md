@@ -285,3 +285,12 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Minor, not changed: a manifest path that is an existing directory is reported as "already exists" rather than "is a directory", because `Test-Path` is true for both. The refusal is still correct.
 - No defect found in this group. Traced by reading code; no PowerShell execution here.
 - Still open: the certificate-inventory skip (`-SkipCertificateInventory`), round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: switch matrix group 5 (-SkipCertificateInventory)
+
+- CI for `5dd232e`: not yet checked at the time of this entry; check the run before relying on it.
+- **F-R2-14 (fixed):** `-SkipCertificateInventory` set `Certificates` to an empty array with no marker. A reader of the inventory could take that as "no certificates present", which is a false clean result. The inventory now also records `CertificateInventoryStatus` = `not-inspected-operator-skip` or `inspected`. Pinned by `tests/test_round2_certificate_skip_status.py`.
+- Checked and not a defect: the MDM certificate removal path (`-RemoveMdmEnrollmentCertificates`, L14186) scans the hive itself and does not read the inventory, so the skip cannot weaken removal. The class sweep honours the skip per probe (`SkipWithCertificates`, L8006), and the skipped probes are recorded with a reason.
+- Gate: 1114 tests run, 5 skipped, OK. `verify.py` PASS. README count 1114. Identities re-pinned. Prerelease copy re-synced.
+- UNEXECUTED: PowerShell 5.1 runtime for F-R2-14.
+- Still open: round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease. The switch matrix has covered WS2 phases, authorizations, evidence paths and the certificate skip; the WS1 policy, catalogue and anti-MDM groups were traced in earlier increments and are not re-traced here.

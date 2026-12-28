@@ -8466,6 +8466,8 @@ function Invoke-WS2OfflineRemediation {
             Hosts = @(Get-OfflineHostsFileInventory -ImageRoot $ImageRoot)
             LocalPolicyFiles = @(Get-OfflineGroupPolicyFileInventory -ImageRoot $ImageRoot)
             Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
+            # F-R2-14: an empty Certificates array must not read as 'no certificates' when the operator skipped the inventory.
+            CertificateInventoryStatus = if ($SkipCertificateInventory) { 'not-inspected-operator-skip' } else { 'inspected' }
             ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
             ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
             Services = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
