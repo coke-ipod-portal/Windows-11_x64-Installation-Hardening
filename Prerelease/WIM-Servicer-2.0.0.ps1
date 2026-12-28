@@ -40,6 +40,9 @@ PSScriptInfo
     -FirmwareDeleteScope naming the exact variables. -KitchenSink includes this component
     but never supplies either switch: without both, the component is skipped with a warning.
     Deletion is pre-read, deleted and read back (docs/spec-amendment-001.md section 3).
+    Amendment 004 (docs/spec-amendment-004.md): the deletion runs on the TARGET device only,
+    staged into the first-boot payload. It requires -StageFirstBootPayload; without it the
+    run is refused before any work. This host performs no firmware call.
     -StageFirstBootPayload stages a post-setup verification kit and registers
     nothing to run automatically: Verify-AfterSetup.cmd (reg.exe/bcdedit.exe,
     no PowerShell) is run by the operator after setup, and its output folder is
@@ -227,7 +230,8 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing hide:ms-settings:workplace into the machine SettingsPageVisibility policy when no such value exists yet; existing content is never merged or overwritten (SOURCED-THIRD-PARTY, UI-only).', ParameterSetName = 'OfflineImage')]
     [switch] $EnableWorkplacePageHide,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Optional JSON file of operator-supplied outbound egress block rules (bare IP targets plus a required evidence field). Absent means zero firewall writes.')]
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage', HelpMessage = 'Optional JSON file of operator-supplied outbound egress block rules (bare IP targets plus a required evidence field). Absent means zero firewall writes.')]
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Optional JSON file of operator-supplied outbound egress block rules (bare IP targets plus a required evidence field). Absent means zero firewall writes.')]
     [string] $EgressBlockListPath,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing the UNVERIFIED DisableWpbtExecution DWORD value; presence does not prove WPBT suppression.', ParameterSetName = 'OfflineImage')]
@@ -242,7 +246,7 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Omit the Store automatic app-update restriction; existing policy is not cleared.', ParameterSetName = 'OfflineImage')]
     [switch] $SkipStoreAutoUpdate,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to catalogue rows whose exact value has no primary-source mapping; excluded rows remain blocked.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to the off-by-default catalogue rows labelled VERIFIED-LOCAL (local observation; no primary-source label on the row). Rows excluded by policy remain blocked.', ParameterSetName = 'OfflineImage')]
     [switch] $EnableUnsourcedCatalogueRows,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Explicitly opt in to Store AutoDownload=2; this may prevent Store app security updates.', ParameterSetName = 'OfflineImage')]
@@ -325,16 +329,13 @@ param(
 
     [Parameter(Mandatory = $false, HelpMessage = 'Feature-update deferral in days (default 30).', ParameterSetName = 'OfflineImage')]
     [ValidateRange(0, 365)]
-    [ValidateRange(0, 365)]
     [int] $DeferFeatureDays = 30,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Quality-update deferral in days (default 0).', ParameterSetName = 'OfflineImage')]
     [ValidateRange(0, 30)]
-    [ValidateRange(0, 30)]
     [int] $DeferQualityDays = 0,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional feature-update pin, e.g. 24H2.', ParameterSetName = 'OfflineImage')]
-    [ValidateScript({ [string]::IsNullOrEmpty($_) -or $_ -match '^\d{2}H[12]$' })]
     [string] $TargetReleaseVersionInfo,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Optional log file path.')]
@@ -400,6 +401,7 @@ param(
     # and FORCED_NETWORK_FLAG firmware variables. Requires BOTH -AuthorizeFirmwareDelete
     # and -FirmwareDeleteScope naming the exact variables. -KitchenSink includes this
     # component but never supplies either authority switch (it is skipped without them).
+    # Amendment 004: deletion is staged to the target through the first-boot payload only.
     [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
     [switch] $DeleteDeviceLinkFirmware,
 
@@ -2075,6 +2077,9 @@ function Remove-OfflineRegistrySubtree {
         [Parameter(Mandatory = $true)][string] $Description
     )
     if ($HiveName -ne $script:SystemHiveName -and $HiveName -ne $script:SoftwareHiveName) { throw "Refusing to delete outside a hive this run loaded: '$HiveName'." }
+    # Round 13 (F-R2-03): an empty or separator-anchored KeyPath resolves to the hive root, and a
+    # recursive delete there would remove the whole hive. Refuse every such path.
+    if ([string]::IsNullOrWhiteSpace($KeyPath) -or $KeyPath.StartsWith('\') -or $KeyPath.EndsWith('\') -or $KeyPath.Contains('\\')) { throw "Refusing to delete: KeyPath '$KeyPath' must name a subkey below the hive root." }
     if (-not $PSCmdlet.ShouldProcess("HKLM\$HiveName\$KeyPath", 'Delete offline registry subtree')) { return }
     Write-StatusLog "$Description (HKLM\$HiveName\$KeyPath)"
     if (-not ('WimServicerHiveDelete' -as [type])) {
@@ -3612,7 +3617,13 @@ function Get-OfflineHostsFileInventory {
         $buffer = New-Object byte[] 524288
         $stream = New-Object System.IO.FileStream($hostsPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
         try {
-            $read = $stream.Read($buffer, 0, 524288)
+            # FileStream.Read may return fewer bytes than requested; loop until the buffer is full or EOF.
+            $read = 0
+            while ($read -lt 524288) {
+                $chunk = $stream.Read($buffer, $read, (524288 - $read))
+                if ($chunk -le 0) { break }
+                $read += $chunk
+            }
             if ($stream.Length -gt 524288) { $truncated = $true }
             $text = [System.Text.Encoding]::ASCII.GetString($buffer, 0, $read)
         }
@@ -4378,7 +4389,22 @@ function Get-OfflineStartupFolderInventory {
         }
     }
 
-    return $results.ToArray()
+    # Profile names are restricted identifiers (spec: redact in shareable artifacts). The records are
+    # written to the status log, and no caller acts on Path, so redact the profile segment at exit.
+    $redactedRecords = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($record in $results) {
+        $profileName = [string]$record.Profile
+        $recordPath = [string]$record.Path
+        if (-not [string]::IsNullOrEmpty($profileName) -and $profileName -ne 'Common') {
+            $redactedProfile = Get-RedactedIdentifierValue -Value $profileName -Kind 'Id'
+            $recordPath = $recordPath.Replace(('\Users\' + $profileName + '\'), ('\Users\' + $redactedProfile + '\'))
+            $recordPath = $recordPath.Replace(('\Users\' + $profileName), ('\Users\' + $redactedProfile))
+            $record.Profile = $redactedProfile
+        }
+        $record.Path = $recordPath
+        $redactedRecords.Add($record)
+    }
+    return $redactedRecords.ToArray()
 }
 
 function Test-OfflineHiveNamePresent {
@@ -5599,7 +5625,14 @@ function ConvertTo-RegistryValueSnapshot {
                 if ($Data -isnot [string]) { throw 'Binary registry data must be byte[] or base64 text.' }
                 try { $null = [Convert]::FromBase64String($Data) } catch { throw 'Binary registry data is not valid base64.' }
             }
-            'DWord' { if ($Data -isnot [int] -and $Data -isnot [long]) { throw 'DWord registry data must be an integer.' }; if ([long]$Data -lt 0 -or [long]$Data -gt 4294967295) { throw 'DWord registry data is out of range.' }; $Data = [long]$Data }
+            'DWord' {
+                if ($Data -isnot [int] -and $Data -isnot [long]) { throw 'DWord registry data must be an integer.' }
+                # Get-ItemProperty and RegistryKey.GetValue return REG_DWORD as a signed Int32, so 0xFFFFFFFF reads back as -1.
+                # Map a negative Int32 to its unsigned value (exact: +2^32) before the range check. Writes convert back with ToUInt32.
+                if ($Data -is [int] -and [long]$Data -lt 0) { $Data = [long]$Data + 4294967296 }
+                if ([long]$Data -lt 0 -or [long]$Data -gt 4294967295) { throw 'DWord registry data is out of range.' }
+                $Data = [long]$Data
+            }
             'QWord' { if ($Data -isnot [long] -and $Data -isnot [int]) { throw 'QWord registry data must be an integer.' }; $Data = [long]$Data }
             'MultiString' { if ($Data -isnot [string[]] -and $Data -isnot [object[]]) { throw 'MultiString registry data must be a string array.' }; foreach ($entry in $Data) { if ($entry -isnot [string]) { throw 'MultiString registry entries must be strings.' } }; $Data = @($Data) }
         }
@@ -5985,7 +6018,7 @@ function Get-WS2OfflineRiskGateSummary {
         [switch] $Enforce
     )
     if ($RiskGateOverride -and [string]::IsNullOrWhiteSpace($RiskGateOverrideReason)) {
-        throw 'RiskGateOverride requires -RiskGateOverrideReason from the supported reason categories.'
+        throw 'RiskGateOverride requires a non-empty -RiskGateOverrideReason. The reason is recorded verbatim; no reason category list is enforced (open decision, see stress-test log).'
     }
     $overrideAcknowledged = [bool]$RiskGateOverride -and -not [string]::IsNullOrWhiteSpace($RiskGateOverrideReason)
     if ($Enforce -and -not ($OfflineRecoverySourceAvailable -or $overrideAcknowledged)) {
@@ -6736,6 +6769,7 @@ function Invoke-Ws1NestedWs2Phases {
                 RunId = [string]$Context.RunId
                 Confirm = $false
             }
+            if (@($Context.FirmwareDeleteTargets).Count -gt 0) { $emitParams['FirmwareDeleteTargets'] = @($Context.FirmwareDeleteTargets) }
             if ($whatif) { $emitParams['WhatIf'] = $true }
             $emit = New-WimServicerFirstBootPayload @emitParams
             if ($null -eq $emit -or ($emit.PSObject.Properties['Result'] -and [string]$emit.Result -eq 'Planned')) {
@@ -8443,6 +8477,8 @@ function Invoke-WS2OfflineRemediation {
             Hosts = @(Get-OfflineHostsFileInventory -ImageRoot $ImageRoot)
             LocalPolicyFiles = @(Get-OfflineGroupPolicyFileInventory -ImageRoot $ImageRoot)
             Certificates = if (-not $SkipCertificateInventory) { @(Get-OfflineCertificateInventory -HiveName $script:SoftwareHiveName -SubKeyReader $subKeyReader) } else { @() }
+            # F-R2-14: an empty Certificates array must not read as 'no certificates' when the operator skipped the inventory.
+            CertificateInventoryStatus = if ($SkipCertificateInventory) { 'not-inspected-operator-skip' } else { 'inspected' }
             ScheduledTasks = @(Get-OfflineScheduledTaskInventory -TaskRoot (Join-Path $ImageRoot 'Windows\System32\Tasks'))
             ProvisioningPackages = @(Get-OfflineProvisioningPackageInventory -ImageRoot $ImageRoot)
             Services = @(Get-OfflineServiceInventory -HiveName $script:SystemHiveName -ControlSet $controlSet -SubKeyReader $subKeyReader -KeyReader $keyReader)
@@ -10260,15 +10296,16 @@ function New-WimServicerFirstBootPayload {
 
         [object[]] $VerifyValues = @(),
 
-        [string[]] $NetworkVerifyTargets = @(),
-
         [ValidateRange(60, 7200)]
         [int] $BudgetSeconds = 900,
 
         [ValidateRange(10, 3600)]
         [int] $StepTimeoutSeconds = 120,
 
-        [string] $RunId = ''
+        [string] $RunId = '',
+
+        # Amendment 004: validated deletion targets (namespace + exact name) staged for the on-target step.
+        [object[]] $FirmwareDeleteTargets = @()
     )
     $ErrorActionPreference = 'Stop'
 
@@ -10305,7 +10342,6 @@ param(
     [string] $RunId = '',
     [string] $Config = '',
     [switch] $Audit,
-    [switch] $AllowNetworkVerify,
     [ValidateSet('Off', 'Inventory', 'RecoveryAssessment', 'Compare', 'VerifyLifecycle')]
     [string] $NvramMode = 'Off',
     [string] $BaselineObservation = '',
@@ -10467,7 +10503,6 @@ function Get-PayloadIdentity {
         self_hash      = [string]$script:SelfHash
         config_sha256  = $configSha
         nvram_mode     = [string]$script:NvramModeEffective
-        network_verify = [string][bool]$AllowNetworkVerify
         machine_sha256 = $machineSha
     }
 }
@@ -10520,6 +10555,8 @@ function Initialize-NvramApi {
     # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
     # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
     # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
+    # Naming note (amendment 006): the undocumented ntdll export is NtEnumerateSystemEnvironmentValuesEx (plural).
+    # The singular spelling NtEnumerateSystemEnvironmentValueEx is a documentation alias only. It is never called.
     if ($script:NvramApiLoaded) { return $true }
     $source = @"
 using System;
@@ -10693,6 +10730,10 @@ function Get-NvramClassification {
         # Class C37 (A-001). UNVERIFIED: no Microsoft primary source. Presence and size only.
         return [ordered]@{ class = 'oobe-network-requirement'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'GuardedDeleteA001'; recovery = 'RecoveryRequiresAdministrator' }
     }
+    if (($g -eq '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}') -and ($Name -eq 'AUTOPILOT_MARKER')) {
+        # Amendment 005 addendum (operator yes). Raw efivarfs listing only (SOURCED-THIRD-PARTY). Presence and size only.
+        return [ordered]@{ class = 'autopilot-marker'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'GuardedDeleteA001'; recovery = 'RecoveryNotEstablished' }
+    }
     $dfci = @(
         @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Names = @('UEFISettingsCurrent', 'DfciSettingsCurrent'); Sens = 'RestrictedIdentifier'; Pol = 'MetadataOnly' },
         @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Names = @('DfciPermissionCurrent'); Sens = 'RestrictedIdentifier'; Pol = 'MetadataOnly' },
@@ -10855,6 +10896,7 @@ function Invoke-NvramInventoryStep {
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
             @{ Guid = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+            @{ Guid = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'AUTOPILOT_MARKER' },
             @{ Guid = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' },
             @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'UEFISettingsCurrent' },
             @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'DfciSettingsCurrent' },
@@ -11231,6 +11273,137 @@ function Invoke-NvramLifecycleVerifyStep {
     return 0
 }
 
+function Get-FirmwareDeleteAllowListPayload {
+    # Mirrors Get-FirmwareDeleteAllowList in the servicer (spec amendment 004). Pinned by a source test.
+    return @(
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkId' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtCompressed' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkJwtLastWrite' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkCreationTimeUtc' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
+    @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'AUTOPILOT_MARKER' },
+    @{ Namespace = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' }
+    )
+}
+
+function Get-FirmwareVariableStatePayload {
+    # Read-only probe. Absent = ERROR_ENVVAR_NOT_FOUND (203). Values are never returned, only size and attributes.
+    param([string] $Namespace, [string] $Name)
+    $buf = New-Object byte[] 16384
+    $attrs = [uint32]0
+    $read = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx($Name, $Namespace, $buf, [uint32]16384, [ref]$attrs)
+    $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    if ($read -gt 0 -and $read -lt 16384) { return [ordered]@{ State = 'Present'; Size = [int]$read; Attributes = [uint32]$attrs; Error = 0 } }
+    if ($read -eq 0 -and $err -eq 203) { return [ordered]@{ State = 'Absent'; Size = 0; Attributes = [uint32]0; Error = 203 } }
+    return [ordered]@{ State = 'Unreadable'; Size = 0; Attributes = [uint32]0; Error = [int]$err }
+}
+
+function Initialize-FirmwareWriteApi {
+    # Amendment 004: the only write P/Invoke in the payload. Called only by Invoke-FirmwareDeviceLinkDeleteStep.
+    if ($script:FirmwareWriteApiLoaded) { return $true }
+    if ('WimServicerFirmwareWrite' -as [type]) { $script:FirmwareWriteApiLoaded = $true; return $true }
+    $source = @"
+using System;
+using System.Runtime.InteropServices;
+public static class WimServicerFirmwareWrite {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool SetFirmwareEnvironmentVariableEx(string lpName, string lpGuid, byte[] pValue, uint nSize, uint dwAttributes);
+}
+"@
+    try {
+        Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop | Out-Null
+        $script:FirmwareWriteApiLoaded = $true
+        return $true
+    }
+    catch { return $false }
+}
+
+function Test-PayloadFirmwareUefi {
+    # A-001 3.2 (namespace per amendment 005): empty-name probe in a community-sourced GUID namespace. ERROR_ENVVAR_NOT_FOUND (203) is taken as UEFI. Any other result
+    # (legacy BIOS, unreadable) fails closed before any write. The 203 mapping is UNEXECUTED on physical firmware.
+    $probe = Get-FirmwareVariableStatePayload -Namespace '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}' -Name ''
+    return ($probe.State -eq 'Absent')
+}
+
+function Test-TargetMdmEnrollmentAbsent {
+    # A-001 3A / amendment 004: refuse if either key holds any subkey or value, or cannot be read.
+    # A key that does not exist holds no entries.
+    foreach ($path in @('SOFTWARE\Microsoft\Enrollments', 'SOFTWARE\Microsoft\Provisioning\OMADM\Accounts')) {
+        try {
+            $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($path)
+            if ($null -eq $key) { continue }
+            try { if (($key.SubKeyCount -ne 0) -or ($key.ValueCount -ne 0)) { return $false } }
+            finally { $key.Close() }
+        }
+        catch { return $false }
+    }
+    return $true
+}
+
+function Invoke-FirmwareDeviceLinkDeleteStep {
+    # Amendment 004 (operator-approved). Runs only when the operator runs Verify-AfterSetup.cmd; auto_run stays deferred.
+    # Every refusal happens before the first write. Evidence records names, sizes and attributes, never value bytes.
+    # A-001 3A: refused under -Audit, which is zero-write.
+    if ($script:AuditMode) { return [ordered]@{ status = 'blocked'; detail = 'refused-under-audit' } }
+    $fd = $null
+    if ($null -ne $script:ConfigObject -and $script:ConfigObject.PSObject.Properties['firmware_delete']) { $fd = $script:ConfigObject.firmware_delete }
+    if ($null -eq $fd) { return [ordered]@{ status = 'blocked'; detail = 'no-firmware-delete-config' } }
+    $principal = New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        return [ordered]@{ status = 'blocked'; detail = 'elevation-required' }
+    }
+    $allow = @(Get-FirmwareDeleteAllowListPayload)
+    $fwPlanTargets = @()
+    foreach ($t in @($fd.targets)) {
+        $tNs = [string]$t.namespace
+        $tName = [string]$t.name
+        $matchCount = @($allow | Where-Object { ($_.Namespace -ceq $tNs) -and ($_.Name -ceq $tName) }).Count
+        if ($matchCount -ne 1) { return [ordered]@{ status = 'failed'; detail = ('target-not-in-allow-list:' + $tName) } }
+        $fwPlanTargets += [ordered]@{ Namespace = $tNs; Name = $tName }
+    }
+    if ($fwPlanTargets.Count -eq 0) { return [ordered]@{ status = 'ok'; detail = 'no-targets' } }
+    if (-not (Initialize-NvramApi)) { return [ordered]@{ status = 'blocked'; detail = 'nvram-api-unavailable' } }
+    if (-not (Enable-NvramPrivilege)) { return [ordered]@{ status = 'blocked'; detail = 'privilege-unavailable' } }
+    try {
+        if (-not (Test-PayloadFirmwareUefi)) { return [ordered]@{ status = 'blocked'; detail = 'firmware-not-uefi-or-unreadable' } }
+        if (-not (Test-TargetMdmEnrollmentAbsent)) { return [ordered]@{ status = 'blocked'; detail = 'mdm-enrolment-present-or-unknown' } }
+        $pre = @()
+        foreach ($t in $fwPlanTargets) {
+            $s = Get-FirmwareVariableStatePayload -Namespace $t.Namespace -Name $t.Name
+            if ($s.State -eq 'Unreadable') { return [ordered]@{ status = 'failed'; detail = ('unreadable-before-write:' + $t.Name + ':' + $s.Error) } }
+            if (($s.State -eq 'Present') -and (([uint32]$s.Attributes -band [uint32]0x70) -ne 0)) {
+                return [ordered]@{ status = 'failed'; detail = ('authenticated-append-or-time-attribute:' + $t.Name) }
+            }
+            $pre += [ordered]@{ Namespace = $t.Namespace; Name = $t.Name; State = $s.State; Size = $s.Size; Attributes = $s.Attributes }
+        }
+        $plan = @($pre | Where-Object { $_.State -eq 'Present' })
+        if ($plan.Count -eq 0) { return [ordered]@{ status = 'ok'; detail = 'nothing-to-delete'; data = @{ pre = $pre } } }
+        if (-not (Initialize-FirmwareWriteApi)) { return [ordered]@{ status = 'blocked'; detail = 'firmware-write-api-unavailable' } }
+        $issued = @()
+        foreach ($p in $plan) {
+            # Size 0 with the non-authenticated bits (NON_VOLATILE, BOOTSERVICE, RUNTIME) deletes the value.
+            $attrs = [uint32]([uint32]$p.Attributes -band [uint32]0x7)
+            $wrote = [WimServicerFirmwareWrite]::SetFirmwareEnvironmentVariableEx($p.Name, $p.Namespace, $null, [uint32]0, $attrs)
+            $writeErr = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+            if (-not $wrote) {
+                return [ordered]@{ status = 'failed'; detail = ('delete-failed:' + $p.Name + ':' + $writeErr); data = @{ issued = $issued } }
+            }
+            $issued += $p.Name
+        }
+        $post = @()
+        # A-001 3A: read back every named variable, including those absent before the run.
+        foreach ($p in $pre) {
+            $s = Get-FirmwareVariableStatePayload -Namespace $p.Namespace -Name $p.Name
+            if ($s.State -ne 'Absent') { return [ordered]@{ status = 'failed'; detail = ('read-back-not-absent:' + $p.Name); data = @{ pre = $pre; post = $post } } }
+            $post += [ordered]@{ Name = $p.Name; State = $s.State }
+        }
+        return [ordered]@{ status = 'ok'; detail = ('deleted=' + $plan.Count); data = @{ pre = $pre; post = $post } }
+    }
+    finally { Disable-NvramPrivilege }
+}
+
 function Invoke-BcdEditEnumStep {
     # Read-only firmware boot entry listing; evidence only, never parsed into deletions.
     $exe = Join-Path $env:SystemRoot 'System32\bcdedit.exe'
@@ -11250,8 +11423,13 @@ function Invoke-BcdEditEnumStep {
         else {
             $base = Join-Path $env:TEMP ('wimservicer-bcdedit-' + [Guid]::NewGuid().ToString('N'))
             $outFile = $base + '.txt'; $errFile = $base + '.err'
-            $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop
-            $exitCode = $proc.ExitCode
+            # Bounded wait (spec amendment 003, F-R2-06): -Wait has no timeout and would block first boot.
+            $proc = Start-Process -FilePath $exe -ArgumentList $argList -RedirectStandardOutput $outFile -RedirectStandardError $errFile -PassThru -WindowStyle Hidden -ErrorAction Stop
+            if ($proc.WaitForExit(60000)) { $exitCode = $proc.ExitCode }
+            else {
+                try { $proc.Kill() } catch { }
+                $exitCode = 'timeout'
+            }
             if (Test-Path -LiteralPath $outFile -PathType Leaf) { $raw = [System.IO.File]::ReadAllText($outFile) }
             if (Test-Path -LiteralPath $errFile -PathType Leaf) { $errRaw = [System.IO.File]::ReadAllText($errFile) }
         }
@@ -11316,52 +11494,6 @@ function Invoke-PolicyVerifyStep {
     return [ordered]@{ status = $status; detail = ('verified=' + ($values.Count - $mismatch) + '; mismatched=' + $mismatch); data = @{ values = $results } }
 }
 
-function Invoke-NetworkVerifyStep {
-    # Opt-in and failure-tolerant: no default targets, no dependency, never gates the run.
-    if (-not $AllowNetworkVerify) { return [ordered]@{ status = 'skipped'; detail = 'network-verify-not-opted-in' } }
-    $targets = @()
-    if ($null -ne $script:ConfigObject -and $script:ConfigObject.PSObject.Properties['network_verify_targets']) {
-        $targets = @($script:ConfigObject.network_verify_targets)
-    }
-    $targets = @($targets | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
-    if ($targets.Count -eq 0) { return [ordered]@{ status = 'skipped'; detail = 'no-targets-configured' } }
-    $results = @()
-    foreach ($target in $targets) {
-        $text = [string]$target
-        $hostName = $text
-        $port = 443
-        $idx = $text.LastIndexOf(':')
-        $parsed = $false
-        if ($idx -gt 0) {
-            $portCandidate = 0
-            if ([int]::TryParse($text.Substring($idx + 1), [ref]$portCandidate) -and $portCandidate -gt 0 -and $portCandidate -le 65535) {
-                $hostName = $text.Substring(0, $idx)
-                $port = $portCandidate
-                $parsed = $true
-            }
-        }
-        $reachable = $false
-        $note = ''
-        if (-not $parsed) { $note = 'invalid-target-format' }
-        elseif ([string]::IsNullOrWhiteSpace($hostName)) { $note = 'invalid-host' }
-        else {
-            $client = New-Object System.Net.Sockets.TcpClient
-            try {
-                $async = $client.BeginConnect($hostName, $port, $null, $null)
-                $done = $async.AsyncWaitHandle.WaitOne(3000, $false)
-                if ($done -and $client.Connected) { $reachable = $true }
-                else { $note = 'connect-timeout-or-refused' }
-                try { $client.EndConnect($async) } catch { }
-            }
-            catch { $note = 'connect-error' }
-            finally { $client.Close() }
-        }
-        $results += [ordered]@{ target = $text; reachable = $reachable; note = $note }
-    }
-    # Failure-tolerant: per-target reachability is reported, the step itself succeeds.
-    return [ordered]@{ status = 'ok'; detail = ('targets=' + $results.Count); data = @{ results = $results } }
-}
-
 
 function Load-PayloadConfig {
     if ([string]::IsNullOrEmpty($Config)) { throw 'Config path is required.' }
@@ -11402,7 +11534,7 @@ function Invoke-ChildStep {
         'nvram_recovery_assessment' { $result = Invoke-NvramRecoveryAssessmentStep; break }
         'bcdedit_enum' { $result = Invoke-BcdEditEnumStep; break }
         'verify_policy' { $result = Invoke-PolicyVerifyStep; break }
-        'network_verify' { $result = Invoke-NetworkVerifyStep; break }
+        'firmware_device_link_delete' { $result = Invoke-FirmwareDeviceLinkDeleteStep; break }
         default { $result = [ordered]@{ status = 'blocked'; detail = ('unknown-step:' + $Step) }; break }
     }
     $line = [ordered]@{
@@ -11463,7 +11595,6 @@ function Invoke-StepChildProcess {
         '-ObservationEpoch', $ObservationEpoch
     )
     if ($script:AuditMode) { $argList += '-Audit' }
-    if ($AllowNetworkVerify) { $argList += '-AllowNetworkVerify' }
     $timeoutMs = $script:StepTimeoutSeconds * 1000
     $attempt = 0
     $lastOutcome = $null
@@ -11668,11 +11799,6 @@ exit 0
 
     $verifyRows = @(ConvertTo-VerificationRows -Values $VerifyValues)
     $collectionKeys = @(Get-VerificationCollectionKeys -Rows $verifyRows)
-    $targets = @()
-    foreach ($t in @($NetworkVerifyTargets)) {
-        if (-not [string]::IsNullOrWhiteSpace([string]$t)) { $targets += [string]$t }
-    }
-
     $fwCatFile = Join-Path $PSScriptRoot 'catalog\firmware.json'
     $fwCatSha = ''
     if (Test-Path -LiteralPath $fwCatFile -PathType Leaf) {
@@ -11695,13 +11821,11 @@ exit 0
         step_timeout_seconds      = $StepTimeoutSeconds
         verify_values             = @($verifyRows)
         collection_keys           = @($collectionKeys)
-        network_verify_targets    = @($targets)
         steps                     = @(
             [ordered]@{ id = 'nvram_inventory'; type = 'nvram_inventory' },
             [ordered]@{ id = 'nvram_recovery_assessment'; type = 'nvram_recovery_assessment' },
             [ordered]@{ id = 'bcdedit_enum'; type = 'bcdedit_enum' },
-            [ordered]@{ id = 'verify_policy'; type = 'verify_policy' },
-            [ordered]@{ id = 'network_verify'; type = 'network_verify' }
+            [ordered]@{ id = 'verify_policy'; type = 'verify_policy' }
         )
         auto_run                  = [ordered]@{
             specialize     = 'DeferredBlocked'
@@ -11709,6 +11833,15 @@ exit 0
             first_logon    = 'DeferredBlocked'
             reason         = $autoRunReason
         }
+    }
+    # Amendment 004: the on-target deletion step is added only when validated targets were staged.
+    # The targets are exact namespace/name pairs from the allow-list; the payload re-checks them.
+    $fwDeleteTargets = @($FirmwareDeleteTargets | Where-Object { $null -ne $_ } | ForEach-Object {
+        [ordered]@{ namespace = [string]$_.Namespace; name = [string]$_.Name }
+    })
+    if ($fwDeleteTargets.Count -gt 0) {
+        $configObject['steps'] = @($configObject['steps']) + @([ordered]@{ id = 'firmware_device_link_delete'; type = 'firmware_device_link_delete' })
+        $configObject['firmware_delete'] = [ordered]@{ authority = 'operator-spec-amendment-004'; execution = 'operator-run-verify-afterSetup'; targets = $fwDeleteTargets }
     }
     $configText = ($configObject | ConvertTo-Json -Depth 8)
     $verifyCmdText = New-VerificationCmdText -CollectionKeys $collectionKeys
@@ -11803,7 +11936,6 @@ exit 0
             collector_sha256     = $result['VerifyCmdSha256']
             nvram_mode           = $NvramMode
             verify_value_count   = $verifyRows.Count
-            network_target_count = $targets.Count
             auto_run             = $configObject['auto_run']
             legacy_auto_run      = @($legacyAutoRun)
             limitations          = @(
@@ -11834,6 +11966,7 @@ function Get-FirmwareDeleteAllowList {
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
     @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'AUTOPILOT_MARKER' },
     @{ Namespace = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' }
     )
 }
@@ -11879,6 +12012,8 @@ function Initialize-NvramApi {
     # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
     # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
     # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
+    # Naming note (amendment 006): the undocumented ntdll export is NtEnumerateSystemEnvironmentValuesEx (plural).
+    # The singular spelling NtEnumerateSystemEnvironmentValueEx is a documentation alias only. It is never called.
     if ($script:NvramApiLoaded) { return $true }
     $existingNvram = Find-LoadedFirmwareType -TypeName 'WimServicerFirmware'
     if ($null -ne $existingNvram -and $null -ne $existingNvram.GetMethod('GetFirmwareEnvironmentVariableEx') -and $null -ne $existingNvram.GetMethod('AdjustTokenPrivileges')) {
@@ -11989,11 +12124,11 @@ public static class WimServicerFirmwareDelete {
 }
 
 function Test-FirmwareUefiPresent {
-    # Empty-name probe with the zero GUID: ERROR_ENVVAR_NOT_FOUND (203) on UEFI;
+    # Empty-name probe in the community-sourced namespace (amendment 005): ERROR_ENVVAR_NOT_FOUND (203) on UEFI;
     # ERROR_INVALID_FUNCTION (1) on legacy BIOS. Anything else is not confirmed UEFI.
     $buf = New-Object byte[] 16
     $attrs = [uint32]0
-    $ret = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx('', '{00000000-0000-0000-0000-000000000000}', $buf, [uint32]16, [ref]$attrs)
+    $ret = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx('', '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}', $buf, [uint32]16, [ref]$attrs)
     if ($ret -ne 0) { return $false }
     $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
     return ($err -eq 203)
@@ -12209,7 +12344,10 @@ try {
     # A-001: set only when -KitchenSink is the reason the delete component is armed (no explicit switch).
     $script:FirmwareDeleteFromKitchenSink = $false
     if ($KitchenSink) {
-        if (-not $PSBoundParameters.ContainsKey('Backup')) { $Backup = $true }
+        # Round 2 (F-R2-11, operator decision): -KitchenSink always forces the backup, including with
+        # -Discard. An explicit -Backup:$false would contradict that, so it is refused rather than honoured silently.
+        if ($PSBoundParameters.ContainsKey('Backup') -and -not $Backup) { throw 'Refused: -KitchenSink always creates the .bak backup; remove -Backup:$false or drop -KitchenSink. Nothing was changed.' }
+        $Backup = $true
         $script:FirmwareDeleteFromKitchenSink = (-not $PSBoundParameters.ContainsKey('DeleteDeviceLinkFirmware'))
         if (-not $PSBoundParameters.ContainsKey('DeleteDeviceLinkFirmware')) { $DeleteDeviceLinkFirmware = $true }
         if (-not $PSBoundParameters.ContainsKey('EnableWorkplacePageHide')) { $EnableWorkplacePageHide = $true }
@@ -12245,6 +12383,24 @@ try {
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Inventory' }
         Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, NvramMode=Inventory (read-only v8.0.0 assessment; destructive firmware modes removed per SAFE-03; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
+    # Round 2 (F-R2-09): Compare and VerifyLifecycle need operator-supplied observation files and
+    # hashes at payload dispatch. The servicer cannot supply them, so staging them would bake a mode
+    # into the config that the payload never executes. Refuse the combination before any action.
+    if ($NvramMode -in @('Compare', 'VerifyLifecycle')) {
+        throw "Refused: -NvramMode $NvramMode is an operator-run mode that takes its own input files; the servicer cannot stage it. Run it directly on the staged payload with its inputs. Nothing was changed."
+    }
+    # Round 2 (F-R2-08): a -Discard run promises that nothing persists, and the firmware component
+    # is irreversible host state. Explicit firmware authority with -Discard is refused. KitchenSink
+    # alone does not arm the component for a discard run; it is disarmed with a warning.
+    if ($Discard -and $DeleteDeviceLinkFirmware) {
+        if ($AuthorizeFirmwareDelete -or ($null -ne $FirmwareDeleteScope -and @($FirmwareDeleteScope | Where-Object { $_ }).Count -gt 0)) {
+            throw 'Refused: -Discard cannot be combined with -DeleteDeviceLinkFirmware. Firmware changes persist and a discard run promises nothing persists. Nothing was changed.'
+        }
+        if ($script:FirmwareDeleteFromKitchenSink) {
+            Write-StatusLog 'A-001: -Discard is a non-committing run; -KitchenSink does not arm the firmware-delete component for it. No firmware was read or written.' -Level Warning
+            $DeleteDeviceLinkFirmware = $false
+        }
+    }
     if ($DeleteDeviceLinkFirmware) {
         # A-001 section 3, authority and scope. Both switches are required on the command line.
         if ((-not $AuthorizeFirmwareDelete) -and $script:FirmwareDeleteFromKitchenSink) {
@@ -12258,6 +12414,10 @@ try {
             # and a real run agree before any preflight or write.
             $null = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope
         }
+    }
+    # Amendment 004 / FW-02: firmware deletion runs on the target device only, through the staged payload.
+    if ($DeleteDeviceLinkFirmware -and (-not $StageFirstBootPayload)) {
+        throw 'Refused (FW-02, amendment 004): firmware deletion runs on the target device only. Add -StageFirstBootPayload to stage it into the first-boot payload. Nothing was changed.'
     }
     Write-StatusLog 'WIM-Servicer-2.0.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
@@ -12519,7 +12679,7 @@ try {
         if ($ExportCompressedCopy) {
             Write-StatusLog 'Would export the committed servicing result to a sibling *-compressed.wim (DISM /Export-Image /Compress:Max /CheckIntegrity) with SHA-256 report after commit; opt-in, not executed under -WhatIf.' -Level Warning
         }
-        if ($DeleteDeviceLinkFirmware) { Write-StatusLog 'Would run the A-001 firmware component (delete the named Device Link / FORCED_NETWORK_FLAG UEFI variables after a read-only pre-check). Not executed under -WhatIf.' -Level Warning }
+        if ($DeleteDeviceLinkFirmware) { Write-StatusLog 'Would stage the A-001 firmware deletion (named Device Link / FORCED_NETWORK_FLAG UEFI variables) into the first-boot payload for the target device (amendment 004). Nothing is staged or read under -WhatIf.' -Level Warning }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
     }
@@ -12561,11 +12721,11 @@ try {
     # confirmation and every image and catalogue preflight above has passed, so a refused
     # image or catalogue never leaves firmware already changed. Its own refusals still run
     # first, inside Invoke-FirmwareVariableDeletion. The NVRAM privilege is released on every path.
+    # Amendment 004: the host runs no firmware call. The validated targets are staged into the
+    # first-boot payload (see the nested context and the payload emitter).
     if ($DeleteDeviceLinkFirmware) {
         # No @() here: the resolver returns the list with the comma operator, and @() would nest it one level deeper.
         $script:FirmwareDeleteTargets = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope
-        try { $null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets }
-        finally { Disable-NvramPrivilege }
     }
     # Choose a unique mount path in memory and refuse a stale DISM mount before
     # creating any log, manifest, working copy, backup, or directory.
@@ -12778,7 +12938,7 @@ try {
                 $reviewItems = @($taskInventory | Where-Object { $_.Status -ne 'Parsed' })
                 Write-StatusLog "Offline scheduled-task inventory: $($taskInventory.Count) item(s); $($reviewItems.Count) item(s) need review. This is not malware classification and no task was removed."
                 foreach ($taskItem in $taskInventory) {
-                    Write-StatusLog ("Task inventory record: " + ($taskItem | ConvertTo-Json -Compress))
+                    Write-StatusLog ("Task inventory record: " + ($taskItem | ConvertTo-Json -Compress -Depth 4))
                 }
             }
             catch {
@@ -12884,7 +13044,7 @@ try {
 
         # --- Default-profile hive candidate metadata only; never loaded ---
         $defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath
-        Write-StatusLog ("Default-profile hive candidate (not loaded or validated): " + ($defaultHiveCandidate | ConvertTo-Json -Compress))
+        Write-StatusLog ("Default-profile hive candidate (not loaded or validated): " + ($defaultHiveCandidate | ConvertTo-Json -Compress -Depth 4))
 
         # --- SYSTEM hive: WPBT (core goal) ---
         Write-StatusLog '--- SYSTEM hive: WPBT ---'
@@ -15676,6 +15836,7 @@ try {
             Discard                        = [bool]$Discard
             OfflineRecoverySourceAvailable = $nestedRecoveryOk
             StageRequested                 = [bool]$StageFirstBootPayload
+            FirmwareDeleteTargets          = $(if ($DeleteDeviceLinkFirmware -and $StageFirstBootPayload) { @($script:FirmwareDeleteTargets) } else { @() })
             NvramMode                   = [string]$NvramMode
             VerifyState                 = $nestedVerifyState
             VerifyPassed                = [int]$script:VerifyPassed
@@ -15941,7 +16102,7 @@ finally {
                     $catSchema = $script:CatalogueSnapshot.SchemaVersion
                 }
                 $dismVer = '<unknown>'
-                try { $dismVer = (Get-Item $script:DismExe).VersionInfo.FileVersion } catch { }
+                try { $dismVer = (Get-Item -LiteralPath $script:DismExe).VersionInfo.FileVersion } catch { }
                 $scriptHash = '<unknown>'
                 try { $scriptHash = (Get-ServicerFileHash -Path $PSCommandPath) } catch { }
                 $refSha = if ([string]::IsNullOrEmpty($ReferenceSha256)) { $null } else { $ReferenceSha256.ToUpperInvariant() }

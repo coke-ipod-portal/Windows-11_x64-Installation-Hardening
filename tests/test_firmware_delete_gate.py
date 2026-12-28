@@ -18,6 +18,7 @@ ALLOW = [
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkBlob"),
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkUtc"),
     ("{616e2ea6-af89-7eb3-f2ef-4e47368a657b}", "FORCED_NETWORK_FLAG"),
+    ("{616e2ea6-af89-7eb3-f2ef-4e47368a657b}", "AUTOPILOT_MARKER"),  # amendment 005 addendum (operator yes)
     ("{8be4df61-93ca-11d2-aa0d-00e098032b8c}", "FORCED_NETWORK_FLAG"),  # EFI-global copy (G-FNF-1, operator approval)
 ]
 
@@ -86,18 +87,13 @@ class FirmwareDeleteGateContract(unittest.TestCase):
             self.assertNotIn(forbidden, gate)
 
     def test_firmware_write_dispatch_follows_operator_confirmation_and_releases_privilege(self):
-        # Regression (round 7): the dispatch used to sit in the authority gate and read $script:AuditMode,
-        # which is defined only inside the payload template, so every real run threw under StrictMode.
-        self.assertNotIn("$script:AuditMode", PRODUCT[PRODUCT.find("if ($DeleteDeviceLinkFirmware) {"):PRODUCT.find("if ($DeleteDeviceLinkFirmware) {") + 800])
+        # Amendment 004 (operator-approved): the host runs no firmware call. The deletion is staged into
+        # the first-boot payload. The earlier host-side dispatch was refused (FW-02) because it changed
+        # the servicing host firmware, not the target device.
+        self.assertNotIn("$null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets", PRODUCT)
         self.assertNotIn("if ($script:AuditMode) { throw 'Refused: -DeleteDeviceLinkFirmware", PRODUCT)
-        dispatch = PRODUCT.find("$null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets")
-        confirm = PRODUCT.find("if (-not $PSCmdlet.ShouldProcess(\"source '$ImageFile'")
-        mount = PRODUCT.find("# Choose a unique mount path in memory")
-        self.assertGreater(dispatch, 0)
-        self.assertIn("Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope", PRODUCT[dispatch - 300:dispatch])
-        self.assertGreater(dispatch, confirm, "firmware write must follow operator confirmation")
-        self.assertLess(dispatch, mount, "firmware write must precede the mount, after every preflight")
-        self.assertIn("finally { Disable-NvramPrivilege }", PRODUCT[dispatch - 200:dispatch + 200])
+        self.assertIn("Refused (FW-02, amendment 004): firmware deletion runs on the target device only", PRODUCT)
+        self.assertIn("function Invoke-FirmwareVariableDeletion", PRODUCT)
 
     def test_orphan_authority_switches_are_refused_not_ignored(self):
         self.assertIn("require -DeleteDeviceLinkFirmware", PRODUCT)
@@ -113,7 +109,8 @@ class FirmwareDeleteGateContract(unittest.TestCase):
     def test_kitchen_sink_includes_component_but_never_supplies_authority(self):
         start = PRODUCT.find("if ($KitchenSink) {")
         self.assertGreater(start, 0)
-        end = PRODUCT.find("if ($DeleteDeviceLinkFirmware) {", start)
+        # Window ends at the F-R2-08 discard gate, which sits between the KitchenSink block and the authority gate.
+        end = PRODUCT.find("# Round 2 (F-R2-08)", start)
         self.assertGreater(end, start)
         window = PRODUCT[start:end]
         self.assertIn("$DeleteDeviceLinkFirmware = $true", window)  # the component is part of KitchenSink
@@ -172,8 +169,10 @@ class FirmwareDeleteGateContract(unittest.TestCase):
 
     def test_native_firmware_write_is_confined_to_the_two_a001_functions(self):
         calls = [m.start() for m in re.finditer(r"SetFirmwareEnvironmentVariableEx\(", PRODUCT)]
-        self.assertEqual(len(calls), 2, "one DllImport declaration and one call are expected")
-        owners = {"Initialize-FirmwareDeleteApi", "Invoke-FirmwareVariableDeletion"}
+        # Host A-001 pair (declaration + call) plus amendment 004 payload pair (declaration + call).
+        self.assertEqual(len(calls), 4, "two DllImport declarations and two calls are expected")
+        owners = {"Initialize-FirmwareDeleteApi", "Invoke-FirmwareVariableDeletion",
+                  "Initialize-FirmwareWriteApi", "Invoke-FirmwareDeviceLinkDeleteStep"}
         for pos in calls:
             head = PRODUCT.rfind("\nfunction ", 0, pos)
             name = PRODUCT[head:PRODUCT.find(" {", head)].split()[-1]

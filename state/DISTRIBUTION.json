@@ -8,13 +8,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 127634,
-      "sha256": "f29e48e6a42eeb730a61adfc844bbdf92a5d9d61a2505199e4d4b5523c1bdc67"
+      "bytes": 128546,
+      "sha256": "8ec601559f0896fb2d5d9b9eb7446e6f6d837ac533d2b3aac5aa39a6945e62e0"
     },
     {
       "path": "WIM-Servicer-2.0.0.ps1",
-      "bytes": 1035047,
-      "sha256": "1139274e8b95b5cad88c7b29be9dcd51d18b81b7d59c6d05f78fd5de232027bc"
+      "bytes": 1048457,
+      "sha256": "474a7ee2205e802de5030211c9d1e5b327d01cf60cd95e865ee87bd7cf18846b"
     },
     {
       "path": "WIM-Servicer-Catalogue.json",
@@ -23,8 +23,8 @@
     },
     {
       "path": "catalog/actions.json",
-      "bytes": 23232,
-      "sha256": "3c37f8a79282731c0b27626ea3954dd5bb128b8ec931b4da7a2f71decc1ded1f"
+      "bytes": 23196,
+      "sha256": "26a2948f08ca453cacd0c74cb3526c3fb60eac61a326b43985042562b138b24a"
     },
     {
       "path": "catalog/classes.json",
@@ -53,8 +53,8 @@
     },
     {
       "path": "docs/human-validation-checklist.md",
-      "bytes": 50185,
-      "sha256": "381b17533d3389244c604c5ac91274ee161fabf1cbdab9729eb6924dababca84"
+      "bytes": 50506,
+      "sha256": "b7f138e35a2f451bbec70d74d11ff00e3e16ce21477f3dc35b07e1a3b6a1a407"
     },
     {
       "path": "docs/operator-runbook.md",

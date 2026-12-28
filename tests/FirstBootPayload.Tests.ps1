@@ -81,7 +81,7 @@ Describe 'first-boot payload emission on Windows PowerShell 5.1' {
         $cfg = Get-Content -LiteralPath $r.ConfigPath -Raw | ConvertFrom-Json
         $cfg.schema | Should -Be 'wimservicer-verify-config/3'
         $cfg.servicer_sha256 | Should -Be $global:FirstBootFixedSha
-        @($cfg.steps).Count | Should -Be 5
+        @($cfg.steps).Count | Should -Be 4
     }
 
     It 'WhatIf creates nothing at all' {
@@ -175,7 +175,7 @@ Describe 'v8.0.0 read-only firmware attributes, namespaces, errors, compare and 
         $r = New-WimServicerFirstBootPayload -ImageRoot $root -ServicerSha256 $global:FirstBootFixedSha -RunId $global:FirstBootFixedRunId -Confirm:$false
         $cfg = Get-Content -LiteralPath $r.ConfigPath -Raw | ConvertFrom-Json
         $ids = @($cfg.steps | ForEach-Object { [string]$_.id })
-        ($ids -join ',') | Should -Be 'nvram_inventory,nvram_recovery_assessment,bcdedit_enum,verify_policy,network_verify'
+        ($ids -join ',') | Should -Be 'nvram_inventory,nvram_recovery_assessment,bcdedit_enum,verify_policy'
         [string]$cfg.nvram_mode | Should -Be 'Off'
         [string]$cfg.schema | Should -Be 'wimservicer-verify-config/3'
     }
@@ -351,7 +351,6 @@ function Invoke-StepChildProcess {
 }
 $Config = $ConfigPath
 $NvramMode = 'Off'
-$AllowNetworkVerify = $false
 $script:PayloadVersion = '2.0.0'
 $script:ServicerSha256 = ('ab' * 32)
 $script:RunId = 'RUN-' + [guid]::NewGuid().ToString('N')
@@ -399,7 +398,7 @@ Invoke-PayloadMain
         $first.StepCount | Should -Be $global:FbStepTotal
         $marker = $first.State | ConvertFrom-Json
         $marker.status | Should -Be 'completed'
-        foreach ($key in @('self_hash', 'config_sha256', 'nvram_mode', 'network_verify', 'machine_sha256')) {
+        foreach ($key in @('self_hash', 'config_sha256', 'nvram_mode', 'machine_sha256')) {
             [string]$marker.$key | Should -Not -BeNullOrEmpty -Because $key
         }
 

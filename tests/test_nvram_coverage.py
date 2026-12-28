@@ -19,6 +19,15 @@ def read_payload():
     return src, m.group(1)
 
 
+def cut_fn(text, name):
+    """Remove one top-level function (amendment 004 executor). Cut at the next top-level function, not at '}'."""
+    start = text.find("function " + name + " {")
+    if start < 0:
+        return text
+    nxt = text.find("\nfunction ", start + 1)
+    return text[:start] + (text[nxt:] if nxt >= 0 else "")
+
+
 def fn_body(text, name):
     m = re.search(rf"(?s)function {re.escape(name)} \{{.*?\n\}}", text)
     return m.group(0) if m else None
@@ -50,7 +59,8 @@ class TestV8ReadOnlyNvramContract(unittest.TestCase):
         ):
             with self.subTest(banned=banned):
                 # Allow prose comments explaining removal; ban executable call sites.
-                code_lines = [l for l in self.payload.splitlines() if not l.lstrip().startswith("#") and not l.lstrip().startswith("authentication")]
+                payload_read_only = cut_fn(cut_fn(self.payload, "Invoke-FirmwareDeviceLinkDeleteStep"), "Initialize-FirmwareWriteApi")
+                code_lines = [l for l in payload_read_only.splitlines() if not l.lstrip().startswith("#") and not l.lstrip().startswith("authentication")]
                 self.assertFalse(any(banned in l for l in code_lines), f"forbidden call site found: {banned}")
 
     def test_uefi210_secdb_namespace_bug_fixed(self):

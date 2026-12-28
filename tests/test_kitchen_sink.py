@@ -131,7 +131,11 @@ class KitchenSinkContract(unittest.TestCase):
 
     def test_expansion_honors_explicit_opt_outs(self):
         body = _expansion(SRC)
+        # F-R2-11 (operator decision): -KitchenSink always forces Backup; an explicit -Backup:$false is refused.
+        self.assertIn("$Backup = $true", body)
         for name in ENABLED:
+            if name == "Backup":
+                continue
             with self.subTest(name=name):
                 self.assertIn(
                     "if (-not $PSBoundParameters.ContainsKey('%s')) { $%s = $true }" % (name, name),
@@ -142,6 +146,8 @@ class KitchenSinkContract(unittest.TestCase):
         # outside it, a presence test would lie (key absent, variable $true).
         outside = SRC.replace(body, "")
         for name in ENABLED:
+            if name == "Backup":
+                continue
             with self.subTest(name=name):
                 self.assertNotIn("PSBoundParameters.ContainsKey('" + name + "')", outside)
                 self.assertNotIn("$PSBoundParameters['" + name + "']", SRC)

@@ -66,11 +66,12 @@ Describe 'A-001 firmware-delete allow-list and scope validator' {
         @($global:FwDeleteProbe.Lines | Where-Object { $_ -eq 'PROBE_DONE' }).Count | Should -Be 1
     }
 
-    It 'allow-list contains exactly the eight authorised namespace/name entries' {
+    It 'allow-list contains exactly the nine authorised namespace/name entries' {
         $allow = @($global:FwDeleteProbe.Lines | Where-Object { $_ -like 'ALLOW=*' } | ForEach-Object { $_.Substring(6) } | Sort-Object)
-        $allow.Count | Should -Be 8
+        $allow.Count | Should -Be 9
         $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkBlob'
         $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkUtc'
+        $allow | Should -Contain '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}:AUTOPILOT_MARKER'
         $allow | Should -Contain '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}:FORCED_NETWORK_FLAG'
         $allow | Should -Contain '{8be4df61-93ca-11d2-aa0d-00e098032b8c}:FORCED_NETWORK_FLAG'
         $allow | Should -Contain '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}:DeviceLinkId'

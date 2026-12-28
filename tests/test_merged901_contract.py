@@ -94,7 +94,6 @@ def historical_only_absent(source: str) -> None:
     """Section 34.25: historical-only interfaces must not exist as product
     parameters/switches (refusal-string mentions are permitted)."""
     for token in ("$RestoreNvram", "$RepairBoot", "RemoveApproved",
-                  "NtEnumerateSystemEnvironmentValueEx",
                   "'EnrollmentOnly'", "'Aggressive'"):
         if token in source:
             raise AssertionError(f"historical-only token present in product: {token!r}")

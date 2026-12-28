@@ -84,3 +84,353 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gate: Python suite 1091 run, 5 skipped, OK. `verify.py` PASS.
 - Round 2 still open: class sweep (L7216–8199), `Get-Offline*` inventories (L1770–4384), first-boot payload (L10246+).
 - UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (sixth increment): class sweep
+
+- Reviewed without defect: `Invoke-OfflineClassSweep` (L7921–8100): hive-readability guard before any probe (a not-loaded hive reads as empty, so it fails instead); per-locator probe loop with exception capture (probe errors become reason codes, not silent successes); residual and non-enumerable accounting; dedup merge (`Identifiers`, `Tenants`, `Anchor`, `WeakAnchor`, `Metadata` merged without overwrite; `Metadata` is always an ordered dictionary, created at L7425); deterministic `MemberId` from SHA-256 of the class and key; breadth-first linkage bounded by `MaximumDepth` (termination recorded as `complete` or `depth-cap`); weak-anchor path marks `possibly-linked` only.
+- Helper signatures checked: `Get-Sha256StringHex -Text` and `Get-RedactedIdentifierValue` exist with the names used.
+- Round 2 still open: `Get-Offline*` inventories (L1770–4384) and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (seventh increment): registry subtree deleter
+
+- F-R2-03 (FIXED in source, runtime UNEXECUTED): `Remove-OfflineRegistrySubtree` built its path as `"$HiveName\$KeyPath"` with no check on `KeyPath`. An empty, leading-separator, trailing-separator or doubled-separator value resolves to the hive root, and the recursive delete would then remove the whole loaded hive. Now refused before ShouldProcess. The one caller (TaskCache target key, enrollment cleanup) passes a catalogue key, so no current path reaches this; the guard is defensive. Pinned by `tests/test_round13_registry_delete_guard.py`.
+- Reviewed without defect: the C# deleter (`WimServicerHiveDelete`): ancestors are opened with query rights and checked before the delete; `OPEN_LINK` is used and registry links are refused (type 6, never followed); children are enumerated before deletion; `DELETE`-only rights; buffer overflow (`ERROR_MORE_DATA`) fails closed; the type is reused on a second run.
+- Gate: Python suite 1093 run, 5 skipped, OK. `verify.py` PASS. README count 1093.
+- Round 2 still open: `Get-Offline*` inventories (other than those reviewed), and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (eighth increment): destructive-call audit
+
+- Audited every destructive call in the product code (`Remove-Item`, `Directory::Delete`, `File::Delete`, `reg.exe DELETE`, `DeleteValue`, `DeleteSubKey`). Lines 12480–15896 and the earlier helpers.
+- Recursive directory deletes (IME, L14858; token cache, L15605) are both preceded by `Get-ImageTreeDeleteBlocker` (L14753, L15538, L15575). It lists every directory and refuses on any link or on an incomplete walk, because Windows PowerShell 5.1 can delete through a junction. Both also write a pre-state snapshot first. No defect.
+- Single-file deletes take paths from already-enumerated, link-checked lists. Registry deletes take catalogue targets and are followed by read-back. No defect.
+- Round 2 still open: the remaining `Get-Offline*` inventories and the first-boot payload (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (ninth increment): inventories and payload parity
+
+- Payload parity: the first-boot payload's NVRAM helper copy differs from the product copy only by the round 13 type-reuse guard. The payload runs in its own process at first boot, so the guard is not needed there and the template hash pin is intentionally unchanged. `Enable-NvramPrivilege` is identical in both copies.
+- Reviewed without defect: `Get-OfflineServiceInventory` (L2147–2230): control-set validation, read-error and no-snapshot paths, limit handling (`LimitReached` is recorded, not silently truncated), invalid service-name rejection (empty or separator), strictly read-only.
+- Round 2 still open: the rest of the `Get-Offline*` inventories (L2230–4384) and the first-boot payload body (L10246+).
+- Environment note: this sandbox has been re-provisioned at turn start several times; each time the local branch ref reset to the base commit while the working tree matched the remote tip. Re-synced with `git reset --mixed origin/<branch>` after a byte-level comparison of all tracked and untracked files (464 of 464 identical). No content lost.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, continued (tenth increment): offline inventories L2009–2522
+
+- Reviewed without defect: `Get-OfflineRegistrySubKeySnapshot` (empty key returns `KeyEmpty`, not `Read`; missing key returns `MissingOrInaccessible`; limit adds an explicit `LimitReached` record); `Get-OfflineServiceInventory` (rest of the function); `Get-OfflineRegistryPathInventory` (root and child reads each guarded; invalid child names rejected; limit recorded); `Get-OfflineRegistryValueInventory`; `Get-OfflineShellFolderInventory` (UNVERIFIED target layout, raw reads only, paths not followed).
+- Observation, not changed (cosmetic): when a root has no child keys, `Get-OfflineRegistryPathInventory` adds a row with `Status = KeyEmpty` (the root-level read skips `KeyEmpty`). Every consumer's review filter (L12904, L12925, L12960) allows `KeyEmpty`, so no false finding results.
+- Round 2 still open: `Get-Offline*` inventories from L2522 (certificates, enrollment, Autopilot, AutoLogon, Winlogon, LSA, print monitor, time provider, Run keys, firewall, MDM policy, hosts, group policy files, provisioning, token broker, event log, startup folder) and the first-boot payload body (L10246+).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime.
+
+## Round 2, eleventh increment: inventories L2522–3640 and the hosts reader
+
+- Reviewed without defect: `Get-MdmEnrollmentCertificateFromBlob`, `Get-OfflineCertificateInventory` (name regex verified by code point: `[\\/\x00-\x1f]`, thumbprints pass), `Get-OfflineEnrollmentInventory`, `Get-OfflineAutopilotInventory`, `Get-OfflineAutoLogonInventory` (password value never projected), `Get-OfflineWinlogonPersistenceInventory`, `Get-OfflineLsaPersistenceInventory`, `Get-OfflinePrintMonitorInventory`, `Get-OfflineTimeProviderInventory`, `Get-OfflineRunKeyInventory`, `Get-OfflineFirewallRuleInventory`, `Get-OfflineMdmPolicyValueInventory`, `Get-OfflineEnrollmentStateInventory`, `Get-OfflineAutopilotDiagnosticsInventory`.
+- Contract checks (all callers): every `-MaximumSubKeys` / `-MaximumValues` argument is accepted by the scriptblock it reaches. Two-parameter readers are only passed to inventories that never send `-MaximumValues`. Every `Get-SweepSubKeyName` caller either guards `$null` or runs inside a `try` in `Invoke-SweepProbe`'s caller.
+- Separator literals verified by code point, not by escaped display: `'\'` for single-backslash checks; `'\\'` as a regex or C# char literal is correct; the `\\?\` long-path prefix is four characters.
+- **Defect fixed (F-R2-04):** `Get-OfflineHostsFileInventory` made one `FileStream.Read` call. A short read could hide a watched hostname and report it unflagged. The read now loops until the 512 KiB buffer is full or EOF. Pinned by `tests/test_round2_hosts_full_read.py`.
+- Gate after the change: 1095 tests run, 5 skipped, OK. `verify.py` PASS. README count set to 1095. `Prerelease/WIM-Servicer-2.0.0.ps1` re-synced. `state/` identities re-pinned with `tools/release_status.py --repin`.
+- Lesson recorded: the edit tool strips the UTF-8 BOM. After any edit, restore the BOM and confirm `head -c 3` shows `357 273 277`.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for the hosts-reader change.
+- Round 2 still open: inventories from L3640 (group-policy files, default-hive candidate, provisioning, ProgramData provisioning, token broker, event log, startup folder) and the first-boot payload body (L10246+).
+
+## Round 2, twelfth increment: inventories L3640–4390
+
+- Reviewed without defect: `Get-OfflineGroupPolicyFileInventory`, `Get-OfflineDefaultHiveCandidate` (last component must be a file; the walk expects directories before it), `Get-RedactedIdentifierValue`, `Get-OfflineProvisioningPackageInventory`, `Get-OfflineProgramDataProvisioningInventory` (limit is raised only when a child beyond the cap exists), `Get-OfflineEventLogInventory`.
+- Reviewed, noted, not changed: `Get-OfflineTokenBrokerInventory` breaks only the surface loop at the `.tbres` limit; the profile loop then stops at its next iteration, so the result still reports LimitReached. Also, `-replace '/', '\\'` in that function can never match, because the surface paths already use backslashes. Harmless.
+- **Defect fixed (F-R2-05):** `Get-OfflineStartupFolderInventory` returned raw profile names in `Profile` and `Path`. Those records are written in full to the status log, and the spec requires restricted identifiers to be redacted in shareable artifacts. The function now redacts the profile segment at exit, using the same `Get-RedactedIdentifierValue` as the provisioning and token-broker inventories. `Common` is not redacted. Shortcut file names are kept, because an operator has to judge them. No caller acts on `Path`; the only consumer filters on `Status`. Pinned by `tests/test_round2_startup_profile_redaction.py`.
+- Gate after the change: 1097 tests run, 5 skipped, OK. `verify.py` PASS. README count 1097. Prerelease copy re-synced. `state/` identities re-pinned.
+- Process note: the edit tool strips the UTF-8 BOM. Restore it after every edit (`head -c 3` must show `357 273 277`).
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-04 and F-R2-05.
+- Round 2 status: the `Get-Offline*` inventories are complete. Still open: the first-boot payload body (L10246+) and the end-to-end pass over every switch combination.
+
+## Round 2, thirteenth increment: first-boot payload body L10313–11679
+
+- Reviewed the whole payload here-string: header and parameters, `Ensure-PayloadDirectory` ACL lock-down, `Write-PayloadEvidence`, the run lock, state-marker identity and short-circuit, NVRAM API load and privilege enable/disable (`TOKEN_ADJUST_PRIVILEGES|TOKEN_QUERY` = 0x28; `SE_PRIVILEGE_ENABLED` = 0x2; error 1300 treated as privilege-unavailable), `Get-Win32ErrorInfo` codes (verified against WinError values), classification policy, `Invoke-NvramInventoryStep` (16 KiB buffer; error 122 inaccessible, 203 not observed), `Invoke-NvramRecoveryAssessmentStep`, `Invoke-NvramCompareStep` (hash, target, ordering, blind-variable and BootNext rules), `Invoke-NvramLifecycleVerifyStep`, `Invoke-PolicyVerifyStep`, `Invoke-NetworkVerifyStep` (3 s bounded), `Invoke-ChildStep`, `Invoke-StepChildProcess` (bounded wait, one retry, timeout handling), `Invoke-PayloadMain`, and the top-level dispatch.
+- Backslash literals in the payload verified by code point: single separators only (16 runs of one backslash).
+- **Open finding F-R2-06 (NOT applied; needs operator approval):** `Invoke-BcdEditEnumStep` (non-audit path) uses `Start-Process ... -Wait` with no timeout. A hung `bcdedit.exe` would block first boot. The audit path already has a 60 s bound. Proposed fix: `-PassThru` without `-Wait`, then `if ($proc.WaitForExit(60000)) { $exitCode = $proc.ExitCode } else { $proc.Kill(); $exitCode = 'timeout' }`. Not applied because the payload template is pinned by SHA-256 in `tests/test_round11_firmware_scope.py`, and `docs/spec-amendment-002.md` approves exactly two template edits. A third edit needs an operator-approved amendment. I attempted the change, confirmed the pin fails, and reverted it. The product file is byte-identical to HEAD for this function.
+- **Open note N-R2-07 (UNVERIFIED, no change):** the payload labels `dbDefault` with the global namespace GUID. The UEFI namespace for the default db variables may differ. `Get-SecureBootUEFI` selects its own namespace, so the value is read correctly. Only the namespace label on the record may be wrong. Needs a primary-source check against UEFI 2.10 before any change.
+- Round 2 status: product inventories complete (L2009–4390). Payload body reviewed. Round 2 is not finished until the first-boot payload's remaining global helpers and the main dispatch are cross-checked, and the switch-combination pass is done.
+- Gate: 1097 tests run, 5 skipped, OK. `verify.py` PASS. README count unchanged at 1097.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-04 and F-R2-05.
+
+## Round 2, fourteenth increment: F-R2-06 applied under spec amendment 003
+
+- Operator approved amendment 003 (question "F-R2-06", answer "Approve amendment and apply fix"). Record: `docs/spec-amendment-003.md`.
+- Applied the bounded wait in the payload's `Invoke-BcdEditEnumStep` non-audit path: `WaitForExit(60000)`, kill on timeout, exit state `timeout`. Now equal to the audit path's bound.
+- The round-11 template pin still uses the same baseline hash. Its revert step now also reverts the amendment-003 edit, so the approved edits are the only template differences.
+- `tests/test_first_boot_payload.py` used a fixed 2,600-character window for the bcdedit function, which broke once the comment grew. It now runs to the next function boundary.
+- New pin: `tests/test_amendment003_bcdedit_bounded.py` (3 tests). README count 1100.
+- Gate: 1100 tests run, 5 skipped, OK. `verify.py` PASS. Prerelease copy re-synced. `state/` identities re-pinned.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-04, F-R2-05 and F-R2-06.
+
+## Round 2 status: sync and end-to-end switch pass, first increment
+
+- Found the checkout stale again (HEAD 346a53a, 168 paths). Backed up the worktree to `/tmp/s/worktree_backup_*.tar`. Verified every file byte-identical to `origin/arena/379b926c-windows-11-x64-installation-ha` (3233029). Ran `git reset --mixed` to that commit. Working tree clean.
+- Switch-combination review, offline-apply gate (L12212–12600): the orphaned-authority check, the KitchenSink expansion (presence-guarded), the explicit-switch `-DeleteDeviceLinkFirmware` gate, and the commit/backup gate were traced for every combination of KitchenSink, DeleteDeviceLinkFirmware, AuthorizeFirmwareDelete, FirmwareDeleteScope and Discard.
+- **Defect fixed (F-R2-08):** a `-Discard` run promises nothing persists (the commit-consequence text says "discard: nothing persists"), yet the firmware component ran after `ShouldProcess`, so a discard rehearsal could perform an irreversible firmware write. Now: explicit firmware authority or scope with `-Discard` is refused before any action; `-KitchenSink` alone is disarmed for a discard run with a warning. Pinned by `tests/test_round2_discard_firmware_gate.py` (2 tests). `tests/test_firmware_delete_gate.py` window now ends at the new gate marker, with the same assertion.
+- Noted, not changed: KitchenSink forces `Backup` on, so `-Discard -KitchenSink` also creates a `.bak` copy. Harmless, but it means a discard run writes a backup file. Operator-decision candidate.
+- Gate: 1102 tests run, 5 skipped, OK. `verify.py` PASS. README count 1102. Prerelease copy re-synced. `state/` identities re-pinned.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-08, and every other change in this round.
+- Remaining for "all": the rest of the switch matrix (parameter-set combinations not yet traced: WS1 vs WS2 phases, verification and evidence switches, NvramMode with StageFirstBootPayload, and the Skip* family), round 2 closure, the whole of round 1 end-to-end pass, and the prerelease.
+
+## Round 2 status: switch-combination pass, second increment
+
+- Checkout drifted again to `346a53a` (169 changed paths). Backed up to `/tmp/s/worktree_backup_1798418466.tar`, then `git reset --hard` to `origin/arena/379b926c-windows-11-x64-installation-ha` (2c67d7c). CI for 2c67d7c: all seven jobs success (run `52181294249`).
+- **F-R2-09 (fixed):** `-NvramMode Compare` and `VerifyLifecycle` were accepted with `-StageFirstBootPayload`. Those modes need operator-supplied observation files and hashes at payload dispatch, and the servicer cannot supply them. The config then recorded a mode the payload never ran. The servicer now refuses both before any action. Pinned by `tests/test_round2_nvram_mode_staging.py`.
+- **F-R2-10 (fixed):** `-EgressBlockListPath` had no `ParameterSetName`, so it bound silently in the read-only `VerificationEvidence` and `SnapshotComparison` sets and was ignored. It is now scoped to `OfflineImage` and `OfflineRemediation`, the two sets that consume it. PowerShell rejects the wrong combination. `LogPath` stays shared by design. Pinned by `tests/test_round2_parameter_set_scope.py`.
+- **Resolved (Add-Type duplicate-type candidate):** all five servicer-side `Add-Type` sites are guarded: `Remove-OfflineRegistrySubtree` and `Test-LinkReparsePoint` use `-as [type]`; `Initialize-NvramApi` and `Initialize-FirmwareDeleteApi` use `Find-LoadedFirmwareType`. The payload template's copy runs in its own process. Source-level only; UNEXECUTED.
+- **Traced, no defect:** `-ExportCompressedCopy` with `-Discard` (skipped, no committed image); the export source is the working copy after the reassignment at L12697; the firmware read/delete path (attribute mask 0x70 refused and 0x7 retained, read-back after delete); `Disable-NvramPrivilege` idempotence; the payload template is pure ASCII, so the BOM-less payload write is safe on PS 5.1; the post-payload dispatch exit codes.
+- **Known flaky:** the CRSI end-to-end test failed once in a run and passed on the next run of the identical tree. Recorded as flaky, not as a fix.
+- Gate: 1106 tests run, 5 skipped, OK. `verify.py` PASS. README count 1106. Prerelease copy re-synced. `state/` identities re-pinned.
+- UNEXECUTED / Blocked: PowerShell 5.1 runtime for F-R2-09, F-R2-10 and all other changes this round. CI `parse` is the only PowerShell evidence.
+- Still open: the rest of the switch matrix (the `Skip*` family and the catalogue-gated opt-ins were not traced combination by combination), round-2 review of the global helpers beyond L12212, round 1 end-to-end, the `dbDefault` namespace note (needs a UEFI 2.10 primary-source check), and the prerelease.
+
+## Round 2 status: switch-combination pass, third increment
+
+- Head `a684133` on CI: all seven jobs success (run `52197218700`).
+- **Operator decision recorded:** `-KitchenSink` always forces the `.bak` backup, including with `-Discard`. No change to the discard path itself.
+- **F-R2-11 (fixed):** the KitchenSink expansion honoured an explicit `-Backup:$false` silently, while its banner still claimed the backup. It now refuses that combination before any action and forces `Backup` unconditionally. Pinned by `tests/test_round2_kitchensink_backup.py`. `tests/test_kitchen_sink.py` updated: `Backup` is the one documented exception to the presence-guard rule.
+- **Traced, no defect:** `-KitchenSink` never sets or overrides any `-Skip*` switch (the documented exclusion). The KitchenSink-expanded `EnableUnverified*` switches are documented as intentional opt-ins that keep their UNVERIFIED labels.
+- Gate: 1108 tests run, 5 skipped, OK. `verify.py` PASS. README count 1108. Prerelease copy re-synced. `state/` identities re-pinned.
+- UNEXECUTED / Blocked: the PowerShell 5.1 runtime for F-R2-11 and every other change this round.
+- Still open: the `Skip*` family outside KitchenSink, the catalogue-gated opt-ins beyond the switches traced so far, round-2 review of helpers beyond L12212, round 1 end-to-end, the `dbDefault` namespace note, the second full round of section-by-section review, and the prerelease.
+
+## Round 2 status: CI regression from F-R2-11, harness update
+
+- CI for `4b2a9d1` failed in the `parse` job, not in the script. `tests/preview-powershell51.ps1` ran a KitchenSink opt-out preview with an explicit `-Backup:$false`, which F-R2-11 now refuses (exit 1, "always creates the .bak backup"). The script behaved as designed. The harness assumed the old presence-guard rule for `Backup`.
+- Fix: the opt-out preview now keeps only `-EnableUnverifiedWpbtValue:$false` and expects `backup=True`. Added a negative control that an explicit `-Backup:$false` with `-KitchenSink` is refused with the expected message. Both are UNEXECUTED here; the next CI `parse` run is the evidence.
+- Lesson recorded: a behaviour change to a switch needs its harness and preview assertions updated in the same commit, not only the source-contract pins.
+- Checkout drifted again to `346a53a` (172 changed paths). Backed up to `/tmp/s/worktree_backup_*.tar`, then reset to `origin/arena/379b926c-windows-11-x64-installation-ha`.
+
+## Round 2 status: CI green on the harness fix; dead-switch check
+
+- CI for `8d89064` (run `52218877739`): all seven jobs success. The `parse` job runs `tests/preview-powershell51.ps1` on Windows PowerShell 5.1, so the corrected KitchenSink opt-out preview and the `-Backup:$false` negative control executed there. This is the first real PS 5.1 evidence for F-R2-11.
+- Static check: all 83 top-level parameters are read in the script body. No declared-but-unread switch exists. Checked with a regex over the param block, so it does not prove each read is correct.
+- Still open: the second full section-by-section round, round 1 end-to-end, the switch matrix beyond the traced groups, the `dbDefault` namespace note (needs UEFI 2.10 primary source), and the prerelease.
+
+## Round 2 status: Skip* family traced end to end
+
+- CI for `cd80587` (run `52220307836`): all seven jobs success.
+- Each `Skip*` switch was traced from parameter to plan:
+  - `SkipEdge` / `SkipWindowsAI` / `SkipPrivacy` / `SkipAntiMDM` / `SkipHardening` / `SkipWindowsUpdate` filter the policy rows by `Category` (`catalog` assembly around L5261–5270). The category names match `WIM-Servicer-Catalogue.json`: Edge 49 rows, WindowsAI 9, Privacy 76, Hardening 18, AntiMDM 5, WindowsUpdate 6.
+  - `SkipStoreAutoUpdate` removes only the `WindowsStore\AutoDownload` row, and omission never deletes an existing value.
+  - Verification expectations come from `EvidenceRows` (what the run applied), so a skipped category is never expected. No false mismatch.
+  - `SkipVerification` is refused on commit and recorded in the operation string for discard rehearsal only.
+- Categories with no skip switch: `Compatibility` (3 rows, gated by `-EnableCompatibilityPolicies`) and `RemoteManagement` (11 rows, gated by `-EnableRemoteManagementWinRM` and `-DisableRemoteManagementServices`). Intentional under the documented design.
+- No defect found in this group. Traced by reading code and reading the catalogue JSON; no PowerShell execution here.
+- Still open: round 1 end-to-end, the second full section-by-section round, the remaining catalogue-gated switches traced combination by combination, round-2 helpers beyond L12212, the `dbDefault` namespace note (needs UEFI 2.10 primary source), and the prerelease.
+
+## Round 2 status: dbDefault namespace label checked
+
+- The `dbDefault` label (payload L~10690) is filed under the global-variable GUID `{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}` together with PK and KEK.
+- Checked against edk2 `MdePkg/Include/Guid/GlobalVariable.h` (tianocore/edk2 master). That header defines `KEKDefault`, `PKDefault`, `dbDefault`, `dbxDefault` and `dbtDefault` in the globally-defined-variable section next to `EFI_GLOBAL_VARIABLE`. The code matches it.
+- Caveat: I checked the header and a UEFI 2.9A section-32 excerpt, not the spec's variable table row by row. Label-only; no runtime effect.
+- Status: resolved as consistent with the header. Reopen only if a primary table lists `dbDefault` under another GUID.
+- CI for `e75c585` (run `52222698402`): success.
+- Still open: round 1 end-to-end, the second full section-by-section round, remaining catalogue-gated switches traced combination by combination, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: catalogue opt-in gate traced
+
+- CI for `dc56c12` (run `52227152089`): all seven jobs success.
+- Traced the opt-in selection in the offline-policy catalogue (L5236–5258) against the catalogue labels: 92 `on`+SOURCED, 64 `off`+VERIFIED-LOCAL, 20 `off`+SOURCED, 1 `opt-in`+UNVERIFIED.
+- `W1-0157` (UNVERIFIED) is excluded unless `-EnableUnverifiedWorkplaceJoinValue` is set. Confirmed.
+- The 20 `off`+SOURCED rows: 17 are reached by an explicit opt-in branch. The other three (`W1-0147`, `W1-0151`, `W1-0153`) are deliberately blocked from writes in the catalogue text ("intentionally blocked from writes"), and the final `else { $false }` enforces that. No defect.
+- `-EnableUnsourcedCatalogueRows` gates the 64 `off`+VERIFIED-LOCAL rows. Its help text says "rows whose exact value has no primary-source mapping"; VERIFIED-LOCAL rows are locally verified, not primary-source mapped. Wording mismatch noted; behaviour is consistent with the catalogue label. Decision recorded as label-only, not changed.
+- Gate: 1108 tests run, 5 skipped, OK. `verify.py` PASS.
+- Still open: round 1 end-to-end, the second full section-by-section round, the rest of the catalogue-gated switches, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: WinRM policy vs service-disable combination traced
+
+- Checkout clean at `8ddf390` (no drift this turn).
+- `-EnableRemoteManagementWinRM` writes WinRM policy values (category `RemoteManagement`). `-DisableRemoteManagementServices` sets `Start=4` for the WinRM service and four other management services. Both can be applied together without contradiction: policy configures WinRM, the service disable stops it. The service path has presence, numeric and already-Disabled guards, and each write is recorded for verification.
+- `-KitchenSink` turns on both. This is the documented maximum-opt-in behaviour and is a deliberate operator-visible effect: it disables the WinRM service on the image. Recorded as a behaviour to confirm before physical testing, not as a defect.
+- No code change. Gate: 1108 tests, OK; `verify.py` PASS.
+- Still open: round 1 end-to-end, the second full section-by-section round, the rest of the switch matrix, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: duplicate validation attributes removed (F-R2-12)
+
+- CI for `51d6836` (run `52228364794`): was in progress at the time of this increment; check the run before relying on it.
+- Found: `DeferFeatureDays` and `DeferQualityDays` each carried their `[ValidateRange]` attribute twice (L328–329 and L333–334). PowerShell applies both, so the behaviour was harmless, but it indicated a bad edit. Removed the duplicates; the ranges (0–365 and 0–30) are unchanged. Pinned by `tests/test_round2_duplicate_validate_attributes.py`.
+- Gate: 1110 tests run, 5 skipped, OK. `verify.py` PASS. README count 1110. Prerelease copy re-synced. Identities re-pinned.
+- UNEXECUTED: PowerShell 5.1 binding for this change. The CI `parse` job is the only PowerShell evidence.
+- Still open: round 1 end-to-end, the second full section-by-section round, the rest of the switch matrix, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: switch matrix, group 2 (WS2 OfflineRemediation phases)
+
+- Checkout clean at `9ceb932`. Group traced: `-Phase` with `-Discard`, `-WorkingCopyPath`, `-MountDir`, and `-EgressBlockListPath`.
+- `-Phase Apply` commits only when `-Discard` is absent (L9009). Every other path (`Inventory`, `Plan`, `Verify`, `Rollback`, and `Apply -Discard`) reaches `/Unmount-Image /Discard` (L9221, L9304). Consistent with the parameter help ("Inventory, Plan, Verify and Rollback never commit").
+- `-Phase Rollback` mounts nothing. It requires the recorded Apply evidence (L9035–9040), refuses a changed source, and returns 0 after printing the manual procedure (L9044). Consistent with the documented contract. Rollback does not undo registry writes automatically; that is documented as a manual step.
+- No defect in this group. Traced by reading code; no PowerShell execution here.
+- Still open: the remaining switch groups (WS2 approval and risk-gate parameters, the certificate-inventory skip, the WS1 evidence switches), round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: switch matrix, group 3 (WS2 authorizations and risk gate)
+
+- Checkout clean at `487de2d`.
+- Apply authorization: `-AuthorizeOfflineApply` and `-AuthorizeOfflinePolicyWrite` are both required for a non-WhatIf Apply, checked at two layers (L8415 and L9061). A WhatIf Apply returns at L9016–9025 before the second check, so the preview is never refused. Consistent.
+- **F-R2-13 (fixed, message only):** the `-RiskGateOverride` refusal said the reason must come from "the supported reason categories". No such list exists in the code or in the spec. The reason is accepted as any non-empty text and recorded verbatim (as `override_reason_category`). The refusal text now says so. Pinned by `tests/test_round2_risk_override_message.py`.
+- **OPEN DECISION for the operator:** should `-RiskGateOverrideReason` be restricted to a fixed category list? If yes, the list must come from the operator; the spec does not define one. Until then the field is free text and its name overstates what it holds.
+- Gate: 1112 tests run, 5 skipped, OK expected after repin; `verify.py` PASS expected. Identities re-pinned.
+- UNEXECUTED: PowerShell 5.1 runtime for this change.
+- Still open: the WS1 evidence switches, the certificate-inventory skip, round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: decision recorded; switch matrix group 4 (WS1 evidence and report paths)
+
+- **Operator decision (recorded):** `-RiskGateOverrideReason` stays free text. No category list will be introduced. The recorded field name `override_reason_category` still overstates its content; a rename would change the emitted schema, so it is left for a later schema round rather than changed here.
+- CI for `78ef0fc` (run `52231147257`): all seven jobs success.
+- Group traced: `-EvidenceManifestPath`, `-LogPath`, `-VerificationReportPath`, `-ComparisonReportPath`.
+  - The WhatIf preview returns at L12573, before the log and manifest reservation (L12645+). `-WhatIf` writes nothing.
+  - The manifest path is refused if it equals the image, its backup, the working copy, or the log file. It is reserved with `CreateNew` at start and written at the end. A later failure leaves the empty reservation in place, which is documented as a reservation.
+  - Report writers (`Write-NewReportFile`) are create-new only and skipped under WhatIf.
+- Minor, not changed: a manifest path that is an existing directory is reported as "already exists" rather than "is a directory", because `Test-Path` is true for both. The refusal is still correct.
+- No defect found in this group. Traced by reading code; no PowerShell execution here.
+- Still open: the certificate-inventory skip (`-SkipCertificateInventory`), round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: switch matrix group 5 (-SkipCertificateInventory)
+
+- CI for `5dd232e`: not yet checked at the time of this entry; check the run before relying on it.
+- **F-R2-14 (fixed):** `-SkipCertificateInventory` set `Certificates` to an empty array with no marker. A reader of the inventory could take that as "no certificates present", which is a false clean result. The inventory now also records `CertificateInventoryStatus` = `not-inspected-operator-skip` or `inspected`. Pinned by `tests/test_round2_certificate_skip_status.py`.
+- Checked and not a defect: the MDM certificate removal path (`-RemoveMdmEnrollmentCertificates`, L14186) scans the hive itself and does not read the inventory, so the skip cannot weaken removal. The class sweep honours the skip per probe (`SkipWithCertificates`, L8006), and the skipped probes are recorded with a reason.
+- Gate: 1114 tests run, 5 skipped, OK. `verify.py` PASS. README count 1114. Identities re-pinned. Prerelease copy re-synced.
+- UNEXECUTED: PowerShell 5.1 runtime for F-R2-14.
+- Still open: round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease. The switch matrix has covered WS2 phases, authorizations, evidence paths and the certificate skip; the WS1 policy, catalogue and anti-MDM groups were traced in earlier increments and are not re-traced here.
+
+## Round 2 status: switch matrix group 6 (network verify) and CI confirmations
+
+- CI confirmed green: `5dd232e` (run `52232705729`) and `a2518eb` (run `52233277872`), all seven jobs each.
+- **FINDING, OPEN DECISION (not changed):** the network-verify step cannot be reached from the product command line.
+  - The spec requires "Explicit `-AllowNetworkVerify` opt-in" (spec L3165).
+  - `-AllowNetworkVerify` and `-NetworkVerifyTargets` exist only on the staged payload (L10288, L10333). The servicer's own parameter block has neither.
+  - The servicer's emit call (L6754–6763) never passes `NetworkVerifyTargets`, so the staged config always records an empty target list.
+  - Result: the step always reports `no-targets-configured`, or `network-verify-not-opted-in` when run without the payload switch. Not silent as a false pass, but the feature cannot be used.
+  - Fixing it means adding a new top-level opt-in and a target list. That adds outbound TCP connections from the device at first boot, so it is a policy decision. Options: (a) add `-AllowNetworkVerify` and `-NetworkVerifyTarget` to the servicer with explicit per-target evidence; (b) remove the feature and record it as not implemented. Needs an operator decision.
+- Gate for this entry: no code change, no re-pin needed.
+- Still open: the network-verify decision, round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: network verify removed (F-R2-15, operator decision option b)
+
+- **Decision (operator):** drop the network-verify feature and record it as not implemented.
+- **Spec deviation (recorded):** the merged spec (L3165) requires an "Explicit `-AllowNetworkVerify` opt-in". The operator chose removal instead, so no outbound connection exists in the first-boot payload. The spec is not edited; this entry is the deviation record.
+- **Removed:** the `-AllowNetworkVerify` and `-NetworkVerifyTargets` parameters, the `Invoke-NetworkVerifyStep` function, its dispatch case, the child argument, the target block, the `network_verify_targets` key, the `network_verify` header key, and the `network_verify` step (the payload now has four steps). `catalog/actions.json` (SharedHelpers), the optimizer required-token list, and the README wording updated.
+- **Pinned:** `tests/test_round2_network_verify_removed.py`. Older pins (`test_first_boot_payload.py`, `test_function_coverage_and_edges.py`, `test_quicknote_coverage.py`, `FirstBootPayload.Tests.ps1`) updated to match.
+- Brace balance of the `.ps1`: 28 opens and 28 closes removed; diff limited to the intended lines.
+- Gate: see the commit message and the gate run record. UNEXECUTED: PowerShell 5.1 and Pester runtime for this change.
+- Still open: round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
+- Template baseline: `tests/test_round11_firmware_scope.py` pins the payload template after reverting the approved G-FNF-1 and amendment-003 edits. F-R2-15 is a third approved edit, so the baseline moved to `c33facb3…` (post-F-R2-15). The original pre-G-FNF-1 hash (`6501043…`) is kept as history; equivalence to it is not re-proven (UNEXECUTED gap).
+- **Regression found by CI (run `52238720473` on `02f8a76`, `parse` failed):** the first F-R2-15 removal left a read of `$targets` in the emitted manifest (`network_target_count = $targets.Count`). Pester under StrictMode threw at `New-WimServicerFirstBootPayload`. Fixed by removing that field from the manifest; nothing in the repo reads it. Pinned by a whole-file scan in `tests/test_round2_network_verify_removed.py`. The earlier local check was limited to a line range and missed it. Lesson: removals are checked against the whole file.
+- Gate note: after the README count change, `state/DISTRIBUTION.json` went stale and `turn_check --fast` reported a held-out CRSI failure as a consequence. Re-pinning fixed it. Order: edit docs, then repin, then gate.
+- **Second CI regression (run `52239773196` on `fbf4edd`, `parse` failed):** `tests/FirstBootPayload.Tests.ps1` line 84 still expected 5 steps; the payload now has 4. Changed to 4 and pinned. The Python gate cannot see Pester, so every hard-coded count in `tests/*.ps1` must be checked by hand after a step change.
+
+## Round 2 status: open-list hygiene (no defect)
+
+- `test_log_path_remains_shared_by_design` (tautological) now asserts that `LogPath` has at least one `[Parameter]` attribute and that none carries `ParameterSetName`. Source contract.
+- New `tests/test_round2_harness_negative_control.py`: the product refusal text and the harness fragment `'always creates the .bak backup'` match, and the harness drives `-KitchenSink -Backup:$false` with `-WhatIf`. Harness runtime remains CI-only (UNEXECUTED locally).
+- Gate: see commit. README 1123.
+
+## Round 2 status: -EnableUnsourcedCatalogueRows help wording (no behaviour change)
+
+- The gate (`Get-...` catalogue selection, L5253) enables `off`+`VERIFIED-LOCAL` rows only when the switch is set. The behaviour is unchanged.
+- The HelpMessage and README row said "no primary-source mapping". The spec defines `VERIFIED-LOCAL` as direct local execution or observation (spec L5961), not as the absence of a source. The wording now names the label. Closes the open wording mismatch.
+- No test pins the old wording (checked by search).
+
+## Round 2 status: operator decisions applied; firmware scope review (no firmware code changed)
+
+- **Operator decision: `-TargetReleaseVersionInfo` format check removed.** The `ValidateScript('^\d{2}H[12]$')` attribute is gone. The value is written as given when non-empty. Pinned by `tests/test_round2_target_release_no_format_check.py`. README row updated.
+- **Operator decision: `-KitchenSink` disables WinRM (`Start=4`) — intended.** Pinned by `tests/test_round2_operator_decisions.py`.
+- **Firmware and Autopilot scope review (`docs/nvram-autopilot-scope-review.md`):**
+  - Premise correction: `-StageFirstBootPayload` does not delete firmware. The staged payload is read-only. Deletion is the separate, authority-gated `-DeleteDeviceLinkFirmware` component on the commit path.
+  - Primary source (Microsoft Learn remove-association page) lists four Device Link variables. All four are in the allow-list.
+  - `DeviceLinkBlob` and `DeviceLinkUtc` are on the deletable allow-list with only third-party support. Recommended: observation-only until a primary source is found. Operator decision open.
+  - A holistic rewrite that adds deletion to first-boot staging conflicts with SAFE-03. It needs an operator-approved spec amendment first. Not implemented in this increment.
+- UNEXECUTED: all firmware observation and deletion. No firmware was read or written here.
+
+## Round 2 status: spec amendment 004 — firmware deletion staged into the first-boot payload
+
+- **Operator answers applied:** keep DeviceLinkBlob/DeviceLinkUtc deletable; amendment to widen firmware deletion approved; deletion goes into `-StageFirstBootPayload`. Record: `docs/spec-amendment-004.md`.
+- **Defect fixed (FW-02):** the host-side `-DeleteDeviceLinkFirmware` ran against the servicing host firmware. It is now refused without `-StageFirstBootPayload`, and the host block only validates the scope.
+- **Staging added:** validated targets flow through the nested context and the emitter into the payload config (`firmware_delete` block, `authority = operator-spec-amendment-004`). The step `firmware_device_link_delete` is appended only when targets exist; default configs are unchanged (Pester step count stays 4).
+- **Placeholder executor:** the payload step reports `blocked` (`executor-not-implemented-amendment-004`). It writes nothing. The on-target executor (MDM-absence check on the target, observation, delete, read-back, evidence) is the next increment and is UNEXECUTED.
+- **Pins updated:** `test_firmware_delete_gate`, `test_round7_stress_fixes` (host path no longer releases privilege), `test_round11_firmware_scope` (template baseline re-pinned to `738e8d4a…`). New: `tests/test_amendment004_firmware_staging.py`.
+- **README:** rows added for `-DeleteDeviceLinkFirmware`, `-AuthorizeFirmwareDelete`, `-FirmwareDeleteScope` (previously undocumented).
+- UNEXECUTED: PowerShell 5.1 and Pester runtime for these changes; no firmware touched.
+- **CI regression from amendment 004 (run `52303009732` on `05dd417`, `parse` failed):** `tests/switch-matrix-powershell51.ps1` case `fw:valid-single` (and the KitchenSink and forced-flag success cases) still ran host-side deletion without `-StageFirstBootPayload`. The FW-02 refusal correctly rejected them. Fixed: those cases now pass `-StageFirstBootPayload`, a refusal case `fw:delete-without-stage` was added, and the preview message now says "Would stage". Pinned in `tests/test_amendment004_firmware_staging.py`. Lesson: when a refusal changes, every success case in the switch matrix must change with it.
+
+## Round 2 status: firmware executor not landed; PR #43 reconciled with main
+
+- **Firmware executor (amendment 004 step) intentionally NOT landed.** A draft on-target executor (namespace/name allow-list match, MDM-enrolment check, pre-read, delete, read-back) was written and then reverted. It adds a firmware write API to the payload, which 14 existing read-only guards forbid (v8 contract, typeguard, write-confinement, template baseline). Landing it needs its own pins and target-side evidence. `Invoke-FirmwareDeviceLinkDeleteStep` stays a `blocked` placeholder. Runtime: UNEXECUTED.
+- **PR #43 conflict resolved (no content change).** `origin/main` (`38e6ca6`, PR #42 merge) is a parentless snapshot. Its `WIM-Servicer-2.0.0.ps1` is byte-identical to commit `6a04e0c`, an ancestor of this branch. Merge `4b3ef6e` uses `-s ours --allow-unrelated-histories`, so the tree is unchanged. PR #43 is now MERGEABLE; CI `52311884313` on `4b3ef6e`: all seven success.
+- **Observation:** `test_win11_hardening_isolated_end_to_end_and_cli_continue` (CRSI) failed once earlier (93.75 != 100.0) and passed on the full local run. Cause not established; recorded as an open item, not fixed.
+- Prerelease `state/CLAIMS.csv` and `state/COVERAGE.json` stay: the script reads them for offline-policy rows.
+
+## Round 2 status: amendment 004 executor implemented (source), runtime UNEXECUTED
+
+- The on-target executor replaces the placeholder: elevation, allow-list match (namespace and name, exact case), UEFI probe, MDM-absence check, pre-read (absent = `ERROR_ENVVAR_NOT_FOUND` 203), refusal of authenticated/append/time-based variables, delete, read-back. Every refusal happens before the first write. Evidence records names, sizes and attributes only, never value bytes.
+- The payload write API is confined to `Initialize-FirmwareWriteApi` and `Invoke-FirmwareDeviceLinkDeleteStep`. Guards were narrowed to those owners with explicit counts. Nothing else was relaxed.
+- Allow-list unchanged (already holds all six Device Link names and FORCED_NETWORK_FLAG in two namespaces, per operator answers 1 to 3).
+- Gaps: FORCED_NETWORK_FLAG namespace `{616e2ea6-…}` has no primary source here; size-zero delete semantics and MDM check need physical confirmation. See `docs/spec-amendment-004.md`.
+- CRSI `test_win11_hardening_isolated_end_to_end_and_cli_continue` failed on two of the last runs and passed on others. Treated as intermittent; cause not established.
+- Gate: 1140 tests OK (5 skipped). `verify.py` PASS. `turn_check --fast` exit 0. Identities repinned (`tools/release_status.py --repin`).
+
+## Round 3: A-001 reconciliation of the committed executor, and battery state
+
+- Source review of the committed on-target executor (`90284d2`) against A-001 3 / 3A found four weaker-than-approved
+  checks: probe, MDM keys, read-back population, and `-Audit` refusal. All four are fixed (see `docs/spec-amendment-004.md`,
+  "Reconciliation with A-001"). No scope was added.
+- Gate: 1141 tests OK (5 skipped). README count pin 1140 to 1141. `validate_state`, `turn_check --mutate`, `verify.py`
+  (20 pass, 1 PowerShell skip), `git diff --check` all pass.
+- Optimizer `--suite all`: held-out 100.0. Evolve 94.12 (16 of 17). The failing task is `prompt-ntdll-undocumented-label`.
+  It requires the spec's singular name `NtEnumerateSystemEnvironmentValueEx` in the script. `test_merged901_contract`
+  forbids that token anywhere in the product (spec 34.25). The two pins conflict. The guard was kept and the conflict is
+  recorded as a blocker, not resolved by weakening either pin. Decision needed from the operator.
+- The optimizer task `prompt-r7-ten-areas` was failing before this round. Fixed by a checklist note that names
+  `-RestoreNvram` as historical-only and not implemented.
+- Previously red on `90284d2`: `prompt-r7-ten-areas` and `prompt-ntdll-undocumented-label` (both evolve tasks). Confirmed
+  by running the same checks on a `git archive` of `90284d2`.
+- No LEDGER row was appended. `state/MEMORY_INDEX.json` pins `ledger_rows` at 198 (`test_merged901_contract`, `test_v9_contract`) and no tool regenerates it, so an append would need a hand edit to a derived file. Residual: this round's correction is recorded here and in `state/BLOCKERS.md` only.
+- CI for this commit: UNKNOWN until the push runs. Windows PowerShell runtime: UNEXECUTED.
+
+## Round 4: amendment 005 (UEFI probe namespace)
+
+- Operator direction: the empty-name UEFI probe uses a community-sourced namespace (`{616e2ea6-…}`) instead of the zero GUID; community-sourced GUIDs are treated as authorised. Recorded in `docs/spec-amendment-005.md`.
+- Correction to the request: the global `Timeout` read is an inventory candidate, not the UEFI probe. The probe was always the empty-name check.
+- Changed: `Test-PayloadFirmwareUefi` and `Test-FirmwareUefiPresent`. Allow-list unchanged (8 entries); no new variable or namespace added. `AUTOPILOT_MARKER-…` not authorised (needs a named decision).
+- Pins: payload template re-baselined to `30927133…` (`test_round11_firmware_scope`); `test_amendment005_probe.py` (5 tests); README R0 count 1146.
+- UNEXECUTED: the probe call, the 203 result and the legacy-BIOS 1 result on physical firmware. Source-contract tests only.
+
+## Round 5: operator decisions (AUTOPILOT_MARKER, ntdll naming)
+
+- `AUTOPILOT_MARKER` authorised (operator yes), in namespace `{616e2ea6-…}` only, recorded as an addendum to `docs/spec-amendment-005.md`. Added to the allow-list (host and payload, nine entries), the inventory candidates, and the classifier. Source: a raw efivarfs listing (R13-RES-003, SOURCED-THIRD-PARTY). UNVERIFIED.
+- ntdll naming: the singular spelling is approved as a comment-only documentation alias (`docs/spec-amendment-006.md`). The guard no longer forbids it; `tests/test_amendment006_ntdll_naming.py` pins comment-only use. Nothing calls either export.
+- Optimizer `--suite all`: evolve 100.0 (was 94.12, the ntdll task), held-out 100.0.
+- Payload template re-baselined to `43d8fc1b…`; README 1149.
+- UNEXECUTED: any firmware read or write, and the AUTOPILOT_MARKER presence on a physical machine.
+
+## Round 6: static PS 5.1 sweep (partial round 1 of the section-by-section pass)
+
+- Runtime limit: no PowerShell is available in the sandbox. `github.com` release assets and third-party `pwsh` wrappers (npm, PyPI) are not usable. Real PS 5.1 execution happens only in CI (`parse` runs Pester on Windows PowerShell 5.1).
+- Parameter block: 83 declared parameters, each read in the body. No dead switches.
+- PowerShell 7-only syntax (`??`, `?.`, `&&`, `||`, `-AsHashtable`, `-Parallel`, `-SkipCertificateCheck`, `-AsArray`): none found.
+- `ConvertTo-Json` depth: 103 of 106 calls name `-Depth`. The two log lines at the task-inventory and default-profile candidate records (L12934, L13040) did not; both now pass `-Depth 4`. Pinned by `tests/test_round14_json_depth.py`.
+- Still open in round 1: section-by-section review of the function groups (about 214 functions), with runtime confirmation only via CI.
+- UNEXECUTED: all runtime behaviour on Windows PowerShell 5.1.
+
+## Round 7: literal-path sweep (round 1, continued)
+
+- Path cmdlets: every `Test-Path`, `Get-ChildItem`, `Get-Content`, `Resolve-Path`, `Get-Acl`, and every `Remove-Item` call uses `-LiteralPath`. The only hit outside that was `Get-Item $script:DismExe` (version probe, L16098). Now `-LiteralPath`.
+- Pin: `tests/test_round15_literal_paths.py` ignores cmdlet names inside single-quoted messages (log text such as the one at L12648 that describes `Remove-Item`).
+- UNEXECUTED: runtime path behaviour on Windows.
+
+## Round 8: registry snapshot, signed DWORD (round 1, section "WS2 registry value snapshot")
+
+- Defect: `Get-ItemProperty` and `RegistryKey.GetValue` return REG_DWORD as a signed Int32. A stored `0xFFFFFFFF` reads back as `-1`, and `ConvertTo-RegistryValueSnapshot` refused it as out of range. The run failed closed (no write), but a legitimate high-bit policy value could not be snapshotted, so its remediation could never run.
+- Fix: map a negative Int32 to its unsigned value (`+ 2^32`) before the range check. The writer already converts back with `ToUInt32`, so the restore path stays symmetric.
+- Pins: `tests/test_round16_dword_sign.py` (source contract) and two Pester cases in `tests/WS2.Remediation.Tests.ps1` (normalisation to 4294967295; NoOp when unchanged). The Pester cases run in CI only.
+- UNEXECUTED: any registry read or write on Windows.
+
+## Round 9: registry policy snapshot and restore (round 1, continued). No code change.
+
+- Reviewed `Resolve-RegistrySubPath`, `Read-RegistryPolicyValueState`, `Save-RegistryPolicyValueSnapshot`, `ConvertFrom-SnapshotDocument`. Result: no defect.
+- Checked `Resolve-RegistrySubPath`: the regex is written with two backslash characters, which is one literal backslash in .NET regex. Single-backslash HKLM paths are accepted. Verified by counting characters, not by reading escaped output.
+- Checked `FileStream.Flush($true)` (four call sites): Microsoft Learn lists `Flush(Boolean)` under the `netframework-4.8` overloads. Windows 11 ships .NET Framework 4.8.1, which PowerShell 5.1 uses. Not a defect; not changed.
+- Non-finding noted for the record: tool output in this environment is JSON-escaped, so backslash counts read from display output are unreliable. Count with code.
+- UNEXECUTED: any registry read or write on Windows.

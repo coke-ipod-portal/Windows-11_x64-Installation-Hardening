@@ -114,6 +114,18 @@ Describe 'WS2 shared helper functions' {
         Remove-Item -LiteralPath $tmp -Force
     }
 
+    It 'normalises a signed Int32 REG_DWORD read (-1) to its unsigned value' {
+        $snapshot = ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $true -Kind DWord -Data ([int]-1)
+        $snapshot.data | Should -Be 4294967295
+    }
+
+    It 'plans no operation when a high-bit DWORD is unchanged' {
+        $snapshot = ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $true -Kind DWord -Data ([int]-1)
+        $current = ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $true -Kind DWord -Data ([int]-1)
+        $plan = Get-RegistryValueRestorePlan -Snapshot $snapshot -CurrentState $current
+        $plan.operation | Should -Be 'NoOp'
+    }
+
     It 'plans restoring an existing DWORD value' {
         $snapshot = ConvertTo-RegistryValueSnapshot -KeyExisted $true -ValueExisted $true -Kind DWord -Data 0
         $current = @{ key_existed = $true; value_existed = $true; kind = 'DWord'; data = 1 }

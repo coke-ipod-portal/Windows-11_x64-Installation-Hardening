@@ -40,8 +40,8 @@ class FirmwareTypeGuard(unittest.TestCase):
         self.assertIn("GetMethod('SetFirmwareEnvironmentVariableEx')", fn)
 
     def test_no_write_api_is_added_by_this_change(self):
-        # The only write P/Invoke remains the A-001 delete in WimServicerFirmwareDelete.
-        self.assertEqual(len(re.findall(r"SetFirmwareEnvironmentVariableEx\(string", SRC)), 1)
+        # Host A-001 delete type plus the amendment 004 payload executor type; no third write declaration.
+        self.assertEqual(len(re.findall(r"SetFirmwareEnvironmentVariableEx\(string", SRC)), 2)
 
 
 if __name__ == "__main__":

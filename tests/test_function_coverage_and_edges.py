@@ -345,17 +345,6 @@ class TestPayloadStepContracts(unittest.TestCase):
         self.assertNotIn("SetValue", body)
         self.assertNotIn("Remove-Item", body)
 
-    def test_invoke_network_verify_step_defaults_off_and_is_failure_tolerant(self):
-        body = function_body(self.product, "Invoke-NetworkVerifyStep")
-        self.assertIn("network-verify-not-opted-in", body)
-        self.assertIn("no-targets-configured", body)
-        # Port parsing edge: 1..65535 only; anything else stays invalid format.
-        self.assertIn("$portCandidate -gt 0 -and $portCandidate -le 65535", body)
-        self.assertIn("invalid-target-format", body)
-        self.assertIn("WaitOne(3000", body)  # bounded connect timeout
-        # The step itself never fails the run.
-        self.assertIn("status = 'ok'", body)
-
     def test_load_payload_config_edge_cases_and_aggressive_downgrade(self):
         body = function_body(self.product, "Load-PayloadConfig")
         self.assertIn("Config path is required", body)
@@ -377,7 +366,7 @@ class TestPayloadStepContracts(unittest.TestCase):
     def test_invoke_child_step_dispatches_known_types_and_refuses_unknown(self):
         body = function_body(self.product, "Invoke-ChildStep")
         for step_type in ("nvram_inventory", "nvram_recovery_assessment", "bcdedit_enum",
-                          "verify_policy", "network_verify"):
+                          "verify_policy"):
             with self.subTest(step_type=step_type):
                 self.assertIn("'" + step_type + "'", body)
         self.assertIn("unknown-step:", body)
