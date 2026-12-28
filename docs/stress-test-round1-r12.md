@@ -220,3 +220,12 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Categories with no skip switch: `Compatibility` (3 rows, gated by `-EnableCompatibilityPolicies`) and `RemoteManagement` (11 rows, gated by `-EnableRemoteManagementWinRM` and `-DisableRemoteManagementServices`). Intentional under the documented design.
 - No defect found in this group. Traced by reading code and reading the catalogue JSON; no PowerShell execution here.
 - Still open: round 1 end-to-end, the second full section-by-section round, the remaining catalogue-gated switches traced combination by combination, round-2 helpers beyond L12212, the `dbDefault` namespace note (needs UEFI 2.10 primary source), and the prerelease.
+
+## Round 2 status: dbDefault namespace label checked
+
+- The `dbDefault` label (payload L~10690) is filed under the global-variable GUID `{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}` together with PK and KEK.
+- Checked against edk2 `MdePkg/Include/Guid/GlobalVariable.h` (tianocore/edk2 master). That header defines `KEKDefault`, `PKDefault`, `dbDefault`, `dbxDefault` and `dbtDefault` in the globally-defined-variable section next to `EFI_GLOBAL_VARIABLE`. The code matches it.
+- Caveat: I checked the header and a UEFI 2.9A section-32 excerpt, not the spec's variable table row by row. Label-only; no runtime effect.
+- Status: resolved as consistent with the header. Reopen only if a primary table lists `dbDefault` under another GUID.
+- CI for `e75c585` (run `52222698402`): success.
+- Still open: round 1 end-to-end, the second full section-by-section round, remaining catalogue-gated switches traced combination by combination, round-2 helpers beyond L12212, and the prerelease.
