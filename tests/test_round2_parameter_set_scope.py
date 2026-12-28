@@ -35,7 +35,10 @@ class ParameterSetScope(unittest.TestCase):
         self.assertEqual(sets, ["OfflineImage", "OfflineRemediation"])
 
     def test_log_path_remains_shared_by_design(self):
-        self.assertEqual(param_attributes_for("LogPath"), [s for s in param_attributes_for("LogPath") if "ParameterSetName" not in s])
+        # F-R2 review: the earlier version compared a list with its own filter and could never fail.
+        attrs = param_attributes_for("LogPath")
+        self.assertGreater(len(attrs), 0, "LogPath must carry at least one [Parameter] attribute")
+        self.assertFalse(any("ParameterSetName" in a for a in attrs), attrs)
 
 
 if __name__ == "__main__":

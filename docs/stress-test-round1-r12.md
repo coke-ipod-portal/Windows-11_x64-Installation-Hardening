@@ -320,3 +320,9 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - **Regression found by CI (run `52238720473` on `02f8a76`, `parse` failed):** the first F-R2-15 removal left a read of `$targets` in the emitted manifest (`network_target_count = $targets.Count`). Pester under StrictMode threw at `New-WimServicerFirstBootPayload`. Fixed by removing that field from the manifest; nothing in the repo reads it. Pinned by a whole-file scan in `tests/test_round2_network_verify_removed.py`. The earlier local check was limited to a line range and missed it. Lesson: removals are checked against the whole file.
 - Gate note: after the README count change, `state/DISTRIBUTION.json` went stale and `turn_check --fast` reported a held-out CRSI failure as a consequence. Re-pinning fixed it. Order: edit docs, then repin, then gate.
 - **Second CI regression (run `52239773196` on `fbf4edd`, `parse` failed):** `tests/FirstBootPayload.Tests.ps1` line 84 still expected 5 steps; the payload now has 4. Changed to 4 and pinned. The Python gate cannot see Pester, so every hard-coded count in `tests/*.ps1` must be checked by hand after a step change.
+
+## Round 2 status: open-list hygiene (no defect)
+
+- `test_log_path_remains_shared_by_design` (tautological) now asserts that `LogPath` has at least one `[Parameter]` attribute and that none carries `ParameterSetName`. Source contract.
+- New `tests/test_round2_harness_negative_control.py`: the product refusal text and the harness fragment `'always creates the .bak backup'` match, and the harness drives `-KitchenSink -Backup:$false` with `-WhatIf`. Harness runtime remains CI-only (UNEXECUTED locally).
+- Gate: see commit. README 1123.
