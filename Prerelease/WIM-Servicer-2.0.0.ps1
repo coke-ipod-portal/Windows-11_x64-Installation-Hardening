@@ -11774,7 +11774,6 @@ exit 0
             collector_sha256     = $result['VerifyCmdSha256']
             nvram_mode           = $NvramMode
             verify_value_count   = $verifyRows.Count
-            network_target_count = $targets.Count
             auto_run             = $configObject['auto_run']
             legacy_auto_run      = @($legacyAutoRun)
             limitations          = @(

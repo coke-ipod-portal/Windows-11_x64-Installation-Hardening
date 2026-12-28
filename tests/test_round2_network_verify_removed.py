@@ -25,6 +25,13 @@ class NetworkVerifyRemoved(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertNotIn(token, self.src)
 
+    def test_no_dangling_reads_of_removed_variables(self):
+        # CI Pester (run 52238720473) caught a read of $targets left behind by the first removal:
+        # StrictMode throws on it. Whole-file scan, not a line range.
+        self.assertNotIn("$targets", self.src)
+        self.assertNotIn("network_target_count", self.src)
+        self.assertNotIn("$NetworkVerifyTargets", self.src)
+
     def test_no_step_function_or_dispatch(self):
         self.assertNotIn("Invoke-NetworkVerifyStep", self.src)
         self.assertNotIn("'network_verify'", self.src)
