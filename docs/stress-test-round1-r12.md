@@ -229,3 +229,13 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Status: resolved as consistent with the header. Reopen only if a primary table lists `dbDefault` under another GUID.
 - CI for `e75c585` (run `52222698402`): success.
 - Still open: round 1 end-to-end, the second full section-by-section round, remaining catalogue-gated switches traced combination by combination, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: catalogue opt-in gate traced
+
+- CI for `dc56c12` (run `52227152089`): all seven jobs success.
+- Traced the opt-in selection in the offline-policy catalogue (L5236–5258) against the catalogue labels: 92 `on`+SOURCED, 64 `off`+VERIFIED-LOCAL, 20 `off`+SOURCED, 1 `opt-in`+UNVERIFIED.
+- `W1-0157` (UNVERIFIED) is excluded unless `-EnableUnverifiedWorkplaceJoinValue` is set. Confirmed.
+- The 20 `off`+SOURCED rows: 17 are reached by an explicit opt-in branch. The other three (`W1-0147`, `W1-0151`, `W1-0153`) are deliberately blocked from writes in the catalogue text ("intentionally blocked from writes"), and the final `else { $false }` enforces that. No defect.
+- `-EnableUnsourcedCatalogueRows` gates the 64 `off`+VERIFIED-LOCAL rows. Its help text says "rows whose exact value has no primary-source mapping"; VERIFIED-LOCAL rows are locally verified, not primary-source mapped. Wording mismatch noted; behaviour is consistent with the catalogue label. Decision recorded as label-only, not changed.
+- Gate: 1108 tests run, 5 skipped, OK. `verify.py` PASS.
+- Still open: round 1 end-to-end, the second full section-by-section round, the rest of the catalogue-gated switches, round-2 helpers beyond L12212, and the prerelease.
