@@ -396,3 +396,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Changed: `Test-PayloadFirmwareUefi` and `Test-FirmwareUefiPresent`. Allow-list unchanged (8 entries); no new variable or namespace added. `AUTOPILOT_MARKER-…` not authorised (needs a named decision).
 - Pins: payload template re-baselined to `30927133…` (`test_round11_firmware_scope`); `test_amendment005_probe.py` (5 tests); README R0 count 1146.
 - UNEXECUTED: the probe call, the 203 result and the legacy-BIOS 1 result on physical firmware. Source-contract tests only.
+
+## Round 5: operator decisions (AUTOPILOT_MARKER, ntdll naming)
+
+- `AUTOPILOT_MARKER` authorised (operator yes), in namespace `{616e2ea6-…}` only, recorded as an addendum to `docs/spec-amendment-005.md`. Added to the allow-list (host and payload, nine entries), the inventory candidates, and the classifier. Source: a raw efivarfs listing (R13-RES-003, SOURCED-THIRD-PARTY). UNVERIFIED.
+- ntdll naming: the singular spelling is approved as a comment-only documentation alias (`docs/spec-amendment-006.md`). The guard no longer forbids it; `tests/test_amendment006_ntdll_naming.py` pins comment-only use. Nothing calls either export.
+- Optimizer `--suite all`: evolve 100.0 (was 94.12, the ntdll task), held-out 100.0.
+- Payload template re-baselined to `43d8fc1b…`; README 1149.
+- UNEXECUTED: any firmware read or write, and the AUTOPILOT_MARKER presence on a physical machine.

@@ -10548,6 +10548,8 @@ function Initialize-NvramApi {
     # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
     # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
     # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
+    # Naming note (amendment 006): the undocumented ntdll export is NtEnumerateSystemEnvironmentValuesEx (plural).
+    # The singular spelling NtEnumerateSystemEnvironmentValueEx is a documentation alias only. It is never called.
     if ($script:NvramApiLoaded) { return $true }
     $source = @"
 using System;
@@ -10721,6 +10723,10 @@ function Get-NvramClassification {
         # Class C37 (A-001). UNVERIFIED: no Microsoft primary source. Presence and size only.
         return [ordered]@{ class = 'oobe-network-requirement'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'GuardedDeleteA001'; recovery = 'RecoveryRequiresAdministrator' }
     }
+    if (($g -eq '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}') -and ($Name -eq 'AUTOPILOT_MARKER')) {
+        # Amendment 005 addendum (operator yes). Raw efivarfs listing only (SOURCED-THIRD-PARTY). Presence and size only.
+        return [ordered]@{ class = 'autopilot-marker'; protection = 'managed-platform-retain'; sensitivity = 'RestrictedIdentifier'; policy = 'PresenceOnly'; removal = 'GuardedDeleteA001'; recovery = 'RecoveryNotEstablished' }
+    }
     $dfci = @(
         @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Names = @('UEFISettingsCurrent', 'DfciSettingsCurrent'); Sens = 'RestrictedIdentifier'; Pol = 'MetadataOnly' },
         @{ Guid = '{3A9777EA-0D9F-4B65-9EF3-7CAA7C41994B}'; Names = @('DfciPermissionCurrent'); Sens = 'RestrictedIdentifier'; Pol = 'MetadataOnly' },
@@ -10883,6 +10889,7 @@ function Invoke-NvramInventoryStep {
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
             @{ Guid = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
             @{ Guid = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+            @{ Guid = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'AUTOPILOT_MARKER' },
             @{ Guid = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' },
             @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'UEFISettingsCurrent' },
             @{ Guid = '{D41C8C24-3F5E-4EF4-8FDD-073E1866CD01}'; Name = 'DfciSettingsCurrent' },
@@ -11269,6 +11276,7 @@ function Get-FirmwareDeleteAllowListPayload {
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
     @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'AUTOPILOT_MARKER' },
     @{ Namespace = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' }
     )
 }
@@ -11951,6 +11959,7 @@ function Get-FirmwareDeleteAllowList {
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkBlob' },
     @{ Namespace = '{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}'; Name = 'DeviceLinkUtc' },
     @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'FORCED_NETWORK_FLAG' },
+    @{ Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'AUTOPILOT_MARKER' },
     @{ Namespace = '{8be4df61-93ca-11d2-aa0d-00e098032b8c}'; Name = 'FORCED_NETWORK_FLAG' }
     )
 }
@@ -11996,6 +12005,8 @@ function Initialize-NvramApi {
     # Read-only P/Invoke only (v8.0.0 SAFE-03/FW-10): GetFirmwareEnvironmentVariableExW
     # plus token privilege helpers. NO SetFirmwareEnvironmentVariableEx, NO undocumented
     # NtEnumerateSystemEnvironmentValuesEx. ASCII-only C# source.
+    # Naming note (amendment 006): the undocumented ntdll export is NtEnumerateSystemEnvironmentValuesEx (plural).
+    # The singular spelling NtEnumerateSystemEnvironmentValueEx is a documentation alias only. It is never called.
     if ($script:NvramApiLoaded) { return $true }
     $existingNvram = Find-LoadedFirmwareType -TypeName 'WimServicerFirmware'
     if ($null -ne $existingNvram -and $null -ne $existingNvram.GetMethod('GetFirmwareEnvironmentVariableEx') -and $null -ne $existingNvram.GetMethod('AdjustTokenPrivileges')) {

@@ -33,14 +33,15 @@ class Amendment005Probe(unittest.TestCase):
         self.assertNotIn(f"Namespace '{ZERO}' -Name ''", SCRIPT)
         self.assertNotIn(f"'', '{ZERO}'", SCRIPT)
 
-    def test_allow_list_unchanged_eight_entries(self) -> None:
+    def test_allow_list_nine_entries_with_autopilot_marker(self) -> None:
         body = _fn("Get-FirmwareDeleteAllowList")
-        self.assertEqual(len(re.findall(r"@\{ Namespace = '", body)), 8)
+        self.assertEqual(len(re.findall(r"@\{ Namespace = '", body)), 9)
+        self.assertIn("Namespace = '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}'; Name = 'AUTOPILOT_MARKER'", body)
 
     def test_amendment_doc_names_only_existing_allow_listed_namespaces(self) -> None:
         doc = (ROOT / "docs" / "spec-amendment-005.md").read_text(encoding="utf-8")
         self.assertIn(COMMUNITY, doc)
-        self.assertIn("AUTOPILOT_MARKER", doc)  # recorded as NOT authorised
+        self.assertIn("AUTOPILOT_MARKER", doc)  # addendum: authorised (operator yes)
 
 
 if __name__ == "__main__":

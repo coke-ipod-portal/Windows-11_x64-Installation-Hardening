@@ -24,7 +24,7 @@ class Amendment004Executor(unittest.TestCase):
         host = _pairs(_fn("Get-FirmwareDeleteAllowList"))
         payload = _pairs(_fn("Get-FirmwareDeleteAllowListPayload"))
         self.assertEqual(host, payload)
-        self.assertEqual(len(host), 8)
+        self.assertEqual(len(host), 9)  # amendment 005 addendum: AUTOPILOT_MARKER
 
     def test_state_probe_treats_error_203_as_absent_and_never_returns_values(self):
         body = _fn("Get-FirmwareVariableStatePayload")

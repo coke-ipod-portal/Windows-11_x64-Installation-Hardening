@@ -21,7 +21,7 @@ Correction of the premise: the global-namespace `Timeout` read is not the UEFI p
   - `{616e2ea6-af89-7eb3-f2ef-4e47368a657b}` (community-observed; A-001 section 2)
   - `{8be4df61-93ca-11d2-aa0d-00e098032b8c}` (EFI-global; A-002 / G-FNF-1)
 - The allow-list stays at eight entries. This amendment adds no new variable name and no new namespace. Authority to delete still needs both `-AuthorizeFirmwareDelete` and `-FirmwareDeleteScope` (A-001 section 3, precondition 3), and the write path is unchanged.
-- Not authorised by this amendment: `AUTOPILOT_MARKER-616e2ea6-…` (a sibling name in the same community namespace). It has no evidence in this repository and is not added. Adding it needs a named operator decision.
+- Not authorised by this amendment: any other sibling name in the same community namespace.
 
 ## 4. What did not change
 
@@ -33,3 +33,10 @@ Correction of the premise: the global-namespace `Timeout` read is not the UEFI p
 
 - Source-contract tests pin the new namespace in both probes. They are not runtime evidence.
 - UNEXECUTED on Windows: the probe call, the 203 result, the legacy-BIOS 1 result, and any firmware read or write.
+
+## 6. Addendum: AUTOPILOT_MARKER (operator decision: yes)
+
+- Variable: `AUTOPILOT_MARKER`, namespace `{616e2ea6-af89-7eb3-f2ef-4e47368a657b}`. Source: a raw efivarfs listing (file name `AUTOPILOT_MARKER-616e2ea6-af89-7eb3-f2ef-4e47368a657b`) in a Linux forum post, claim R13-RES-003, SOURCED-THIRD-PARTY. Not Microsoft primary. UNVERIFIED on physical firmware.
+- Not in the `{8be4df61-…}` namespace. Only the `{616e2ea6-…}` namespace is authorised for this name.
+- Added to: the delete allow-list (host and payload copies, now nine entries), the read-only inventory candidates, and the classifier (class `autopilot-marker`, presence and size only).
+- The same delete preconditions apply (A-001 section 3). Authority still needs both `-AuthorizeFirmwareDelete` and `-FirmwareDeleteScope`.

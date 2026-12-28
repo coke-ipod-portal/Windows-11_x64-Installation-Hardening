@@ -18,6 +18,7 @@ ALLOW = [
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkBlob"),
     ("{B3DE75DA-819C-4FD5-9F01-C3D49E8CBBD7}", "DeviceLinkUtc"),
     ("{616e2ea6-af89-7eb3-f2ef-4e47368a657b}", "FORCED_NETWORK_FLAG"),
+    ("{616e2ea6-af89-7eb3-f2ef-4e47368a657b}", "AUTOPILOT_MARKER"),  # amendment 005 addendum (operator yes)
     ("{8be4df61-93ca-11d2-aa0d-00e098032b8c}", "FORCED_NETWORK_FLAG"),  # EFI-global copy (G-FNF-1, operator approval)
 ]
 
