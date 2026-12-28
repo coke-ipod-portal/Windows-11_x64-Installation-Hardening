@@ -115,6 +115,8 @@ Do not induce these failures on production. Exercise only under a reviewed Windo
 | Remove 1.0.0 auto-run entries | Only for images staged by 1.0.0: on a disposable mounted copy, re-stage, take the paths from the `legacy_auto_run` list in `WimServicer-Emission.json`, de-chain `SetupComplete.cmd` by restoring its `.oem.<hash12>` copy (or delete it if there is none), and delete the listed task XML and `specialize` entry. | A further staging run reports an empty `legacy_auto_run`; a restored `SetupComplete.cmd` hashes to its `.oem.<hash12>` value. | 10 min; abort on hash mismatch. | Before/after SHA-256 and directory listing. | Discard the mount or restore the working copy. |
 | Break-glass local admin & BitLocker recovery | Before any real lab Apply/boot test, confirm an independent local break-glass administrator route exists and BitLocker recovery material is available in operator-controlled vault storage (never print/paste recovery keys or passwords into chat or shareable logs). | Both recovery prerequisites confirmed outside the image/chat prior to Apply; no recovery secret appears in logs, manifests, or chat. | 15 min; abort if break-glass access or BitLocker recovery material is unavailable. | Operator attestation reference only (redacted); stop and establish recovery before testing. |
 
+Historical mechanisms that are not implemented and not authorised (spec section 34.25): `-RestoreNvram` (no firmware restoration exists in any area of this checklist), `-RepairBoot`, and firmware deletion outside the staged first-boot step under amendment 004. Missing implementation is not N/A; these remain open gaps.
+
 ## G. Closeout
 
 - [ ] Every row is marked with an honest result and evidence reference; missing rungs are `not run`, not passed.

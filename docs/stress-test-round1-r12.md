@@ -370,3 +370,21 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gaps: FORCED_NETWORK_FLAG namespace `{616e2ea6-…}` has no primary source here; size-zero delete semantics and MDM check need physical confirmation. See `docs/spec-amendment-004.md`.
 - CRSI `test_win11_hardening_isolated_end_to_end_and_cli_continue` failed on two of the last runs and passed on others. Treated as intermittent; cause not established.
 - Gate: 1140 tests OK (5 skipped). `verify.py` PASS. `turn_check --fast` exit 0. Identities repinned (`tools/release_status.py --repin`).
+
+## Round 3: A-001 reconciliation of the committed executor, and battery state
+
+- Source review of the committed on-target executor (`90284d2`) against A-001 3 / 3A found four weaker-than-approved
+  checks: probe, MDM keys, read-back population, and `-Audit` refusal. All four are fixed (see `docs/spec-amendment-004.md`,
+  "Reconciliation with A-001"). No scope was added.
+- Gate: 1141 tests OK (5 skipped). README count pin 1140 to 1141. `validate_state`, `turn_check --mutate`, `verify.py`
+  (20 pass, 1 PowerShell skip), `git diff --check` all pass.
+- Optimizer `--suite all`: held-out 100.0. Evolve 94.12 (16 of 17). The failing task is `prompt-ntdll-undocumented-label`.
+  It requires the spec's singular name `NtEnumerateSystemEnvironmentValueEx` in the script. `test_merged901_contract`
+  forbids that token anywhere in the product (spec 34.25). The two pins conflict. The guard was kept and the conflict is
+  recorded as a blocker, not resolved by weakening either pin. Decision needed from the operator.
+- The optimizer task `prompt-r7-ten-areas` was failing before this round. Fixed by a checklist note that names
+  `-RestoreNvram` as historical-only and not implemented.
+- Previously red on `90284d2`: `prompt-r7-ten-areas` and `prompt-ntdll-undocumented-label` (both evolve tasks). Confirmed
+  by running the same checks on a `git archive` of `90284d2`.
+- No LEDGER row was appended. `state/MEMORY_INDEX.json` pins `ledger_rows` at 198 (`test_merged901_contract`, `test_v9_contract`) and no tool regenerates it, so an append would need a hand edit to a derived file. Residual: this round's correction is recorded here and in `state/BLOCKERS.md` only.
+- CI for this commit: UNKNOWN until the push runs. Windows PowerShell runtime: UNEXECUTED.

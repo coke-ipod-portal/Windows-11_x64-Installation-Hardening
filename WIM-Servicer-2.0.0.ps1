@@ -11306,25 +11306,32 @@ public static class WimServicerFirmwareWrite {
 }
 
 function Test-PayloadFirmwareUefi {
-    # Legacy BIOS or an unreadable global namespace fails here, before any write.
-    $probe = Get-FirmwareVariableStatePayload -Namespace '{8BE4DF61-93CA-11D2-AA0D-00E098032B8C}' -Name 'Timeout'
-    return (($probe.State -eq 'Present') -or ($probe.State -eq 'Absent'))
+    # A-001 3.2: empty-name dummy-GUID probe. ERROR_ENVVAR_NOT_FOUND (203) is taken as UEFI. Any other result
+    # (legacy BIOS, unreadable) fails closed before any write. The 203 mapping is UNEXECUTED on physical firmware.
+    $probe = Get-FirmwareVariableStatePayload -Namespace '{00000000-0000-0000-0000-000000000000}' -Name ''
+    return ($probe.State -eq 'Absent')
 }
 
 function Test-TargetMdmEnrollmentAbsent {
-    # Conservative (amendment 004): any enrolment subkey, or an unreadable key, means enrolment cannot be ruled out.
-    try {
-        $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Enrollments')
-        if ($null -eq $key) { return $true }
-        try { return ($key.SubKeyCount -eq 0) }
-        finally { $key.Close() }
+    # A-001 3A / amendment 004: refuse if either key holds any subkey or value, or cannot be read.
+    # A key that does not exist holds no entries.
+    foreach ($path in @('SOFTWARE\Microsoft\Enrollments', 'SOFTWARE\Microsoft\Provisioning\OMADM\Accounts')) {
+        try {
+            $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($path)
+            if ($null -eq $key) { continue }
+            try { if (($key.SubKeyCount -ne 0) -or ($key.ValueCount -ne 0)) { return $false } }
+            finally { $key.Close() }
+        }
+        catch { return $false }
     }
-    catch { return $false }
+    return $true
 }
 
 function Invoke-FirmwareDeviceLinkDeleteStep {
     # Amendment 004 (operator-approved). Runs only when the operator runs Verify-AfterSetup.cmd; auto_run stays deferred.
     # Every refusal happens before the first write. Evidence records names, sizes and attributes, never value bytes.
+    # A-001 3A: refused under -Audit, which is zero-write.
+    if ($script:AuditMode) { return [ordered]@{ status = 'blocked'; detail = 'refused-under-audit' } }
     $fd = $null
     if ($null -ne $script:ConfigObject -and $script:ConfigObject.PSObject.Properties['firmware_delete']) { $fd = $script:ConfigObject.firmware_delete }
     if ($null -eq $fd) { return [ordered]@{ status = 'blocked'; detail = 'no-firmware-delete-config' } }
@@ -11371,7 +11378,8 @@ function Invoke-FirmwareDeviceLinkDeleteStep {
             $issued += $p.Name
         }
         $post = @()
-        foreach ($p in $plan) {
+        # A-001 3A: read back every named variable, including those absent before the run.
+        foreach ($p in $pre) {
             $s = Get-FirmwareVariableStatePayload -Namespace $p.Namespace -Name $p.Name
             if ($s.State -ne 'Absent') { return [ordered]@{ status = 'failed'; detail = ('read-back-not-absent:' + $p.Name); data = @{ pre = $pre; post = $post } } }
             $post += [ordered]@{ Name = $p.Name; State = $s.State }

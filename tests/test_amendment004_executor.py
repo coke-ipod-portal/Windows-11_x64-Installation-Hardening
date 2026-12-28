@@ -39,10 +39,24 @@ class Amendment004Executor(unittest.TestCase):
         self.assertIn("catch { return $false }", body)
 
     def test_uefi_and_mdm_checks_fail_closed(self):
-        self.assertIn("return (($probe.State -eq 'Present') -or ($probe.State -eq 'Absent'))", _fn("Test-PayloadFirmwareUefi"))
+        # A-001 3.2: empty-name dummy-GUID probe; only ERROR_ENVVAR_NOT_FOUND (Absent) passes.
+        uefi = _fn("Test-PayloadFirmwareUefi")
+        self.assertIn("-Namespace '{00000000-0000-0000-0000-000000000000}' -Name ''", uefi)
+        self.assertIn("return ($probe.State -eq 'Absent')", uefi)
+        self.assertNotIn("8BE4DF61", uefi)
+        # A-001 3A: both enrolment keys, any subkey or value refuses, unreadable refuses.
         mdm = _fn("Test-TargetMdmEnrollmentAbsent")
-        self.assertIn("if ($null -eq $key) { return $true }", mdm)
+        self.assertIn("SOFTWARE\\Microsoft\\Enrollments", mdm)
+        self.assertIn("SOFTWARE\\Microsoft\\Provisioning\\OMADM\\Accounts", mdm)
+        self.assertIn("($key.SubKeyCount -ne 0) -or ($key.ValueCount -ne 0)", mdm)
         self.assertIn("catch { return $false }", mdm)
+
+    def test_audit_refuses_and_read_back_covers_every_named_variable(self):
+        body = _fn("Invoke-FirmwareDeviceLinkDeleteStep")
+        self.assertIn("if ($script:AuditMode) { return [ordered]@{ status = 'blocked'; detail = 'refused-under-audit' } }", body)
+        # Read-back iterates the full pre-run population, not only the variables that were present.
+        self.assertIn("foreach ($p in $pre) {\n            $s = Get-FirmwareVariableStatePayload", body)
+        self.assertNotIn("foreach ($p in $plan) {\n            $s = Get-FirmwareVariableStatePayload", body)
 
     def test_executor_reads_targets_from_the_staged_config_only(self):
         body = _fn("Invoke-FirmwareDeviceLinkDeleteStep")

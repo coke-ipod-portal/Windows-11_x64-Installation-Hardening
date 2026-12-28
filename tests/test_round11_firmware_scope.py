@@ -81,7 +81,7 @@ class ProductScopeFirmwareHelpers(unittest.TestCase):
         # F-R2-15 (operator decision: network-verify removed) is a third approved template change, so the
         # pre-G-FNF-1 hash above is no longer reproduced. This baseline is the reverted G-FNF-1/003 template
         # after F-R2-15. Historical equivalence to PRE_G_FNF1_TEMPLATE_SHA256 is not re-proven here (UNEXECUTED gap).
-        POST_F_R2_15_REVERTED_SHA256 = "6392925dd8e841e2a65101c303639327ab5b82686164edce06145443406d089a"  # re-baselined for amendment 004 (on-target executor implemented; UNEXECUTED)
+        POST_F_R2_15_REVERTED_SHA256 = "8c3691fc980491b3f29a913782d3cf4d4a7bb6ad44715b8d764265b7f1f3261e"  # re-baselined for amendment 004 (on-target executor) and its A-001 reconciliation (fixes 3A); UNEXECUTED
         self.assertEqual(hashlib.sha256(reverted.encode("utf-8")).hexdigest(), POST_F_R2_15_REVERTED_SHA256)
 
 
