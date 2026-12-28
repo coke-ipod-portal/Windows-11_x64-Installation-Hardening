@@ -239,3 +239,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - `-EnableUnsourcedCatalogueRows` gates the 64 `off`+VERIFIED-LOCAL rows. Its help text says "rows whose exact value has no primary-source mapping"; VERIFIED-LOCAL rows are locally verified, not primary-source mapped. Wording mismatch noted; behaviour is consistent with the catalogue label. Decision recorded as label-only, not changed.
 - Gate: 1108 tests run, 5 skipped, OK. `verify.py` PASS.
 - Still open: round 1 end-to-end, the second full section-by-section round, the rest of the catalogue-gated switches, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: WinRM policy vs service-disable combination traced
+
+- Checkout clean at `8ddf390` (no drift this turn).
+- `-EnableRemoteManagementWinRM` writes WinRM policy values (category `RemoteManagement`). `-DisableRemoteManagementServices` sets `Start=4` for the WinRM service and four other management services. Both can be applied together without contradiction: policy configures WinRM, the service disable stops it. The service path has presence, numeric and already-Disabled guards, and each write is recorded for verification.
+- `-KitchenSink` turns on both. This is the documented maximum-opt-in behaviour and is a deliberate operator-visible effect: it disables the WinRM service on the image. Recorded as a behaviour to confirm before physical testing, not as a defect.
+- No code change. Gate: 1108 tests, OK; `verify.py` PASS.
+- Still open: round 1 end-to-end, the second full section-by-section round, the rest of the switch matrix, round-2 helpers beyond L12212, and the prerelease.
