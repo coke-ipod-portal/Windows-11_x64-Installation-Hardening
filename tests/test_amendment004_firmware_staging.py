@@ -42,6 +42,13 @@ class Amendment004Staging(unittest.TestCase):
         self.assertIn("specialize     = 'DeferredBlocked'", SRC)
         self.assertIn("first_logon    = 'DeferredBlocked'", SRC)
 
+    def test_switch_matrix_harness_matches_the_staged_contract(self):
+        # CI parse (run 52303009732) failed: the harness still expected a host-side firmware run.
+        H = (ROOT / "tests" / "switch-matrix-powershell51.ps1").read_text(encoding="utf-8")
+        self.assertIn("'fw:delete-without-stage' 'Refuse'", H)
+        self.assertIn("'fw:valid-single' 'Pass' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; StageFirstBootPayload = $true", H)
+        self.assertNotIn("Would run the A-001 firmware component", H)
+
     def test_allow_list_unchanged_by_amendment(self):
         for name in ("DeviceLinkBlob", "DeviceLinkUtc", "DeviceLinkJwtCompressed", "FORCED_NETWORK_FLAG"):
             with self.subTest(name=name):

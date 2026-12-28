@@ -12537,7 +12537,7 @@ try {
         if ($ExportCompressedCopy) {
             Write-StatusLog 'Would export the committed servicing result to a sibling *-compressed.wim (DISM /Export-Image /Compress:Max /CheckIntegrity) with SHA-256 report after commit; opt-in, not executed under -WhatIf.' -Level Warning
         }
-        if ($DeleteDeviceLinkFirmware) { Write-StatusLog 'Would run the A-001 firmware component (delete the named Device Link / FORCED_NETWORK_FLAG UEFI variables after a read-only pre-check). Not executed under -WhatIf.' -Level Warning }
+        if ($DeleteDeviceLinkFirmware) { Write-StatusLog 'Would stage the A-001 firmware deletion (named Device Link / FORCED_NETWORK_FLAG UEFI variables) into the first-boot payload for the target device (amendment 004). Nothing is staged or read under -WhatIf.' -Level Warning }
         Write-StatusLog 'Preview only: no log, backup, directory, mount or registry writes.'
         return
     }

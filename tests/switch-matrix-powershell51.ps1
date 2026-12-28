@@ -158,7 +158,7 @@ try {
     Add-Case 'kitchen:no-working-copy-preview' 'Pass' ([ordered]@{ KitchenSink = $true }) '' $true
     Add-Case 'kitchen:authority-without-scope' 'Refuse' ([ordered]@{ KitchenSink = $true; AuthorizeFirmwareDelete = $true }) 'requires -FirmwareDeleteScope'
     Add-Case 'kitchen:scope-without-authority' 'Pass' ([ordered]@{ KitchenSink = $true; FirmwareDeleteScope = @('DeviceLinkId') }) 'DeleteDeviceLinkFirmware component is skipped'
-    Add-Case 'kitchen:authority-and-scope' 'Pass' ([ordered]@{ KitchenSink = $true; AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('DeviceLinkId') }) 'Would run the A-001 firmware component'
+    Add-Case 'kitchen:authority-and-scope' 'Pass' ([ordered]@{ KitchenSink = $true; AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('DeviceLinkId') }) 'Would stage the A-001 firmware deletion'
 
     # 3. Firmware component, explicit switches.
     Add-Case 'fw:delete-alone' 'Refuse' ([ordered]@{ DeleteDeviceLinkFirmware = $true }) 'requires -AuthorizeFirmwareDelete'
@@ -166,8 +166,9 @@ try {
     Add-Case 'fw:delete-scope-no-authority' 'Refuse' ([ordered]@{ DeleteDeviceLinkFirmware = $true; FirmwareDeleteScope = @('DeviceLinkId') }) 'requires -AuthorizeFirmwareDelete'
     Add-Case 'fw:orphan-authority' 'Refuse' ([ordered]@{ AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('DeviceLinkId') }) 'require -DeleteDeviceLinkFirmware'
     Add-Case 'fw:orphan-scope' 'Refuse' ([ordered]@{ FirmwareDeleteScope = @('DeviceLinkId') }) 'require -DeleteDeviceLinkFirmware'
-    Add-Case 'fw:valid-single' 'Pass' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('DeviceLinkId') }) 'Would run the A-001 firmware component'
-    Add-Case 'fw:valid-forced-flag' 'Pass' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('FORCED_NETWORK_FLAG') }) 'Would run the A-001 firmware component'
+    Add-Case 'fw:valid-single' 'Pass' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; StageFirstBootPayload = $true; FirmwareDeleteScope = @('DeviceLinkId') }) 'Would stage the A-001 firmware deletion'
+    Add-Case 'fw:delete-without-stage' 'Refuse' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('DeviceLinkId') }) 'firmware deletion runs on the target device only'
+    Add-Case 'fw:valid-forced-flag' 'Pass' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; StageFirstBootPayload = $true; FirmwareDeleteScope = @('FORCED_NETWORK_FLAG') }) 'Would stage the A-001 firmware deletion'
     Add-Case 'fw:unknown-name' 'Refuse' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('NotAVariable') }) 'not in the A-001 allow-list'
     Add-Case 'fw:mis-cased-name' 'Refuse' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('deviceLinkId') }) 'not in the A-001 allow-list'
     Add-Case 'fw:duplicate-name' 'Refuse' ([ordered]@{ DeleteDeviceLinkFirmware = $true; AuthorizeFirmwareDelete = $true; FirmwareDeleteScope = @('DeviceLinkId', 'DeviceLinkId') }) 'duplicate firmware variable'
