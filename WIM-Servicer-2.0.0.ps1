@@ -294,7 +294,7 @@ param(
     [switch] $RemoveLegacyMdmResidue,
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing device join identity residue from the mounted image: delete the SOFTWARE\Microsoft\Windows\CurrentVersion\CDJ\AAD subkey (claim C-0054 SOURCED: Microsoft Entra hybrid registration reads the tenant ID and domain name from this subkey), the SOFTWARE\Microsoft\Windows NT\CurrentVersion\WorkplaceJoin subtree (claim C-0059 SOURCED-THIRD-PARTY: Microsoft Q&A answers place workplace-join tenant info under the HKLM mirror of the HKCU path), and the SYSTEM control-set Control\CloudDomainJoin\JoinInfo and Control\CloudDomainJoin\TenantInfo subtrees (claim C-0058 SOURCED-THIRD-PARTY for JoinInfo; claim C-0055 SOURCED: Microsoft documents stale old-tenant values surviving under CloudDomainJoin\TenantInfo after an improper unjoin). Presence-guarded per target; the CDJ parent, the CloudDomainJoin parent, and every other join key are preserved; snapshot to evidence JSON first, reg.exe DELETE /f per subtree, readback; zero targets anywhere stays NotApplicable. Default off: local join state is deleted (restore = working copy); server-side Entra/Intune device objects are never touched (Tier C) and dsregcmd /leave remains an operator-run endpoint procedure. Per-user HKCU WorkplaceJoin/NTUSER profiles are not addressed (documented). Included by -KitchenSink; an explicit -RemoveDeviceJoinIdentity:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemoveDeviceJoinIdentity,
-    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing tenant-bound Windows Autopilot profile residue from the mounted image: delete the documented value names AadTenantId, CloudAssignedTenantDomain, CloudAssignedTenantId, TenantMatched and CloudAssignedOobeConfig under SOFTWARE\Microsoft\Provisioning\Diagnostics\AutoPilot (claim C-0056 SOURCED: Microsoft documents this key as the store for profile settings received from the Autopilot deployment service), and delete the staged profile file Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json when present (claim C-0060 SOURCED: Microsoft documents the exact file name and its deletion by the existing-devices task sequence). Values-only under the registry key - the key itself and the IsAutopilotDisabled diagnostic value are never deleted; file target reparse-point guarded; snapshot to evidence JSON first, reg.exe DELETE /v per value plus Remove-Item for the exact-name file, readback; zero targets anywhere stays NotApplicable. Default off: Autopilot registration/assignment is server-side (Tier C, never changed) and undocumented AutopilotSettings/PolicyCache/APv2 surfaces are deliberately not written (third-party reverse-engineered, documented in docs). Restore = snapshot re-create or working copy. Included by -KitchenSink; an explicit -RemoveAutopilotProfileResidue:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
+    [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing tenant-bound Windows Autopilot profile residue from the mounted image: delete the documented value names AadTenantId, CloudAssignedTenantDomain, CloudAssignedTenantId, TenantMatched and CloudAssignedOobeConfig under SOFTWARE\Microsoft\Provisioning\Diagnostics\AutoPilot (claim C-0056 SOURCED: Microsoft documents this key as the store for profile settings received from the Autopilot deployment service), and delete the staged profile file Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json when present (claim C-0060 SOURCED: Microsoft documents the exact file name and its deletion by the existing-devices task sequence). ServiceState cache files are also deleted when present by exact name (wmansvc: AutopilotDDSZTDFile.json, CachedHash.txt, CachedTpmEkPub.txt, AutopilotTagPoliciesFile.json; legacy Autopilot folder: AutopilotDDSZTDFile.json; claim C-0071 SOURCED-THIRD-PARTY). Values-only under the registry key - the key itself and the IsAutopilotDisabled diagnostic value are never deleted; file target reparse-point guarded; snapshot to evidence JSON first, reg.exe DELETE /v per value plus Remove-Item for the exact-name file, readback; zero targets anywhere stays NotApplicable. Default off: Autopilot registration/assignment is server-side (Tier C, never changed) and undocumented AutopilotSettings/PolicyCache/APv2 surfaces are deliberately not written (third-party reverse-engineered, documented in docs). Restore = snapshot re-create or working copy. Included by -KitchenSink; an explicit -RemoveAutopilotProfileResidue:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemoveAutopilotProfileResidue,
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to removing Intune Management Extension (IME) agent files and registry state from the mounted image: delete the mounted-image directories Program Files (x86)\Microsoft Intune Management Extension, Program Files\Microsoft Intune Management Extension and ProgramData\Microsoft\IntuneManagementExtension when present (claim C-0057 SOURCED: Microsoft names the Program Files (x86) install directory via its config file and the ProgramData data/logs directory), plus the SOFTWARE\Microsoft\IntuneManagementExtension subtree (claim WS2-IME-006 UNVERIFIED community-consistent - stated as opt-in with no runtime-effect claim). Presence-guarded per target; reparse-point guarded; bounded metadata snapshot first; reg.exe DELETE /f for the registry subtree and Remove-Item for the directories; readback; zero targets anywhere stays NotApplicable. The IntuneManagementExtension SERVICE is NOT written here (use -DisableRemoteManagementServices; service disable is already SOURCED C-0027); Windows\IMECache and per-user IME state are not addressed (documented). Default off: Win32 app/script deployment stops working (restore = working copy or Intune re-provision). Included by -KitchenSink; an explicit -RemoveIntuneManagementExtension:$false alongside -KitchenSink opts that one out.', ParameterSetName = 'OfflineImage')]
     [switch] $RemoveIntuneManagementExtension,
@@ -12666,7 +12666,7 @@ try {
             Write-StatusLog 'Would remove device join identity residue (delete SOFTWARE\Microsoft\Windows\CurrentVersion\CDJ\AAD, SOFTWARE\Microsoft\Windows NT\CurrentVersion\WorkplaceJoin, and SYSTEM control-set Control\CloudDomainJoin\JoinInfo + TenantInfo subtrees when present - CDJ/CloudDomainJoin parents and all other join keys untouched; snapshot to evidence JSON first, reg.exe DELETE /f per subtree, readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
         }
         if ($RemoveAutopilotProfileResidue) {
-            Write-StatusLog 'Would remove tenant-bound Autopilot profile residue (delete documented values AadTenantId/CloudAssignedTenantDomain/CloudAssignedTenantId/TenantMatched/CloudAssignedOobeConfig under SOFTWARE\Microsoft\Provisioning\Diagnostics\AutoPilot - key and IsAutopilotDisabled retained; delete staged file Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json when present; snapshot to evidence JSON first, reg.exe DELETE /v per value plus file delete, readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
+            Write-StatusLog 'Would remove tenant-bound Autopilot profile residue (delete documented values AadTenantId/CloudAssignedTenantDomain/CloudAssignedTenantId/TenantMatched/CloudAssignedOobeConfig under SOFTWARE\Microsoft\Provisioning\Diagnostics\AutoPilot - key and IsAutopilotDisabled retained; delete staged file Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json when present; delete ServiceState cache files Windows\ServiceState\wmansvc\{AutopilotDDSZTDFile.json,CachedHash.txt,CachedTpmEkPub.txt,AutopilotTagPoliciesFile.json} and Windows\ServiceState\Autopilot\AutopilotDDSZTDFile.json when present; snapshot to evidence JSON first, reg.exe DELETE /v per value plus file delete, readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
         }
         if ($RemoveIntuneManagementExtension) {
             Write-StatusLog 'Would remove Intune Management Extension agent state (delete mounted-image Program Files (x86)\Microsoft Intune Management Extension, Program Files\Microsoft Intune Management Extension and ProgramData\Microsoft\IntuneManagementExtension directories plus SOFTWARE\Microsoft\IntuneManagementExtension subtree when present - service untouched, IMECache untouched; bounded metadata snapshot first, reg.exe DELETE /f plus Remove-Item, readback; zero targets anywhere stays NotApplicable); opt-in, not executed under -WhatIf.' -Level Warning
@@ -14828,12 +14828,54 @@ try {
             elseif ($apFileWalk -eq 'unexpected-type') {
                 $apScanBlocked += ('Windows\Provisioning\Autopilot : path component is not a directory; staged profile file unprovable')
             }
+            # Staged Autopilot cache files under Windows\ServiceState (claim C-0071,
+            # SOURCED-THIRD-PARTY). Exact names only; every parent directory is walked
+            # with the same reparse-point guard as the staged profile file above. A
+            # cache file that cannot be hashed or inspected blocks the whole scan.
+            $apCacheTargets = New-Object 'System.Collections.Generic.List[object]'
+            $apCacheSpecs = @(
+                @('Windows', 'ServiceState', 'wmansvc', 'AutopilotDDSZTDFile.json'),
+                @('Windows', 'ServiceState', 'wmansvc', 'CachedHash.txt'),
+                @('Windows', 'ServiceState', 'wmansvc', 'CachedTpmEkPub.txt'),
+                @('Windows', 'ServiceState', 'wmansvc', 'AutopilotTagPoliciesFile.json'),
+                @('Windows', 'ServiceState', 'Autopilot', 'AutopilotDDSZTDFile.json')
+            )
+            foreach ($apCacheSpec in $apCacheSpecs) {
+                $apCacheLeaf = [string]$apCacheSpec[$apCacheSpec.Count - 1]
+                $apCacheRelative = [string]::Join('\', [string[]]$apCacheSpec)
+                $apCacheDir = $script:MountDirPath
+                $apCacheWalk = 'ok'
+                for ($apCacheIndex = 0; $apCacheIndex -lt ($apCacheSpec.Count - 1); $apCacheIndex++) {
+                    $apCacheDir = Join-Path $apCacheDir ([string]$apCacheSpec[$apCacheIndex])
+                    try {
+                        $apCacheDirItem = Get-Item -LiteralPath $apCacheDir -Force -ErrorAction Stop
+                        if ($null -eq $apCacheDirItem -or -not $apCacheDirItem.PSIsContainer) { $apCacheWalk = 'unexpected-type'; break }
+                        if (Test-LinkReparsePoint -Item $apCacheDirItem) { $apCacheWalk = 'reparse-point'; break }
+                    }
+                    catch { $apCacheWalk = 'missing'; break }
+                }
+                if ($apCacheWalk -eq 'reparse-point' -or $apCacheWalk -eq 'unexpected-type') {
+                    $apScanBlocked += ($apCacheRelative + ' : parent path component is a reparse point or not a directory; cache file unprovable')
+                    continue
+                }
+                if ($apCacheWalk -ne 'ok') { continue }
+                $apCachePath = Join-Path $apCacheDir $apCacheLeaf
+                if (-not (Test-Path -LiteralPath $apCachePath -PathType Leaf)) { continue }
+                try {
+                    $apCacheItem = Get-Item -LiteralPath $apCachePath -Force -ErrorAction Stop
+                    if (Test-LinkReparsePoint -Item $apCacheItem) { $apScanBlocked += ($apCacheRelative + ' : is a link; refusing to delete through it'); continue }
+                    $apCacheSha = [string](Get-ServicerFileHash -Path $apCachePath)
+                    if ([string]::IsNullOrEmpty($apCacheSha)) { $apScanBlocked += ($apCacheRelative + ' : could not be hashed for the prestate snapshot'); continue }
+                    $apCacheTargets.Add([ordered]@{ path = $apCachePath; relative = $apCacheRelative; length = [long]$apCacheItem.Length; sha256 = $apCacheSha })
+                }
+                catch { $apScanBlocked += ($apCacheRelative + ' : ' + $_.Exception.Message) }
+            }
             if ($apScanBlocked.Count -gt 0) {
                 $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = ''; note = ('Pre-delete scan blocked: ' + ($apScanBlocked -join ' ')) }
                 throw ('Autopilot profile residue pre-delete scan blocked (' + ($apScanBlocked -join ' ') + '); refusing to delete what cannot be fully enumerated.')
             }
-            if ($apValueTargets.Count -eq 0 -and -not $apFilePresent) {
-                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No Autopilot profile residue targets (documented Diagnostics AutoPilot values or staged AutopilotConfigurationFile.json) present (NotApplicable; no write).' }
+            if ($apValueTargets.Count -eq 0 -and -not $apFilePresent -and $apCacheTargets.Count -eq 0) {
+                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'NotApplicable'; targets_applied = 0; snapshot = ''; note = 'No Autopilot profile residue targets (documented Diagnostics AutoPilot values, staged AutopilotConfigurationFile.json or ServiceState cache files) present (NotApplicable; no write).' }
                 Write-StatusLog 'Autopilot profile residue: no documented values or staged profile file present (NotApplicable; no write).'
             }
             else {
@@ -14852,6 +14894,9 @@ try {
                     catch { $apFileSha = ''; $apFileLength = $null }
                     $apSnapshotRecords.Add([ordered]@{ kind = 'file'; path = 'Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json'; length = $apFileLength; sha256 = $apFileSha })
                 }
+                foreach ($apCacheTarget in $apCacheTargets) {
+                    $apSnapshotRecords.Add([ordered]@{ kind = 'file'; path = [string]$apCacheTarget.relative; length = [long]$apCacheTarget.length; sha256 = [string]$apCacheTarget.sha256 })
+                }
                 $utf8NoBomAp = New-Object System.Text.UTF8Encoding($false)
                 [System.IO.File]::WriteAllText($apSnapshotPath, (ConvertTo-Json -InputObject $apSnapshotRecords.ToArray() -Depth 6), $utf8NoBomAp)
                 Write-StatusLog "Autopilot profile residue snapshot: $($apSnapshotRecords.Count) record(s) for $($apValueTargets.Count) value target(s) and staged-file present=$apFilePresent stored at '$apSnapshotPath' before any write."
@@ -14862,6 +14907,9 @@ try {
                 }
                 if ($apFilePresent) {
                     Remove-Item -LiteralPath $apFilePath -Force -ErrorAction Stop
+                }
+                foreach ($apCacheTarget in $apCacheTargets) {
+                    Remove-Item -LiteralPath ([string]$apCacheTarget.path) -Force -ErrorAction Stop
                 }
                 $apSurvivors = @()
                 $apAfterRecords = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $apKeyPath -MaximumValues 64)
@@ -14876,12 +14924,15 @@ try {
                 if ($apFilePresent -and (Test-Path -LiteralPath $apFilePath -PathType Leaf)) {
                     $apSurvivors += ('Windows\Provisioning\Autopilot\AutopilotConfigurationFile.json : file survived delete')
                 }
+                foreach ($apCacheTarget in $apCacheTargets) {
+                    if (Test-Path -LiteralPath ([string]$apCacheTarget.path) -PathType Leaf) { $apSurvivors += ([string]$apCacheTarget.relative + ' : file survived delete') }
+                }
                 if ($apSurvivors.Count -gt 0) {
                     $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'Blocked'; targets_applied = 0; snapshot = $apSnapshotPath; note = ('Survivor(s) after delete: ' + ($apSurvivors -join ' ')) }
                     throw ('Autopilot profile residue readback found survivor(s) (' + ($apSurvivors -join ' ') + '); refusing to commit.')
                 }
-                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = ($apValueTargets.Count + $(if ($apFilePresent) { 1 } else { 0 })); snapshot = $apSnapshotPath; note = ('Removed ' + $apValueTargets.Count + ' documented value target(s) and staged profile file present=' + $apFilePresent + '; key and IsAutopilotDisabled retained; Autopilot registration/assignment unchanged (Tier C).') }
-                Write-StatusLog ("Autopilot profile residue: removed " + $apValueTargets.Count + " documented value target(s), staged file present was " + $apFilePresent + "; readback clean. Snapshot: '$apSnapshotPath'.") -Level Success
+                $script:AutopilotProfileResidueEvidence = [ordered]@{ result = 'AppliedOffline'; targets_applied = ($apValueTargets.Count + $(if ($apFilePresent) { 1 } else { 0 }) + $apCacheTargets.Count); snapshot = $apSnapshotPath; note = ('Removed ' + $apValueTargets.Count + ' documented value target(s), staged profile file present=' + $apFilePresent + ', ServiceState cache file(s)=' + $apCacheTargets.Count + '; key and IsAutopilotDisabled retained; Autopilot registration/assignment unchanged (Tier C).') }
+                Write-StatusLog ("Autopilot profile residue: removed " + $apValueTargets.Count + " documented value target(s), staged file present was " + $apFilePresent + ", ServiceState cache file(s) " + $apCacheTargets.Count + "; readback clean. Snapshot: '$apSnapshotPath'.") -Level Success
             }
         }
         else {

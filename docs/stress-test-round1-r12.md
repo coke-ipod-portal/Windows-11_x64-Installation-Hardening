@@ -450,3 +450,14 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Verification: a line-for-line Python port of the IPv6 branch refuses the eight bad cases and accepts the four good ones (algorithm check only; not PowerShell execution).
 - Pins: `tests/test_round18_ipv6_groups.py` (source contract) and a Pester case in the egress Describe of `tests/WS2.Remediation.Tests.ps1` (CI).
 - UNEXECUTED: the PowerShell function itself, and any BFE behaviour.
+
+## Round 12: endpoint residue coverage audit and Autopilot ServiceState cache files (end-to-end)
+
+- Audit: `docs/endpoint-residue-coverage-audit.md` maps each artifact in the operator's master list to the script's actual removal code. The catalogue `locators` arrays are documentation only and were not treated as coverage.
+- Gap added: exact-name Autopilot cache files under `Windows\ServiceState` (wmansvc: AutopilotDDSZTDFile.json, CachedHash.txt, CachedTpmEkPub.txt, AutopilotTagPoliciesFile.json; legacy Autopilot folder: AutopilotDDSZTDFile.json) inside the existing `-RemoveAutopilotProfileResidue` C04 block. Reparse guard, hash-before-delete (unhashable blocks), snapshot, delete, readback. Claim C-0071 SOURCED-THIRD-PARTY; page not fetched in this session.
+- Not changed, documented decisions needing operator direction: AutopilotSettings / AutopilotPolicyCache / AutopilotPolicy keys (documented "never deleted"); Windows\IMECache and IME Content\Incoming (IMECache documented untouched); MS-Organization-Access / P2P device-identity certificates (documented preserved); DeviceLinkBlob / DeviceLinkUtc firmware deletion (inventory-only); Microsoft Device Management Device CA issuer and LocalMachine\CA intermediates (not yet added).
+- Declined: clearing the four event logs (C30 is inventory-only by design; clearing management-history logs is not implemented).
+- Runtime-only, not offline: certutil -delkey of TPM/KSP keys; NGC/Hello container removal.
+- Pins updated: claims row count 228 to 229 (test_enrollment_residue, test_mdm_certificates_and_legacy_residue, state/MEMORY_INDEX.json).
+- Verification: unittest 1165 OK (5 skipped); turn_check --mutate; verify.py PASS (20 checks, 1 skipped); validate_state; git diff --check. Optimizer evolve and held-out 100.0 (see run log).
+- UNEXECUTED: every new PowerShell deletion path (no PowerShell here; CI parse job checks syntax only). Runtime effects are R7 physical-test gates.
