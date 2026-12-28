@@ -6099,8 +6099,22 @@ function Test-EgressBlockAddress {
         if ($Address -notmatch '[0-9A-Fa-f]') { return $false }
         $firstDouble = $Address.IndexOf('::')
         if ($firstDouble -ge 0 -and $Address.IndexOf('::', $firstDouble + 1) -ge 0) { return $false }
-        foreach ($group in $Address.Split(':')) {
-            if ($group.Length -gt 4) { return $false }
+        # Group count and width (RFC 4291 text form): '::' stands for at least one zero group, so at most
+        # seven explicit groups; without '::' exactly eight. Every explicit group is 1 to 4 hex digits.
+        $groups = @()
+        if ($firstDouble -ge 0) {
+            $left = $Address.Substring(0, $firstDouble)
+            $right = $Address.Substring($firstDouble + 2)
+            if ($left.Length -gt 0) { $groups += $left.Split(':') }
+            if ($right.Length -gt 0) { $groups += $right.Split(':') }
+            if ($groups.Count -gt 7) { return $false }
+        }
+        else {
+            $groups = @($Address.Split(':'))
+            if ($groups.Count -ne 8) { return $false }
+        }
+        foreach ($group in $groups) {
+            if ($group -notmatch '^[0-9A-Fa-f]{1,4}$') { return $false }
         }
         return $true
     }

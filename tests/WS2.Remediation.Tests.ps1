@@ -395,6 +395,15 @@ Describe 'Egress block list, Automatic-Device-Join task, and page-hide decisions
             $rendered | Should -BeExactly $expected
         }
 
+        It 'refuses malformed IPv6 literals (group count, group width, stray colons)' {
+            foreach ($bad in @('1:2:3:4:5:6:7:8:9', '1:2:3:4:5:6:7', ':1:2:3:4:5:6:7', '1:2:3:4:5:6:7:8::', '12345::1', '1::2::3', 'g::1', ':1::2')) {
+                Test-EgressBlockAddress -Address $bad | Should -BeFalse
+            }
+            foreach ($good in @('2001:db8::1', '::1', '1:2:3:4:5:6:7:8', '1:2:3:4:5:6:7::')) {
+                Test-EgressBlockAddress -Address $good | Should -BeTrue
+            }
+        }
+
         It 'routes v6 targets to RA6 and keeps value names deterministic' {
             $rule = [ordered]@{ id = 't6'; remote_addresses = @('2001:db8::1'); evidence = 'fixture'; description = '' }
             $rendered = ConvertTo-EgressFirewallRuleString -Rule $rule -RunId ('a' * 32)

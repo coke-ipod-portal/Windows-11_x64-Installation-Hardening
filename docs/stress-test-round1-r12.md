@@ -441,3 +441,12 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Fix: test the root for `Windows\System32` too. Exempt only the live system drive (`GetFolderPath('Windows')` root). Refusal of paths under the live drive is unchanged, so the default output locations on the system drive keep working.
 - Pin: `tests/test_round17_mount_root.py`. No existing test pinned the old behaviour.
 - UNEXECUTED: the runtime path check on Windows, and a real drive-root image mount.
+
+## Round 11: egress block list, IPv6 literal validation (round 1, continued)
+
+- Defect: `Test-EgressBlockAddress` checked only the length, character set, a single `::`, and group width at most 4. It accepted literals with too many groups (`1:2:3:4:5:6:7:8:9`), too few without `::`, empty groups (`:1:2:3:4:5:6:7`), and an empty first group. Such literals are emitted as `RA6=` values, which the firewall rejects at runtime.
+- Fix: group count (at most 7 explicit groups with `::`, exactly 8 without) and each explicit group 1 to 4 hex digits.
+- Checked without a defect: the sanitiser class `[|\r\n\t]`, the IPv4 pattern, the rule rendering, and the value-name derivation. Confirmed by running the regexes, not by reading escaped output.
+- Verification: a line-for-line Python port of the IPv6 branch refuses the eight bad cases and accepts the four good ones (algorithm check only; not PowerShell execution).
+- Pins: `tests/test_round18_ipv6_groups.py` (source contract) and a Pester case in the egress Describe of `tests/WS2.Remediation.Tests.ps1` (CI).
+- UNEXECUTED: the PowerShell function itself, and any BFE behaviour.
