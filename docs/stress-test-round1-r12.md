@@ -404,3 +404,12 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Optimizer `--suite all`: evolve 100.0 (was 94.12, the ntdll task), held-out 100.0.
 - Payload template re-baselined to `43d8fc1b…`; README 1149.
 - UNEXECUTED: any firmware read or write, and the AUTOPILOT_MARKER presence on a physical machine.
+
+## Round 6: static PS 5.1 sweep (partial round 1 of the section-by-section pass)
+
+- Runtime limit: no PowerShell is available in the sandbox. `github.com` release assets and third-party `pwsh` wrappers (npm, PyPI) are not usable. Real PS 5.1 execution happens only in CI (`parse` runs Pester on Windows PowerShell 5.1).
+- Parameter block: 83 declared parameters, each read in the body. No dead switches.
+- PowerShell 7-only syntax (`??`, `?.`, `&&`, `||`, `-AsHashtable`, `-Parallel`, `-SkipCertificateCheck`, `-AsArray`): none found.
+- `ConvertTo-Json` depth: 103 of 106 calls name `-Depth`. The two log lines at the task-inventory and default-profile candidate records (L12934, L13040) did not; both now pass `-Depth 4`. Pinned by `tests/test_round14_json_depth.py`.
+- Still open in round 1: section-by-section review of the function groups (about 214 functions), with runtime confirmation only via CI.
+- UNEXECUTED: all runtime behaviour on Windows PowerShell 5.1.

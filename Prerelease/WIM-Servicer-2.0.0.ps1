@@ -12931,7 +12931,7 @@ try {
                 $reviewItems = @($taskInventory | Where-Object { $_.Status -ne 'Parsed' })
                 Write-StatusLog "Offline scheduled-task inventory: $($taskInventory.Count) item(s); $($reviewItems.Count) item(s) need review. This is not malware classification and no task was removed."
                 foreach ($taskItem in $taskInventory) {
-                    Write-StatusLog ("Task inventory record: " + ($taskItem | ConvertTo-Json -Compress))
+                    Write-StatusLog ("Task inventory record: " + ($taskItem | ConvertTo-Json -Compress -Depth 4))
                 }
             }
             catch {
@@ -13037,7 +13037,7 @@ try {
 
         # --- Default-profile hive candidate metadata only; never loaded ---
         $defaultHiveCandidate = Get-OfflineDefaultHiveCandidate -ImageRoot $script:MountDirPath
-        Write-StatusLog ("Default-profile hive candidate (not loaded or validated): " + ($defaultHiveCandidate | ConvertTo-Json -Compress))
+        Write-StatusLog ("Default-profile hive candidate (not loaded or validated): " + ($defaultHiveCandidate | ConvertTo-Json -Compress -Depth 4))
 
         # --- SYSTEM hive: WPBT (core goal) ---
         Write-StatusLog '--- SYSTEM hive: WPBT ---'
