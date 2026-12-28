@@ -14145,7 +14145,11 @@ try {
             $uriQueue.Enqueue($uriKeyPath)
             $uriPresent = $false
             $uriVisited = 0
-            while ($uriQueue.Count -gt 0 -and $uriVisited -lt 512 -and $uriTree.Count -lt 256) {
+            # Fail closed (amendment 007 review): the key is deleted recursively with reg.exe /f, so every
+            # node must be read completely. A capped walk, an unreadable node, or a limit record stops the run.
+            $uriScanBlocked = New-Object 'System.Collections.Generic.List[string]'
+            while ($uriQueue.Count -gt 0) {
+                if ($uriVisited -ge 512 -or $uriTree.Count -ge 4096) { $uriScanBlocked.Add('walk cap reached with keys remaining'); break }
                 $uriVisited++
                 $uriCurrent = [string]$uriQueue.Dequeue()
                 $uriValues = @(Get-OfflineRegistryKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $uriCurrent -MaximumValues 64)
@@ -14157,13 +14161,26 @@ try {
                     elseif ($uriValue.Status -eq 'KeyEmpty') {
                         $uriPresent = $true
                     }
+                    elseif ($uriValue.Status -eq 'ReadError' -or $uriValue.Status -eq 'LimitReached') {
+                        $uriScanBlocked.Add($uriCurrent + ' : ' + [string]$uriValue.Status + ' ' + [string]$uriValue.Error)
+                    }
                 }
                 $uriSubs = @(Get-OfflineRegistrySubKeySnapshot -HiveName $script:SoftwareHiveName -KeyPath $uriCurrent -MaximumSubKeys 64)
                 foreach ($uriSub in $uriSubs) {
                     if ($uriSub.Status -eq 'Read' -and -not [string]::IsNullOrWhiteSpace([string]$uriSub.SubKeyName)) {
                         $uriQueue.Enqueue($uriCurrent + '\' + [string]$uriSub.SubKeyName)
                     }
+                    elseif ($uriSub.Status -eq 'ReadError' -or $uriSub.Status -eq 'LimitReached') {
+                        $uriScanBlocked.Add($uriCurrent + ' : ' + [string]$uriSub.Status + ' ' + [string]$uriSub.Error)
+                    }
+                    elseif ($uriSub.Status -eq 'MissingOrInaccessible' -and $uriCurrent -ne $uriKeyPath) {
+                        $uriScanBlocked.Add($uriCurrent + ' : child key inaccessible during pre-delete scan')
+                    }
                 }
+            }
+            if ($uriScanBlocked.Count -gt 0) {
+                $script:EnrollmentUriHandlerEvidence = [ordered]@{ key = $uriKeyPath; before = 'unknown'; after = 'unchanged'; result = 'Blocked'; note = ('Pre-delete scan incomplete: ' + ($uriScanBlocked -join ' ')); snapshot = '' }
+                throw ('Enrollment deep-link handler pre-delete scan incomplete (' + ($uriScanBlocked -join ' ') + '); refusing to delete without a complete snapshot. Nothing was changed.')
             }
             if (-not $uriPresent) {
                 $script:EnrollmentUriHandlerEvidence = [ordered]@{ key = $uriKeyPath; before = 'absent'; after = 'absent'; result = 'NotApplicable'; note = 'ms-device-enrollment key absent from the offline SOFTWARE hive (a manifest-based registration, if any, is not offline-verifiable; recorded, never guessed).' }
@@ -15198,7 +15215,7 @@ try {
                     $imeFilesTruncated = $false
                     while ($imeDirQueue.Count -gt 0) {
                         $imeDirVisited++
-                        if ($imeDirVisited -gt 256) { $imeFilesTruncated = $true; break }
+                        if ($imeDirVisited -gt 256) { $imeSnapshotBlocked += ([string]$imeDirSpec.rel + ' : snapshot walk visited-cap reached with directories remaining'); break }
                         $imeCurrentDir = [string]$imeDirQueue.Dequeue()
                         try { $imeChildren = @(Get-ChildItem -LiteralPath $imeCurrentDir -Force -ErrorAction Stop) }
                         catch { $imeSnapshotBlocked += ([string]$imeDirSpec.rel + ' : ' + $_.Exception.Message + ' during prestate snapshot'); break }

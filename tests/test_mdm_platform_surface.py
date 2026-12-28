@@ -200,8 +200,9 @@ class EnrollmentUriHandlerContract(unittest.TestCase):
         # caps, and statuses that record unreadable keys instead of
         # aborting (never guess at a manifest-based registration).
         for token in ("$uriVisited = 0",
-                      "$uriVisited -lt 512",
-                      "$uriTree.Count -lt 256",
+                      "$uriVisited -ge 512",
+                      "$uriTree.Count -ge 4096",
+                      "walk cap reached with keys remaining",
                       "-MaximumValues 64",
                       "-MaximumSubKeys 64",
                       "Get-OfflineRegistryKeySnapshot",

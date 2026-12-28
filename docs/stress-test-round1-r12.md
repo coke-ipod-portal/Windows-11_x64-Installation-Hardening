@@ -479,3 +479,22 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gap found (not changed this round): the IME pre-delete manifest walk caps directories at 256. At the cap it sets a truncation flag and stops, without blocking. Deletion still runs `Remove-Item -Recurse` over the whole tree, so the manifest may be partial. The manifest holds counts and samples, not file contents. Logged for physical-test review (R7).
 - Final-tree verification: unittest 1178 OK (5 skipped); `tools/deliverables.py --refresh` and `validate_state` re-run after the doc edits; turn_check --mutate and verify.py as above; `git diff --check` clean.
 - Flake observed: `test_crsi_optimizer.test_win11_hardening_isolated_end_to_end_and_cli_continue` scored 93.75 once in a full run (one held-out payload check failed); two isolated reruns and one full rerun passed at 100. Not explained. Recorded as an intermittent gap for follow-up.
+
+## Round 14: section review pass, fail-closed pre-delete scans, switch-matrix review (2026-12-28)
+
+Scope: the pre-delete snapshot and recursive-delete class, KitchenSink and -Discard interplay, and a Windows PowerShell 5.1 pitfall sweep. PowerShell is not installable in this sandbox (the GitHub release redirect is blocked); execution evidence comes from CI's `windows-latest` PowerShell 5.1 jobs.
+
+Findings and fixes:
+- BUG (fixed): enrollment deep-link handler walk (`ms-device-enrollment`). The walk ignored `ReadError` and `LimitReached` records and stopped silently at 512 visits or 256 records, then ran `reg.exe DELETE /f` on the whole tree. The prestate could be partial while the evidence said "snapshotted then deleted". Now it blocks before any write, with a Blocked evidence record. Test: `tests/test_round21_fail_closed_scans.py`; pin updated in `tests/test_mdm_platform_surface.py`.
+- BUG (fixed): IME agent-directory walk stopped silently at 256 directories while `Remove-Item -Recurse` still ran over the whole tree. Now it blocks at the cap.
+- Reviewed, no change: the KitchenSink expansion matches its help text (32 opt-ins; Skip*, Discard, Force, SkipVerification, Authorize*, risk-gate and attestation switches are never implied). `-Discard` disarms the firmware component and refuses explicit firmware authority.
+- Reviewed, no change: PS 5.1 pitfall sweep (PS7 ternary and null-coalesce only inside C# here-strings; Join-Path calls are two-argument; ConvertTo-Json at L8964 serializes a scalar; no -AsHashtable, -Parallel, Test-Json, or -AsByteStream).
+- Recorded gap (unchanged): the optimizer live suite (`test_win11_hardening_isolated_end_to_end_and_cli_continue`) failed twice in full runs (93.75, 87.5). Its nested "portable contract suite" check fails when repo pins are stale; the failing runs had stale identities and the pins were then regenerated. One full run and isolated runs pass at 100. Cause is likely, not proven.
+
+Repins after the script edit: kit copy (`Prerelease/`), README (1182), `tools/release_status.py --repin`, `tools/deliverables.py --refresh`, `validate_state`, `validate_v8_invariants`.
+
+Verification: unittest 1182 OK (5 skipped); turn_check --mutate exit 0; verify.py PASS (20 checks, 1 skipped); optimizer held-out and evolve 100.0; `git diff --check` clean.
+
+UNEXECUTED: any PowerShell 5.1 run of the changed paths here. CI parse, AST, analyzer, and Pester jobs cover syntax only; runtime behaviour is an R7 physical-test gate.
+
+Still open before the prerelease: a second full section-by-section round, a structured end-to-end switch-combination run (static, pairwise), and the physical-machine gates.
