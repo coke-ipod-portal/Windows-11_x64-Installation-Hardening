@@ -52,7 +52,7 @@ authenticated-write attribute is refused.
 ## 3. Preconditions for every delete (all required)
 
 1. Run elevated with `SE_SYSTEM_ENVIRONMENT_NAME` enabled. Refuse otherwise.
-2. Firmware is UEFI. Refuse on legacy BIOS (probe with the empty-name dummy-GUID check).
+2. Firmware is UEFI. Refuse on legacy BIOS (probe with the empty-name check; namespace per amendment 005, which replaces the zero GUID).
 3. **Authority:** both switches are present on the command line: `-AuthorizeFirmwareDelete`
    and `-FirmwareDeleteScope` naming the exact variables to delete (a comma-separated list
    taken from section 2). Missing or extra names: refuse, nothing changes.

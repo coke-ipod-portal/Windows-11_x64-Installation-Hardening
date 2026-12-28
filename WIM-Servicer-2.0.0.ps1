@@ -11306,9 +11306,9 @@ public static class WimServicerFirmwareWrite {
 }
 
 function Test-PayloadFirmwareUefi {
-    # A-001 3.2: empty-name dummy-GUID probe. ERROR_ENVVAR_NOT_FOUND (203) is taken as UEFI. Any other result
+    # A-001 3.2 (namespace per amendment 005): empty-name probe in a community-sourced GUID namespace. ERROR_ENVVAR_NOT_FOUND (203) is taken as UEFI. Any other result
     # (legacy BIOS, unreadable) fails closed before any write. The 203 mapping is UNEXECUTED on physical firmware.
-    $probe = Get-FirmwareVariableStatePayload -Namespace '{00000000-0000-0000-0000-000000000000}' -Name ''
+    $probe = Get-FirmwareVariableStatePayload -Namespace '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}' -Name ''
     return ($probe.State -eq 'Absent')
 }
 
@@ -12106,11 +12106,11 @@ public static class WimServicerFirmwareDelete {
 }
 
 function Test-FirmwareUefiPresent {
-    # Empty-name probe with the zero GUID: ERROR_ENVVAR_NOT_FOUND (203) on UEFI;
+    # Empty-name probe in the community-sourced namespace (amendment 005): ERROR_ENVVAR_NOT_FOUND (203) on UEFI;
     # ERROR_INVALID_FUNCTION (1) on legacy BIOS. Anything else is not confirmed UEFI.
     $buf = New-Object byte[] 16
     $attrs = [uint32]0
-    $ret = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx('', '{00000000-0000-0000-0000-000000000000}', $buf, [uint32]16, [ref]$attrs)
+    $ret = [WimServicerFirmware]::GetFirmwareEnvironmentVariableEx('', '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}', $buf, [uint32]16, [ref]$attrs)
     if ($ret -ne 0) { return $false }
     $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
     return ($err -eq 203)

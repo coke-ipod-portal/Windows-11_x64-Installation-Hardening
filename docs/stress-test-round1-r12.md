@@ -388,3 +388,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
   by running the same checks on a `git archive` of `90284d2`.
 - No LEDGER row was appended. `state/MEMORY_INDEX.json` pins `ledger_rows` at 198 (`test_merged901_contract`, `test_v9_contract`) and no tool regenerates it, so an append would need a hand edit to a derived file. Residual: this round's correction is recorded here and in `state/BLOCKERS.md` only.
 - CI for this commit: UNKNOWN until the push runs. Windows PowerShell runtime: UNEXECUTED.
+
+## Round 4: amendment 005 (UEFI probe namespace)
+
+- Operator direction: the empty-name UEFI probe uses a community-sourced namespace (`{616e2ea6-…}`) instead of the zero GUID; community-sourced GUIDs are treated as authorised. Recorded in `docs/spec-amendment-005.md`.
+- Correction to the request: the global `Timeout` read is an inventory candidate, not the UEFI probe. The probe was always the empty-name check.
+- Changed: `Test-PayloadFirmwareUefi` and `Test-FirmwareUefiPresent`. Allow-list unchanged (8 entries); no new variable or namespace added. `AUTOPILOT_MARKER-…` not authorised (needs a named decision).
+- Pins: payload template re-baselined to `30927133…` (`test_round11_firmware_scope`); `test_amendment005_probe.py` (5 tests); README R0 count 1146.
+- UNEXECUTED: the probe call, the 203 result and the legacy-BIOS 1 result on physical firmware. Source-contract tests only.

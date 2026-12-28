@@ -39,9 +39,9 @@ class Amendment004Executor(unittest.TestCase):
         self.assertIn("catch { return $false }", body)
 
     def test_uefi_and_mdm_checks_fail_closed(self):
-        # A-001 3.2: empty-name dummy-GUID probe; only ERROR_ENVVAR_NOT_FOUND (Absent) passes.
+        # A-001 3.2 (amendment 005 namespace): empty-name probe; only ERROR_ENVVAR_NOT_FOUND (Absent) passes.
         uefi = _fn("Test-PayloadFirmwareUefi")
-        self.assertIn("-Namespace '{00000000-0000-0000-0000-000000000000}' -Name ''", uefi)
+        self.assertIn("-Namespace '{616e2ea6-af89-7eb3-f2ef-4e47368a657b}' -Name ''", uefi)  # amendment 005
         self.assertIn("return ($probe.State -eq 'Absent')", uefi)
         self.assertNotIn("8BE4DF61", uefi)
         # A-001 3A: both enrolment keys, any subkey or value refuses, unreadable refuses.
