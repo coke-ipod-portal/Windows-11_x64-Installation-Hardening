@@ -40,6 +40,9 @@ PSScriptInfo
     -FirmwareDeleteScope naming the exact variables. -KitchenSink includes this component
     but never supplies either switch: without both, the component is skipped with a warning.
     Deletion is pre-read, deleted and read back (docs/spec-amendment-001.md section 3).
+    Amendment 004 (docs/spec-amendment-004.md): the deletion runs on the TARGET device only,
+    staged into the first-boot payload. It requires -StageFirstBootPayload; without it the
+    run is refused before any work. This host performs no firmware call.
     -StageFirstBootPayload stages a post-setup verification kit and registers
     nothing to run automatically: Verify-AfterSetup.cmd (reg.exe/bcdedit.exe,
     no PowerShell) is run by the operator after setup, and its output folder is
@@ -398,6 +401,7 @@ param(
     # and FORCED_NETWORK_FLAG firmware variables. Requires BOTH -AuthorizeFirmwareDelete
     # and -FirmwareDeleteScope naming the exact variables. -KitchenSink includes this
     # component but never supplies either authority switch (it is skipped without them).
+    # Amendment 004: deletion is staged to the target through the first-boot payload only.
     [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage')]
     [switch] $DeleteDeviceLinkFirmware,
 
@@ -6758,6 +6762,7 @@ function Invoke-Ws1NestedWs2Phases {
                 RunId = [string]$Context.RunId
                 Confirm = $false
             }
+            if (@($Context.FirmwareDeleteTargets).Count -gt 0) { $emitParams['FirmwareDeleteTargets'] = @($Context.FirmwareDeleteTargets) }
             if ($whatif) { $emitParams['WhatIf'] = $true }
             $emit = New-WimServicerFirstBootPayload @emitParams
             if ($null -eq $emit -or ($emit.PSObject.Properties['Result'] -and [string]$emit.Result -eq 'Planned')) {
@@ -10290,7 +10295,10 @@ function New-WimServicerFirstBootPayload {
         [ValidateRange(10, 3600)]
         [int] $StepTimeoutSeconds = 120,
 
-        [string] $RunId = ''
+        [string] $RunId = '',
+
+        # Amendment 004: validated deletion targets (namespace + exact name) staged for the on-target step.
+        [object[]] $FirmwareDeleteTargets = @()
     )
     $ErrorActionPreference = 'Stop'
 
@@ -11251,6 +11259,12 @@ function Invoke-NvramLifecycleVerifyStep {
     return 0
 }
 
+function Invoke-FirmwareDeviceLinkDeleteStep {
+    # Amendment 004: the on-target executor is not implemented yet. Nothing is read or written here.
+    # Recorded as blocked so the run reports the gap instead of claiming a deletion.
+    return [ordered]@{ status = 'blocked'; detail = 'executor-not-implemented-amendment-004'; data = @{ targets = @($script:ConfigObject.firmware_delete.targets).Count } }
+}
+
 function Invoke-BcdEditEnumStep {
     # Read-only firmware boot entry listing; evidence only, never parsed into deletions.
     $exe = Join-Path $env:SystemRoot 'System32\bcdedit.exe'
@@ -11381,6 +11395,7 @@ function Invoke-ChildStep {
         'nvram_recovery_assessment' { $result = Invoke-NvramRecoveryAssessmentStep; break }
         'bcdedit_enum' { $result = Invoke-BcdEditEnumStep; break }
         'verify_policy' { $result = Invoke-PolicyVerifyStep; break }
+        'firmware_device_link_delete' { $result = Invoke-FirmwareDeviceLinkDeleteStep; break }
         default { $result = [ordered]@{ status = 'blocked'; detail = ('unknown-step:' + $Step) }; break }
     }
     $line = [ordered]@{
@@ -11679,6 +11694,15 @@ exit 0
             first_logon    = 'DeferredBlocked'
             reason         = $autoRunReason
         }
+    }
+    # Amendment 004: the on-target deletion step is added only when validated targets were staged.
+    # The targets are exact namespace/name pairs from the allow-list; the payload re-checks them.
+    $fwDeleteTargets = @($FirmwareDeleteTargets | Where-Object { $null -ne $_ } | ForEach-Object {
+        [ordered]@{ namespace = [string]$_.Namespace; name = [string]$_.Name }
+    })
+    if ($fwDeleteTargets.Count -gt 0) {
+        $configObject['steps'] = @($configObject['steps']) + @([ordered]@{ id = 'firmware_device_link_delete'; type = 'firmware_device_link_delete' })
+        $configObject['firmware_delete'] = [ordered]@{ authority = 'operator-spec-amendment-004'; execution = 'operator-run-verify-afterSetup'; targets = $fwDeleteTargets }
     }
     $configText = ($configObject | ConvertTo-Json -Depth 8)
     $verifyCmdText = New-VerificationCmdText -CollectionKeys $collectionKeys
@@ -12249,6 +12273,10 @@ try {
             $null = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope
         }
     }
+    # Amendment 004 / FW-02: firmware deletion runs on the target device only, through the staged payload.
+    if ($DeleteDeviceLinkFirmware -and (-not $StageFirstBootPayload)) {
+        throw 'Refused (FW-02, amendment 004): firmware deletion runs on the target device only. Add -StageFirstBootPayload to stage it into the first-boot payload. Nothing was changed.'
+    }
     Write-StatusLog 'WIM-Servicer-2.0.0.ps1 offline WIM servicing starting.' -Level Success
     Write-StatusLog "ImageFile : $ImageFile"
     Write-StatusLog "Index     : $Index (0 = prompt on real runs; preview requires a positive index)"
@@ -12551,11 +12579,11 @@ try {
     # confirmation and every image and catalogue preflight above has passed, so a refused
     # image or catalogue never leaves firmware already changed. Its own refusals still run
     # first, inside Invoke-FirmwareVariableDeletion. The NVRAM privilege is released on every path.
+    # Amendment 004: the host runs no firmware call. The validated targets are staged into the
+    # first-boot payload (see the nested context and the payload emitter).
     if ($DeleteDeviceLinkFirmware) {
         # No @() here: the resolver returns the list with the comma operator, and @() would nest it one level deeper.
         $script:FirmwareDeleteTargets = Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope
-        try { $null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets }
-        finally { Disable-NvramPrivilege }
     }
     # Choose a unique mount path in memory and refuse a stale DISM mount before
     # creating any log, manifest, working copy, backup, or directory.
@@ -15666,6 +15694,7 @@ try {
             Discard                        = [bool]$Discard
             OfflineRecoverySourceAvailable = $nestedRecoveryOk
             StageRequested                 = [bool]$StageFirstBootPayload
+            FirmwareDeleteTargets          = $(if ($DeleteDeviceLinkFirmware -and $StageFirstBootPayload) { @($script:FirmwareDeleteTargets) } else { @() })
             NvramMode                   = [string]$NvramMode
             VerifyState                 = $nestedVerifyState
             VerifyPassed                = [int]$script:VerifyPassed

@@ -86,18 +86,13 @@ class FirmwareDeleteGateContract(unittest.TestCase):
             self.assertNotIn(forbidden, gate)
 
     def test_firmware_write_dispatch_follows_operator_confirmation_and_releases_privilege(self):
-        # Regression (round 7): the dispatch used to sit in the authority gate and read $script:AuditMode,
-        # which is defined only inside the payload template, so every real run threw under StrictMode.
-        self.assertNotIn("$script:AuditMode", PRODUCT[PRODUCT.find("if ($DeleteDeviceLinkFirmware) {"):PRODUCT.find("if ($DeleteDeviceLinkFirmware) {") + 800])
+        # Amendment 004 (operator-approved): the host runs no firmware call. The deletion is staged into
+        # the first-boot payload. The earlier host-side dispatch was refused (FW-02) because it changed
+        # the servicing host firmware, not the target device.
+        self.assertNotIn("$null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets", PRODUCT)
         self.assertNotIn("if ($script:AuditMode) { throw 'Refused: -DeleteDeviceLinkFirmware", PRODUCT)
-        dispatch = PRODUCT.find("$null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets")
-        confirm = PRODUCT.find("if (-not $PSCmdlet.ShouldProcess(\"source '$ImageFile'")
-        mount = PRODUCT.find("# Choose a unique mount path in memory")
-        self.assertGreater(dispatch, 0)
-        self.assertIn("Resolve-FirmwareDeleteScope -Names $FirmwareDeleteScope", PRODUCT[dispatch - 300:dispatch])
-        self.assertGreater(dispatch, confirm, "firmware write must follow operator confirmation")
-        self.assertLess(dispatch, mount, "firmware write must precede the mount, after every preflight")
-        self.assertIn("finally { Disable-NvramPrivilege }", PRODUCT[dispatch - 200:dispatch + 200])
+        self.assertIn("Refused (FW-02, amendment 004): firmware deletion runs on the target device only", PRODUCT)
+        self.assertIn("function Invoke-FirmwareVariableDeletion", PRODUCT)
 
     def test_orphan_authority_switches_are_refused_not_ignored(self):
         self.assertIn("require -DeleteDeviceLinkFirmware", PRODUCT)

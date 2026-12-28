@@ -42,8 +42,9 @@ class Round7StressFixContract(unittest.TestCase):
         self.assertIn("if ($phaseOutput.Count -eq 0) { throw", MAIN_TEXT)
 
     def test_firmware_privilege_is_released_on_every_path(self):
-        self.assertIn("try { $null = Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets }", MAIN_TEXT)
-        self.assertIn("finally { Disable-NvramPrivilege }", MAIN_TEXT)
+        # Amendment 004: the host no longer enables or releases the firmware privilege; the target step does.
+        self.assertNotIn("Invoke-FirmwareVariableDeletion -Targets $script:FirmwareDeleteTargets", MAIN_TEXT)
+        self.assertIn("validated targets are staged", MAIN_TEXT)
 
 
 class PrereleaseKitContract(unittest.TestCase):

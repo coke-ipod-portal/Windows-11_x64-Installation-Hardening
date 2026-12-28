@@ -343,3 +343,13 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
   - `DeviceLinkBlob` and `DeviceLinkUtc` are on the deletable allow-list with only third-party support. Recommended: observation-only until a primary source is found. Operator decision open.
   - A holistic rewrite that adds deletion to first-boot staging conflicts with SAFE-03. It needs an operator-approved spec amendment first. Not implemented in this increment.
 - UNEXECUTED: all firmware observation and deletion. No firmware was read or written here.
+
+## Round 2 status: spec amendment 004 — firmware deletion staged into the first-boot payload
+
+- **Operator answers applied:** keep DeviceLinkBlob/DeviceLinkUtc deletable; amendment to widen firmware deletion approved; deletion goes into `-StageFirstBootPayload`. Record: `docs/spec-amendment-004.md`.
+- **Defect fixed (FW-02):** the host-side `-DeleteDeviceLinkFirmware` ran against the servicing host firmware. It is now refused without `-StageFirstBootPayload`, and the host block only validates the scope.
+- **Staging added:** validated targets flow through the nested context and the emitter into the payload config (`firmware_delete` block, `authority = operator-spec-amendment-004`). The step `firmware_device_link_delete` is appended only when targets exist; default configs are unchanged (Pester step count stays 4).
+- **Placeholder executor:** the payload step reports `blocked` (`executor-not-implemented-amendment-004`). It writes nothing. The on-target executor (MDM-absence check on the target, observation, delete, read-back, evidence) is the next increment and is UNEXECUTED.
+- **Pins updated:** `test_firmware_delete_gate`, `test_round7_stress_fixes` (host path no longer releases privilege), `test_round11_firmware_scope` (template baseline re-pinned to `738e8d4a…`). New: `tests/test_amendment004_firmware_staging.py`.
+- **README:** rows added for `-DeleteDeviceLinkFirmware`, `-AuthorizeFirmwareDelete`, `-FirmwareDeleteScope` (previously undocumented).
+- UNEXECUTED: PowerShell 5.1 and Pester runtime for these changes; no firmware touched.
