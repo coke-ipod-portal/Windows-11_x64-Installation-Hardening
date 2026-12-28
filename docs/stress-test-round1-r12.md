@@ -426,3 +426,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Fix: map a negative Int32 to its unsigned value (`+ 2^32`) before the range check. The writer already converts back with `ToUInt32`, so the restore path stays symmetric.
 - Pins: `tests/test_round16_dword_sign.py` (source contract) and two Pester cases in `tests/WS2.Remediation.Tests.ps1` (normalisation to 4294967295; NoOp when unchanged). The Pester cases run in CI only.
 - UNEXECUTED: any registry read or write on Windows.
+
+## Round 9: registry policy snapshot and restore (round 1, continued). No code change.
+
+- Reviewed `Resolve-RegistrySubPath`, `Read-RegistryPolicyValueState`, `Save-RegistryPolicyValueSnapshot`, `ConvertFrom-SnapshotDocument`. Result: no defect.
+- Checked `Resolve-RegistrySubPath`: the regex is written with two backslash characters, which is one literal backslash in .NET regex. Single-backslash HKLM paths are accepted. Verified by counting characters, not by reading escaped output.
+- Checked `FileStream.Flush($true)` (four call sites): Microsoft Learn lists `Flush(Boolean)` under the `netframework-4.8` overloads. Windows 11 ships .NET Framework 4.8.1, which PowerShell 5.1 uses. Not a defect; not changed.
+- Non-finding noted for the record: tool output in this environment is JSON-escaped, so backslash counts read from display output are unreliable. Count with code.
+- UNEXECUTED: any registry read or write on Windows.
