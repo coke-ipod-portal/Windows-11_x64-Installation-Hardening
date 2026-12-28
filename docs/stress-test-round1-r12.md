@@ -255,3 +255,11 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gate: 1110 tests run, 5 skipped, OK. `verify.py` PASS. README count 1110. Prerelease copy re-synced. Identities re-pinned.
 - UNEXECUTED: PowerShell 5.1 binding for this change. The CI `parse` job is the only PowerShell evidence.
 - Still open: round 1 end-to-end, the second full section-by-section round, the rest of the switch matrix, round-2 helpers beyond L12212, and the prerelease.
+
+## Round 2 status: switch matrix, group 2 (WS2 OfflineRemediation phases)
+
+- Checkout clean at `9ceb932`. Group traced: `-Phase` with `-Discard`, `-WorkingCopyPath`, `-MountDir`, and `-EgressBlockListPath`.
+- `-Phase Apply` commits only when `-Discard` is absent (L9009). Every other path (`Inventory`, `Plan`, `Verify`, `Rollback`, and `Apply -Discard`) reaches `/Unmount-Image /Discard` (L9221, L9304). Consistent with the parameter help ("Inventory, Plan, Verify and Rollback never commit").
+- `-Phase Rollback` mounts nothing. It requires the recorded Apply evidence (L9035–9040), refuses a changed source, and returns 0 after printing the manual procedure (L9044). Consistent with the documented contract. Rollback does not undo registry writes automatically; that is documented as a manual step.
+- No defect in this group. Traced by reading code; no PowerShell execution here.
+- Still open: the remaining switch groups (WS2 approval and risk-gate parameters, the certificate-inventory skip, the WS1 evidence switches), round 1 end-to-end, the second full section-by-section round, round-2 helpers beyond L12212, and the prerelease.
