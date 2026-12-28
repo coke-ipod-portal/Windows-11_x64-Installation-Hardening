@@ -195,3 +195,10 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Gate: 1108 tests run, 5 skipped, OK. `verify.py` PASS. README count 1108. Prerelease copy re-synced. `state/` identities re-pinned.
 - UNEXECUTED / Blocked: the PowerShell 5.1 runtime for F-R2-11 and every other change this round.
 - Still open: the `Skip*` family outside KitchenSink, the catalogue-gated opt-ins beyond the switches traced so far, round-2 review of helpers beyond L12212, round 1 end-to-end, the `dbDefault` namespace note, the second full round of section-by-section review, and the prerelease.
+
+## Round 2 status: CI regression from F-R2-11, harness update
+
+- CI for `4b2a9d1` failed in the `parse` job, not in the script. `tests/preview-powershell51.ps1` ran a KitchenSink opt-out preview with an explicit `-Backup:$false`, which F-R2-11 now refuses (exit 1, "always creates the .bak backup"). The script behaved as designed. The harness assumed the old presence-guard rule for `Backup`.
+- Fix: the opt-out preview now keeps only `-EnableUnverifiedWpbtValue:$false` and expects `backup=True`. Added a negative control that an explicit `-Backup:$false` with `-KitchenSink` is refused with the expected message. Both are UNEXECUTED here; the next CI `parse` run is the evidence.
+- Lesson recorded: a behaviour change to a switch needs its harness and preview assertions updated in the same commit, not only the source-contract pins.
+- Checkout drifted again to `346a53a` (172 changed paths). Backed up to `/tmp/s/worktree_backup_*.tar`, then reset to `origin/arena/379b926c-windows-11-x64-installation-ha`.
