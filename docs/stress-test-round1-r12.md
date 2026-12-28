@@ -208,3 +208,15 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - CI for `8d89064` (run `52218877739`): all seven jobs success. The `parse` job runs `tests/preview-powershell51.ps1` on Windows PowerShell 5.1, so the corrected KitchenSink opt-out preview and the `-Backup:$false` negative control executed there. This is the first real PS 5.1 evidence for F-R2-11.
 - Static check: all 83 top-level parameters are read in the script body. No declared-but-unread switch exists. Checked with a regex over the param block, so it does not prove each read is correct.
 - Still open: the second full section-by-section round, round 1 end-to-end, the switch matrix beyond the traced groups, the `dbDefault` namespace note (needs UEFI 2.10 primary source), and the prerelease.
+
+## Round 2 status: Skip* family traced end to end
+
+- CI for `cd80587` (run `52220307836`): all seven jobs success.
+- Each `Skip*` switch was traced from parameter to plan:
+  - `SkipEdge` / `SkipWindowsAI` / `SkipPrivacy` / `SkipAntiMDM` / `SkipHardening` / `SkipWindowsUpdate` filter the policy rows by `Category` (`catalog` assembly around L5261–5270). The category names match `WIM-Servicer-Catalogue.json`: Edge 49 rows, WindowsAI 9, Privacy 76, Hardening 18, AntiMDM 5, WindowsUpdate 6.
+  - `SkipStoreAutoUpdate` removes only the `WindowsStore\AutoDownload` row, and omission never deletes an existing value.
+  - Verification expectations come from `EvidenceRows` (what the run applied), so a skipped category is never expected. No false mismatch.
+  - `SkipVerification` is refused on commit and recorded in the operation string for discard rehearsal only.
+- Categories with no skip switch: `Compatibility` (3 rows, gated by `-EnableCompatibilityPolicies`) and `RemoteManagement` (11 rows, gated by `-EnableRemoteManagementWinRM` and `-DisableRemoteManagementServices`). Intentional under the documented design.
+- No defect found in this group. Traced by reading code and reading the catalogue JSON; no PowerShell execution here.
+- Still open: round 1 end-to-end, the second full section-by-section round, the remaining catalogue-gated switches traced combination by combination, round-2 helpers beyond L12212, the `dbDefault` namespace note (needs UEFI 2.10 primary source), and the prerelease.
