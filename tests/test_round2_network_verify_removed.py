@@ -43,6 +43,12 @@ class NetworkVerifyRemoved(unittest.TestCase):
         self.assertIn("id = 'verify_policy'; type = 'verify_policy' }\n", block)
         self.assertNotIn("network", block)
 
+    def test_pester_expects_four_steps(self):
+        # CI Pester (run 52239773196) expected 5 steps; the payload now has 4. Pester does not run locally.
+        ps = read("tests/FirstBootPayload.Tests.ps1")
+        self.assertIn("@($cfg.steps).Count | Should -Be 4", ps)
+        self.assertNotIn("@($cfg.steps).Count | Should -Be 5", ps)
+
     def test_catalogue_and_optimizer_no_longer_reference_it(self):
         actions = json.loads(read("catalog/actions.json"))
         self.assertNotIn("Invoke-NetworkVerifyStep", json.dumps(actions))

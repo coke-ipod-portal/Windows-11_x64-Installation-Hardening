@@ -81,7 +81,7 @@ Describe 'first-boot payload emission on Windows PowerShell 5.1' {
         $cfg = Get-Content -LiteralPath $r.ConfigPath -Raw | ConvertFrom-Json
         $cfg.schema | Should -Be 'wimservicer-verify-config/3'
         $cfg.servicer_sha256 | Should -Be $global:FirstBootFixedSha
-        @($cfg.steps).Count | Should -Be 5
+        @($cfg.steps).Count | Should -Be 4
     }
 
     It 'WhatIf creates nothing at all' {
