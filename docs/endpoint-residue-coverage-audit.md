@@ -33,7 +33,7 @@ reason given), RUNTIME (cannot be done from an offline image), UNEXECUTED (code 
 | 6 | UEFI DeviceLinkBlob, DeviceLinkUtc | DECISION | Classified as UNVERIFIED (community-consistent). Currently inventory-only (C32). Needs operator direction before any deletion. |
 | 7 | HKLM SOFTWARE\Microsoft\IntuneManagementExtension subtree | COVERED | `-RemoveIntuneManagementExtension` (C24) |
 | 7 | ProgramData\Microsoft\IntuneManagementExtension, Program Files (x86) IME agent dirs | COVERED | C24 |
-| 7 | Program Files (x86) IME Content\Incoming | GAP | Not in the C24 path set. Not added this round. |
+| 7 | Program Files (x86) IME Content\Incoming | COVERED | Inside the Program Files (x86) IME agent directory, which `-RemoveIntuneManagementExtension` removes recursively (queue walk with `Get-ImageTreeDeleteBlocker`). Corrected from GAP in the 2026-12-22 re-check. |
 | 7 | Windows\IMECache (incl. HealthScripts) | DECISION | `-RemoveIntuneManagementExtension` leaves IMECache untouched by design. Needs operator direction. |
 | 7 | IME agent uninstall (binary) | COVERED (as directories and service) | C24 (uninstall through MSI is not done offline) |
 | 8 | Event logs: wevtutil cl on DeviceManagement-Enterprise-Diagnostics, User Device Registration, AAD/Operational, Bootstrapper | DECLINED | C30 is inventory-only by design: channel configuration is never changed offline. Clearing logs to remove evidence of management history is not implemented. The operator can still inspect them. |
