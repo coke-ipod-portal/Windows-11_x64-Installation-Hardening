@@ -227,7 +227,8 @@ param(
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing hide:ms-settings:workplace into the machine SettingsPageVisibility policy when no such value exists yet; existing content is never merged or overwritten (SOURCED-THIRD-PARTY, UI-only).', ParameterSetName = 'OfflineImage')]
     [switch] $EnableWorkplacePageHide,
 
-    [Parameter(Mandatory = $false, HelpMessage = 'Optional JSON file of operator-supplied outbound egress block rules (bare IP targets plus a required evidence field). Absent means zero firewall writes.')]
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineImage', HelpMessage = 'Optional JSON file of operator-supplied outbound egress block rules (bare IP targets plus a required evidence field). Absent means zero firewall writes.')]
+    [Parameter(Mandatory = $false, ParameterSetName = 'OfflineRemediation', HelpMessage = 'Optional JSON file of operator-supplied outbound egress block rules (bare IP targets plus a required evidence field). Absent means zero firewall writes.')]
     [string] $EgressBlockListPath,
 
     [Parameter(Mandatory = $false, HelpMessage = 'Opt in to writing the UNVERIFIED DisableWpbtExecution DWORD value; presence does not prove WPBT suppression.', ParameterSetName = 'OfflineImage')]
@@ -12273,6 +12274,12 @@ try {
         if (-not $PSBoundParameters.ContainsKey('StageFirstBootPayload')) { $StageFirstBootPayload = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Inventory' }
         Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, NvramMode=Inventory (read-only v8.0.0 assessment; destructive firmware modes removed per SAFE-03; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+    }
+    # Round 2 (F-R2-09): Compare and VerifyLifecycle need operator-supplied observation files and
+    # hashes at payload dispatch. The servicer cannot supply them, so staging them would bake a mode
+    # into the config that the payload never executes. Refuse the combination before any action.
+    if ($NvramMode -in @('Compare', 'VerifyLifecycle')) {
+        throw "Refused: -NvramMode $NvramMode is an operator-run mode that takes its own input files; the servicer cannot stage it. Run it directly on the staged payload with its inputs. Nothing was changed."
     }
     # Round 2 (F-R2-08): a -Discard run promises that nothing persists, and the firmware component
     # is irreversible host state. Explicit firmware authority with -Discard is refused. KitchenSink
