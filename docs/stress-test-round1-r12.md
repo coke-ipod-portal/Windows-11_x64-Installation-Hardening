@@ -419,3 +419,10 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Path cmdlets: every `Test-Path`, `Get-ChildItem`, `Get-Content`, `Resolve-Path`, `Get-Acl`, and every `Remove-Item` call uses `-LiteralPath`. The only hit outside that was `Get-Item $script:DismExe` (version probe, L16098). Now `-LiteralPath`.
 - Pin: `tests/test_round15_literal_paths.py` ignores cmdlet names inside single-quoted messages (log text such as the one at L12648 that describes `Remove-Item`).
 - UNEXECUTED: runtime path behaviour on Windows.
+
+## Round 8: registry snapshot, signed DWORD (round 1, section "WS2 registry value snapshot")
+
+- Defect: `Get-ItemProperty` and `RegistryKey.GetValue` return REG_DWORD as a signed Int32. A stored `0xFFFFFFFF` reads back as `-1`, and `ConvertTo-RegistryValueSnapshot` refused it as out of range. The run failed closed (no write), but a legitimate high-bit policy value could not be snapshotted, so its remediation could never run.
+- Fix: map a negative Int32 to its unsigned value (`+ 2^32`) before the range check. The writer already converts back with `ToUInt32`, so the restore path stays symmetric.
+- Pins: `tests/test_round16_dword_sign.py` (source contract) and two Pester cases in `tests/WS2.Remediation.Tests.ps1` (normalisation to 4294967295; NoOp when unchanged). The Pester cases run in CI only.
+- UNEXECUTED: any registry read or write on Windows.

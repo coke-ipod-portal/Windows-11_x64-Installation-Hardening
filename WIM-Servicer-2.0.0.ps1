@@ -5625,7 +5625,14 @@ function ConvertTo-RegistryValueSnapshot {
                 if ($Data -isnot [string]) { throw 'Binary registry data must be byte[] or base64 text.' }
                 try { $null = [Convert]::FromBase64String($Data) } catch { throw 'Binary registry data is not valid base64.' }
             }
-            'DWord' { if ($Data -isnot [int] -and $Data -isnot [long]) { throw 'DWord registry data must be an integer.' }; if ([long]$Data -lt 0 -or [long]$Data -gt 4294967295) { throw 'DWord registry data is out of range.' }; $Data = [long]$Data }
+            'DWord' {
+                if ($Data -isnot [int] -and $Data -isnot [long]) { throw 'DWord registry data must be an integer.' }
+                # Get-ItemProperty and RegistryKey.GetValue return REG_DWORD as a signed Int32, so 0xFFFFFFFF reads back as -1.
+                # Map a negative Int32 to its unsigned value (exact: +2^32) before the range check. Writes convert back with ToUInt32.
+                if ($Data -is [int] -and [long]$Data -lt 0) { $Data = [long]$Data + 4294967296 }
+                if ([long]$Data -lt 0 -or [long]$Data -gt 4294967295) { throw 'DWord registry data is out of range.' }
+                $Data = [long]$Data
+            }
             'QWord' { if ($Data -isnot [long] -and $Data -isnot [int]) { throw 'QWord registry data must be an integer.' }; $Data = [long]$Data }
             'MultiString' { if ($Data -isnot [string[]] -and $Data -isnot [object[]]) { throw 'MultiString registry data must be a string array.' }; foreach ($entry in $Data) { if ($entry -isnot [string]) { throw 'MultiString registry entries must be strings.' } }; $Data = @($Data) }
         }
