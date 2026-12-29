@@ -574,3 +574,15 @@ Defect fixed (UNEXECUTED under PS 5.1; `tests/test_round30_programdata_partial.p
 Verification: 75 targeted tests passed. T0 parse screen unchanged at 60 baseline error nodes. Full suite: `Ran 1213 tests, OK (skipped=7)`; the optimizer held-out test passed in this run.
 
 Not done: certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot. Round 1 is NOT complete.
+
+## Round 31 — stress round 1, remaining sections (static; no PS 5.1 execution)
+
+Reviewed: certificate stores, MDM blob reader, IME pre-delete scan and prestate snapshot, KitchenSink enabled-flags log, event-log channel presence, reboot paths.
+
+Added (UNEXECUTED under PS 5.1; `tests/test_round31_key_containers.py`): `Get-OfflineKeyContainerInventory` — count-only, read-only presence of `ProgramData\Microsoft\Crypto\RSA\MachineKeys`, `ProgramData\Microsoft\Crypto\Keys`, the NGC lead folder and the PCPKSP provider store. Names, key blobs and NGC contents are never emitted or read, and no ACL is changed. Missing or unreadable locations are flagged for review, not treated as clean. Wired into the offline inventory before any policy write. NGC locator is SOURCED-THIRD-PARTY only; Microsoft documents no on-disk NGC container, so the locator is presence metadata, not a support contract. TPM/KSP key and NGC removal remain runtime-only.
+
+Fixed: the KitchenSink enabled-flags log omitted `DeleteDeviceLinkFirmware`, which KitchenSink arms. The log now states that it is skipped unless `-AuthorizeFirmwareDelete` and `-FirmwareDeleteScope` are also supplied (A-001). No behaviour changed.
+
+Reviewed, no defect: IME pre-delete scan (the `-split` backslash pattern was checked by byte count; it is the known round-9 non-finding); event-log channel inventory (presence only; wevtutil clearing absent); reboot (no restart or shutdown call anywhere in the script).
+
+Not done: round 1 second pass; round 2 section-by-section; end-to-end switch-combination rounds; prerelease. Round 1 remains NOT complete under the two-pass requirement.

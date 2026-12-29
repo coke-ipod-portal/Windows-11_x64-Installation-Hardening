@@ -4337,6 +4337,81 @@ function Get-OfflineEventLogInventory {
     return $results.ToArray()
 }
 
+function Get-OfflineKeyContainerInventory {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $ImageRoot,
+        [ValidateRange(1, 4096)][int] $MaximumEntries = 256
+    )
+
+    # Round 31 (C23 / NGC / TPM lead): count-only, read-only presence inventory of machine key
+    # containers and the Hello/TPM key stores. Names are NOT emitted (restricted identifiers),
+    # no file is opened, and no ACL is changed. Locators are leads:
+    #  - ProgramData\Microsoft\Crypto\RSA\MachineKeys and ...\Keys: spec C23 machine key containers.
+    #  - Windows\ServiceProfiles\LocalService\AppData\Local\Microsoft\Ngc: NGC lead, SOURCED-THIRD-PARTY
+    #    only; Microsoft documents no on-disk container, so this is presence metadata, not a contract.
+    #  - ...\Microsoft\Crypto\PCPKSP: Platform Crypto Provider key blobs (TPM-bound), presence only.
+    # Removal of TPM/KSP keys and NGC containers stays runtime-only (certutil) and is not offline.
+    $locators = @(
+        'ProgramData\Microsoft\Crypto\RSA\MachineKeys',
+        'ProgramData\Microsoft\Crypto\Keys',
+        'Windows\ServiceProfiles\LocalService\AppData\Local\Microsoft\Ngc',
+        'Windows\ServiceProfiles\LocalService\AppData\Local\Microsoft\Crypto\PCPKSP'
+    )
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $rootPrefix = $ImageRoot
+    if ($rootPrefix.Length -gt 3) { $rootPrefix = $rootPrefix.TrimEnd('\') }
+
+    foreach ($locator in $locators) {
+        $record = [ordered]@{
+            Locator = $locator; Status = ''; EntryCount = $null; LimitReached = $false
+            ContentsRead = $false; Attribution = 'unknown'; Error = ''
+        }
+        $currentPath = $rootPrefix
+        $unsafe = $false
+        foreach ($component in $locator.Split([char]'\')) {
+            $currentPath = Join-Path $currentPath $component
+            try {
+                if (-not (Test-Path -LiteralPath $currentPath -PathType Container)) {
+                    $record.Status = 'MissingOrInaccessible'; $record.Error = 'Not found or access could not be confirmed.'
+                    $unsafe = $true; break
+                }
+                $item = Get-Item -LiteralPath $currentPath -Force -ErrorAction Stop
+                if (Test-LinkReparsePoint -Item $item) {
+                    $record.Status = 'SkippedReparsePoint'; $record.Error = 'Path component not traversed.'
+                    $unsafe = $true; break
+                }
+            }
+            catch {
+                $record.Status = 'MissingOrInaccessible'; $record.Error = 'Not found or access could not be confirmed.'
+                $unsafe = $true; break
+            }
+        }
+        if (-not $unsafe) {
+            try {
+                $children = @(Get-ChildItem -LiteralPath $currentPath -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
+                if ($children.Count -gt $MaximumEntries) {
+                    $record.LimitReached = $true
+                    $record.EntryCount = $MaximumEntries
+                    $record.Status = 'LimitReached'
+                    $record.Error = "More than $MaximumEntries entries; count not complete."
+                }
+                elseif ($children.Count -eq 0) {
+                    $record.EntryCount = 0; $record.Status = 'EmptyDirectory'
+                }
+                else {
+                    $record.EntryCount = $children.Count; $record.Status = 'EntriesPresent'
+                }
+            }
+            catch {
+                $record.Status = 'EnumerationError'; $record.Error = $_.Exception.GetType().FullName
+            }
+        }
+        $results.Add([pscustomobject]$record)
+    }
+    return $results.ToArray()
+}
+
 function Get-OfflineStartupFolderInventory {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $ImageRoot)
@@ -12531,7 +12606,7 @@ try {
         if (-not $PSBoundParameters.ContainsKey('EnableUnsourcedCatalogueRows')) { $EnableUnsourcedCatalogueRows = $true }
         if (-not $PSBoundParameters.ContainsKey('StageFirstBootPayload')) { $StageFirstBootPayload = $true }
         if (-not $PSBoundParameters.ContainsKey('NvramMode')) { $NvramMode = 'Inventory' }
-        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, NvramMode=Inventory (read-only v8.0.0 assessment; destructive firmware modes removed per SAFE-03; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
+        Write-StatusLog '-KitchenSink enabled maximum explicit opt-ins: Backup, EnableWorkplacePageHide, EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableRemoteManagementWinRM, EnableNoAutoReboot, DisableRemoteManagementServices, SetOobeUnattendAnswers, DisableEnrollmentTasks, DisableMdmPlatformServices, RemoveCompanyPortalAppx, DisableEnrollmentUriHandler, RemoveEnrollmentResidue, RemoveMdmEnrollmentCertificates, RemoveLegacyMdmResidue, RemoveDeviceJoinIdentity, RemoveAutopilotProfileResidue, RemoveIntuneManagementExtension, RemoveNetworkResidue, RemoveProvisioningPackages, RemovePolicyTattoo, RemoveEnrollmentTaskCache, RemoveTokenCache, ExportCompressedCopy, EnableUnverifiedWpbtValue, EnableUnverifiedWorkplaceJoinValue, EnableUnsourcedCatalogueRows, StageFirstBootPayload, DeleteDeviceLinkFirmware (armed by KitchenSink but skipped unless the explicit firmware-delete authority and scope are also supplied; A-001), NvramMode=Inventory (read-only v8.0.0 assessment; destructive firmware modes removed per SAFE-03; unverified/unsourced rows keep their evidence labels; an explicit -<name>:$false opts any enabled flag out and an explicit -NvramMode:<value> keeps the operator mode). Never set by -KitchenSink: Skip* (scope reducers; any operator-supplied Skip* still wins at catalogue-filter time), -Discard (mode selector), -Force (rejected), -SkipVerification (weakens verification), RiskGateOverride, AuthorizeOfflineApply, AuthorizeOfflinePolicyWrite, OfflineRecoverySourceAvailable, SkipCertificateInventory (WS2 set), -EgressBlockListPath (operator-supplied value; never invented).' -Level Warning
     }
     # Round 2 (F-R2-09): Compare and VerifyLifecycle need operator-supplied observation files and
     # hashes at payload dispatch. The servicer cannot supply them, so staging them would bake a mode
@@ -13787,6 +13862,19 @@ try {
         Write-StatusLog "Offline certificate-store inventory: $($certificateInventory.Count) record(s); $($certificateReview.Count) need review. Entry names only; no certificate data read, trust assessed, or entries changed."
         foreach ($certificateRecord in $certificateInventory) {
             Write-StatusLog ("Certificate-store inventory record: " + ($certificateRecord | ConvertTo-Json -Compress -Depth 5))
+        }
+
+        # --- Read-only machine key-container and NGC/TPM store presence (counts only; no names, no contents) ---
+        try {
+            $keyContainerInventory = @(Get-OfflineKeyContainerInventory -ImageRoot $script:MountDirPath)
+            $keyContainerReview = @($keyContainerInventory | Where-Object { $_.Status -notin @('EmptyDirectory', 'EntriesPresent') })
+            Write-StatusLog "Offline key-container inventory: $($keyContainerInventory.Count) location(s); $($keyContainerReview.Count) need review. Counts only; key names, key blobs and NGC contents were not read and nothing was removed. TPM/NGC removal is runtime-only."
+            foreach ($keyContainerRecord in $keyContainerInventory) {
+                Write-StatusLog ("Key-container inventory record: " + ($keyContainerRecord | ConvertTo-Json -Compress -Depth 5))
+            }
+        }
+        catch {
+            Write-StatusLog "Key-container inventory failed; no key container was changed: $($_.Exception.Message)" -Level Warning
         }
 
         # --- Read-only MDM enrollment metadata inventory before policy writes ---
