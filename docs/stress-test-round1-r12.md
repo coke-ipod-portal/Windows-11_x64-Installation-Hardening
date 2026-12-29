@@ -521,3 +521,12 @@ Fixed (UNEXECUTED under PS 5.1; source-contract tests in tests/test_round24_toke
 Note: the edit tool dropped the UTF-8 BOM on first write; restored and verified (BOM present, LF only).
 
 Verification: T0 parse screen no new error nodes (substitute parser); new tests pass; full suite and validators: see the commit message.
+
+## Round 25 — stress round 1, registry and certificate inventories (static; no PS 5.1 execution)
+
+Reviewed: Get-OfflineRegistryKeyMetadataSnapshot, Get-OfflineRegistryKeySnapshot, Get-OfflineRegistrySubKeySnapshot, Get-OfflineRegistryPathInventory, Get-OfflineRegistryValueInventory, Get-OfflineShellFolderInventory, Get-MdmEnrollmentCertificateFromBlob, Get-OfflineCertificateInventory, Get-OfflineEnrollmentInventory, Get-OfflineAutopilotInventory. Backslash literals and regex classes were checked by byte count (no defect; not re-raised).
+
+Fixed (UNEXECUTED under PS 5.1; source-contract test tests/test_round25_registry_inventory.py):
+- Autopilot hint probe (AutopilotDevicePrepHint): a truncated value list reported Status Read with count 0, which claimed absence without proof. It now reports LimitReached with a null count.
+
+Not yet reviewed in round 1: services, AutoLogon, Winlogon, LSA, print monitor, time provider, Run keys, firewall, MDM policy values, enrollment state, Autopilot diagnostics, hosts, GPO files, provisioning packages, ProgramData, event logs, startup folder.

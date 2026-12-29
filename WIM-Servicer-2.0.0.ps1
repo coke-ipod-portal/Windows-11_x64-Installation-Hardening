@@ -2896,6 +2896,14 @@ function Get-OfflineAutopilotInventory {
                         break
                     }
                 }
+                # Round 25: a truncated value list cannot prove the hint is absent.
+                if ($null -eq $hintPresent -or $hintPresent -eq 0) {
+                    if (@($valueRecords | Where-Object { $_.Status -eq 'LimitReached' }).Count -gt 0) {
+                        $hintPresent = $null
+                        $hintStatus = 'LimitReached'
+                        $hintError = 'Value limit reached before the hint was found; absence not proven.'
+                    }
+                }
             }
         }
         catch {
