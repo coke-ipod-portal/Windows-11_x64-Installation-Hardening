@@ -4399,7 +4399,15 @@ function Get-OfflineStartupFolderInventory {
     $itemsInspected = 0
     $limitReached = $false
     foreach ($startupRoot in $startupRoots) {
-        if ($limitReached) { break }
+        if ($limitReached) {
+            # Round 29: the entry cap ended the walk; name every root not inspected so no
+            # Startup folder is silently reported as clean (unscanned is not absence).
+            $results.Add([pscustomobject]@{
+                Profile = $startupRoot.Profile; Path = $startupRoot.Path; ItemType = 'Directory'; Length = $null
+                Extension = ''; Status = 'EntryLimitReached'; Error = 'Not inspected: the Startup inventory entry cap was reached first.'
+            })
+            continue
+        }
         try {
             # Walk one component at a time. Checking only the final folder can
             # follow a junction in AppData/ProgramData ancestry before detecting it.

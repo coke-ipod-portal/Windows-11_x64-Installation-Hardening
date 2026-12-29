@@ -554,3 +554,13 @@ Added:
 Results: `python3 -m unittest discover -s tests` is 1207 tests after this change (README updated). `tools/validate_state.py` is valid. `tools/release_status.py --repin` reports IMPLEMENTED_UNEXECUTED. T0 parse screen: `60 error node(s), none new versus baseline`.
 
 Not done: the static classification is not runtime evidence. No case has been executed under PowerShell 5.1 (UNEXECUTED). Round 1 is still NOT complete. Remaining sections: startup folder, ProgramData inventory, certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot.
+
+## Round 29 — stress round 1, startup folder (static; no PS 5.1 execution)
+
+Reviewed: `Get-OfflineStartupFolderInventory` (common and per-profile Startup folders). Checked: profile cap (512), reparse-point checks per path component, depth cap (32), entry cap (10,000), redaction of profile names, and the caller in the offline inventory block. Items inspected, files are metadata only.
+
+Defect fixed (UNEXECUTED under PS 5.1; `tests/test_round29_startup_cap.py`): when the 10,000-entry cap ended the walk, the root loop stopped with a plain `break`. Startup folders of the remaining profiles were then absent from the output, which hides unscanned folders behind a clean-looking result. Every remaining root is now recorded as `EntryLimitReached` ("Not inspected"), so each is flagged for review. Negative control: the pre-fix form is confirmed present in HEAD and rejected by the test.
+
+Verification: 75 targeted tests passed (startup, redaction, source contract). T0 parse screen unchanged at 60 baseline error nodes. Full suite: `Ran 1210 tests`; `FAILED (failures=2, skipped=7)`. One failure is the switch-matrix regeneration check, caused by the changed script SHA in the summary; it was regenerated and now passes. The other is `test_crsi_optimizer` held-out flake (93.75 vs 100); the isolated rerun passed. The flake is recorded and not fixed here.
+
+Not done: ProgramData inventory and the remaining round-1 sections (certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot). Round 1 is NOT complete.
