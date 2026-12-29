@@ -666,3 +666,23 @@ Design point for review (not changed): the authorization is consumed (`Write-WS2
 Verification: no code changed in this round. Last full suite: `Ran 1224 tests, OK (skipped=7)` at the Round 35 commit (`4eafda0`).
 
 Not done: the rest of the section sweep (`Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`, `Invoke-SweepRegistryProbe`, and others). Round 1 is NOT complete. Round 2, the switch-combination rounds, and the prerelease have not started.
+
+## Round 37 — stress round 1, section sweep: `Invoke-PayloadMain` and `Enter-PayloadRunLock` (static; no PS 5.1 execution)
+
+Scope: read `Invoke-PayloadMain` (L11877–12000 in the template), `Enter-PayloadRunLock`, the state-marker writes, and the template's entry points. Section sweep still NOT complete.
+
+Findings, both in the first-boot payload template (the `$payloadTemplate` here-string). The template's text is pinned by `tests/test_round11_firmware_scope.py::test_payload_template_text_unchanged_from_head`, and amendments 002–005 approve only the firmware edits to it. Neither finding was changed in this round; both need your decision:
+
+1. **Lock failure reported as "held" (defect, needs approval to fix).** `Enter-PayloadRunLock` returns `$null` both when another run holds the mutex and when the mutex cannot be created (`catch { return $null }`). The caller then logs "refused: another run is in progress" with reason `run-lock-held`, which is wrong when the lock simply could not be created (for example, a `Global\` mutex without the required privilege). The exit code (1) is unchanged. Proposed fix (prepared, reverted): throw on creation or acquisition failure, and have the caller report `reason = 'run-lock-unavailable'`. It needs approval because it edits the pinned template, and the pin would need an explicit amendment reference.
+
+2. **Exit code 0 after a failed run (open question, not a defect in code).** `Invoke-PayloadMain` writes `completed_with_failures`, `completed_with_timeouts` and `completed_with_blocked` to the report and the state marker, but the template then runs `exit 0`. Nothing in the README or runbook documents an exit-code contract for the payload, so an automated caller that reads only the exit code would read a failed run as success. The report JSON is the authoritative evidence. Decide whether the exit code should reflect `overall` (for example, non-zero for `completed_with_failures`). Changing it is a behaviour change, so it is not made here.
+
+Checked, no defect:
+- The completed-marker short-circuit releases the mutex before exiting. The normal path releases it before the final `exit 0`.
+- Marker ordering (lock, then `Read-StateMarker`, then `in_progress`, then steps) is pinned by `test_completion_marker_is_bound_to_identity_and_one_run` and holds.
+- Budget-deferred steps are recorded as `deferred-budget-exhausted`, not silently skipped.
+- Audit mode takes no lock and writes no marker, and emits the report to stdout only.
+
+Verification: no code changed in this round. Full suite at `ab62ec9` (the prior commit): last recorded run `Ran 1224 tests, OK (skipped=7)` at `4eafda0`; this round's temporary edit was reverted and not committed.
+
+Not done: the rest of the section sweep (`Add-OfflineOobeUnattendAnswers`, `Invoke-OfflineClassSweep`, `Invoke-SweepRegistryProbe`, and others). Round 1 is NOT complete. Round 2, the switch-combination rounds, and the prerelease have not started.
