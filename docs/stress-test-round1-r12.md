@@ -649,3 +649,20 @@ Checked, no defect:
 Verification: canonical and `Prerelease/` copies byte-identical; BOM `efbbbf`; no CRLF. Full suite `Ran 1224 tests, OK (skipped=7)` after regenerating state (`tools/switch_matrix.py`, `release_status.py --repin`, `deliverables.py --refresh`, `test_matrix.py`, `validate_state.py` → CURRENT). README test count 1224. The optimizer held-out test passed in this run.
 
 Not done: the rest of the section sweep (`Invoke-WS2ImageTransaction`, `Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`, `Invoke-SweepRegistryProbe`, and others). Round 1 is NOT complete. Round 2, the switch-combination rounds, and the prerelease have not started.
+
+## Round 36 — stress round 1, section sweep: `Invoke-WS2ImageTransaction` (static; no PS 5.1 execution)
+
+Scope: read the whole function: request binding, PS 5.1 host guard, output-path refusal, source and index checks, egress list parse, WhatIf preview, ReferenceSha256 check, Verify/Rollback source binding, approval envelope, evidence collision check, free-space check, copy and hash verification, mount, hive load, phase dispatch, commit or discard, post-unmount mount-state check, journal and transaction record, and the `finally` cleanup. Section sweep still NOT complete.
+
+Checked, no defect confirmed:
+- Verify is refused unless the image SHA and index match the recorded Apply commit; Rollback is refused unless they match the recorded source. Apply requires both authorization switches and the reviewed plan before any copy.
+- The working copy is hash-verified against the source before it is mounted. A mismatch throws before mount.
+- Commit happens only when `$commits` is true and the phase exit is 0. Every other path discards. Verify and Inventory/Plan always discard.
+- The approval is revalidated immediately before the commit. The transaction record is published before the final mount-state failure is raised.
+- `finally`: an uncertain commit or discard (`$unmountAttempted` set) is never followed by a second discard. A still-loaded hive keeps the mount for manual recovery. An exception before any unmount attempt discards the mounted copy. The mount directory is removed only when this run created it and DISM no longer lists it.
+
+Design point for review (not changed): the authorization is consumed (`Write-WS2AuthorizationConsumption`) before `DISM /Unmount-Image /Commit`. If the commit then fails, the authorization stays spent and the operator must re-plan. This favours replay protection over retry. Confirm against the spec's approval-consumption rule before physical testing.
+
+Verification: no code changed in this round. Last full suite: `Ran 1224 tests, OK (skipped=7)` at the Round 35 commit (`4eafda0`).
+
+Not done: the rest of the section sweep (`Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`, `Invoke-SweepRegistryProbe`, and others). Round 1 is NOT complete. Round 2, the switch-combination rounds, and the prerelease have not started.
