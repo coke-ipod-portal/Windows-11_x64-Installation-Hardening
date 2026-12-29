@@ -586,3 +586,17 @@ Fixed: the KitchenSink enabled-flags log omitted `DeleteDeviceLinkFirmware`, whi
 Reviewed, no defect: IME pre-delete scan (the `-split` backslash pattern was checked by byte count; it is the known round-9 non-finding); event-log channel inventory (presence only; wevtutil clearing absent); reboot (no restart or shutdown call anywhere in the script).
 
 Not done: round 1 second pass; round 2 section-by-section; end-to-end switch-combination rounds; prerelease. Round 1 remains NOT complete under the two-pass requirement.
+
+## Round 32 — stress round 1, second pass (static; no PS 5.1 execution)
+
+Scope: a second, independent pass over the whole script (16,607 lines) plus the Round 31 key-container function body. This is not a complete section-by-section second pass. It covers the checks below only.
+
+Checked, no defect found:
+- PowerShell 7-only constructs (`??`, `?.`, `&&`, `||`, `-Parallel`, `-AsHashtable`, `$IsWindows`, `ConvertTo-Json -AsArray`, `Get-Content -AsByteStream`, `Invoke-RestMethod -SkipHttpErrorCheck`, `-UseNullAsEmptyEnumerable`): none outside comments.
+- `Join-Path`: all 155 call sites use one child argument per call (PS 5.1 accepts no more).
+- Defined-function check: every non-built-in `Verb-Noun` call resolves to a `function` in the file, or is a DISM/Secure Boot cmdlet guarded by `Get-Command` or invoked as a native executable. `Test-LinkReparsePoint` and `Write-StatusLog` are defined.
+- `Get-OfflineKeyContainerInventory` body: loop `break` scoping, reparse-point check on every component, bounded enumeration, and status mapping read; no defect. The Round 31 review-filter defect (`MissingOrInaccessible` treated as non-review) is already fixed at the call site (`$keyContainerReview` excludes only `EmptyDirectory` and `EntriesPresent`).
+
+Verification: full suite `Ran 1222 tests, OK (skipped=7)` at `5fd32d7` before this entry. No code changed in this round.
+
+Not done: the complete section-by-section second pass; round 2; switch-combination rounds; prerelease. Round 1 is NOT complete under the two-pass requirement.
