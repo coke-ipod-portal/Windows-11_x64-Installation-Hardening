@@ -498,16 +498,3 @@ Verification: unittest 1182 OK (5 skipped); turn_check --mutate exit 0; verify.p
 UNEXECUTED: any PowerShell 5.1 run of the changed paths here. CI parse, AST, analyzer, and Pester jobs cover syntax only; runtime behaviour is an R7 physical-test gate.
 
 Still open before the prerelease: a second full section-by-section round, a structured end-to-end switch-combination run (static, pairwise), and the physical-machine gates.
-
-## Round 22 — switch matrix (UNEXECUTED)
-
-Scope: deterministic switch-matrix plan for `WIM-Servicer-2.0.0.ps1`, derived from the script's own top-level param block by `tools/switch_matrix.py`.
-
-- Declared `[switch]` parameters: 50 (no duplicates).
-- Exhaustive Boolean combinations: 2^50 = 1,125,899,906,842,624. Not generated and not claimed.
-- Planned cases: 1 default, 50 single-on, 1,225 pair-on = 1,276 (`state/switch_matrix_cases.jsonl`, summary in `state/switch_matrix_summary.json`).
-- Executed: 0. Every case is `UNEXECUTED`: no Windows PowerShell 5.1 runtime is available in this environment, and `pwsh` cannot be installed.
-- Expected per-case outcomes are not derived in this round (recorded as a gap). Two end-to-end switch-combination rounds remain not run.
-- Static guard: `tests/test_round22_switch_matrix.py` (6 tests) checks parity, arithmetic, pair coverage, determinism of committed outputs, and duplicate rejection.
-
-Verification: unittest 1188 OK (5 skipped); `turn_check --mutate` exit 0; `verify.py` PASS (20 checks, 1 skipped); `validate_state` exit 0; `git diff --check` clean. Optimizer held-out 87.5 in the first full run, then 100.0 on rerun, consistent with the logged flake (`test_crsi_optimizer`).
