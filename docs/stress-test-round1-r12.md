@@ -509,3 +509,15 @@ Scope: the comprehensive test matrix the user requested before any further stres
 - Tests: `tests/test_round23_test_matrix.py` (7 tests). The T0 tests skip when tree-sitter is absent; they are not reported as passing.
 
 Verification: unittest 1189 (7 skipped under the system Python; T0 tests run under the venv); validate_state exit 0; turn_check --mutate exit 0; verify.py PASS (20 checks, 1 skipped). The optimizer test passed in the final full run (no held-out failure recorded for this commit); the earlier flake remains logged as unresolved.
+
+## Round 24 — stress round 1, offline inventories (static; no PS 5.1 execution)
+
+Reviewed: Get-OfflineScheduledTaskInventory (XML parsing: DTD prohibited, resolver null, size cap, reparse points skipped; no defect found) and Get-OfflineTokenBrokerInventory (token files never opened; profile and entry names redacted).
+
+Fixed (UNEXECUTED under PS 5.1; source-contract tests in tests/test_round24_token_inventory_limits.py):
+- Profile-cap overflow was silently dropped (-First MaximumProfiles). It now requests one extra profile and records LimitReached when more exist.
+- The machine CloudAPCache entry count above MaximumEntries was reported as a complete Present count. It is now LimitReached.
+
+Note: the edit tool dropped the UTF-8 BOM on first write; restored and verified (BOM present, LF only).
+
+Verification: T0 parse screen no new error nodes (substitute parser); new tests pass; full suite and validators: see the commit message.

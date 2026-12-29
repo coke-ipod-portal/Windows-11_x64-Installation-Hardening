@@ -4108,7 +4108,13 @@ function Get-OfflineTokenBrokerInventory {
                 $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'SkippedReparsePoint'; Error = 'Users root not traversed.'; Attribution = 'unknown'; ContentsRead = $false })
             }
             else {
-                $profiles = @(Get-ChildItem -LiteralPath $usersRoot -Force -Directory -ErrorAction Stop | Where-Object { (-not (Test-LinkReparsePoint -Item $_)) } | Select-Object -First $MaximumProfiles)
+                # Round 23: request one extra profile so a profile-cap overflow is observed and recorded
+                # as LimitReached instead of being silently dropped (spec CAT-08: truncation is a residual).
+                $allProfiles = @(Get-ChildItem -LiteralPath $usersRoot -Force -Directory -ErrorAction Stop | Where-Object { (-not (Test-LinkReparsePoint -Item $_)) } | Select-Object -First ($MaximumProfiles + 1))
+                $profiles = @($allProfiles | Select-Object -First $MaximumProfiles)
+                if ($allProfiles.Count -gt $MaximumProfiles) {
+                    $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumProfiles profile directories; remaining profiles were not inspected."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumProfiles })
+                }
                 if ($profiles.Count -eq 0) {
                     $results.Add([pscustomobject]@{ Locator = 'Users'; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoProfileDirectories'; Error = 'No immediate Users profile directory was observed; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
                 }
@@ -4228,7 +4234,13 @@ function Get-OfflineTokenBrokerInventory {
     else {
         try {
             $machineChildren = @(Get-ChildItem -LiteralPath $machineCurrent -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
-            $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $machineChildren.Count })
+            # Round 23: an entry count above the cap is a limit, not a complete count.
+            if ($machineChildren.Count -gt $MaximumEntries) {
+                $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'LimitReached'; Error = "Stopped after $MaximumEntries entries; remaining entries were not counted."; Attribution = 'unknown'; ContentsRead = $false; EntriesInspected = $MaximumEntries })
+            }
+            else {
+                $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'Present'; Error = ''; Attribution = 'unknown'; ContentsRead = $false; EntryCount = $machineChildren.Count })
+            }
         }
         catch {
             $results.Add([pscustomobject]@{ Locator = $machineRelative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
