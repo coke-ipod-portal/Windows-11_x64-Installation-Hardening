@@ -1,0 +1,3219 @@
+{
+  "functions": [
+    {
+      "function": "Write-StatusLog",
+      "line": 618,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_round20_amendment007.py",
+        "tests/test_round7_stress_fixes.py",
+        "tests/test_ws1_format_validation.py"
+      ]
+    },
+    {
+      "function": "Get-FileSystemProviderPath",
+      "line": 651,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_ws1_catalogue_snapshot.py"
+      ]
+    },
+    {
+      "function": "Assert-WindowsHost",
+      "line": 667,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Assert-Administrator",
+      "line": 695,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "function": "Assert-NativeArgumentFragment",
+      "line": 705,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Format-NativeArgumentForLog",
+      "line": 781,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Invoke-NativeCommand",
+      "line": 800,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/parse-powershell51.ps1",
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_mdm_platform_surface.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_round9_native_exitcode.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_ws1_preview_no_native.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-DismAppxPackageName",
+      "line": 853,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_round9_native_exitcode.py"
+      ]
+    },
+    {
+      "function": "Get-ImageIndexList",
+      "line": 862,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_ws1_preview_no_native.py"
+      ]
+    },
+    {
+      "function": "Test-ImageIndexValid",
+      "line": 873,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_ws1_preview_no_native.py"
+      ]
+    },
+    {
+      "function": "Resolve-ImageIndex",
+      "line": 895,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_ws1_preview_no_native.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-ServicerFileHash",
+      "line": 946,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/SnapshotComparison.Tests.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_review_fixes.py",
+        "tests/test_ws1_format_validation.py",
+        "tests/test_ws1_preview_no_native.py"
+      ]
+    },
+    {
+      "function": "Test-WimContainer",
+      "line": 966,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_review_fixes.py",
+        "tests/test_ws1_format_validation.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineNestedWs2PhaseResults",
+      "line": 1025,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_ws1_format_validation.py"
+      ]
+    },
+    {
+      "function": "Write-EvidenceManifest",
+      "line": 1079,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_audit_fixes.py",
+        "tests/test_review_fixes.py",
+        "tests/test_v9_contract.py",
+        "tests/test_ws1_catalogue_documentation.py",
+        "tests/test_ws1_format_validation.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineScheduledTaskInventory",
+      "line": 1807,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/ImageLinkGuards.Tests.ps1",
+        "tests/test_review_fixes.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws1_catalogue_documentation.py",
+        "tests/test_ws1_format_validation.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineRegistryKeyMetadataSnapshot",
+      "line": 1924,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_powershell_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineRegistryKeySnapshot",
+      "line": 1982,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_autopilot_dp.py",
+        "tests/test_image_shape.py",
+        "tests/test_mdm_platform_surface.py",
+        "tests/test_powershell_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineRegistrySubKeySnapshot",
+      "line": 2046,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_mdm_platform_surface.py",
+        "tests/test_powershell_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineRegistrySubtreeRecords",
+      "line": 2103,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_round20_amendment007.py"
+      ]
+    },
+    {
+      "function": "Remove-OfflineRegistrySubtree",
+      "line": 2154,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_round13_registry_delete_guard.py",
+        "tests/test_round20_amendment007.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "function": "Get-OfflineServiceInventory",
+      "line": 2238,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineRegistryPathInventory",
+      "line": 2421,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineRegistryValueInventory",
+      "line": 2557,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineShellFolderInventory",
+      "line": 2595,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-MdmEnrollmentCertificateFromBlob",
+      "line": 2613,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_mdm_certificates_and_legacy_residue.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineCertificateInventory",
+      "line": 2656,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineEnrollmentInventory",
+      "line": 2728,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_review_followup_guards.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineAutopilotInventory",
+      "line": 2794,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_autopilot_dp.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineAutoLogonInventory",
+      "line": 2913,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineWinlogonPersistenceInventory",
+      "line": 2961,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineLsaPersistenceInventory",
+      "line": 3013,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Get-OfflinePrintMonitorInventory",
+      "line": 3069,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineTimeProviderInventory",
+      "line": 3170,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineRunKeyInventory",
+      "line": 3271,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineFirewallRuleInventory",
+      "line": 3322,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineMdmPolicyValueInventory",
+      "line": 3373,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_quicknote_coverage.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineEnrollmentStateInventory",
+      "line": 3434,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_quicknote_coverage.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineAutopilotDiagnosticsInventory",
+      "line": 3546,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_quicknote_coverage.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineHostsFileInventory",
+      "line": 3649,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_quicknote_coverage.py",
+        "tests/test_round2_hosts_full_read.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineGroupPolicyFileInventory",
+      "line": 3730,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_quicknote_coverage.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineDefaultHiveCandidate",
+      "line": 3810,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-RedactedIdentifierValue",
+      "line": 3848,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_offline_surface_inventories.py",
+        "tests/test_round2_startup_profile_redaction.py",
+        "tests/test_token_cache_removal.py",
+        "tests/test_ws1_provisioning_inventory.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineProvisioningPackageInventory",
+      "line": 3861,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/parse-powershell51.ps1",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws1_provisioning_inventory.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineProgramDataProvisioningInventory",
+      "line": 3954,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_offline_surface_inventories.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineTokenBrokerInventory",
+      "line": 4085,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_offline_surface_inventories.py",
+        "tests/test_token_cache_removal.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineEventLogInventory",
+      "line": 4240,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_offline_surface_inventories.py",
+        "tests/test_quicknote_coverage.py",
+        "tests/test_token_cache_removal.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineStartupFolderInventory",
+      "line": 4303,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_round2_startup_profile_redaction.py"
+      ]
+    },
+    {
+      "function": "Test-OfflineHiveNamePresent",
+      "line": 4496,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_round2_startup_profile_redaction.py"
+      ]
+    },
+    {
+      "function": "New-ServicingJournal",
+      "line": 4516,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_servicing_transaction.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Add-ServicingJournalRecord",
+      "line": 4544,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "New-OfflineHiveOwnershipRecord",
+      "line": 4596,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "Mount-OfflineHive",
+      "line": 4615,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_audit_fixes.py",
+        "tests/test_class_sweep_contract.py",
+        "tests/test_offline_surface_inventories.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_quicknote_coverage.py",
+        "tests/test_round13_hive_name_order.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_target_metadata.py",
+        "tests/test_ws1_provisioning_inventory.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Dismount-OfflineHive",
+      "line": 4655,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_audit_fixes.py",
+        "tests/test_class_sweep_contract.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_target_metadata.py",
+        "tests/test_user_scope_catalogue.py",
+        "tests/test_ws1_nesting.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineControlSet",
+      "line": 4708,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_join_autopilot_ime_removal.py",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Add-OfflinePolicyValue",
+      "line": 4730,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_review_fixes.py",
+        "tests/test_review_followup_guards.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws1_format_validation.py",
+        "tests/test_ws2_approval_contract.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Test-PolicyValueData",
+      "line": 4755,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Test-OfflinePolicyValue",
+      "line": 4773,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_remote_management_services.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Add-OfflineEgressBlockRule",
+      "line": 4792,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Test-OfflineEgressBlockRule",
+      "line": 4816,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Get-DismMountedImageInfoText",
+      "line": 4846,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_round12_commit_postcheck.py",
+        "tests/test_ws1_format_validation.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Test-LinkReparsePoint",
+      "line": 4863,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/ImageLinkGuards.Tests.ps1",
+        "tests/test_image_link_guards.py",
+        "tests/test_join_autopilot_ime_removal.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_offline_surface_inventories.py",
+        "tests/test_round19_servicestate_cache.py",
+        "tests/test_ws1_provisioning_inventory.py"
+      ]
+    },
+    {
+      "function": "Assert-NoImageLinkPath",
+      "line": 4917,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/ImageLinkGuards.Tests.ps1",
+        "tests/test_image_link_guards.py",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Get-ImageTreeDeleteBlocker",
+      "line": 4937,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/ImageLinkGuards.Tests.ps1",
+        "tests/test_image_link_guards.py",
+        "tests/test_round20_amendment007.py",
+        "tests/test_token_cache_removal.py"
+      ]
+    },
+    {
+      "function": "Assert-NoReparsePointPath",
+      "line": 4963,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_servicing_transaction.py",
+        "tests/test_ws1_catalogue_snapshot.py",
+        "tests/test_ws1_format_validation.py"
+      ]
+    },
+    {
+      "function": "Test-CatalogueRegistryPath",
+      "line": 4982,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_ws1_catalogue_contract.py",
+        "tests/ws1_catalogue_schema.py"
+      ]
+    },
+    {
+      "function": "Read-OfflineCatalogueSnapshot",
+      "line": 5003,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_ws1_catalogue_snapshot.py"
+      ]
+    },
+    {
+      "function": "Get-PolicyCatalog",
+      "line": 5036,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_ws1_catalogue_documentation.py",
+        "tests/test_ws1_catalogue_snapshot.py",
+        "tests/test_ws1_format_validation.py"
+      ]
+    },
+    {
+      "function": "New-HardeningRunId",
+      "line": 5397,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws1_catalogue_snapshot.py"
+      ]
+    },
+    {
+      "function": "Read-ClassRegistrySnapshot",
+      "line": 5424,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_class_registry.py"
+      ]
+    },
+    {
+      "function": "Assert-VersionDeclarationAgreement",
+      "line": 5496,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_class_registry.py"
+      ]
+    },
+    {
+      "function": "Get-FileHashSha256Hex",
+      "line": 5529,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_offline_surface_inventories.py",
+        "tests/test_review_fixes.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_token_cache_removal.py",
+        "tests/test_ws1_provisioning_inventory.py"
+      ]
+    },
+    {
+      "function": "Get-Sha256FileHex",
+      "line": 5556,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_class_registry.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_review_followup_guards.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Get-Sha256StringHex",
+      "line": 5567,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_class_sweep_contract.py",
+        "tests/test_crsi_optimizer.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_review_followup_guards.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Add-FileLine",
+      "line": 5590,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_review_fixes.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Write-JsonEventLogLine",
+      "line": 5607,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Write-HumanTranscriptLine",
+      "line": 5627,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Export-EvidenceManifest",
+      "line": 5646,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Import-SettingsCatalogue",
+      "line": 5669,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "ConvertTo-RegistryValueSnapshot",
+      "line": 5693,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Get-RegistryValueRestorePlan",
+      "line": 5745,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Assert-AllowListedPolicyValue",
+      "line": 5798,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Resolve-RegistrySubPath",
+      "line": 5809,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Read-RegistryPolicyValueState",
+      "line": 5816,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Save-RegistryPolicyValueSnapshot",
+      "line": 5841,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "ConvertFrom-SnapshotDocument",
+      "line": 5880,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_round23_test_matrix.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Set-RegistryPolicyValueState",
+      "line": 5919,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Remove-RegistryPolicyValueState",
+      "line": 5942,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Remove-NewEmptyRegistryPolicyKey",
+      "line": 5954,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Restore-RegistryPolicyValueSnapshot",
+      "line": 5976,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Assert-NotWs1Parameters",
+      "line": 6007,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_audit_fixes.py",
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_review_fixes.py",
+        "tests/test_token_cache_removal.py",
+        "tests/test_ws1_catalogue_snapshot.py",
+        "tests/test_ws1_nesting.py"
+      ]
+    },
+    {
+      "function": "Assert-NotMountedImagePath",
+      "line": 6032,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round17_mount_root.py",
+        "tests/test_ws1_catalogue_snapshot.py"
+      ]
+    },
+    {
+      "function": "Show-IrWarning",
+      "line": 6080,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_servicing_transaction.py",
+        "tests/test_ws2_ir_warning.py"
+      ]
+    },
+    {
+      "function": "Get-WS2OfflineRiskGateSummary",
+      "line": 6101,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_call_signatures.py",
+        "tests/test_first_boot_payload.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_round2_risk_override_message.py",
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "Get-EgressBlockSanitizedText",
+      "line": 6154,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Test-EgressBlockAddress",
+      "line": 6166,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_round18_ipv6_groups.py"
+      ]
+    },
+    {
+      "function": "Get-EgressBlockRulesFromList",
+      "line": 6210,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_egress_block_and_antimdm.py"
+      ]
+    },
+    {
+      "function": "Get-EgressFirewallRuleKey",
+      "line": 6284,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_egress_block_and_antimdm.py"
+      ]
+    },
+    {
+      "function": "Get-EgressFirewallValueName",
+      "line": 6291,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_egress_block_and_antimdm.py"
+      ]
+    },
+    {
+      "function": "ConvertTo-EgressFirewallRuleString",
+      "line": 6308,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_egress_block_and_antimdm.py"
+      ]
+    },
+    {
+      "function": "Get-Ws1EvidenceDirectory",
+      "line": 6346,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Disable-OfflineDeviceJoinTask",
+      "line": 6358,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_image_link_guards.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineTaskEnabledState",
+      "line": 6510,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_egress_block_and_antimdm.py"
+      ]
+    },
+    {
+      "function": "Get-WorkplacePageHideDecision",
+      "line": 6536,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_egress_block_and_antimdm.py"
+      ]
+    },
+    {
+      "function": "Get-WS2ReEnrollmentPolicyRows",
+      "line": 6546,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Get-OfflineImageShapeClassification",
+      "line": 6561,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_autopilot_dp.py",
+        "tests/test_image_shape.py"
+      ]
+    },
+    {
+      "function": "Add-Ws1NestedPhaseRecord",
+      "line": 6717,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_ws1_nesting.py"
+      ]
+    },
+    {
+      "function": "Invoke-Ws1NestedWs2Phases",
+      "line": 6736,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_audit_fixes.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_post_setup_verification.py",
+        "tests/test_target_metadata.py",
+        "tests/test_ws1_nesting.py"
+      ]
+    },
+    {
+      "function": "Get-WS2PlanRegistryBinding",
+      "line": 6895,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Assert-WS2PlanRegistryBinding",
+      "line": 6932,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_plan_snapshot_guard.py"
+      ]
+    },
+    {
+      "function": "Get-WS2RecordDigest",
+      "line": 6977,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "ConvertFrom-WS2UtcText",
+      "line": 6986,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Get-WS2ConfigurationDigest",
+      "line": 6992,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Get-WS2ClaimRevisions",
+      "line": 7009,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-WS2PlanObservedBefore",
+      "line": 7033,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "New-WS2PlanActionSet",
+      "line": 7070,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1"
+      ]
+    },
+    {
+      "function": "New-WS2PlanCore",
+      "line": 7110,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "New-WS2RiskDecision",
+      "line": 7143,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "New-WS2ExecutionAuthorization",
+      "line": 7195,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "New-WS2ApprovedPlanEnvelope",
+      "line": 7237,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Assert-WS2ApprovedPlanEnvelope",
+      "line": 7268,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Get-WS2ConsumptionRecordPath",
+      "line": 7311,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Write-WS2AuthorizationConsumption",
+      "line": 7332,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Read-ClassProbeCatalog",
+      "line": 7356,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_class_sweep_contract.py"
+      ]
+    },
+    {
+      "function": "Get-SweepSetting",
+      "line": 7399,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_class_sweep_contract.py"
+      ]
+    },
+    {
+      "function": "Get-SweepKeyValueMap",
+      "line": 7411,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-SweepReasonCode",
+      "line": 7431,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_class_sweep_contract.py"
+      ]
+    },
+    {
+      "function": "Get-SweepChildMap",
+      "line": 7439,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_class_sweep_contract.py"
+      ]
+    },
+    {
+      "function": "Get-SweepSubKeyName",
+      "line": 7452,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-SweepIdentifier",
+      "line": 7473,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Protect-SweepName",
+      "line": 7487,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Protect-SweepText",
+      "line": 7502,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Protect-SweepPrincipal",
+      "line": 7511,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-SweepCommandLeaf",
+      "line": 7520,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-SweepCommandPath",
+      "line": 7530,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "ConvertTo-SweepValueText",
+      "line": 7540,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-SweepRecord",
+      "line": 7548,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_class_sweep_contract.py"
+      ]
+    },
+    {
+      "function": "Get-SweepTenant",
+      "line": 7572,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Invoke-SweepRegistryProbe",
+      "line": 7582,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Invoke-SweepFileProbe",
+      "line": 7805,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Invoke-SweepProbe",
+      "line": 7893,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Invoke-OfflineClassSweep",
+      "line": 8061,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_class_sweep_contract.py"
+      ]
+    },
+    {
+      "function": "ConvertTo-ClassSweepReport",
+      "line": 8339,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-WS2ImageMetadata",
+      "line": 8412,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-WS2ImageDismQuery",
+      "line": 8440,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_class_sweep_contract.py"
+      ]
+    },
+    {
+      "function": "Invoke-WS2OfflineRemediation",
+      "line": 8460,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_audit_fixes.py",
+        "tests/test_class_sweep_contract.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_image_shape.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_review_fixes.py",
+        "tests/test_review_followup_guards.py",
+        "tests/test_section24_invariants.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws1_nesting.py",
+        "tests/test_ws2_approval_contract.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "ConvertTo-WS2PortableJson",
+      "line": 8950,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_review_followup_guards.py",
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "Resolve-WS2WorkingCopyPath",
+      "line": 8970,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "Read-WS2ReviewedPlan",
+      "line": 8986,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_audit_fixes.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_ws2_approval_contract.py"
+      ]
+    },
+    {
+      "function": "Read-WS2TransactionRecord",
+      "line": 9034,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "Assert-WS2TransactionHandle",
+      "line": 9050,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "Assert-WS2MountDirectory",
+      "line": 9075,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_repository_review_fixes.py",
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "Invoke-WS2ImageTransaction",
+      "line": 9088,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_audit_fixes.py",
+        "tests/test_class_sweep_contract.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws2_approval_contract.py",
+        "tests/test_ws2_source_contract.py"
+      ]
+    },
+    {
+      "function": "Add-OfflineOobeUnattendAnswers",
+      "line": 9448,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_image_link_guards.py"
+      ]
+    },
+    {
+      "function": "Disable-OfflineEnrollmentTask",
+      "line": 9721,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/ImageLinkGuards.Tests.ps1",
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_image_link_guards.py"
+      ]
+    },
+    {
+      "function": "ConvertTo-VerificationRows",
+      "line": 9879,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_post_setup_verification.py"
+      ]
+    },
+    {
+      "function": "Get-VerificationCollectionKeys",
+      "line": 9930,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_post_setup_verification.py"
+      ]
+    },
+    {
+      "function": "New-VerificationCmdText",
+      "line": 9946,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_post_setup_verification.py"
+      ]
+    },
+    {
+      "function": "Write-StagedFile",
+      "line": 10008,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_first_boot_payload.py",
+        "tests/test_post_setup_verification.py"
+      ]
+    },
+    {
+      "function": "Read-RegistryExportString",
+      "line": 10037,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_post_setup_verification.py"
+      ]
+    },
+    {
+      "function": "ConvertFrom-RegistryExportText",
+      "line": 10060,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_post_setup_verification.py"
+      ]
+    },
+    {
+      "function": "Write-NewReportFile",
+      "line": 10119,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/SnapshotComparison.Tests.ps1",
+        "tests/test_servicing_transaction.py"
+      ]
+    },
+    {
+      "function": "Invoke-OfflineSnapshotComparison",
+      "line": 10135,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/SnapshotComparison.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Test-VerificationEvidence",
+      "line": 10295,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/VerificationKit.Tests.ps1",
+        "tests/test_post_setup_verification.py"
+      ]
+    },
+    {
+      "function": "New-WimServicerFirstBootPayload",
+      "line": 10388,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/VerificationKit.Tests.ps1",
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/test_audit_fixes.py",
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_post_setup_verification.py",
+        "tests/test_quicknote_coverage.py",
+        "tests/test_ws1_nesting.py"
+      ]
+    },
+    {
+      "function": "Test-PayloadBudgetExceeded",
+      "line": 10494,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Ensure-PayloadDirectory",
+      "line": 10498,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "function": "Write-JsonFileAtomic",
+      "line": 10525,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "function": "Write-PayloadEvidence",
+      "line": 10537,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Write-PayloadEventLogSummary",
+      "line": 10571,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Read-StateMarker",
+      "line": 10586,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Get-PayloadTextHash",
+      "line": 10592,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_first_boot_payload.py"
+      ]
+    },
+    {
+      "function": "Get-PayloadIdentity",
+      "line": 10599,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_first_boot_payload.py"
+      ]
+    },
+    {
+      "function": "Test-StateMarkerCurrent",
+      "line": 10613,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_first_boot_payload.py"
+      ]
+    },
+    {
+      "function": "Enter-PayloadRunLock",
+      "line": 10629,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_first_boot_payload.py"
+      ]
+    },
+    {
+      "function": "Write-StateMarker",
+      "line": 10640,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Initialize-NvramApi",
+      "line": 10657,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_round11_firmware_scope.py",
+        "tests/test_round13_firmware_typeguard.py"
+      ]
+    },
+    {
+      "function": "Enable-NvramPrivilege",
+      "line": 10694,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_round11_firmware_scope.py"
+      ]
+    },
+    {
+      "function": "Disable-NvramPrivilege",
+      "line": 10722,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_round11_firmware_scope.py"
+      ]
+    },
+    {
+      "function": "Get-UefiAttributeNames",
+      "line": 10742,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_nvram_coverage.py"
+      ]
+    },
+    {
+      "function": "Get-Win32ErrorInfo",
+      "line": 10759,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_nvram_coverage.py"
+      ]
+    },
+    {
+      "function": "Get-NvramClassification",
+      "line": 10779,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_active_docs_claims.py",
+        "tests/test_autopilot_dp.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_nvram_coverage.py"
+      ]
+    },
+    {
+      "function": "ConvertTo-NvramPermittedValue",
+      "line": 10853,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Get-FirmwareTargetIdentity",
+      "line": 10868,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Get-Sha256StringHex",
+      "line": 10913,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_class_sweep_contract.py",
+        "tests/test_crsi_optimizer.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_review_followup_guards.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "function": "Invoke-NvramInventoryStep",
+      "line": 10921,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_audit_fixes.py",
+        "tests/test_autopilot_dp.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_nvram_coverage.py"
+      ]
+    },
+    {
+      "function": "New-NvramRecoveryRecord",
+      "line": 11112,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1"
+      ]
+    },
+    {
+      "function": "Invoke-NvramRecoveryAssessmentStep",
+      "line": 11150,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Invoke-NvramCompareStep",
+      "line": 11182,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_nvram_coverage.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "function": "Invoke-NvramLifecycleVerifyStep",
+      "line": 11337,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_nvram_coverage.py",
+        "tests/test_v8_firmware_contract.py"
+      ]
+    },
+    {
+      "function": "Get-FirmwareDeleteAllowListPayload",
+      "line": 11379,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_executor.py"
+      ]
+    },
+    {
+      "function": "Get-FirmwareVariableStatePayload",
+      "line": 11394,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_executor.py"
+      ]
+    },
+    {
+      "function": "Initialize-FirmwareWriteApi",
+      "line": 11406,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_executor.py",
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_nvram_coverage.py",
+        "tests/test_round2_operator_decisions.py"
+      ]
+    },
+    {
+      "function": "Test-PayloadFirmwareUefi",
+      "line": 11426,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_executor.py",
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_amendment005_probe.py"
+      ]
+    },
+    {
+      "function": "Test-TargetMdmEnrollmentAbsent",
+      "line": 11433,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_executor.py",
+        "tests/test_amendment004_firmware_staging.py"
+      ]
+    },
+    {
+      "function": "Invoke-FirmwareDeviceLinkDeleteStep",
+      "line": 11448,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_executor.py",
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_nvram_coverage.py",
+        "tests/test_round2_operator_decisions.py"
+      ]
+    },
+    {
+      "function": "Invoke-BcdEditEnumStep",
+      "line": 11510,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment003_bcdedit_bounded.py",
+        "tests/test_first_boot_payload.py"
+      ]
+    },
+    {
+      "function": "Invoke-PolicyVerifyStep",
+      "line": 11565,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment003_bcdedit_bounded.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Load-PayloadConfig",
+      "line": 11601,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Get-StepTypeById",
+      "line": 11619,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Invoke-ChildStep",
+      "line": 11629,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Invoke-CapturedProcess",
+      "line": 11657,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_first_boot_payload.py"
+      ]
+    },
+    {
+      "function": "Invoke-StepChildProcess",
+      "line": 11680,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Invoke-PayloadMain",
+      "line": 11755,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py"
+      ]
+    },
+    {
+      "function": "Get-FirmwareDeleteAllowList",
+      "line": 12062,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirmwareDeleteGate.Tests.ps1",
+        "tests/test_amendment004_executor.py",
+        "tests/test_amendment005_probe.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_round20_amendment007.py"
+      ]
+    },
+    {
+      "function": "Resolve-FirmwareDeleteScope",
+      "line": 12077,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/FirmwareDeleteGate.Tests.ps1",
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_round12_commit_postcheck.py",
+        "tests/test_round7_stress_fixes.py"
+      ]
+    },
+    {
+      "function": "Find-LoadedFirmwareType",
+      "line": 12103,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_round13_firmware_typeguard.py"
+      ]
+    },
+    {
+      "function": "Initialize-NvramApi",
+      "line": 12114,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_round11_firmware_scope.py",
+        "tests/test_round13_firmware_typeguard.py"
+      ]
+    },
+    {
+      "function": "Enable-NvramPrivilege",
+      "line": 12156,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_round11_firmware_scope.py"
+      ]
+    },
+    {
+      "function": "Disable-NvramPrivilege",
+      "line": 12184,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_first_boot_payload.py",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_round11_firmware_scope.py"
+      ]
+    },
+    {
+      "function": "Initialize-FirmwareDeleteApi",
+      "line": 12204,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_round11_firmware_scope.py",
+        "tests/test_round13_firmware_typeguard.py"
+      ]
+    },
+    {
+      "function": "Test-FirmwareUefiPresent",
+      "line": 12229,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment005_probe.py",
+        "tests/test_firmware_delete_gate.py"
+      ]
+    },
+    {
+      "function": "Test-LiveMdmEnrollmentAbsent",
+      "line": 12240,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_firmware_delete_gate.py"
+      ]
+    },
+    {
+      "function": "Get-FirmwareVariableObservation",
+      "line": 12254,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_firmware_delete_gate.py"
+      ]
+    },
+    {
+      "function": "Invoke-FirmwareVariableDeletion",
+      "line": 12279,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_round12_commit_postcheck.py",
+        "tests/test_round7_stress_fixes.py"
+      ]
+    }
+  ],
+  "summary": {
+    "exhaustive_generated": false,
+    "exhaustive_switch_combinations": 1125899906842624,
+    "function_count": 215,
+    "functions_not_named_in_tests": [],
+    "parameter_set_membership": {
+      "OfflineImage": 44,
+      "OfflineRemediation": 6,
+      "SnapshotComparison": 1
+    },
+    "script": "WIM-Servicer-2.0.0.ps1",
+    "script_sha256": "0E0D1247DDF60782F49931776543F1B012816171C54BE2EAD33317017503DFDF",
+    "switch_count": 50,
+    "switches_not_named_in_tests": [],
+    "switches_with_unknown_parameter_set": [],
+    "tiers": {
+      "T0_parse_screen": "substitute tree-sitter-powershell; qualified (not a PS parser); regression signal only",
+      "T1_static_contracts": "tests/*.py via unittest",
+      "T2_inventory_parity": "this matrix",
+      "T3_ps51_runtime": "UNEXECUTED (no Windows PowerShell host in sandbox)",
+      "T4_windows_effects": "UNEXECUTED (human gate; physical Windows 11 machine required)"
+    }
+  },
+  "switches": [
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 9,
+      "switch": "Backup",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/prerelease-kit-smoke.ps1",
+        "tests/preview-powershell51.ps1",
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_review_fixes.py",
+        "tests/test_round23_test_matrix.py",
+        "tests/test_round2_harness_negative_control.py",
+        "tests/test_round2_kitchensink_backup.py",
+        "tests/test_round2_nvram_mode_staging.py",
+        "tests/test_round7_stress_fixes.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_source_image_immutability.py",
+        "tests/test_ws1_format_validation.py",
+        "tests/ws2-cli-smoke.ps1",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage",
+        "OfflineRemediation"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 17,
+      "switch": "Discard",
+      "test_files": [
+        "tests/parse-powershell51.ps1",
+        "tests/prerelease-kit-smoke.ps1",
+        "tests/preview-powershell51.ps1",
+        "tests/switch-matrix-powershell51.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round2_discard_firmware_gate.py",
+        "tests/test_round2_kitchensink_backup.py",
+        "tests/test_round2_nvram_mode_staging.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_source_image_immutability.py",
+        "tests/test_ws1_format_validation.py",
+        "tests/test_ws1_nesting.py",
+        "tests/test_ws1_preview_no_native.py",
+        "tests/ws2-cli-smoke.ps1",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "SkipEdge",
+      "test_files": [
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_single_file_architecture.py",
+        "tests/ws2-cli-smoke.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "SkipWindowsAI",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "SkipPrivacy",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 4,
+      "switch": "SkipAntiMDM",
+      "test_files": [
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "EnableUnverifiedWorkplaceJoinValue",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_review_followup_guards.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "EnableWorkplacePageHide",
+      "test_files": [
+        "tests/switch-matrix-powershell51.ps1",
+        "tests/test_egress_block_and_antimdm.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 9,
+      "switch": "EnableUnverifiedWpbtValue",
+      "test_files": [
+        "tests/preview-powershell51.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_review_fixes.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws1_format_validation.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 4,
+      "switch": "SkipHardening",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/switch-matrix-powershell51.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "SkipWindowsUpdate",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 4,
+      "switch": "SkipStoreAutoUpdate",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_review_fixes.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_ws1_catalogue_contract.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "EnableUnsourcedCatalogueRows",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "EnableStoreAutoUpdateRestriction",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "EnableNetworkProtection",
+      "test_files": [
+        "tests/preview-powershell51.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "EnableBlockNtlm",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "EnableCompatibilityPolicies",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "EnableBiometricPolicy",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "EnableRemoteManagementWinRM",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "DisableRemoteManagementServices",
+      "test_files": [
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_join_autopilot_ime_removal.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round2_operator_decisions.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "SetOobeUnattendAnswers",
+      "test_files": [
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_token_cache_removal.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "DisableEnrollmentTasks",
+      "test_files": [
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "DisableMdmPlatformServices",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_mdm_platform_surface.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveCompanyPortalAppx",
+      "test_files": [
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_mdm_platform_surface.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "DisableEnrollmentUriHandler",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_mdm_platform_surface.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveEnrollmentResidue",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveMdmEnrollmentCertificates",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_mdm_certificates_and_legacy_residue.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round2_certificate_skip_status.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveLegacyMdmResidue",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_mdm_certificates_and_legacy_residue.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveDeviceJoinIdentity",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_join_autopilot_ime_removal.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 4,
+      "switch": "RemoveAutopilotProfileResidue",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_join_autopilot_ime_removal.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round19_servicestate_cache.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveIntuneManagementExtension",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_join_autopilot_ime_removal.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveNetworkResidue",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveProvisioningPackages",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemovePolicyTattoo",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveEnrollmentTaskCache",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_token_cache_removal.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "RemoveTokenCache",
+      "test_files": [
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_token_cache_removal.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 3,
+      "switch": "ExportCompressedCopy",
+      "test_files": [
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_enrollment_residue.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_token_cache_removal.py",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "EnableNoAutoReboot",
+      "test_files": [
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "SnapshotComparison"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 7,
+      "switch": "CrossPlatformComparison",
+      "test_files": [
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/SnapshotComparison.Tests.ps1",
+        "tests/test_nvram_coverage.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 5,
+      "switch": "StageFirstBootPayload",
+      "test_files": [
+        "tests/switch-matrix-powershell51.ps1",
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_audit_fixes.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round2_operator_decisions.py",
+        "tests/test_ws1_nesting.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 10,
+      "switch": "DeleteDeviceLinkFirmware",
+      "test_files": [
+        "tests/switch-matrix-powershell51.ps1",
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round2_discard_firmware_gate.py",
+        "tests/test_round2_nvram_mode_staging.py",
+        "tests/test_round7_stress_fixes.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 4,
+      "switch": "AuthorizeFirmwareDelete",
+      "test_files": [
+        "tests/switch-matrix-powershell51.ps1",
+        "tests/test_amendment004_firmware_staging.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_round2_discard_firmware_gate.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "KitchenSink",
+      "test_files": [
+        "tests/preview-powershell51.ps1",
+        "tests/switch-matrix-powershell51.ps1",
+        "tests/test_anti_mdm_gap_closure.py",
+        "tests/test_enrollment_residue.py",
+        "tests/test_firmware_delete_gate.py",
+        "tests/test_join_autopilot_ime_removal.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_mdm_certificates_and_legacy_residue.py",
+        "tests/test_mdm_platform_surface.py",
+        "tests/test_network_ppkg_tattoo_taskcache.py",
+        "tests/test_remote_management_services.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round2_discard_firmware_gate.py",
+        "tests/test_round2_harness_negative_control.py",
+        "tests/test_round2_kitchensink_backup.py",
+        "tests/test_round2_operator_decisions.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_token_cache_removal.py",
+        "tests/test_v9_contract.py",
+        "tests/ws2-cli-smoke.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 11,
+      "switch": "SkipVerification",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_single_file_architecture.py"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineImage"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 1,
+      "switch": "Force",
+      "test_files": [
+        "tests/FirmwareDeleteGate.Tests.ps1",
+        "tests/FirstBootPayload.Tests.ps1",
+        "tests/ImageLinkGuards.Tests.ps1",
+        "tests/VerificationKit.Tests.ps1",
+        "tests/WIM-Servicer.DotSource.Tests.ps1",
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/WS2.Remediation.Tests.ps1",
+        "tests/parse-powershell51.ps1",
+        "tests/parse-ws2-powershell51.ps1",
+        "tests/prerelease-kit-smoke.ps1",
+        "tests/preview-powershell51.ps1",
+        "tests/ps-analyzer-check.ps1",
+        "tests/r5b-hive-verify.ps1",
+        "tests/switch-matrix-powershell51.ps1",
+        "tests/test_function_coverage_and_edges.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_powershell_source_contract.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_review_fixes.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_token_cache_removal.py",
+        "tests/test_v9_contract.py",
+        "tests/ws2-cli-smoke.ps1",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineRemediation"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 6,
+      "switch": "OfflineRecoverySourceAvailable",
+      "test_files": [
+        "tests/WS2.Approval.Tests.ps1",
+        "tests/test_audit_fixes.py",
+        "tests/test_kitchen_sink.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_single_file_architecture.py",
+        "tests/ws2-cli-smoke.ps1",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineRemediation"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 5,
+      "switch": "RiskGateOverride",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round2_risk_override_message.py",
+        "tests/test_single_file_architecture.py",
+        "tests/ws2-cli-smoke.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineRemediation"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 4,
+      "switch": "SkipCertificateInventory",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1",
+        "tests/test_kitchen_sink.py",
+        "tests/test_round2_certificate_skip_status.py",
+        "tests/test_single_file_architecture.py",
+        "tests/ws2-cli-smoke.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineRemediation"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "AuthorizeOfflineApply",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_repository_review_fixes.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_v9_contract.py",
+        "tests/test_ws2_source_contract.py",
+        "tests/ws2-cli-smoke.ps1",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    },
+    {
+      "named_in_static_tests": true,
+      "parameter_sets": [
+        "OfflineRemediation"
+      ],
+      "runtime_status": "UNEXECUTED",
+      "script_body_references": 2,
+      "switch": "AuthorizeOfflinePolicyWrite",
+      "test_files": [
+        "tests/test_kitchen_sink.py",
+        "tests/test_plan_snapshot_guard.py",
+        "tests/test_servicing_transaction.py",
+        "tests/test_single_file_architecture.py",
+        "tests/test_v9_contract.py",
+        "tests/test_ws2_source_contract.py",
+        "tests/ws2-cli-smoke.ps1",
+        "tests/ws2-transaction-e2e.ps1"
+      ]
+    }
+  ]
+}
