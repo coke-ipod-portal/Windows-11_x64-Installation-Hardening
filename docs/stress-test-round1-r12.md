@@ -617,3 +617,19 @@ Reviewed line by line, no defect found:
 Not done: line-by-line review of the remaining sections, including the largest (`Invoke-WS2OfflineRemediation`, `Get-PolicyCatalog`, `Invoke-WS2ImageTransaction`, `Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`). Round 1 is NOT complete. Round 2, switch rounds, and prerelease have not started.
 
 Verification: no code changed in this round; the last full suite run is `Ran 1222 tests, OK (skipped=7)` at `5fd32d7`.
+
+## Round 34 — stress round 1, section sweep: `Invoke-WS2OfflineRemediation` (static; no PS 5.1 execution)
+
+Scope: read the whole function (L8580–9070) plus its callers' preconditions. Section sweep still NOT complete: the other large sections remain unread (`Get-PolicyCatalog`, `Invoke-WS2ImageTransaction`, `Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`, `Invoke-SweepRegistryProbe`).
+
+Checked, no defect confirmed:
+- Elevation guard, `Assert-NotWs1Parameters`, transaction handle check, and mounted-image path refusal run before any write. `Assert-NotMountedImagePath` skips empty paths, checks the FileSystem provider, and refuses `.wim`/`.esd`/`.swm` case-insensitively.
+- Apply refuses without both `-AuthorizeOfflineApply` and `-AuthorizeOfflinePolicyWrite`, and the transaction requires `-OutputDirectory` for Apply, Verify and Rollback (L9270) before the mount (L9380). The Apply task step's `Split-Path -Parent $PlanPath` fallback is therefore unreachable in Apply.
+- Apply-time comparisons (inventory hash, reduction rows, task actions, egress keys, PlanCore digest) use case-sensitive `-cne`, and each refusal carries its class marker.
+- Evidence files are written with CreateNew and existing files are refused. The coverage and plan files carry the observation time outside the hashed inventory.
+
+Consistency note (not changed): the `ClassCoverageSha256` plan field is computed from `ConvertTo-Json` of coverage records without the `ConvertTo-WS2PortableJson` wrapper that `coverageHash` uses. Coverage records carry class IDs, relative locators and counts, not the mount path, so the value is deterministic in practice. Apply does not compare this field. Changing it would alter the plan digest and its negative controls, so it is recorded here for review instead.
+
+Verification: no code changed in this round. Last full suite: `Ran 1222 tests, OK (skipped=7)` at `5fd32d7`.
+
+Not done: round 1 is NOT complete; round 2, the switch-combination rounds, and the prerelease have not started.
