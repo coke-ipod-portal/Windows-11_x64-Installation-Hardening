@@ -5448,18 +5448,18 @@ function Get-PolicyCatalog {
 
     # Honour catalogue defaults. Unsourced rows are opt-in, not implicitly written.
     $catalog = @($catalog | Where-Object {
-        if ($_.CatalogueId -eq 'W1-0152') { $EnableStoreAutoUpdateRestriction }
-        elseif ($_.CatalogueId -eq 'W1-0161') { $EnableNetworkProtection }
+        if ($_.CatalogueId -eq 'W1-0152') { [bool]$EnableStoreAutoUpdateRestriction }
+        elseif ($_.CatalogueId -eq 'W1-0161') { [bool]$EnableNetworkProtection }
         # Default-off catalogue gates (repository review P3): explicit opt-in per
         # group; without the switch the row stays out of the catalogue entirely.
-        elseif ($_.CatalogueId -eq 'W1-0095') { $EnableBlockNtlm }
-        elseif ($_.CatalogueId -eq 'W1-0149' -or $_.CatalogueId -eq 'W1-0057') { $EnableCompatibilityPolicies }
-        elseif ($_.CatalogueId -eq 'W1-0002') { $EnableBiometricPolicy }
-        elseif ($_.CatalogueId -eq 'W1-0131') { $EnableNoAutoReboot }
-        elseif ($_.Category -eq 'RemoteManagement') { $EnableRemoteManagementWinRM }
+        elseif ($_.CatalogueId -eq 'W1-0095') { [bool]$EnableBlockNtlm }
+        elseif ($_.CatalogueId -eq 'W1-0149' -or $_.CatalogueId -eq 'W1-0057') { [bool]$EnableCompatibilityPolicies }
+        elseif ($_.CatalogueId -eq 'W1-0002') { [bool]$EnableBiometricPolicy }
+        elseif ($_.CatalogueId -eq 'W1-0131') { [bool]$EnableNoAutoReboot }
+        elseif ($_.Category -eq 'RemoteManagement') { [bool]$EnableRemoteManagementWinRM }
         elseif ($_.BlockedReason) { $false }
         elseif ($_.DefaultState -eq 'on') { $true }
-        elseif ($_.DefaultState -eq 'off' -and $_.Label -eq 'VERIFIED-LOCAL') { $EnableUnsourcedCatalogueRows }
+        elseif ($_.DefaultState -eq 'off' -and $_.Label -eq 'VERIFIED-LOCAL') { [bool]$EnableUnsourcedCatalogueRows }
         elseif ($_.DefaultState -eq 'opt-in' -and ($_.CatalogueId -eq 'W1-0157' -or $_.CatalogueId -like 'PARAM-TRV-*')) { $true }
         else { $false }
     })

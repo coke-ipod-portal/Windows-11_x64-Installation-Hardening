@@ -777,6 +777,7 @@
       "test_files": [
         "tests/WIM-Servicer.DotSource.Tests.ps1",
         "tests/WS2.Remediation.Tests.ps1",
+        "tests/test_round34_policy_filter_bool.py",
         "tests/test_ws1_catalogue_documentation.py",
         "tests/test_ws1_catalogue_snapshot.py",
         "tests/test_ws1_format_validation.py"
@@ -2347,7 +2348,7 @@
       "SnapshotComparison": 1
     },
     "script": "WIM-Servicer-2.0.0.ps1",
-    "script_sha256": "2F176A8E830CB01E17033779FDF07BD728116E76EEBCFCDC3CB9CA15B318A20D",
+    "script_sha256": "1378B291E614BB492BAEFA1F60973A91EFA0AE31632CE21AA24C9078616BAF92",
     "switch_count": 50,
     "switches_not_named_in_tests": [],
     "switches_with_unknown_parameter_set": [],
@@ -2576,6 +2577,7 @@
       "test_files": [
         "tests/test_kitchen_sink.py",
         "tests/test_repository_review_fixes.py",
+        "tests/test_round34_policy_filter_bool.py",
         "tests/test_single_file_architecture.py"
       ]
     },
@@ -2590,6 +2592,7 @@
       "test_files": [
         "tests/test_kitchen_sink.py",
         "tests/test_repository_review_fixes.py",
+        "tests/test_round34_policy_filter_bool.py",
         "tests/test_single_file_architecture.py"
       ]
     },
@@ -2606,6 +2609,7 @@
         "tests/test_kitchen_sink.py",
         "tests/test_remote_management_services.py",
         "tests/test_repository_review_fixes.py",
+        "tests/test_round34_policy_filter_bool.py",
         "tests/test_single_file_architecture.py"
       ]
     },
@@ -2620,7 +2624,8 @@
       "test_files": [
         "tests/WS2.Remediation.Tests.ps1",
         "tests/test_kitchen_sink.py",
-        "tests/test_repository_review_fixes.py"
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round34_policy_filter_bool.py"
       ]
     },
     {
@@ -2634,7 +2639,8 @@
       "test_files": [
         "tests/WS2.Remediation.Tests.ps1",
         "tests/test_kitchen_sink.py",
-        "tests/test_repository_review_fixes.py"
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round34_policy_filter_bool.py"
       ]
     },
     {
@@ -2648,7 +2654,8 @@
       "test_files": [
         "tests/WS2.Remediation.Tests.ps1",
         "tests/test_kitchen_sink.py",
-        "tests/test_repository_review_fixes.py"
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round34_policy_filter_bool.py"
       ]
     },
     {
@@ -2662,7 +2669,8 @@
       "test_files": [
         "tests/WS2.Remediation.Tests.ps1",
         "tests/test_kitchen_sink.py",
-        "tests/test_repository_review_fixes.py"
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round34_policy_filter_bool.py"
       ]
     },
     {
@@ -2992,7 +3000,8 @@
         "tests/test_anti_mdm_gap_closure.py",
         "tests/test_kitchen_sink.py",
         "tests/test_remote_management_services.py",
-        "tests/test_repository_review_fixes.py"
+        "tests/test_repository_review_fixes.py",
+        "tests/test_round34_policy_filter_bool.py"
       ]
     },
     {

@@ -186,9 +186,9 @@ class P3Defaults(unittest.TestCase):
             self.assertIn(f"'{sw}'", ws1keys, f"{sw} missing from WS2 refusal list")
         filt = SRC[SRC.index("Hounour catalogue defaults") if "Hounour catalogue defaults" in SRC
                    else SRC.index("Honour catalogue defaults"):SRC.index("Apply -Skip* filters")]
-        self.assertIn("$_.CatalogueId -eq 'W1-0095') { $EnableBlockNtlm }", filt)
-        self.assertIn("$_.Category -eq 'RemoteManagement') { $EnableRemoteManagementWinRM }", filt)
-        self.assertIn("$_.CatalogueId -eq 'W1-0131') { $EnableNoAutoReboot }", filt)
+        self.assertIn("$_.CatalogueId -eq 'W1-0095') { [bool]$EnableBlockNtlm }", filt)
+        self.assertIn("$_.Category -eq 'RemoteManagement') { [bool]$EnableRemoteManagementWinRM }", filt)
+        self.assertIn("$_.CatalogueId -eq 'W1-0131') { [bool]$EnableNoAutoReboot }", filt)
 
     def test_catalogue_categories_and_gates(self):
         doc = json.loads((ROOT / "WIM-Servicer-Catalogue.json").read_text(encoding="utf-8-sig"))

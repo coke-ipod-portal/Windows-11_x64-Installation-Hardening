@@ -633,3 +633,19 @@ Consistency note (not changed): the `ClassCoverageSha256` plan field is computed
 Verification: no code changed in this round. Last full suite: `Ran 1222 tests, OK (skipped=7)` at `5fd32d7`.
 
 Not done: round 1 is NOT complete; round 2, the switch-combination rounds, and the prerelease have not started.
+
+## Round 35 — stress round 1, section sweep: `Get-PolicyCatalog` (static; no PS 5.1 execution)
+
+Scope: read the whole function (L5156–5516): schema pin, documented-row contract, claim anchors, position contiguity, target uniqueness, hive/scope pairing, data typing, param-driven rows, TargetReleaseVersion pin, UNVERIFIED opt-in, default-state filter, Skip* filters, and effective-plan recount. Section sweep still NOT complete.
+
+Fixed (UNEXECUTED under PS 5.1; `tests/test_round34_policy_filter_bool.py`):
+- The default-off gate predicate in the catalogue filter emitted the bare `[switch]` parameter (eight gates: EnableStoreAutoUpdateRestriction, EnableNetworkProtection, EnableBlockNtlm, EnableCompatibilityPolicies, EnableBiometricPolicy, EnableNoAutoReboot, EnableRemoteManagementWinRM, EnableUnsourcedCatalogueRows). Each branch now emits `[bool]$Gate`, so the filter result is an explicit boolean and does not depend on how the host coerces a SwitchParameter inside a Where-Object predicate. This is defensive: I could not execute PS 5.1 to prove the old form wrong. Negative control: the HEAD form has 8 bare gates; the fixed form has 0.
+- `tests/test_repository_review_fixes.py::test_review_gates_wired_in_filter_and_ws2_refusal_list` pinned the bare text; its three assertions now pin the `[bool]` form. The guarded behaviour is unchanged.
+
+Checked, no defect:
+- Schema pin accepts `int` and `long` (ConvertFrom-Json yields `Int64` on PS 5.1); duplicate-position, duplicate-target and contiguity checks fail closed.
+- The four param-driven rows read `$AllowTelemetryValue`, `$DODownloadMode`, `$DeferFeatureDays`, `$DeferQualityDays` unqualified. All four are top-level `[int]` script parameters (L324–336), so the names resolve. Recorded as a fragility (the function depends on script-scope variables), not changed.
+
+Verification: canonical and `Prerelease/` copies byte-identical; BOM `efbbbf`; no CRLF. Full suite `Ran 1224 tests, OK (skipped=7)` after regenerating state (`tools/switch_matrix.py`, `release_status.py --repin`, `deliverables.py --refresh`, `test_matrix.py`, `validate_state.py` → CURRENT). README test count 1224. The optimizer held-out test passed in this run.
+
+Not done: the rest of the section sweep (`Invoke-WS2ImageTransaction`, `Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`, `Invoke-SweepRegistryProbe`, and others). Round 1 is NOT complete. Round 2, the switch-combination rounds, and the prerelease have not started.
