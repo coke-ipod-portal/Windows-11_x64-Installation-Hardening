@@ -586,3 +586,50 @@ Fixed: the KitchenSink enabled-flags log omitted `DeleteDeviceLinkFirmware`, whi
 Reviewed, no defect: IME pre-delete scan (the `-split` backslash pattern was checked by byte count; it is the known round-9 non-finding); event-log channel inventory (presence only; wevtutil clearing absent); reboot (no restart or shutdown call anywhere in the script).
 
 Not done: round 1 second pass; round 2 section-by-section; end-to-end switch-combination rounds; prerelease. Round 1 remains NOT complete under the two-pass requirement.
+
+## Round 32 — stress round 1, second pass (static; no PS 5.1 execution)
+
+Scope: a second, independent pass over the whole script (16,607 lines) plus the Round 31 key-container function body. This is not a complete section-by-section second pass. It covers the checks below only.
+
+Checked, no defect found:
+- PowerShell 7-only constructs (`??`, `?.`, `&&`, `||`, `-Parallel`, `-AsHashtable`, `$IsWindows`, `ConvertTo-Json -AsArray`, `Get-Content -AsByteStream`, `Invoke-RestMethod -SkipHttpErrorCheck`, `-UseNullAsEmptyEnumerable`): none outside comments.
+- `Join-Path`: all 155 call sites use one child argument per call (PS 5.1 accepts no more).
+- Defined-function check: every non-built-in `Verb-Noun` call resolves to a `function` in the file, or is a DISM/Secure Boot cmdlet guarded by `Get-Command` or invoked as a native executable. `Test-LinkReparsePoint` and `Write-StatusLog` are defined.
+- `Get-OfflineKeyContainerInventory` body: loop `break` scoping, reparse-point check on every component, bounded enumeration, and status mapping read; no defect. The Round 31 review-filter defect (`MissingOrInaccessible` treated as non-review) is already fixed at the call site (`$keyContainerReview` excludes only `EmptyDirectory` and `EntriesPresent`).
+
+Verification: full suite `Ran 1222 tests, OK (skipped=7)` at `5fd32d7` before this entry. No code changed in this round.
+
+Not done: the complete section-by-section second pass; round 2; switch-combination rounds; prerelease. Round 1 is NOT complete under the two-pass requirement.
+
+## Round 33 — stress round 1, section sweep continuation (static; no PS 5.1 execution)
+
+Scope: continued the section sweep. Inventory: 216 functions, 15,991 lines inside functions, 617 lines of top-level code. The sweep is NOT complete; the functions reviewed below are the only ones read line by line this round.
+
+Automated checks, no defect found:
+- `ConvertTo-Json` without `-Depth` (PS 5.1 default depth 2 truncates silently): one site (L9086), encoding a plain string, so depth does not apply.
+- `$var -eq $null` ordering: no hits (null on the right in the one site found).
+- Get-* results read via `.Count` without `@()` wrapping: no hits.
+
+Reviewed line by line, no defect found:
+- `Invoke-FirmwareVariableDeletion` (A-001 section 3): elevation, `Initialize-NvramApi`, `Enable-NvramPrivilege`, UEFI probe, MDM check, and `Initialize-FirmwareDeleteApi` all run before the first write. Authenticated, append and time-based attributes refused (0x70). Allow-list matched with `-ceq`. Write P/Invoke declares `SetLastError = true`, so `GetLastWin32Error()` is valid. Read-back of every named variable runs after the write.
+- `Invoke-FirmwareDeviceLinkDeleteStep` (first-boot path, amendment 004): refused under `-Audit`; config and elevation checked; targets must match the allow-list exactly once; UEFI probe and MDM check run inside `try`, fail closed. The MDM check reads only `Enrollments` and `OMADM\Accounts`; amendment 004 (line 15 and line 67 of `docs/spec-amendment-004.md`) and the spec (L6099–6100) set that scope deliberately. Not a defect.
+
+Not done: line-by-line review of the remaining sections, including the largest (`Invoke-WS2OfflineRemediation`, `Get-PolicyCatalog`, `Invoke-WS2ImageTransaction`, `Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`). Round 1 is NOT complete. Round 2, switch rounds, and prerelease have not started.
+
+Verification: no code changed in this round; the last full suite run is `Ran 1222 tests, OK (skipped=7)` at `5fd32d7`.
+
+## Round 34 — stress round 1, section sweep: `Invoke-WS2OfflineRemediation` (static; no PS 5.1 execution)
+
+Scope: read the whole function (L8580–9070) plus its callers' preconditions. Section sweep still NOT complete: the other large sections remain unread (`Get-PolicyCatalog`, `Invoke-WS2ImageTransaction`, `Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`, `Invoke-SweepRegistryProbe`).
+
+Checked, no defect confirmed:
+- Elevation guard, `Assert-NotWs1Parameters`, transaction handle check, and mounted-image path refusal run before any write. `Assert-NotMountedImagePath` skips empty paths, checks the FileSystem provider, and refuses `.wim`/`.esd`/`.swm` case-insensitively.
+- Apply refuses without both `-AuthorizeOfflineApply` and `-AuthorizeOfflinePolicyWrite`, and the transaction requires `-OutputDirectory` for Apply, Verify and Rollback (L9270) before the mount (L9380). The Apply task step's `Split-Path -Parent $PlanPath` fallback is therefore unreachable in Apply.
+- Apply-time comparisons (inventory hash, reduction rows, task actions, egress keys, PlanCore digest) use case-sensitive `-cne`, and each refusal carries its class marker.
+- Evidence files are written with CreateNew and existing files are refused. The coverage and plan files carry the observation time outside the hashed inventory.
+
+Consistency note (not changed): the `ClassCoverageSha256` plan field is computed from `ConvertTo-Json` of coverage records without the `ConvertTo-WS2PortableJson` wrapper that `coverageHash` uses. Coverage records carry class IDs, relative locators and counts, not the mount path, so the value is deterministic in practice. Apply does not compare this field. Changing it would alter the plan digest and its negative controls, so it is recorded here for review instead.
+
+Verification: no code changed in this round. Last full suite: `Ran 1222 tests, OK (skipped=7)` at `5fd32d7`.
+
+Not done: round 1 is NOT complete; round 2, the switch-combination rounds, and the prerelease have not started.
