@@ -434,3 +434,155 @@ Execution: UNEXECUTED. All checks below are static reads of the source. No Power
 - Checked `FileStream.Flush($true)` (four call sites): Microsoft Learn lists `Flush(Boolean)` under the `netframework-4.8` overloads. Windows 11 ships .NET Framework 4.8.1, which PowerShell 5.1 uses. Not a defect; not changed.
 - Non-finding noted for the record: tool output in this environment is JSON-escaped, so backslash counts read from display output are unreliable. Count with code.
 - UNEXECUTED: any registry read or write on Windows.
+
+## Round 10: WS2 output-path safety, drive-root image (round 1, continued)
+
+- Defect: `Assert-NotMountedImagePath` broke out of its ancestor loop at the drive root before testing it. An output path directly under a non-system drive root whose root holds `Windows\System32` (an image mounted at a drive root) was not refused. The loop's comment says the root check must not be evadable.
+- Fix: test the root for `Windows\System32` too. Exempt only the live system drive (`GetFolderPath('Windows')` root). Refusal of paths under the live drive is unchanged, so the default output locations on the system drive keep working.
+- Pin: `tests/test_round17_mount_root.py`. No existing test pinned the old behaviour.
+- UNEXECUTED: the runtime path check on Windows, and a real drive-root image mount.
+
+## Round 11: egress block list, IPv6 literal validation (round 1, continued)
+
+- Defect: `Test-EgressBlockAddress` checked only the length, character set, a single `::`, and group width at most 4. It accepted literals with too many groups (`1:2:3:4:5:6:7:8:9`), too few without `::`, empty groups (`:1:2:3:4:5:6:7`), and an empty first group. Such literals are emitted as `RA6=` values, which the firewall rejects at runtime.
+- Fix: group count (at most 7 explicit groups with `::`, exactly 8 without) and each explicit group 1 to 4 hex digits.
+- Checked without a defect: the sanitiser class `[|\r\n\t]`, the IPv4 pattern, the rule rendering, and the value-name derivation. Confirmed by running the regexes, not by reading escaped output.
+- Verification: a line-for-line Python port of the IPv6 branch refuses the eight bad cases and accepts the four good ones (algorithm check only; not PowerShell execution).
+- Pins: `tests/test_round18_ipv6_groups.py` (source contract) and a Pester case in the egress Describe of `tests/WS2.Remediation.Tests.ps1` (CI).
+- UNEXECUTED: the PowerShell function itself, and any BFE behaviour.
+
+## Round 12: endpoint residue coverage audit and Autopilot ServiceState cache files (end-to-end)
+
+- Audit: `docs/endpoint-residue-coverage-audit.md` maps each artifact in the operator's master list to the script's actual removal code. The catalogue `locators` arrays are documentation only and were not treated as coverage.
+- Gap added: exact-name Autopilot cache files under `Windows\ServiceState` (wmansvc: AutopilotDDSZTDFile.json, CachedHash.txt, CachedTpmEkPub.txt, AutopilotTagPoliciesFile.json; legacy Autopilot folder: AutopilotDDSZTDFile.json) inside the existing `-RemoveAutopilotProfileResidue` C04 block. Reparse guard, hash-before-delete (unhashable blocks), snapshot, delete, readback. Claim C-0071 SOURCED-THIRD-PARTY; page not fetched in this session.
+- Not changed, documented decisions needing operator direction: AutopilotSettings / AutopilotPolicyCache / AutopilotPolicy keys (documented "never deleted"); Windows\IMECache and IME Content\Incoming (IMECache documented untouched); MS-Organization-Access / P2P device-identity certificates (documented preserved); DeviceLinkBlob / DeviceLinkUtc firmware deletion (inventory-only); Microsoft Device Management Device CA issuer and LocalMachine\CA intermediates (not yet added).
+- Declined: clearing the four event logs (C30 is inventory-only by design; clearing management-history logs is not implemented).
+- Runtime-only, not offline: certutil -delkey of TPM/KSP keys; NGC/Hello container removal.
+- Pins updated: claims row count 228 to 229 (test_enrollment_residue, test_mdm_certificates_and_legacy_residue, state/MEMORY_INDEX.json).
+- Verification: unittest 1165 OK (5 skipped); turn_check --mutate; verify.py PASS (20 checks, 1 skipped); validate_state; git diff --check. Optimizer evolve and held-out 100.0 (see run log).
+- UNEXECUTED: every new PowerShell deletion path (no PowerShell here; CI parse job checks syntax only). Runtime effects are R7 physical-test gates.
+
+## Round 13: spec amendment 007 implementation (operator-approved 2026-12-22)
+
+- Item 1, Autopilot policy-cache subtrees (`AutopilotPolicyCache`, `AutopilotPolicy`, `AutopilotSettings`): whole-subtree removal under `-RemoveAutopilotProfileResidue`. New `Get-OfflineRegistrySubtreeRecords` walk; snapshot before delete; readback. Claim C-0073.
+- Item 2, `Windows\IMECache`: added to the IME directory set under `-RemoveIntuneManagementExtension`. Claim C-0074.
+- Items 3 and 5, Entra device-identity and Device Management CA certificates: issuer families extended (MS-Organization-Access, MS-Organization-P2P-Access, Microsoft Device Management Device CA); machine `AAD Token Issuer` store added; CA-store intermediates matched by subject. Stub line removed from the readback loop. Claim C-0072.
+- Item 4, DeviceLinkBlob and DeviceLinkUtc: already in the A-001 allow-list since round 6. No code change; the earlier audit wording was corrected.
+- Gap kept open: per-user CurrentUser My certificate stores; IME MSI uninstall; runtime-only TPM/KSP and NGC removal; event-log clearing declined.
+- Pins updated to the approved scope: IME service/IMECache test, certificate roots/issuers test, manifest claims list, claims row count 229 to 232 (test_enrollment_residue, test_mdm_certificates_and_legacy_residue, state/MEMORY_INDEX.json).
+- New tests: `tests/test_round20_amendment007.py` (13 tests).
+- Verification: unittest 1178 OK (5 skipped); turn_check --mutate; verify.py PASS (20 checks, 1 skipped); validate_state; git diff --check; optimizer evolve and held-out 100.0.
+- UNEXECUTED: every new PowerShell path (no PowerShell 5.1 here). CI parse job checks syntax only. Runtime effects are R7 physical-test gates.
+- Decisions 3 and 5 re-confirmed by the operator on 2026-12-22 (answer: CONFIRMED). Recorded in `docs/spec-amendment-007.md`.
+- Docs aligned to amendment 007: `docs/residual-risk.md`, `docs/antimdm-artifact-dossier.json` and `.csv` (AM-081 notes; CSV field-count checked), `docs/research-and-coverage-matrix.md`.
+- `Content\Incoming` (decision 2): not named in the script. Covered by the recursive `Remove-Item -Recurse` on the agent directory after the snapshot and tree-blocker checks. Read-confirmed.
+- Gap found (not changed this round): the IME pre-delete manifest walk caps directories at 256. At the cap it sets a truncation flag and stops, without blocking. Deletion still runs `Remove-Item -Recurse` over the whole tree, so the manifest may be partial. The manifest holds counts and samples, not file contents. Logged for physical-test review (R7).
+- Final-tree verification: unittest 1178 OK (5 skipped); `tools/deliverables.py --refresh` and `validate_state` re-run after the doc edits; turn_check --mutate and verify.py as above; `git diff --check` clean.
+- Flake observed: `test_crsi_optimizer.test_win11_hardening_isolated_end_to_end_and_cli_continue` scored 93.75 once in a full run (one held-out payload check failed); two isolated reruns and one full rerun passed at 100. Not explained. Recorded as an intermittent gap for follow-up.
+
+## Round 14: section review pass, fail-closed pre-delete scans, switch-matrix review (2026-12-28)
+
+Scope: the pre-delete snapshot and recursive-delete class, KitchenSink and -Discard interplay, and a Windows PowerShell 5.1 pitfall sweep. PowerShell is not installable in this sandbox (the GitHub release redirect is blocked); execution evidence comes from CI's `windows-latest` PowerShell 5.1 jobs.
+
+Findings and fixes:
+- BUG (fixed): enrollment deep-link handler walk (`ms-device-enrollment`). The walk ignored `ReadError` and `LimitReached` records and stopped silently at 512 visits or 256 records, then ran `reg.exe DELETE /f` on the whole tree. The prestate could be partial while the evidence said "snapshotted then deleted". Now it blocks before any write, with a Blocked evidence record. Test: `tests/test_round21_fail_closed_scans.py`; pin updated in `tests/test_mdm_platform_surface.py`.
+- BUG (fixed): IME agent-directory walk stopped silently at 256 directories while `Remove-Item -Recurse` still ran over the whole tree. Now it blocks at the cap.
+- Reviewed, no change: the KitchenSink expansion matches its help text (32 opt-ins; Skip*, Discard, Force, SkipVerification, Authorize*, risk-gate and attestation switches are never implied). `-Discard` disarms the firmware component and refuses explicit firmware authority.
+- Reviewed, no change: PS 5.1 pitfall sweep (PS7 ternary and null-coalesce only inside C# here-strings; Join-Path calls are two-argument; ConvertTo-Json at L8964 serializes a scalar; no -AsHashtable, -Parallel, Test-Json, or -AsByteStream).
+- Recorded gap (unchanged): the optimizer live suite (`test_win11_hardening_isolated_end_to_end_and_cli_continue`) failed twice in full runs (93.75, 87.5). Its nested "portable contract suite" check fails when repo pins are stale; the failing runs had stale identities and the pins were then regenerated. One full run and isolated runs pass at 100. Cause is likely, not proven.
+
+Repins after the script edit: kit copy (`Prerelease/`), README (1182), `tools/release_status.py --repin`, `tools/deliverables.py --refresh`, `validate_state`, `validate_v8_invariants`.
+
+Verification: unittest 1182 OK (5 skipped); turn_check --mutate exit 0; verify.py PASS (20 checks, 1 skipped); optimizer held-out and evolve 100.0; `git diff --check` clean.
+
+UNEXECUTED: any PowerShell 5.1 run of the changed paths here. CI parse, AST, analyzer, and Pester jobs cover syntax only; runtime behaviour is an R7 physical-test gate.
+
+Still open before the prerelease: a second full section-by-section round, a structured end-to-end switch-combination run (static, pairwise), and the physical-machine gates.
+
+## Round 23 — test matrix and T0 parse screen (static; no PS 5.1 execution)
+
+Scope: the comprehensive test matrix the user requested before any further stress rounds, and the emulation options available in the sandbox.
+
+- Emulation options checked: the npm `pwsh` package is a launcher whose postinstall downloads the PowerShell binary from GitHub, which the sandbox cannot reach. No PowerShell 5.1 or 7 runtime is available. This is a gap.
+- Substitute parser: `tree-sitter-powershell` (PyPI) installed in a venv outside the repo. It is not the Microsoft parser. It reports 60 error nodes on the current script; spot checks show they are grammar gaps (backtick continuations, nested enum types, switch expressions), not script defects. It is used only as a regression screen against `state/PARSE_SCREEN_BASELINE.json`.
+- `state/TEST_MATRIX.json` (generated by `tools/test_matrix.py`): 50 switches with parameter-set membership (OfflineImage 44, OfflineRemediation 6, SnapshotComparison 1, derived per switch), 215 functions, and test-file references. "named_in_static_tests" means the identifier appears in a test file; it does not mean the identifier is exercised. Every runtime row is UNEXECUTED.
+- Tests: `tests/test_round23_test_matrix.py` (7 tests). The T0 tests skip when tree-sitter is absent; they are not reported as passing.
+
+Verification: unittest 1189 (7 skipped under the system Python; T0 tests run under the venv); validate_state exit 0; turn_check --mutate exit 0; verify.py PASS (20 checks, 1 skipped). The optimizer test passed in the final full run (no held-out failure recorded for this commit); the earlier flake remains logged as unresolved.
+
+## Round 24 — stress round 1, offline inventories (static; no PS 5.1 execution)
+
+Reviewed: Get-OfflineScheduledTaskInventory (XML parsing: DTD prohibited, resolver null, size cap, reparse points skipped; no defect found) and Get-OfflineTokenBrokerInventory (token files never opened; profile and entry names redacted).
+
+Fixed (UNEXECUTED under PS 5.1; source-contract tests in tests/test_round24_token_inventory_limits.py):
+- Profile-cap overflow was silently dropped (-First MaximumProfiles). It now requests one extra profile and records LimitReached when more exist.
+- The machine CloudAPCache entry count above MaximumEntries was reported as a complete Present count. It is now LimitReached.
+
+Note: the edit tool dropped the UTF-8 BOM on first write; restored and verified (BOM present, LF only).
+
+Verification: T0 parse screen no new error nodes (substitute parser); new tests pass; full suite and validators: see the commit message.
+
+## Round 25 — stress round 1, registry and certificate inventories (static; no PS 5.1 execution)
+
+Reviewed: Get-OfflineRegistryKeyMetadataSnapshot, Get-OfflineRegistryKeySnapshot, Get-OfflineRegistrySubKeySnapshot, Get-OfflineRegistryPathInventory, Get-OfflineRegistryValueInventory, Get-OfflineShellFolderInventory, Get-MdmEnrollmentCertificateFromBlob, Get-OfflineCertificateInventory, Get-OfflineEnrollmentInventory, Get-OfflineAutopilotInventory. Backslash literals and regex classes were checked by byte count (no defect; not re-raised).
+
+Fixed (UNEXECUTED under PS 5.1; source-contract test tests/test_round25_registry_inventory.py):
+- Autopilot hint probe (AutopilotDevicePrepHint): a truncated value list reported Status Read with count 0, which claimed absence without proof. It now reports LimitReached with a null count.
+
+Not yet reviewed in round 1: services, AutoLogon, Winlogon, LSA, print monitor, time provider, Run keys, firewall, MDM policy values, enrollment state, Autopilot diagnostics, hosts, GPO files, provisioning packages, ProgramData, event logs, startup folder.
+
+## Round 26 — stress round 1, remaining inventories (static; no PS 5.1 execution)
+
+Reviewed: service, AutoLogon, Winlogon, LSA, print monitor, time provider, Run keys, firewall, MDM policy values, enrollment state, Autopilot diagnostics, hosts file, Group Policy files, default-hive candidate, provisioning packages, event-log channels.
+
+Fixed (UNEXECUTED under PS 5.1; tests/test_round26_service_inventory.py):
+- Offline service inventory capped Services at 256 subkeys (the reader default), so typical devices reported LimitReached. The Services key now gets the 2049-entry probe, as the main path already does.
+- Enrollment-state detection counted an entry whose value read failed or was truncated as clean; the record could end Complete. Such entries now count as failed and the record ends Partial.
+- Hosts file: unflagged hosts past the 512 KB read cap were reported Read/0. They now report LimitReached. UTF-16 hosts text (NUL bytes) is also searched.
+
+Not yet reviewed in round 1: startup folder, ProgramData inventory, and all non-inventory sections of the script (orchestration, switch handling, KitchenSink, Discard, firmware, WS1/WS2 paths, reporting). Round 1 is NOT complete.
+
+## Round 28 — switch-combination matrix recreated; state reconciliation (static; no PS 5.1 execution)
+
+Reconciliation: rounds 25–26 (and the round-27 hosts-file change, recorded in the round-26 entry above) are committed and pushed at `6912c89`. The earlier notes that they were uncommitted were stale. The full suite at `6912c89` ran `Ran 1202 tests, OK (skipped=7)`. The egress reader-closure contract test passes on the current tree; no edit was needed. The optimizer held-out flake did not recur in that run. The README count test passed.
+
+Added:
+- `tools/switch_matrix.py`: parses the top-level `param()` block of `WIM-Servicer-2.0.0.ps1` and its `ParameterSetName` memberships. It finds 50 top-level switches, and the exhaustive space 2^50 is counted, not generated. It plans 1,276 cases (default 1, single-on 50, pair-on 1,225). Each case is classified statically as bindable or set-conflict. Outputs: `state/switch_matrix_summary.json` and `state/switch_matrix_cases.jsonl`. Every case is UNEXECUTED.
+- `tests/test_round28_switch_matrix.py`: 5 tests, including a negative control (disjoint parameter sets are rejected) and a `--check` regeneration test.
+- The round-22 switch-matrix commit `a843412` was reverted by `431938c` with no recorded reason. It was not restored wholesale; the current tool is a fresh rewrite with the same plan size.
+
+Results: `python3 -m unittest discover -s tests` is 1207 tests after this change (README updated). `tools/validate_state.py` is valid. `tools/release_status.py --repin` reports IMPLEMENTED_UNEXECUTED. T0 parse screen: `60 error node(s), none new versus baseline`.
+
+Not done: the static classification is not runtime evidence. No case has been executed under PowerShell 5.1 (UNEXECUTED). Round 1 is still NOT complete. Remaining sections: startup folder, ProgramData inventory, certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot.
+
+## Round 29 — stress round 1, startup folder (static; no PS 5.1 execution)
+
+Reviewed: `Get-OfflineStartupFolderInventory` (common and per-profile Startup folders). Checked: profile cap (512), reparse-point checks per path component, depth cap (32), entry cap (10,000), redaction of profile names, and the caller in the offline inventory block. Items inspected, files are metadata only.
+
+Defect fixed (UNEXECUTED under PS 5.1; `tests/test_round29_startup_cap.py`): when the 10,000-entry cap ended the walk, the root loop stopped with a plain `break`. Startup folders of the remaining profiles were then absent from the output, which hides unscanned folders behind a clean-looking result. Every remaining root is now recorded as `EntryLimitReached` ("Not inspected"), so each is flagged for review. Negative control: the pre-fix form is confirmed present in HEAD and rejected by the test.
+
+Verification: 75 targeted tests passed (startup, redaction, source contract). T0 parse screen unchanged at 60 baseline error nodes. Full suite: `Ran 1210 tests`; `FAILED (failures=2, skipped=7)`. One failure is the switch-matrix regeneration check, caused by the changed script SHA in the summary; it was regenerated and now passes. The other is `test_crsi_optimizer` held-out flake (93.75 vs 100); the isolated rerun passed. The flake is recorded and not fixed here.
+
+Not done: ProgramData inventory and the remaining round-1 sections (certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot). Round 1 is NOT complete.
+
+## Round 30 — stress round 1, ProgramData provisioning inventory (static; no PS 5.1 execution)
+
+Reviewed: `Get-OfflineProgramDataProvisioningInventory` (`ProgramData\Microsoft\Provisioning`, one bounded subdirectory level, `.ppkg` metadata only). Checked: link handling at each component, `.ppkg` directories, the 256-entry cap, and the redacted locator names. Packages are not opened, parsed or attributed.
+
+Defect fixed (UNEXECUTED under PS 5.1; `tests/test_round30_programdata_partial.py`): when a subdirectory could not be enumerated, the function still emitted `NoPackageEntries`, with the text "No .ppkg entry was observed at this root or one level below". An unread subdirectory was not observed, so the claim overstated coverage (I46: missing observation not converted to absence). It now emits `PartialEnumeration` in that case, and the caller flags it for review. Negative control: the pre-fix unconditional `NoPackageEntries` form is confirmed present in HEAD and rejected by the test.
+
+Verification: 75 targeted tests passed. T0 parse screen unchanged at 60 baseline error nodes. Full suite: `Ran 1213 tests, OK (skipped=7)`; the optimizer held-out test passed in this run.
+
+Not done: certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot. Round 1 is NOT complete.
+
+## Round 31 — stress round 1, remaining sections (static; no PS 5.1 execution)
+
+Reviewed: certificate stores, MDM blob reader, IME pre-delete scan and prestate snapshot, KitchenSink enabled-flags log, event-log channel presence, reboot paths.
+
+Added (UNEXECUTED under PS 5.1; `tests/test_round31_key_containers.py`): `Get-OfflineKeyContainerInventory` — count-only, read-only presence of `ProgramData\Microsoft\Crypto\RSA\MachineKeys`, `ProgramData\Microsoft\Crypto\Keys`, the NGC lead folder and the PCPKSP provider store. Names, key blobs and NGC contents are never emitted or read, and no ACL is changed. Missing or unreadable locations are flagged for review, not treated as clean. Wired into the offline inventory before any policy write. NGC locator is SOURCED-THIRD-PARTY only; Microsoft documents no on-disk NGC container, so the locator is presence metadata, not a support contract. TPM/KSP key and NGC removal remain runtime-only.
+
+Fixed: the KitchenSink enabled-flags log omitted `DeleteDeviceLinkFirmware`, which KitchenSink arms. The log now states that it is skipped unless `-AuthorizeFirmwareDelete` and `-FirmwareDeleteScope` are also supplied (A-001). No behaviour changed.
+
+Reviewed, no defect: IME pre-delete scan (the `-split` backslash pattern was checked by byte count; it is the known round-9 non-finding); event-log channel inventory (presence only; wevtutil clearing absent); reboot (no restart or shutdown call anywhere in the script).
+
+Not done: round 1 second pass; round 2 section-by-section; end-to-end switch-combination rounds; prerelease. Round 1 remains NOT complete under the two-pass requirement.

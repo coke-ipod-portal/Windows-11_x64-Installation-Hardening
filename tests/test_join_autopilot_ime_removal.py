@@ -239,7 +239,7 @@ class AutopilotBlockContract(unittest.TestCase):
 
     def test_manifest_record_carries_claims_and_catalogue_id(self):
         self.assertIn("catalogue_id = 'AUTOPILOT-PROFILE-RESIDUE-REMOVE'", SRC)
-        self.assertIn("claims      = @('C-0056', 'C-0060')", SRC)
+        self.assertIn("claims      = @('C-0056', 'C-0060', 'C-0071')", SRC)
 
 
 class ImeBlockContract(unittest.TestCase):
@@ -252,12 +252,14 @@ class ImeBlockContract(unittest.TestCase):
             self.assertIn(needle, block, needle)
         self.assertIn("$imeRegPath = 'Microsoft@BS@IntuneManagementExtension'".replace('@BS@', B2), block)
 
-    def test_service_and_imecache_never_touched(self):
+    def test_service_untouched_and_imecache_included_under_amendment_007(self):
+        # Spec amendment 007 item 2 (operator-approved): Windows\IMECache joins the
+        # IME directory set. The IME service itself remains untouched.
         block = _ime_block()
         self.assertNotIn('Services@BS@IntuneManagementExtension'.replace('@BS@', B2), block)
         self.assertNotIn('Start=4', block)
-        self.assertNotIn('IMECache', block.replace('service and IMECache untouched', '').replace('and IMECache untouched', ''))
-        self.assertIn('service and IMECache untouched', block)
+        self.assertIn("'Windows\\IMECache'", block)
+        self.assertIn('service untouched', block)
 
     def test_reparse_guards_and_bounded_enumeration(self):
         block = _ime_block()

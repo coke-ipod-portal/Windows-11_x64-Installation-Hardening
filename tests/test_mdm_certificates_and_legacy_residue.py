@@ -82,7 +82,7 @@ class ClaimsContract(unittest.TestCase):
 
     def test_claims_pin_count(self):
         # Pin tracks the directive-mandated claim additions (173 -> 198 -> 211 -> 213 with A-001 -> 214 with DeviceLinkBlob/Utc claim -> 222 with the round-11 research rows R11-RES-001..008).
-        self.assertEqual(len(self.rows) - 1, 228)
+        self.assertEqual(len(self.rows) - 1, 232)
 
     def test_every_25th_claim_present_with_label_and_recheck(self):
         for cid, (label, recheck) in EXPECTED_CLAIMS.items():
@@ -147,21 +147,26 @@ class ParamDeclarationContract(unittest.TestCase):
 
 
 class CertificateWriterContract(unittest.TestCase):
-    def test_exact_four_roots_and_two_issuers(self):
+    def test_roots_and_issuers_under_amendment_007(self):
+        # Spec amendment 007 items 3 and 5 (operator-approved): five roots; the
+        # issuer list adds the Device Management CA and the two Entra device
+        # identity names; CA intermediates are matched by subject.
         block = _cert_block()
         for root in (
             r"Microsoft\SystemCertificates\My\Certificates",
             r"Microsoft\SystemCertificates\CA\Certificates",
+            r"Microsoft\SystemCertificates\AAD Token Issuer\Certificates",
             r"Policies\Microsoft\SystemCertificates\My\Certificates",
             r"Policies\Microsoft\SystemCertificates\CA\Certificates",
         ):
             self.assertIn(root, block, root)
         self.assertIn(
             "$mdmCertIssuers = @('CN=Microsoft Intune MDM Device CA', "
-            "'CN=SC_Online_Issuing')", block)
-        # Negative control: the preservation claim is enforced by the issuer
-        # list never containing the device-identity CA names.
-        self.assertNotIn("CN=MS-Organization-Access", block)
+            "'CN=SC_Online_Issuing', 'CN=Microsoft Device Management Device CA', "
+            "'CN=MS-Organization-Access', 'CN=MS-Organization-P2P-Access')", block)
+        self.assertIn("$mdmCertCaSubjects = @('CN=Microsoft Intune MDM Device CA', "
+                      "'CN=SC_Online_Issuing', 'CN=Microsoft Device Management Device CA')", block)
+        self.assertIn("$mdmCertRoot -like '*\\CA\\Certificates'", block)
 
     def test_blob_parse_guard_preserves_unparsable(self):
         block = _cert_block()
@@ -327,7 +332,7 @@ class PreviewAndManifestContract(unittest.TestCase):
     def test_whatif_disclosures_reachable(self):
         kitchen = SRC.find("if ($KitchenSink) {")
         terminal = SRC.find(PREVIEW_TERMINAL)
-        for token in ("Would remove MDM enrollment certificate entries",
+        for token in ("Would remove MDM enrollment and Entra device identity certificate entries",
                       "Would remove legacy MDM/Intune agent residue"):
             pos = SRC.find(token)
             self.assertNotEqual(pos, -1, token)

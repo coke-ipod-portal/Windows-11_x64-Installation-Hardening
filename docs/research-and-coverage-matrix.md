@@ -246,8 +246,10 @@ children are never written by the legacy switch).
 
 Negative results recorded for the 26th increment: the community-reverse-engineered
 `AutopilotSettings`/`PolicyCache` registry surfaces have no primary-source writer
-documentation - inventory/probe only, never deleted (delete scope stays the
-documented `Diagnostics\AutoPilot` value list plus the exact staged filename);
+documentation - inventory/probe only for the registry surfaces at this increment; superseded by
+amendment 007 (2026-12-22), which removes the AutopilotSettings, AutopilotPolicyCache and
+AutopilotPolicy subtrees (claim C-0073). The documented `Diagnostics\AutoPilot` value list plus
+the exact staged filename remain the baseline;
 `IsAutopilotDisabled` is retained by construction (documented as a diagnostic);
 the `IntuneManagementExtension` **service** key is out of the IME writer (owned by
 `-DisableRemoteManagementServices`) and `IMECache` is untouched; no additional
