@@ -541,3 +541,16 @@ Fixed (UNEXECUTED under PS 5.1; tests/test_round26_service_inventory.py):
 - Hosts file: unflagged hosts past the 512 KB read cap were reported Read/0. They now report LimitReached. UTF-16 hosts text (NUL bytes) is also searched.
 
 Not yet reviewed in round 1: startup folder, ProgramData inventory, and all non-inventory sections of the script (orchestration, switch handling, KitchenSink, Discard, firmware, WS1/WS2 paths, reporting). Round 1 is NOT complete.
+
+## Round 28 — switch-combination matrix recreated; state reconciliation (static; no PS 5.1 execution)
+
+Reconciliation: rounds 25–26 (and the round-27 hosts-file change, recorded in the round-26 entry above) are committed and pushed at `6912c89`. The earlier notes that they were uncommitted were stale. The full suite at `6912c89` ran `Ran 1202 tests, OK (skipped=7)`. The egress reader-closure contract test passes on the current tree; no edit was needed. The optimizer held-out flake did not recur in that run. The README count test passed.
+
+Added:
+- `tools/switch_matrix.py`: parses the top-level `param()` block of `WIM-Servicer-2.0.0.ps1` and its `ParameterSetName` memberships. It finds 50 top-level switches, and the exhaustive space 2^50 is counted, not generated. It plans 1,276 cases (default 1, single-on 50, pair-on 1,225). Each case is classified statically as bindable or set-conflict. Outputs: `state/switch_matrix_summary.json` and `state/switch_matrix_cases.jsonl`. Every case is UNEXECUTED.
+- `tests/test_round28_switch_matrix.py`: 5 tests, including a negative control (disjoint parameter sets are rejected) and a `--check` regeneration test.
+- The round-22 switch-matrix commit `a843412` was reverted by `431938c` with no recorded reason. It was not restored wholesale; the current tool is a fresh rewrite with the same plan size.
+
+Results: `python3 -m unittest discover -s tests` is 1207 tests after this change (README updated). `tools/validate_state.py` is valid. `tools/release_status.py --repin` reports IMPLEMENTED_UNEXECUTED. T0 parse screen: `60 error node(s), none new versus baseline`.
+
+Not done: the static classification is not runtime evidence. No case has been executed under PowerShell 5.1 (UNEXECUTED). Round 1 is still NOT complete. Remaining sections: startup folder, ProgramData inventory, certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot.
