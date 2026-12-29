@@ -17,7 +17,7 @@
   "planned_single_on": 50,
   "schema": "switch-matrix/1",
   "source": "WIM-Servicer-2.0.0.ps1",
-  "source_sha256": "5bc6a44a6e54859b8205ec46757a2fdd7399974d4e29e3a3a5d017aaf5743b87",
+  "source_sha256": "304f793910dce6beb83dbdfca64ab97b84137bbfbaf20259e2e508d63c72569f",
   "static_bindable_cases": 1012,
   "static_set_conflict_cases": 264,
   "switch_names": [

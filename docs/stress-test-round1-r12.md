@@ -564,3 +564,13 @@ Defect fixed (UNEXECUTED under PS 5.1; `tests/test_round29_startup_cap.py`): whe
 Verification: 75 targeted tests passed (startup, redaction, source contract). T0 parse screen unchanged at 60 baseline error nodes. Full suite: `Ran 1210 tests`; `FAILED (failures=2, skipped=7)`. One failure is the switch-matrix regeneration check, caused by the changed script SHA in the summary; it was regenerated and now passes. The other is `test_crsi_optimizer` held-out flake (93.75 vs 100); the isolated rerun passed. The flake is recorded and not fixed here.
 
 Not done: ProgramData inventory and the remaining round-1 sections (certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot). Round 1 is NOT complete.
+
+## Round 30 — stress round 1, ProgramData provisioning inventory (static; no PS 5.1 execution)
+
+Reviewed: `Get-OfflineProgramDataProvisioningInventory` (`ProgramData\Microsoft\Provisioning`, one bounded subdirectory level, `.ppkg` metadata only). Checked: link handling at each component, `.ppkg` directories, the 256-entry cap, and the redacted locator names. Packages are not opened, parsed or attributed.
+
+Defect fixed (UNEXECUTED under PS 5.1; `tests/test_round30_programdata_partial.py`): when a subdirectory could not be enumerated, the function still emitted `NoPackageEntries`, with the text "No .ppkg entry was observed at this root or one level below". An unread subdirectory was not observed, so the claim overstated coverage (I46: missing observation not converted to absence). It now emits `PartialEnumeration` in that case, and the caller flags it for review. Negative control: the pre-fix unconditional `NoPackageEntries` form is confirmed present in HEAD and rejected by the test.
+
+Verification: 75 targeted tests passed. T0 parse screen unchanged at 60 baseline error nodes. Full suite: `Ran 1213 tests, OK (skipped=7)`; the optimizer held-out test passed in this run.
+
+Not done: certs/TPM/NGC, disk caches and IME, UEFI DeviceLink, event logs, reboot. Round 1 is NOT complete.

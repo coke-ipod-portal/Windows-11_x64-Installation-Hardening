@@ -4035,6 +4035,7 @@ function Get-OfflineProgramDataProvisioningInventory {
 
     $inspected = 0
     $packageEntries = 0
+    $unenumerated = 0
     $limitReached = $false
     foreach ($child in $children) {
         if ($inspected -ge $MaximumEntries) {
@@ -4068,6 +4069,8 @@ function Get-OfflineProgramDataProvisioningInventory {
                 $grandchildren = @(Get-ChildItem -LiteralPath (Join-Path $current $child.Name) -Force -ErrorAction Stop | Select-Object -First ($MaximumEntries + 1))
             }
             catch {
+                # Round 29: an unenumerated subdirectory means absence is not established.
+                $unenumerated++
                 $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'EnumerationError'; Error = $_.Exception.GetType().FullName; Attribution = 'unknown'; ContentsRead = $false })
                 continue
             }
@@ -4094,7 +4097,11 @@ function Get-OfflineProgramDataProvisioningInventory {
             }
         }
     }
-    if (-not $limitReached -and $packageEntries -eq 0) {
+    if (-not $limitReached -and $unenumerated -gt 0 -and $packageEntries -eq 0) {
+        # Round 29: a failed subdirectory enumeration means "no package observed" would overstate coverage.
+        $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'PartialEnumeration'; Error = 'One or more immediate subdirectories could not be enumerated; absence of .ppkg entries is not established.'; Attribution = 'unknown'; ContentsRead = $false })
+    }
+    elseif (-not $limitReached -and $packageEntries -eq 0) {
         $results.Add([pscustomobject]@{ Locator = $relative; ItemType = 'Directory'; Extension = ''; Length = $null; Status = 'NoPackageEntries'; Error = 'No .ppkg entry was observed at this root or one level below; this is not proof of absence elsewhere.'; Attribution = 'unknown'; ContentsRead = $false })
     }
     return $results.ToArray()
