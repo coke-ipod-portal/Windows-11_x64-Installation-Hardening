@@ -600,3 +600,20 @@ Checked, no defect found:
 Verification: full suite `Ran 1222 tests, OK (skipped=7)` at `5fd32d7` before this entry. No code changed in this round.
 
 Not done: the complete section-by-section second pass; round 2; switch-combination rounds; prerelease. Round 1 is NOT complete under the two-pass requirement.
+
+## Round 33 — stress round 1, section sweep continuation (static; no PS 5.1 execution)
+
+Scope: continued the section sweep. Inventory: 216 functions, 15,991 lines inside functions, 617 lines of top-level code. The sweep is NOT complete; the functions reviewed below are the only ones read line by line this round.
+
+Automated checks, no defect found:
+- `ConvertTo-Json` without `-Depth` (PS 5.1 default depth 2 truncates silently): one site (L9086), encoding a plain string, so depth does not apply.
+- `$var -eq $null` ordering: no hits (null on the right in the one site found).
+- Get-* results read via `.Count` without `@()` wrapping: no hits.
+
+Reviewed line by line, no defect found:
+- `Invoke-FirmwareVariableDeletion` (A-001 section 3): elevation, `Initialize-NvramApi`, `Enable-NvramPrivilege`, UEFI probe, MDM check, and `Initialize-FirmwareDeleteApi` all run before the first write. Authenticated, append and time-based attributes refused (0x70). Allow-list matched with `-ceq`. Write P/Invoke declares `SetLastError = true`, so `GetLastWin32Error()` is valid. Read-back of every named variable runs after the write.
+- `Invoke-FirmwareDeviceLinkDeleteStep` (first-boot path, amendment 004): refused under `-Audit`; config and elevation checked; targets must match the allow-list exactly once; UEFI probe and MDM check run inside `try`, fail closed. The MDM check reads only `Enrollments` and `OMADM\Accounts`; amendment 004 (line 15 and line 67 of `docs/spec-amendment-004.md`) and the spec (L6099–6100) set that scope deliberately. Not a defect.
+
+Not done: line-by-line review of the remaining sections, including the largest (`Invoke-WS2OfflineRemediation`, `Get-PolicyCatalog`, `Invoke-WS2ImageTransaction`, `Invoke-PayloadMain`, `Invoke-OfflineClassSweep`, `Add-OfflineOobeUnattendAnswers`). Round 1 is NOT complete. Round 2, switch rounds, and prerelease have not started.
+
+Verification: no code changed in this round; the last full suite run is `Ran 1222 tests, OK (skipped=7)` at `5fd32d7`.
