@@ -418,12 +418,13 @@
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
-        "tests/test_quicknote_coverage.py"
+        "tests/test_quicknote_coverage.py",
+        "tests/test_round26_service_inventory.py"
       ]
     },
     {
       "function": "Get-OfflineAutopilotDiagnosticsInventory",
-      "line": 3554,
+      "line": 3558,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -432,17 +433,18 @@
     },
     {
       "function": "Get-OfflineHostsFileInventory",
-      "line": 3657,
+      "line": 3661,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
         "tests/test_quicknote_coverage.py",
+        "tests/test_round26_service_inventory.py",
         "tests/test_round2_hosts_full_read.py"
       ]
     },
     {
       "function": "Get-OfflineGroupPolicyFileInventory",
-      "line": 3738,
+      "line": 3748,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -451,7 +453,7 @@
     },
     {
       "function": "Get-OfflineDefaultHiveCandidate",
-      "line": 3818,
+      "line": 3828,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -461,7 +463,7 @@
     },
     {
       "function": "Get-RedactedIdentifierValue",
-      "line": 3856,
+      "line": 3866,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -474,7 +476,7 @@
     },
     {
       "function": "Get-OfflineProvisioningPackageInventory",
-      "line": 3869,
+      "line": 3879,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -487,7 +489,7 @@
     },
     {
       "function": "Get-OfflineProgramDataProvisioningInventory",
-      "line": 3962,
+      "line": 3972,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -496,7 +498,7 @@
     },
     {
       "function": "Get-OfflineTokenBrokerInventory",
-      "line": 4093,
+      "line": 4103,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -507,7 +509,7 @@
     },
     {
       "function": "Get-OfflineEventLogInventory",
-      "line": 4260,
+      "line": 4270,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -518,7 +520,7 @@
     },
     {
       "function": "Get-OfflineStartupFolderInventory",
-      "line": 4323,
+      "line": 4333,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -529,7 +531,7 @@
     },
     {
       "function": "Test-OfflineHiveNamePresent",
-      "line": 4516,
+      "line": 4526,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -540,7 +542,7 @@
     },
     {
       "function": "New-ServicingJournal",
-      "line": 4536,
+      "line": 4546,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -550,7 +552,7 @@
     },
     {
       "function": "Add-ServicingJournalRecord",
-      "line": 4564,
+      "line": 4574,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -559,7 +561,7 @@
     },
     {
       "function": "New-OfflineHiveOwnershipRecord",
-      "line": 4616,
+      "line": 4626,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -568,7 +570,7 @@
     },
     {
       "function": "Mount-OfflineHive",
-      "line": 4635,
+      "line": 4645,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -587,7 +589,7 @@
     },
     {
       "function": "Dismount-OfflineHive",
-      "line": 4675,
+      "line": 4685,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -607,7 +609,7 @@
     },
     {
       "function": "Get-OfflineControlSet",
-      "line": 4728,
+      "line": 4738,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -620,7 +622,7 @@
     },
     {
       "function": "Add-OfflinePolicyValue",
-      "line": 4750,
+      "line": 4760,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -636,7 +638,7 @@
     },
     {
       "function": "Test-PolicyValueData",
-      "line": 4775,
+      "line": 4785,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -645,7 +647,7 @@
     },
     {
       "function": "Test-OfflinePolicyValue",
-      "line": 4793,
+      "line": 4803,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -656,7 +658,7 @@
     },
     {
       "function": "Add-OfflineEgressBlockRule",
-      "line": 4812,
+      "line": 4822,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -666,7 +668,7 @@
     },
     {
       "function": "Test-OfflineEgressBlockRule",
-      "line": 4836,
+      "line": 4846,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -675,7 +677,7 @@
     },
     {
       "function": "Get-DismMountedImageInfoText",
-      "line": 4866,
+      "line": 4876,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -687,7 +689,7 @@
     },
     {
       "function": "Test-LinkReparsePoint",
-      "line": 4883,
+      "line": 4893,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -702,7 +704,7 @@
     },
     {
       "function": "Assert-NoImageLinkPath",
-      "line": 4937,
+      "line": 4947,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -713,7 +715,7 @@
     },
     {
       "function": "Get-ImageTreeDeleteBlocker",
-      "line": 4957,
+      "line": 4967,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -725,7 +727,7 @@
     },
     {
       "function": "Assert-NoReparsePointPath",
-      "line": 4983,
+      "line": 4993,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -736,7 +738,7 @@
     },
     {
       "function": "Test-CatalogueRegistryPath",
-      "line": 5002,
+      "line": 5012,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -747,7 +749,7 @@
     },
     {
       "function": "Read-OfflineCatalogueSnapshot",
-      "line": 5023,
+      "line": 5033,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -757,7 +759,7 @@
     },
     {
       "function": "Get-PolicyCatalog",
-      "line": 5056,
+      "line": 5066,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -770,7 +772,7 @@
     },
     {
       "function": "New-HardeningRunId",
-      "line": 5417,
+      "line": 5427,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -781,7 +783,7 @@
     },
     {
       "function": "Read-ClassRegistrySnapshot",
-      "line": 5444,
+      "line": 5454,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -792,7 +794,7 @@
     },
     {
       "function": "Assert-VersionDeclarationAgreement",
-      "line": 5516,
+      "line": 5526,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -801,7 +803,7 @@
     },
     {
       "function": "Get-FileHashSha256Hex",
-      "line": 5549,
+      "line": 5559,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -815,7 +817,7 @@
     },
     {
       "function": "Get-Sha256FileHex",
-      "line": 5576,
+      "line": 5586,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -830,7 +832,7 @@
     },
     {
       "function": "Get-Sha256StringHex",
-      "line": 5587,
+      "line": 5597,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -846,7 +848,7 @@
     },
     {
       "function": "Add-FileLine",
-      "line": 5610,
+      "line": 5620,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -857,7 +859,7 @@
     },
     {
       "function": "Write-JsonEventLogLine",
-      "line": 5627,
+      "line": 5637,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -867,7 +869,7 @@
     },
     {
       "function": "Write-HumanTranscriptLine",
-      "line": 5647,
+      "line": 5657,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -877,7 +879,7 @@
     },
     {
       "function": "Export-EvidenceManifest",
-      "line": 5666,
+      "line": 5676,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -887,7 +889,7 @@
     },
     {
       "function": "Import-SettingsCatalogue",
-      "line": 5689,
+      "line": 5699,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -897,7 +899,7 @@
     },
     {
       "function": "ConvertTo-RegistryValueSnapshot",
-      "line": 5713,
+      "line": 5723,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -907,7 +909,7 @@
     },
     {
       "function": "Get-RegistryValueRestorePlan",
-      "line": 5765,
+      "line": 5775,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -917,7 +919,7 @@
     },
     {
       "function": "Assert-AllowListedPolicyValue",
-      "line": 5818,
+      "line": 5828,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -928,7 +930,7 @@
     },
     {
       "function": "Resolve-RegistrySubPath",
-      "line": 5829,
+      "line": 5839,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -938,7 +940,7 @@
     },
     {
       "function": "Read-RegistryPolicyValueState",
-      "line": 5836,
+      "line": 5846,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -948,7 +950,7 @@
     },
     {
       "function": "Save-RegistryPolicyValueSnapshot",
-      "line": 5861,
+      "line": 5871,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -958,7 +960,7 @@
     },
     {
       "function": "ConvertFrom-SnapshotDocument",
-      "line": 5900,
+      "line": 5910,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -969,7 +971,7 @@
     },
     {
       "function": "Set-RegistryPolicyValueState",
-      "line": 5939,
+      "line": 5949,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -979,7 +981,7 @@
     },
     {
       "function": "Remove-RegistryPolicyValueState",
-      "line": 5962,
+      "line": 5972,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -989,7 +991,7 @@
     },
     {
       "function": "Remove-NewEmptyRegistryPolicyKey",
-      "line": 5974,
+      "line": 5984,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -999,7 +1001,7 @@
     },
     {
       "function": "Restore-RegistryPolicyValueSnapshot",
-      "line": 5996,
+      "line": 6006,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1009,7 +1011,7 @@
     },
     {
       "function": "Assert-NotWs1Parameters",
-      "line": 6027,
+      "line": 6037,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1028,7 +1030,7 @@
     },
     {
       "function": "Assert-NotMountedImagePath",
-      "line": 6052,
+      "line": 6062,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1041,7 +1043,7 @@
     },
     {
       "function": "Show-IrWarning",
-      "line": 6100,
+      "line": 6110,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1052,7 +1054,7 @@
     },
     {
       "function": "Get-WS2OfflineRiskGateSummary",
-      "line": 6121,
+      "line": 6131,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1067,7 +1069,7 @@
     },
     {
       "function": "Get-EgressBlockSanitizedText",
-      "line": 6174,
+      "line": 6184,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1076,7 +1078,7 @@
     },
     {
       "function": "Test-EgressBlockAddress",
-      "line": 6186,
+      "line": 6196,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1087,7 +1089,7 @@
     },
     {
       "function": "Get-EgressBlockRulesFromList",
-      "line": 6230,
+      "line": 6240,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1097,7 +1099,7 @@
     },
     {
       "function": "Get-EgressFirewallRuleKey",
-      "line": 6304,
+      "line": 6314,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1106,7 +1108,7 @@
     },
     {
       "function": "Get-EgressFirewallValueName",
-      "line": 6311,
+      "line": 6321,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1117,7 +1119,7 @@
     },
     {
       "function": "ConvertTo-EgressFirewallRuleString",
-      "line": 6328,
+      "line": 6338,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1127,7 +1129,7 @@
     },
     {
       "function": "Get-Ws1EvidenceDirectory",
-      "line": 6366,
+      "line": 6376,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1137,7 +1139,7 @@
     },
     {
       "function": "Disable-OfflineDeviceJoinTask",
-      "line": 6378,
+      "line": 6388,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1148,7 +1150,7 @@
     },
     {
       "function": "Get-OfflineTaskEnabledState",
-      "line": 6530,
+      "line": 6540,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1158,7 +1160,7 @@
     },
     {
       "function": "Get-WorkplacePageHideDecision",
-      "line": 6556,
+      "line": 6566,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1168,7 +1170,7 @@
     },
     {
       "function": "Get-WS2ReEnrollmentPolicyRows",
-      "line": 6566,
+      "line": 6576,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1181,7 +1183,7 @@
     },
     {
       "function": "Get-OfflineImageShapeClassification",
-      "line": 6581,
+      "line": 6591,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1192,7 +1194,7 @@
     },
     {
       "function": "Add-Ws1NestedPhaseRecord",
-      "line": 6737,
+      "line": 6747,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1202,7 +1204,7 @@
     },
     {
       "function": "Invoke-Ws1NestedWs2Phases",
-      "line": 6756,
+      "line": 6766,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1215,7 +1217,7 @@
     },
     {
       "function": "Get-WS2PlanRegistryBinding",
-      "line": 6915,
+      "line": 6925,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1226,7 +1228,7 @@
     },
     {
       "function": "Assert-WS2PlanRegistryBinding",
-      "line": 6952,
+      "line": 6962,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1236,7 +1238,7 @@
     },
     {
       "function": "Get-WS2RecordDigest",
-      "line": 6997,
+      "line": 7007,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1246,7 +1248,7 @@
     },
     {
       "function": "ConvertFrom-WS2UtcText",
-      "line": 7006,
+      "line": 7016,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1255,7 +1257,7 @@
     },
     {
       "function": "Get-WS2ConfigurationDigest",
-      "line": 7012,
+      "line": 7022,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1264,7 +1266,7 @@
     },
     {
       "function": "Get-WS2ClaimRevisions",
-      "line": 7029,
+      "line": 7039,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1273,7 +1275,7 @@
     },
     {
       "function": "Get-WS2PlanObservedBefore",
-      "line": 7053,
+      "line": 7063,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1282,7 +1284,7 @@
     },
     {
       "function": "New-WS2PlanActionSet",
-      "line": 7090,
+      "line": 7100,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1291,7 +1293,7 @@
     },
     {
       "function": "New-WS2PlanCore",
-      "line": 7130,
+      "line": 7140,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1301,7 +1303,7 @@
     },
     {
       "function": "New-WS2RiskDecision",
-      "line": 7163,
+      "line": 7173,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1310,7 +1312,7 @@
     },
     {
       "function": "New-WS2ExecutionAuthorization",
-      "line": 7215,
+      "line": 7225,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1319,7 +1321,7 @@
     },
     {
       "function": "New-WS2ApprovedPlanEnvelope",
-      "line": 7257,
+      "line": 7267,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1329,7 +1331,7 @@
     },
     {
       "function": "Assert-WS2ApprovedPlanEnvelope",
-      "line": 7288,
+      "line": 7298,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1339,7 +1341,7 @@
     },
     {
       "function": "Get-WS2ConsumptionRecordPath",
-      "line": 7331,
+      "line": 7341,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1348,7 +1350,7 @@
     },
     {
       "function": "Write-WS2AuthorizationConsumption",
-      "line": 7352,
+      "line": 7362,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1358,7 +1360,7 @@
     },
     {
       "function": "Read-ClassProbeCatalog",
-      "line": 7376,
+      "line": 7386,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1368,7 +1370,7 @@
     },
     {
       "function": "Get-SweepSetting",
-      "line": 7419,
+      "line": 7429,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1378,7 +1380,7 @@
     },
     {
       "function": "Get-SweepKeyValueMap",
-      "line": 7431,
+      "line": 7441,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1387,7 +1389,7 @@
     },
     {
       "function": "Get-SweepReasonCode",
-      "line": 7451,
+      "line": 7461,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1397,7 +1399,7 @@
     },
     {
       "function": "Get-SweepChildMap",
-      "line": 7459,
+      "line": 7469,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1407,7 +1409,7 @@
     },
     {
       "function": "Get-SweepSubKeyName",
-      "line": 7472,
+      "line": 7482,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1416,7 +1418,7 @@
     },
     {
       "function": "Get-SweepIdentifier",
-      "line": 7493,
+      "line": 7503,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1425,7 +1427,7 @@
     },
     {
       "function": "Protect-SweepName",
-      "line": 7507,
+      "line": 7517,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1434,7 +1436,7 @@
     },
     {
       "function": "Protect-SweepText",
-      "line": 7522,
+      "line": 7532,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1443,7 +1445,7 @@
     },
     {
       "function": "Protect-SweepPrincipal",
-      "line": 7531,
+      "line": 7541,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1452,15 +1454,6 @@
     },
     {
       "function": "Get-SweepCommandLeaf",
-      "line": 7540,
-      "named_in_static_tests": true,
-      "runtime_status": "UNEXECUTED",
-      "test_files": [
-        "tests/WS2.ClassSweep.Tests.ps1"
-      ]
-    },
-    {
-      "function": "Get-SweepCommandPath",
       "line": 7550,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
@@ -1469,7 +1462,7 @@
       ]
     },
     {
-      "function": "ConvertTo-SweepValueText",
+      "function": "Get-SweepCommandPath",
       "line": 7560,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
@@ -1478,8 +1471,17 @@
       ]
     },
     {
+      "function": "ConvertTo-SweepValueText",
+      "line": 7570,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
       "function": "Get-SweepRecord",
-      "line": 7568,
+      "line": 7578,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1489,15 +1491,6 @@
     },
     {
       "function": "Get-SweepTenant",
-      "line": 7592,
-      "named_in_static_tests": true,
-      "runtime_status": "UNEXECUTED",
-      "test_files": [
-        "tests/WS2.ClassSweep.Tests.ps1"
-      ]
-    },
-    {
-      "function": "Invoke-SweepRegistryProbe",
       "line": 7602,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
@@ -1506,8 +1499,17 @@
       ]
     },
     {
+      "function": "Invoke-SweepRegistryProbe",
+      "line": 7612,
+      "named_in_static_tests": true,
+      "runtime_status": "UNEXECUTED",
+      "test_files": [
+        "tests/WS2.ClassSweep.Tests.ps1"
+      ]
+    },
+    {
       "function": "Invoke-SweepFileProbe",
-      "line": 7825,
+      "line": 7835,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1516,7 +1518,7 @@
     },
     {
       "function": "Invoke-SweepProbe",
-      "line": 7913,
+      "line": 7923,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1525,7 +1527,7 @@
     },
     {
       "function": "Invoke-OfflineClassSweep",
-      "line": 8081,
+      "line": 8091,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1535,7 +1537,7 @@
     },
     {
       "function": "ConvertTo-ClassSweepReport",
-      "line": 8359,
+      "line": 8369,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1544,7 +1546,7 @@
     },
     {
       "function": "Get-WS2ImageMetadata",
-      "line": 8432,
+      "line": 8442,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1553,7 +1555,7 @@
     },
     {
       "function": "Get-WS2ImageDismQuery",
-      "line": 8460,
+      "line": 8470,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1563,7 +1565,7 @@
     },
     {
       "function": "Invoke-WS2OfflineRemediation",
-      "line": 8480,
+      "line": 8490,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1586,7 +1588,7 @@
     },
     {
       "function": "ConvertTo-WS2PortableJson",
-      "line": 8970,
+      "line": 8982,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1596,7 +1598,7 @@
     },
     {
       "function": "Resolve-WS2WorkingCopyPath",
-      "line": 8990,
+      "line": 9002,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1605,7 +1607,7 @@
     },
     {
       "function": "Read-WS2ReviewedPlan",
-      "line": 9006,
+      "line": 9018,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1618,7 +1620,7 @@
     },
     {
       "function": "Read-WS2TransactionRecord",
-      "line": 9054,
+      "line": 9066,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1627,7 +1629,7 @@
     },
     {
       "function": "Assert-WS2TransactionHandle",
-      "line": 9070,
+      "line": 9082,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1636,7 +1638,7 @@
     },
     {
       "function": "Assert-WS2MountDirectory",
-      "line": 9095,
+      "line": 9107,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1646,7 +1648,7 @@
     },
     {
       "function": "Invoke-WS2ImageTransaction",
-      "line": 9108,
+      "line": 9120,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1664,7 +1666,7 @@
     },
     {
       "function": "Add-OfflineOobeUnattendAnswers",
-      "line": 9468,
+      "line": 9480,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1674,7 +1676,7 @@
     },
     {
       "function": "Disable-OfflineEnrollmentTask",
-      "line": 9741,
+      "line": 9753,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1685,7 +1687,7 @@
     },
     {
       "function": "ConvertTo-VerificationRows",
-      "line": 9899,
+      "line": 9911,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1695,7 +1697,7 @@
     },
     {
       "function": "Get-VerificationCollectionKeys",
-      "line": 9950,
+      "line": 9962,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1704,7 +1706,7 @@
     },
     {
       "function": "New-VerificationCmdText",
-      "line": 9966,
+      "line": 9978,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1713,7 +1715,7 @@
     },
     {
       "function": "Write-StagedFile",
-      "line": 10028,
+      "line": 10040,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1723,7 +1725,7 @@
     },
     {
       "function": "Read-RegistryExportString",
-      "line": 10057,
+      "line": 10069,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1732,7 +1734,7 @@
     },
     {
       "function": "ConvertFrom-RegistryExportText",
-      "line": 10080,
+      "line": 10092,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1741,7 +1743,7 @@
     },
     {
       "function": "Write-NewReportFile",
-      "line": 10139,
+      "line": 10151,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1751,7 +1753,7 @@
     },
     {
       "function": "Invoke-OfflineSnapshotComparison",
-      "line": 10155,
+      "line": 10167,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1760,7 +1762,7 @@
     },
     {
       "function": "Test-VerificationEvidence",
-      "line": 10315,
+      "line": 10327,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1770,7 +1772,7 @@
     },
     {
       "function": "New-WimServicerFirstBootPayload",
-      "line": 10408,
+      "line": 10420,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1787,7 +1789,7 @@
     },
     {
       "function": "Test-PayloadBudgetExceeded",
-      "line": 10514,
+      "line": 10526,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1797,7 +1799,7 @@
     },
     {
       "function": "Ensure-PayloadDirectory",
-      "line": 10518,
+      "line": 10530,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1808,7 +1810,7 @@
     },
     {
       "function": "Write-JsonFileAtomic",
-      "line": 10545,
+      "line": 10557,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1819,7 +1821,7 @@
     },
     {
       "function": "Write-PayloadEvidence",
-      "line": 10557,
+      "line": 10569,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1830,7 +1832,7 @@
     },
     {
       "function": "Write-PayloadEventLogSummary",
-      "line": 10591,
+      "line": 10603,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1840,7 +1842,7 @@
     },
     {
       "function": "Read-StateMarker",
-      "line": 10606,
+      "line": 10618,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1850,7 +1852,7 @@
     },
     {
       "function": "Get-PayloadTextHash",
-      "line": 10612,
+      "line": 10624,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1859,7 +1861,7 @@
     },
     {
       "function": "Get-PayloadIdentity",
-      "line": 10619,
+      "line": 10631,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1868,7 +1870,7 @@
     },
     {
       "function": "Test-StateMarkerCurrent",
-      "line": 10633,
+      "line": 10645,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1877,7 +1879,7 @@
     },
     {
       "function": "Enter-PayloadRunLock",
-      "line": 10649,
+      "line": 10661,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1886,7 +1888,7 @@
     },
     {
       "function": "Write-StateMarker",
-      "line": 10660,
+      "line": 10672,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1896,7 +1898,7 @@
     },
     {
       "function": "Initialize-NvramApi",
-      "line": 10677,
+      "line": 10689,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1908,7 +1910,7 @@
     },
     {
       "function": "Enable-NvramPrivilege",
-      "line": 10714,
+      "line": 10726,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1920,7 +1922,7 @@
     },
     {
       "function": "Disable-NvramPrivilege",
-      "line": 10742,
+      "line": 10754,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1932,7 +1934,7 @@
     },
     {
       "function": "Get-UefiAttributeNames",
-      "line": 10762,
+      "line": 10774,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1943,7 +1945,7 @@
     },
     {
       "function": "Get-Win32ErrorInfo",
-      "line": 10779,
+      "line": 10791,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1954,7 +1956,7 @@
     },
     {
       "function": "Get-NvramClassification",
-      "line": 10799,
+      "line": 10811,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1968,7 +1970,7 @@
     },
     {
       "function": "ConvertTo-NvramPermittedValue",
-      "line": 10873,
+      "line": 10885,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1977,7 +1979,7 @@
     },
     {
       "function": "Get-FirmwareTargetIdentity",
-      "line": 10888,
+      "line": 10900,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1986,7 +1988,7 @@
     },
     {
       "function": "Get-Sha256StringHex",
-      "line": 10933,
+      "line": 10945,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2002,7 +2004,7 @@
     },
     {
       "function": "Invoke-NvramInventoryStep",
-      "line": 10941,
+      "line": 10953,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2014,7 +2016,7 @@
     },
     {
       "function": "New-NvramRecoveryRecord",
-      "line": 11132,
+      "line": 11144,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2023,7 +2025,7 @@
     },
     {
       "function": "Invoke-NvramRecoveryAssessmentStep",
-      "line": 11170,
+      "line": 11182,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2033,7 +2035,7 @@
     },
     {
       "function": "Invoke-NvramCompareStep",
-      "line": 11202,
+      "line": 11214,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2045,7 +2047,7 @@
     },
     {
       "function": "Invoke-NvramLifecycleVerifyStep",
-      "line": 11357,
+      "line": 11369,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2057,7 +2059,7 @@
     },
     {
       "function": "Get-FirmwareDeleteAllowListPayload",
-      "line": 11399,
+      "line": 11411,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2066,7 +2068,7 @@
     },
     {
       "function": "Get-FirmwareVariableStatePayload",
-      "line": 11414,
+      "line": 11426,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2075,7 +2077,7 @@
     },
     {
       "function": "Initialize-FirmwareWriteApi",
-      "line": 11426,
+      "line": 11438,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2088,7 +2090,7 @@
     },
     {
       "function": "Test-PayloadFirmwareUefi",
-      "line": 11446,
+      "line": 11458,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2099,7 +2101,7 @@
     },
     {
       "function": "Test-TargetMdmEnrollmentAbsent",
-      "line": 11453,
+      "line": 11465,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2109,7 +2111,7 @@
     },
     {
       "function": "Invoke-FirmwareDeviceLinkDeleteStep",
-      "line": 11468,
+      "line": 11480,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2122,7 +2124,7 @@
     },
     {
       "function": "Invoke-BcdEditEnumStep",
-      "line": 11530,
+      "line": 11542,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2132,7 +2134,7 @@
     },
     {
       "function": "Invoke-PolicyVerifyStep",
-      "line": 11585,
+      "line": 11597,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2142,7 +2144,7 @@
     },
     {
       "function": "Load-PayloadConfig",
-      "line": 11621,
+      "line": 11633,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2151,7 +2153,7 @@
     },
     {
       "function": "Get-StepTypeById",
-      "line": 11639,
+      "line": 11651,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2160,7 +2162,7 @@
     },
     {
       "function": "Invoke-ChildStep",
-      "line": 11649,
+      "line": 11661,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2169,7 +2171,7 @@
     },
     {
       "function": "Invoke-CapturedProcess",
-      "line": 11677,
+      "line": 11689,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2179,7 +2181,7 @@
     },
     {
       "function": "Invoke-StepChildProcess",
-      "line": 11700,
+      "line": 11712,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2190,7 +2192,7 @@
     },
     {
       "function": "Invoke-PayloadMain",
-      "line": 11775,
+      "line": 11787,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2201,7 +2203,7 @@
     },
     {
       "function": "Get-FirmwareDeleteAllowList",
-      "line": 12082,
+      "line": 12094,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2214,7 +2216,7 @@
     },
     {
       "function": "Resolve-FirmwareDeleteScope",
-      "line": 12097,
+      "line": 12109,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2227,7 +2229,7 @@
     },
     {
       "function": "Find-LoadedFirmwareType",
-      "line": 12123,
+      "line": 12135,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2236,7 +2238,7 @@
     },
     {
       "function": "Initialize-NvramApi",
-      "line": 12134,
+      "line": 12146,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2248,7 +2250,7 @@
     },
     {
       "function": "Enable-NvramPrivilege",
-      "line": 12176,
+      "line": 12188,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2260,7 +2262,7 @@
     },
     {
       "function": "Disable-NvramPrivilege",
-      "line": 12204,
+      "line": 12216,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2272,7 +2274,7 @@
     },
     {
       "function": "Initialize-FirmwareDeleteApi",
-      "line": 12224,
+      "line": 12236,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2283,7 +2285,7 @@
     },
     {
       "function": "Test-FirmwareUefiPresent",
-      "line": 12249,
+      "line": 12261,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2293,7 +2295,7 @@
     },
     {
       "function": "Test-LiveMdmEnrollmentAbsent",
-      "line": 12260,
+      "line": 12272,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2302,7 +2304,7 @@
     },
     {
       "function": "Get-FirmwareVariableObservation",
-      "line": 12274,
+      "line": 12286,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2311,7 +2313,7 @@
     },
     {
       "function": "Invoke-FirmwareVariableDeletion",
-      "line": 12299,
+      "line": 12311,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2333,7 +2335,7 @@
       "SnapshotComparison": 1
     },
     "script": "WIM-Servicer-2.0.0.ps1",
-    "script_sha256": "9AF8844E186DFB3E6435957B25EBB430C869F74416CFC5547BF3100B181022FB",
+    "script_sha256": "228FC41D55EE42EFF23587C62C5FEAA73BD2AC100B89675FD93DECA134FC5BFD",
     "switch_count": 50,
     "switches_not_named_in_tests": [],
     "switches_with_unknown_parameter_set": [],

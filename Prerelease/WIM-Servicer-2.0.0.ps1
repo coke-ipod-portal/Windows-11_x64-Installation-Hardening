@@ -3512,6 +3512,10 @@ function Get-OfflineEnrollmentStateInventory {
         if ([string]::IsNullOrEmpty($entryName)) { continue }
         try {
             $valueRecords = @(& $KeyReader -HiveName $HiveName -KeyPath ($keyPath + '\' + $entryName) -MaximumValues 128)
+            # Round 26: a value read that failed or was truncated is not a clean entry. Count it as failed
+            # so the record cannot end Complete while part of the detection input is missing.
+            $entryIncomplete = @($valueRecords | Where-Object { $null -ne $_ -and [string]$_.Status -notin @('Read', 'KeyEmpty') }).Count -gt 0
+            if ($entryIncomplete) { $entriesFailed++; continue }
             $entriesChecked++
             $stateSeen = $null
             $providerSeen = $null
@@ -3727,10 +3731,16 @@ function Get-OfflineHostsFileInventory {
         $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $fileLength; WatchedHost = ''; Flagged = $null; Status = 'ReadError'; Error = $_.Exception.Message; Attribution = 'unknown'; ContentsRead = $false; ContentEmitted = $false })
         return $results.ToArray()
     }
+    # Round 26: a UTF-16 hosts file has NUL bytes between ASCII characters; search a NUL-stripped copy too.
+    $flatText = $text.Replace([string][char]0, '')
     foreach ($watchedHost in $watchedHosts) {
         $flagged = 0
-        if ($text.IndexOf($watchedHost, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $flagged = 1 }
-        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $fileLength; WatchedHost = $watchedHost; Flagged = $flagged; TruncatedRead = $truncated; Status = 'Read'; Error = ''; Attribution = 'unknown'; ContentsRead = $true; ContentEmitted = $false })
+        if ($text.IndexOf($watchedHost, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or $flatText.IndexOf($watchedHost, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $flagged = 1 }
+        $rowStatus = 'Read'
+        $rowError = ''
+        # Round 26: past the read cap, an unflagged host is not proven absent.
+        if ($truncated -and $flagged -eq 0) { $rowStatus = 'LimitReached'; $rowError = 'Read cap reached before the end of the hosts file; absence not proven.'; $flagged = $null }
+        $results.Add([pscustomobject]@{ Locator = $locator; ItemType = 'File'; Extension = ''; Length = $fileLength; WatchedHost = $watchedHost; Flagged = $flagged; TruncatedRead = $truncated; Status = $rowStatus; Error = $rowError; Attribution = 'unknown'; ContentsRead = $true; ContentEmitted = $false })
     }
     return $results.ToArray()
 }
@@ -8580,7 +8590,9 @@ function Invoke-WS2OfflineRemediation {
     # Defaults here matter: Get-OfflineFirewallRuleInventory and other readers invoke
     # these with two arguments, and a $null bound to the ValidateRange int parameter
     # fails inside the real (non-mocked) run. The defaults match the callees' own.
-    $subKeyReader = { param($HiveName, $KeyPath, $MaximumSubKeys = 256) Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys }
+    # Round 26: the Services key gets the same 2049-entry probe as the main path, so overflow past the
+    # 2048-service cap is recorded (LimitReached) instead of every device hitting the 256 default.
+    $subKeyReader = { param($HiveName, $KeyPath, $MaximumSubKeys = 256) if ($KeyPath -match '^ControlSet\d{3}\\Services$') { $MaximumSubKeys = 2049 }; Get-OfflineRegistrySubKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumSubKeys $MaximumSubKeys }
     $keyReader = { param($HiveName, $KeyPath, $MaximumValues = 8192) Get-OfflineRegistryKeySnapshot -HiveName $HiveName -KeyPath $KeyPath -MaximumValues $MaximumValues }
 
     $controlSet = Get-OfflineControlSet -HiveName $script:SystemHiveName

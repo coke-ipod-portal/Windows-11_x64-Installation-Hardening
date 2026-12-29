@@ -530,3 +530,14 @@ Fixed (UNEXECUTED under PS 5.1; source-contract test tests/test_round25_registry
 - Autopilot hint probe (AutopilotDevicePrepHint): a truncated value list reported Status Read with count 0, which claimed absence without proof. It now reports LimitReached with a null count.
 
 Not yet reviewed in round 1: services, AutoLogon, Winlogon, LSA, print monitor, time provider, Run keys, firewall, MDM policy values, enrollment state, Autopilot diagnostics, hosts, GPO files, provisioning packages, ProgramData, event logs, startup folder.
+
+## Round 26 — stress round 1, remaining inventories (static; no PS 5.1 execution)
+
+Reviewed: service, AutoLogon, Winlogon, LSA, print monitor, time provider, Run keys, firewall, MDM policy values, enrollment state, Autopilot diagnostics, hosts file, Group Policy files, default-hive candidate, provisioning packages, event-log channels.
+
+Fixed (UNEXECUTED under PS 5.1; tests/test_round26_service_inventory.py):
+- Offline service inventory capped Services at 256 subkeys (the reader default), so typical devices reported LimitReached. The Services key now gets the 2049-entry probe, as the main path already does.
+- Enrollment-state detection counted an entry whose value read failed or was truncated as clean; the record could end Complete. Such entries now count as failed and the record ends Partial.
+- Hosts file: unflagged hosts past the 512 KB read cap were reported Read/0. They now report LimitReached. UTF-16 hosts text (NUL bytes) is also searched.
+
+Not yet reviewed in round 1: startup folder, ProgramData inventory, and all non-inventory sections of the script (orchestration, switch handling, KitchenSink, Discard, firmware, WS1/WS2 paths, reporting). Round 1 is NOT complete.
