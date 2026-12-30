@@ -686,3 +686,25 @@ Checked, no defect:
 Verification: no code changed in this round. Full suite at `ab62ec9` (the prior commit): last recorded run `Ran 1224 tests, OK (skipped=7)` at `4eafda0`; this round's temporary edit was reverted and not committed.
 
 Not done: the rest of the section sweep (`Add-OfflineOobeUnattendAnswers`, `Invoke-OfflineClassSweep`, `Invoke-SweepRegistryProbe`, and others). Round 1 is NOT complete. Round 2, the switch-combination rounds, and the prerelease have not started.
+
+## Round 38 — stress round 1, section sweep: `Add-OfflineOobeUnattendAnswers`, `Invoke-OfflineClassSweep`, `Invoke-SweepRegistryProbe` (partial; static; no PS 5.1 execution)
+
+Scope: read `Add-OfflineOobeUnattendAnswers` (L9570–9840) in full; `Invoke-OfflineClassSweep` (L8181–8460) in full; `Invoke-SweepRegistryProbe` through the `ClassKeys` branch (its `SubKeys` branch is NOT yet read). Section sweep still NOT complete.
+
+Fixed (UNEXECUTED under PS 5.1; `tests/test_round38_oobe_whatif.py`):
+- `Add-OfflineOobeUnattendAnswers`, existing-file path: under `-WhatIf`, `ShouldProcess` returns false, so the backup chain reported `NotApplicable` with the reason "Backup declined by ShouldProcess". Nothing was written, but the label is wrong. A `elseif ($WhatIfPreference)` branch now returns `Planned`, matching the other WhatIf branches. Negative control: the pre-fix chain is detected. Not in the pinned payload template, so no pin applies.
+
+Checked, no defect:
+- OOBE merge: existing values are never overwritten; a non-OOBE child under the Shell-Setup component refuses the merge; the merged bytes are re-parsed and root/namespace-checked before any write; the backup is refused if a file with the same name holds different bytes; readback is hash-verified.
+- Class sweep: hive-loaded precheck; per-probe exception handling; reason codes; the catalogue has 125 locators across 37 classes, and every locator carries either probes or a gap (checked against `catalog/probes.json`). Linkage is breadth-first, depth-capped, and reports `depth-cap`; contested attribution never alters positive linkage.
+- Class sweep, `Values` branch: name filters and firewall-field parsing read correctly; the record is bounded by the reader's value cap.
+
+Recorded for review (latent or low impact; no change made):
+- `Invoke-OfflineClassSweep`: `$successful` counts any locator with no failure reason. A locator with neither probes nor a gap would be counted as successful. The committed catalogue cannot produce this (checked), so it is latent. A guard that treats such a locator as a failure would close it.
+- `Invoke-SweepRegistryProbe`, `ValueTree`: `$reason` is overwritten by a later problem code, so an earlier, more specific reason can be lost. The record is still marked incomplete, so only the detail is affected.
+
+Verification: `tools/switch_matrix.py`, `release_status.py --repin`, `deliverables.py --refresh`, `test_matrix.py`, `validate_state.py` → CURRENT. README 1226. Full suite `Ran 1226 tests, OK (skipped=7)`. T0 parse screen: 60 baseline error nodes, none new. The earlier optimizer failure was caused by the stale README count (its held-out check reads the README), not by a flake; it passes with the count corrected.
+
+Not done: `Invoke-SweepRegistryProbe` `SubKeys` branch and the remainder; the other unread sections (`Invoke-WS2OfflineRemediation` helpers, `Get-OfflineRegistry*` readers, and others). Round 1 is NOT complete. Round 2, the switch-combination rounds, and the prerelease have not started.
+
+Carried forward for your decision (not changed): the first-boot payload run-lock mislabel and the exit-0-after-failed-run behaviour (see Round 37).

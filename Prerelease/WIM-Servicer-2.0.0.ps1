@@ -9769,6 +9769,14 @@ function Add-OfflineOobeUnattendAnswers {
                 return [pscustomobject]$result
             }
         }
+        elseif ($WhatIfPreference) {
+            # Round 38: under -WhatIf, ShouldProcess returns false and would report 'Backup declined'.
+            # Report the plan instead, matching the other WhatIf branches. Nothing is written.
+            $result['backup_path'] = $backupPath
+            $result['result'] = 'Planned'
+            $result['reason'] = 'WhatIf preview; original would be backed up and merged answers computed, nothing written.'
+            return [pscustomobject]$result
+        }
         elseif ($PSCmdlet.ShouldProcess($unattendPath, 'Back up the original unattend.xml, then add missing OOBE answer children')) {
             [System.IO.File]::WriteAllBytes($backupPath, $oldBytes)
         }

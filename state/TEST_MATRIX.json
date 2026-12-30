@@ -1684,12 +1684,13 @@
       "runtime_status": "UNEXECUTED",
       "test_files": [
         "tests/test_anti_mdm_gap_closure.py",
-        "tests/test_image_link_guards.py"
+        "tests/test_image_link_guards.py",
+        "tests/test_round38_oobe_whatif.py"
       ]
     },
     {
       "function": "Disable-OfflineEnrollmentTask",
-      "line": 9843,
+      "line": 9851,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1700,7 +1701,7 @@
     },
     {
       "function": "ConvertTo-VerificationRows",
-      "line": 10001,
+      "line": 10009,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1710,7 +1711,7 @@
     },
     {
       "function": "Get-VerificationCollectionKeys",
-      "line": 10052,
+      "line": 10060,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1719,7 +1720,7 @@
     },
     {
       "function": "New-VerificationCmdText",
-      "line": 10068,
+      "line": 10076,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1728,7 +1729,7 @@
     },
     {
       "function": "Write-StagedFile",
-      "line": 10130,
+      "line": 10138,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1738,7 +1739,7 @@
     },
     {
       "function": "Read-RegistryExportString",
-      "line": 10159,
+      "line": 10167,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1747,7 +1748,7 @@
     },
     {
       "function": "ConvertFrom-RegistryExportText",
-      "line": 10182,
+      "line": 10190,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1756,7 +1757,7 @@
     },
     {
       "function": "Write-NewReportFile",
-      "line": 10241,
+      "line": 10249,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1766,7 +1767,7 @@
     },
     {
       "function": "Invoke-OfflineSnapshotComparison",
-      "line": 10257,
+      "line": 10265,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1775,7 +1776,7 @@
     },
     {
       "function": "Test-VerificationEvidence",
-      "line": 10417,
+      "line": 10425,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1785,7 +1786,7 @@
     },
     {
       "function": "New-WimServicerFirstBootPayload",
-      "line": 10510,
+      "line": 10518,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1802,7 +1803,7 @@
     },
     {
       "function": "Test-PayloadBudgetExceeded",
-      "line": 10616,
+      "line": 10624,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1812,7 +1813,7 @@
     },
     {
       "function": "Ensure-PayloadDirectory",
-      "line": 10620,
+      "line": 10628,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1823,7 +1824,7 @@
     },
     {
       "function": "Write-JsonFileAtomic",
-      "line": 10647,
+      "line": 10655,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1834,7 +1835,7 @@
     },
     {
       "function": "Write-PayloadEvidence",
-      "line": 10659,
+      "line": 10667,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1845,7 +1846,7 @@
     },
     {
       "function": "Write-PayloadEventLogSummary",
-      "line": 10693,
+      "line": 10701,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1855,7 +1856,7 @@
     },
     {
       "function": "Read-StateMarker",
-      "line": 10708,
+      "line": 10716,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1865,7 +1866,7 @@
     },
     {
       "function": "Get-PayloadTextHash",
-      "line": 10714,
+      "line": 10722,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1874,7 +1875,7 @@
     },
     {
       "function": "Get-PayloadIdentity",
-      "line": 10721,
+      "line": 10729,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1883,7 +1884,7 @@
     },
     {
       "function": "Test-StateMarkerCurrent",
-      "line": 10735,
+      "line": 10743,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1892,7 +1893,7 @@
     },
     {
       "function": "Enter-PayloadRunLock",
-      "line": 10751,
+      "line": 10759,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1901,7 +1902,7 @@
     },
     {
       "function": "Write-StateMarker",
-      "line": 10762,
+      "line": 10770,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1911,7 +1912,7 @@
     },
     {
       "function": "Initialize-NvramApi",
-      "line": 10779,
+      "line": 10787,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1923,7 +1924,7 @@
     },
     {
       "function": "Enable-NvramPrivilege",
-      "line": 10816,
+      "line": 10824,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1935,7 +1936,7 @@
     },
     {
       "function": "Disable-NvramPrivilege",
-      "line": 10844,
+      "line": 10852,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1947,7 +1948,7 @@
     },
     {
       "function": "Get-UefiAttributeNames",
-      "line": 10864,
+      "line": 10872,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1958,7 +1959,7 @@
     },
     {
       "function": "Get-Win32ErrorInfo",
-      "line": 10881,
+      "line": 10889,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1969,7 +1970,7 @@
     },
     {
       "function": "Get-NvramClassification",
-      "line": 10901,
+      "line": 10909,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1983,7 +1984,7 @@
     },
     {
       "function": "ConvertTo-NvramPermittedValue",
-      "line": 10975,
+      "line": 10983,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -1992,7 +1993,7 @@
     },
     {
       "function": "Get-FirmwareTargetIdentity",
-      "line": 10990,
+      "line": 10998,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2001,7 +2002,7 @@
     },
     {
       "function": "Get-Sha256StringHex",
-      "line": 11035,
+      "line": 11043,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2017,7 +2018,7 @@
     },
     {
       "function": "Invoke-NvramInventoryStep",
-      "line": 11043,
+      "line": 11051,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2029,7 +2030,7 @@
     },
     {
       "function": "New-NvramRecoveryRecord",
-      "line": 11234,
+      "line": 11242,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2038,7 +2039,7 @@
     },
     {
       "function": "Invoke-NvramRecoveryAssessmentStep",
-      "line": 11272,
+      "line": 11280,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2048,7 +2049,7 @@
     },
     {
       "function": "Invoke-NvramCompareStep",
-      "line": 11304,
+      "line": 11312,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2060,7 +2061,7 @@
     },
     {
       "function": "Invoke-NvramLifecycleVerifyStep",
-      "line": 11459,
+      "line": 11467,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2072,7 +2073,7 @@
     },
     {
       "function": "Get-FirmwareDeleteAllowListPayload",
-      "line": 11501,
+      "line": 11509,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2081,7 +2082,7 @@
     },
     {
       "function": "Get-FirmwareVariableStatePayload",
-      "line": 11516,
+      "line": 11524,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2090,7 +2091,7 @@
     },
     {
       "function": "Initialize-FirmwareWriteApi",
-      "line": 11528,
+      "line": 11536,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2103,7 +2104,7 @@
     },
     {
       "function": "Test-PayloadFirmwareUefi",
-      "line": 11548,
+      "line": 11556,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2114,7 +2115,7 @@
     },
     {
       "function": "Test-TargetMdmEnrollmentAbsent",
-      "line": 11555,
+      "line": 11563,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2124,7 +2125,7 @@
     },
     {
       "function": "Invoke-FirmwareDeviceLinkDeleteStep",
-      "line": 11570,
+      "line": 11578,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2137,7 +2138,7 @@
     },
     {
       "function": "Invoke-BcdEditEnumStep",
-      "line": 11632,
+      "line": 11640,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2147,7 +2148,7 @@
     },
     {
       "function": "Invoke-PolicyVerifyStep",
-      "line": 11687,
+      "line": 11695,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2157,7 +2158,7 @@
     },
     {
       "function": "Load-PayloadConfig",
-      "line": 11723,
+      "line": 11731,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2166,7 +2167,7 @@
     },
     {
       "function": "Get-StepTypeById",
-      "line": 11741,
+      "line": 11749,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2175,7 +2176,7 @@
     },
     {
       "function": "Invoke-ChildStep",
-      "line": 11751,
+      "line": 11759,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2184,7 +2185,7 @@
     },
     {
       "function": "Invoke-CapturedProcess",
-      "line": 11779,
+      "line": 11787,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2194,7 +2195,7 @@
     },
     {
       "function": "Invoke-StepChildProcess",
-      "line": 11802,
+      "line": 11810,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2205,7 +2206,7 @@
     },
     {
       "function": "Invoke-PayloadMain",
-      "line": 11877,
+      "line": 11885,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2216,7 +2217,7 @@
     },
     {
       "function": "Get-FirmwareDeleteAllowList",
-      "line": 12184,
+      "line": 12192,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2229,7 +2230,7 @@
     },
     {
       "function": "Resolve-FirmwareDeleteScope",
-      "line": 12199,
+      "line": 12207,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2242,7 +2243,7 @@
     },
     {
       "function": "Find-LoadedFirmwareType",
-      "line": 12225,
+      "line": 12233,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2251,7 +2252,7 @@
     },
     {
       "function": "Initialize-NvramApi",
-      "line": 12236,
+      "line": 12244,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2263,7 +2264,7 @@
     },
     {
       "function": "Enable-NvramPrivilege",
-      "line": 12278,
+      "line": 12286,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2275,7 +2276,7 @@
     },
     {
       "function": "Disable-NvramPrivilege",
-      "line": 12306,
+      "line": 12314,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2287,7 +2288,7 @@
     },
     {
       "function": "Initialize-FirmwareDeleteApi",
-      "line": 12326,
+      "line": 12334,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2298,7 +2299,7 @@
     },
     {
       "function": "Test-FirmwareUefiPresent",
-      "line": 12351,
+      "line": 12359,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2308,7 +2309,7 @@
     },
     {
       "function": "Test-LiveMdmEnrollmentAbsent",
-      "line": 12362,
+      "line": 12370,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2317,7 +2318,7 @@
     },
     {
       "function": "Get-FirmwareVariableObservation",
-      "line": 12376,
+      "line": 12384,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2326,7 +2327,7 @@
     },
     {
       "function": "Invoke-FirmwareVariableDeletion",
-      "line": 12401,
+      "line": 12409,
       "named_in_static_tests": true,
       "runtime_status": "UNEXECUTED",
       "test_files": [
@@ -2348,7 +2349,7 @@
       "SnapshotComparison": 1
     },
     "script": "WIM-Servicer-2.0.0.ps1",
-    "script_sha256": "1378B291E614BB492BAEFA1F60973A91EFA0AE31632CE21AA24C9078616BAF92",
+    "script_sha256": "7C54B5926013684AAA59CF4B9640678C686DD9DC629D92F3FB040BBF8DFE8296",
     "switch_count": 50,
     "switches_not_named_in_tests": [],
     "switches_with_unknown_parameter_set": [],
@@ -2381,6 +2382,7 @@
         "tests/test_round2_harness_negative_control.py",
         "tests/test_round2_kitchensink_backup.py",
         "tests/test_round2_nvram_mode_staging.py",
+        "tests/test_round38_oobe_whatif.py",
         "tests/test_round7_stress_fixes.py",
         "tests/test_single_file_architecture.py",
         "tests/test_source_image_immutability.py",
